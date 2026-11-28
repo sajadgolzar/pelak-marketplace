@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 15,
-    "versionName": "0.4.8-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.8-preview.apk",
+    "versionCode": 17,
+    "versionName": "0.4.10-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.10-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "ارسال هم‌زمان دو تصویر، تلاش مجدد برای عکس ناموفق، اصلاح لوگو و ارسال اسکرین‌شات پشتیبانی. نسخه آزمایشی؛ آزمون واقعی روی گوشی هنوز تکمیل نشده است."
+    "notes": "بهینه‌سازی ارسال تصاویر، بازیابی صف پیش‌نویس، اصلاح هدر و آیکون. نسخه آزمایشی؛ تست عملی روی سامسونگ هنوز باقی است."
   },
   "web": {
     "version": "2026-11-28.2",
