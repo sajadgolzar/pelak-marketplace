@@ -1,0 +1,28 @@
+name: PELAK isolated relay capacity simulation
+on:
+  push:
+    branches: [qa/pelak-capacity-20261129]
+    paths: ['tests/native-photo-capacity.mjs', '.github/workflows/native-photo-capacity.yml']
+permissions:
+  contents: read
+jobs:
+  simulate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Existing relay security regression
+        run: node --test tests/native-photo-relay.test.mjs
+      - name: Offline load and recovery simulation
+        run: node tests/native-photo-capacity.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pelak-offline-capacity-report
+          path: capacity-results/
+          retention-days: 14
