@@ -11,14 +11,17 @@ internal class DraftPhotoCheckpoint(context: Context, private val owner: String)
     private val prefs = context.getSharedPreferences("pelak_draft_photo_checkpoints", Context.MODE_PRIVATE)
     private fun key(draft: String) = "$owner:$draft"
 
-    fun save(draft: String, photos: List<DraftPhoto>, lastAttached: List<String>) {
+    fun save(draft: String, photos: List<DraftPhoto>, lastAttached: List<String>, uncertainAttachments: List<List<String>> = emptyList()) {
         require(photos.size <= 8 && lastAttached.size <= 8)
         val items = JSONArray()
         photos.forEach { photo ->
             items.put(JSONObject().put("id", photo.id).put("uri", photo.uri?.toString().orEmpty())
                 .put("path", photo.path.orEmpty()).put("rotation", photo.rotation))
         }
-        val json = JSONObject().put("photos", items).put("attached", JSONArray(lastAttached))
+        require(uncertainAttachments.size <= 3 && uncertainAttachments.all { it.size <= 8 })
+        val uncertain = JSONArray()
+        uncertainAttachments.forEach { uncertain.put(JSONArray(it)) }
+        val json = JSONObject().put("photos", items).put("attached", JSONArray(lastAttached)).put("uncertain", uncertain)
         check(prefs.edit().putString(key(draft), json.toString()).commit()) { "ذخیره محلی صف عکس ناموفق بود" }
     }
 
@@ -38,7 +41,14 @@ internal class DraftPhotoCheckpoint(context: Context, private val owner: String)
             }
             val intended = photos.mapNotNull { it.path }
             // Do not overwrite a draft changed on another device. Also recognize a lost PATCH response.
-            if (serverPaths == base || serverPaths == intended) photos else null
+            val uncertain = json.optJSONArray("uncertain") ?: JSONArray()
+            require(uncertain.length() <= 3)
+            val candidates = (0 until uncertain.length()).map { index ->
+                val attempt = uncertain.getJSONArray(index)
+                require(attempt.length() <= 8)
+                (0 until attempt.length()).map { attempt.getString(it) }
+            }
+            if (serverPaths == base || serverPaths == intended || serverPaths in candidates) photos else null
         }.getOrNull()
     }
 

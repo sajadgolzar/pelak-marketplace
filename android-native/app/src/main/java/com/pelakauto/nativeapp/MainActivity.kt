@@ -1515,11 +1515,12 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                 val rials = if (negotiable) null else
                                     p!!.multiply(BigDecimal.TEN).toPlainString()
                                 val savedId = draftId
+                                var lastKnownAttached = emptyList<String>()
                                 val id = if (savedId == null) {
                                     api.createDraft(session, title, make, model, y, rials, country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus)
                                         .also { draftId = it }
                                 } else {
-                                    api.updateDraft(session, savedId, title, make, model, y, rials,
+                                    lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, rials,
                                         country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus)
                                     savedId
                                 }
@@ -1527,8 +1528,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                 val pending = photos.filter { it.path == null }
                                 processedPhotos = 0
                                 totalUploadPhotos = pending.size
-                                var attachedPaths: List<String>? = null
-                                var lastKnownAttached = editing?.imagePaths.orEmpty()
+                                var attachedPaths: List<String>? = lastKnownAttached
+                                var uncertainAttachments = emptyList<List<String>>()
                                 // Persist the chosen order and IDs before sending any photo.
                                 photoCheckpoint.save(id, photos, lastKnownAttached)
                                 // Upload sequentially on weak mobile connections, then attach in groups of four.
@@ -1540,7 +1541,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                             val path = api.uploadPhoto(session, context.contentResolver,
                                                 photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
                                             photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
-                                            photoCheckpoint.save(id, photos, lastKnownAttached)
+                                            photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
                                         } catch (cancel: kotlinx.coroutines.CancellationException) {
                                             throw cancel
                                         } catch (failure: Exception) {
@@ -1554,9 +1555,12 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                     if (paths != attachedPaths) {
                                         uploadProgress = "در حال اتصال ${paths.size} عکس به آگهی…"
                                         try {
+                                            uncertainAttachments = (uncertainAttachments + listOf(paths)).distinct().takeLast(3)
+                                            photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
                                             api.attachPhotos(session, id, paths)
                                             attachedPaths = paths
                                             lastKnownAttached = paths
+                                            uncertainAttachments = emptyList()
                                             photoCheckpoint.save(id, photos, lastKnownAttached)
                                         } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                                         catch (_: Exception) { /* Retry the exact same paths at final reconciliation. */ }
@@ -1565,6 +1569,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                 val paths = photos.mapNotNull { it.path }
                                 if (paths != attachedPaths) {
                                     uploadProgress = "در حال ثبت نهایی ${paths.size} عکس…"
+                                    uncertainAttachments = (uncertainAttachments + listOf(paths)).distinct().takeLast(3)
+                                    photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
                                     api.attachPhotos(session, id, paths)
                                     lastKnownAttached = paths
                                     photoCheckpoint.save(id, photos, lastKnownAttached)

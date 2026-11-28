@@ -337,7 +337,8 @@ internal class PelakApi {
             "&user_id=eq." + session.userId + "&listing_status=eq.draft",
             "PATCH", payload, session.accessToken))
         if (result.length() != 1) throw IllegalStateException("فقط پیش‌نویس خودت قابل ویرایش است")
-        Unit
+        val images = result.getJSONObject(0).optJSONArray("image_paths") ?: JSONArray()
+        (0 until images.length()).map { images.getString(it) }
     }
     suspend fun attachPhotos(session: PelakSession, id: String, paths: List<String>) =
         withContext(Dispatchers.IO) {
