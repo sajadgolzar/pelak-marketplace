@@ -1,0 +1,69 @@
+name: Stage verified PELAK Android 0.4.10 test APK only
+on:
+  push:
+    branches: [qa/stage-native-0410-20261129]
+    paths: ['.github/workflows/stage-native-0410.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: pelak-stage-0410
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download exact successfully verified signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for i in $(seq 1 36); do
+            result=$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/46198606783 --jq '[.head_sha,.status,(.conclusion // "")]|join(" ")')
+            case "$result" in
+              'f3a290e0d05d69d5ddda7f7d74eeea73e63fadf8 completed success') break ;;
+              'f3a290e0d05d69d5ddda7f7d74eeea73e63fadf8 completed '*) exit 1 ;;
+              'f3a290e0d05d69d5ddda7f7d74eeea73e63fadf8 '*) sleep 10 ;;
+              *) exit 1 ;;
+            esac
+          done
+          test "$result" = 'f3a290e0d05d69d5ddda7f7d74eeea73e63fadf8 completed success'
+          mkdir -p "$RUNNER_TEMP/pelak-0410"
+          gh run download 46198606783 --repo "$GITHUB_REPOSITORY" --name pelak-native-0410-signed-qa-apk --dir "$RUNNER_TEMP/pelak-0410"
+          test -s "$RUNNER_TEMP/pelak-0410/PELAK-Native-v0.4.10-preview.apk"
+      - name: Verify signature, package, version and upgrade compatibility
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'build-tools;35.0.0'
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk="$RUNNER_TEMP/pelak-0410/PELAK-Native-v0.4.10-preview.apk"
+          previous="downloads/PELAK-Native-v0.4.8-preview.apk"
+          unzip -t "$apk" >/dev/null
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/pelak-0410/current-cert.txt"
+          "$tools/apksigner" verify --print-certs "$previous" > "$RUNNER_TEMP/pelak-0410/previous-cert.txt"
+          current=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/pelak-0410/current-cert.txt")
+          prior=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/pelak-0410/previous-cert.txt")
+          test -n "$current" && test "$current" = "$prior"
+          test "$current" = '023d6082c50c0e1da26a3853719e149ad814bee75d575af8d5e57e1c49390ef0'
+          badging=$("$tools/aapt" dump badging "$apk")
+          grep -F "package: name='com.pelakauto.nativepreview' versionCode='17' versionName='0.4.10-native-preview'" <<< "$badging"
+          if grep -q '^application-debuggable' <<< "$badging"; then exit 1; fi
+      - name: Add only isolated test APK, leave public release metadata unchanged
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout --detach origin/main
+          python3 -c 'import json; assert json.load(open("pelak-release.json"))["android"]["versionCode"] == 15'
+          dest=downloads/qa/PELAK-Native-v0.4.10-test.apk
+          test ! -e "$dest"
+          mkdir -p downloads/qa
+          cp "$RUNNER_TEMP/pelak-0410/PELAK-Native-v0.4.10-preview.apk" "$dest"
+          sha256sum "$dest"
+          git add -- "$dest"
+          test "$(git diff --cached --name-only)" = "$dest"
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Stage isolated signed PELAK 0.4.10 test APK without updating public release"
+          git push origin HEAD:main
