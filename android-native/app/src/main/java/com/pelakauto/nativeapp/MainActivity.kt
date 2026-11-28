@@ -435,24 +435,17 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         modifier = Modifier.imePadding(),
         containerColor = Pale,
         topBar = {
-            Row(
-                modifier = Modifier.fillMaxWidth().background(Color.White).statusBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 11.dp),
-                horizontalArrangement = Arrangement.SpaceBetween,
-                verticalAlignment = Alignment.CenterVertically
+            BoxWithConstraints(
+                modifier = Modifier.fillMaxWidth().background(Navy).statusBarsPadding()
+                    .height(60.dp).padding(horizontal = 10.dp),
+                contentAlignment = Alignment.Center
             ) {
-                Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Image(painterResource(R.mipmap.ic_launcher), contentDescription = "لوگوی PELAK",
-                        modifier = Modifier.size(58.dp),
-                        contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                        alignment = Alignment.Center)
-                    Column {
-                        Text("پلاک", color = Navy, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-                        if (!keyboardVisible) Text("خودروی بعدی تو، اینجاست.", fontSize = 11.sp, color = Color.Gray)
-                    }
-                }
-                NativeUpdateChecker()
+                val logoWidth = minOf(136.dp, maxWidth * 0.40f)
+                PelakWordmark(Modifier.width(logoWidth).height(34.dp))
+                NativeUpdateChecker(
+                    modifier = Modifier.align(Alignment.CenterEnd).width((maxWidth - logoWidth) / 2f),
+                    compactHeader = true
+                )
             }
         },
         bottomBar = {

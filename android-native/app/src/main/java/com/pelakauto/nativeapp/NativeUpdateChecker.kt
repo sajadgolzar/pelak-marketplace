@@ -9,6 +9,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -42,7 +43,7 @@ private suspend fun fetchUpdateInfo(): UpdateInfo {
 }
 
 @Composable
-internal fun NativeUpdateChecker() {
+internal fun NativeUpdateChecker(modifier: Modifier = Modifier, compactHeader: Boolean = false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
@@ -66,8 +67,16 @@ internal fun NativeUpdateChecker() {
 
     LaunchedEffect(Unit) { if (!checked) { checked = true; check(false) } }
 
-    TextButton(onClick = { check(true) }, enabled = !checking) {
-        Text(if (checking) "در حال بررسی…" else "بررسی به‌روزرسانی")
+    TextButton(onClick = { check(true) }, enabled = !checking, modifier = modifier,
+        contentPadding = if (compactHeader) PaddingValues(horizontal = 2.dp, vertical = 4.dp)
+            else ButtonDefaults.TextButtonContentPadding) {
+        if (compactHeader) Text(
+            if (checking) "در حال بررسی…" else "بررسی\nبه‌روزرسانی",
+            fontSize = 11.sp,
+            color = androidx.compose.ui.graphics.Color.White,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            maxLines = 2
+        ) else Text(if (checking) "در حال بررسی…" else "بررسی به‌روزرسانی")
     }
 
     update?.let { available ->
