@@ -2,7 +2,7 @@ name: PELAK isolated relay capacity simulation
 on:
   push:
     branches: [qa/pelak-capacity-20261129]
-    paths: ['tests/native-photo-capacity.mjs', '.github/workflows/native-photo-capacity.yml']
+    paths: ['tests/native-photo-capacity.mjs', 'tests/draft-flow-capacity.mjs', '.github/workflows/native-photo-capacity.yml']
 permissions:
   contents: read
 jobs:
@@ -20,6 +20,8 @@ jobs:
         run: node --test tests/native-photo-relay.test.mjs
       - name: Offline load and recovery simulation
         run: node tests/native-photo-capacity.mjs
+      - name: Simulate draft attachment and network interruption
+        run: node tests/draft-flow-capacity.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
