@@ -22,12 +22,13 @@ private const val APK_DOWNLOAD = "https://pelakauto.ir/downloads/PELAK-Android-L
 private data class UpdateInfo(val code: Int, val label: String, val notes: String, val required: Boolean)
 
 internal suspend fun loadPelakRelease(): JSONObject = withContext(Dispatchers.IO) {
-    val conn = URL(UPDATE_MANIFEST).openConnection() as HttpURLConnection
+    val conn = URL(UPDATE_MANIFEST + "?fresh=" + System.currentTimeMillis()).openConnection() as HttpURLConnection
     try {
         conn.connectTimeout = 8000
         conn.readTimeout = 8000
         conn.instanceFollowRedirects = false
-        conn.setRequestProperty("Cache-Control", "no-cache")
+        conn.useCaches = false
+        conn.setRequestProperty("Cache-Control", "no-cache, no-store, max-age=0")
         if (conn.responseCode != 200) throw IllegalStateException("HTTP ${conn.responseCode}")
         val body = conn.inputStream.bufferedReader().use { it.readText() }
         JSONObject(body)

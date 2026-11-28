@@ -74,7 +74,7 @@ internal fun matchesUploadedPhoto(body: String, filename: String, bytes: Int): B
 }.getOrDefault(false)
 
 internal class PelakApi {
-    private val preferredPhotoRelay = java.util.concurrent.atomic.AtomicBoolean(true)
+    private val preferredPhotoRelay = java.util.concurrent.atomic.AtomicBoolean(false)
     private val photoUploadClient = okhttp3.OkHttpClient.Builder()
         .connectTimeout(7, TimeUnit.SECONDS)
         .writeTimeout(18, TimeUnit.SECONDS)
@@ -366,47 +366,66 @@ internal class PelakApi {
         photoId: String = UUID.randomUUID().toString(), rotation: Int = 0): String =
         withContext(Dispatchers.IO) {
             require(photoId.matches(Regex("[a-fA-F0-9-]{36}")))
-            val bytes = preparePhotoBounded(resolver, image, rotation)
+            val started = android.os.SystemClock.elapsedRealtime()
+            val bytes = try { preparePhotoBounded(resolver, image, rotation, 512 * 1024) }
+                catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                catch (_: Exception) { throw java.io.IOException("آماده‌سازی عکس ناموفق") }
+            val prepMs = android.os.SystemClock.elapsedRealtime() - started
             val path = session.userId + "/" + photoId + ".jpg"
-            var lastError: Exception? = null
-            // Retry with the same UUID over an independent HTTPS route on PELAK's own domain.
             val firstRelay = preferredPhotoRelay.get()
-            for (attempt in 0..1) {
-                val relay = if (attempt == 0) firstRelay else !firstRelay
+            val diagnostics = mutableListOf<String>()
+            var ambiguous = false
+            for (relay in listOf(firstRelay, !firstRelay)) {
+                val route = if (relay) "relay" else "direct"
+                val begin = android.os.SystemClock.elapsedRealtime()
                 val endpoint = if (relay) photoRelayUrl(session.userId, photoId)
                     else PelakConfig.API_ROOT + "/storage/v1/object/car-images/" + Uri.encode(path, "/")
-                val builder = okhttp3.Request.Builder()
-                    .url(endpoint)
+                val builder = okhttp3.Request.Builder().url(endpoint)
                     .header("Authorization", "Bearer " + session.accessToken)
                     .header("x-upsert", "false")
                     .post(bytes.toRequestBody("image/jpeg".toMediaType()))
                 if (!relay) builder.header("apikey", PelakConfig.PUBLIC_KEY)
                 try {
+                    var stop = false
                     photoUploadClient.newCall(builder.build()).execute().use { response ->
                         val status = response.code
+                        val elapsed = android.os.SystemClock.elapsedRealtime() - begin
+                        diagnostics += "$route HTTP $status ${elapsed}ms"
                         if (response.isSuccessful) {
                             preferredPhotoRelay.set(relay)
+                            android.util.Log.i("PelakPhoto", "prep=${prepMs}ms bytes=${bytes.size} " + diagnostics.joinToString(";"))
                             return@withContext path
                         }
-                        if (!relay && status in listOf(401, 403, 413))
-                            throw IllegalArgumentException("پاسخ سرور: HTTP $status")
-                        throw java.io.IOException("پاسخ سرور: HTTP $status")
+                        // Duplicate may mean the previous request actually succeeded.
+                        val duplicate = status == 409 || (status == 400 &&
+                            Regex("duplicate|already.?exists", RegexOption.IGNORE_CASE)
+                                .containsMatchIn(response.peekBody(8192).string()))
+                        if (duplicate || status >= 500) ambiguous = true
+                        // Do not retry authorization or size failures at the same storage origin.
+                        if (!relay && status in listOf(401, 403, 413)) {
+                            if (!ambiguous) throw IllegalArgumentException("HTTP $status")
+                            stop = true
+                        }
+                        if (duplicate) stop = true
                     }
+                    if (stop) break
                 } catch (cancel: kotlinx.coroutines.CancellationException) {
                     throw cancel
                 } catch (failure: IllegalArgumentException) {
                     throw failure
                 } catch (failure: Exception) {
-                    lastError = failure
-                    // A lost response must not trigger a duplicate or discard a committed photo.
-                    if (photoExists(session, path, bytes.size, relay)) {
-                        preferredPhotoRelay.set(relay)
-                        return@withContext path
-                    }
+                    ambiguous = true
+                    diagnostics += "$route ${failure.javaClass.simpleName} ${android.os.SystemClock.elapsedRealtime() - begin}ms"
                 }
-                if (attempt == 0) kotlinx.coroutines.delay(250L)
             }
-            throw lastError ?: IllegalStateException("آپلود عکس انجام نشد")
+            // Reconcile once after the transport attempts, not twice after every failed attempt.
+            if (ambiguous && photoExists(session, path, bytes.size, firstRelay)) {
+                android.util.Log.i("PelakPhoto", "recovered; prep=${prepMs}ms bytes=${bytes.size}")
+                return@withContext path
+            }
+            val detail = diagnostics.joinToString("; ")
+            android.util.Log.w("PelakPhoto", "prep=${prepMs}ms bytes=${bytes.size} $detail")
+            throw java.io.IOException("ارسال ناموفق: $detail")
         }
 
     private fun photoRelayUrl(owner: String, photo: String): String =

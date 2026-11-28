@@ -111,6 +111,21 @@ class PhotoFlowTest {
         assertTrue(runCatching { preparePhotoBounded(context.contentResolver, Uri.fromFile(missing), 0) }.isFailure)
     }
 
+    @Test fun listingCompressionTargetPreservesSmallImageAndValidJpeg() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val bitmap = Bitmap.createBitmap(240, 180, Bitmap.Config.ARGB_8888)
+        bitmap.eraseColor(Color.BLUE)
+        val file = File(context.cacheDir, "listing-target.jpg")
+        FileOutputStream(file).use { bitmap.compress(Bitmap.CompressFormat.JPEG, 95, it) }
+        bitmap.recycle()
+        val encoded = preparePhoto(context.contentResolver, Uri.fromFile(file), 0, 512 * 1024)
+        assertTrue(encoded.size in 1..(512 * 1024))
+        val result = BitmapFactory.decodeByteArray(encoded, 0, encoded.size)
+        assertEquals(240, result.width)
+        assertEquals(180, result.height)
+        result.recycle()
+    }
+
     @Test fun photoRecoveryRequiresExactFilenameAndByteCount() {
         val rows = """[{"name":"photo.jpg","metadata":{"size":200704}},{"name":"other.jpg","metadata":{"size":100}}]"""
         assertTrue(matchesUploadedPhoto(rows, "photo.jpg", 200704))

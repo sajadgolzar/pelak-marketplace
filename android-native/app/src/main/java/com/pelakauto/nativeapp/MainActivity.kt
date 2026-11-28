@@ -1368,6 +1368,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
     var working by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf("") }
     var uploadProgress by remember { mutableStateOf("") }
+    var processedPhotos by remember { mutableIntStateOf(0) }
+    var totalUploadPhotos by remember { mutableIntStateOf(0) }
     LaunchedEffect(step) { formScroll.scrollToItem(0) }
     LazyColumn(
         state = formScroll,
@@ -1525,41 +1527,46 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                     savedId
                                 }
                                 photoErrors = emptyMap()
-                                // Persist removals first, then attach each successful upload in the selected order.
-                                api.attachPhotos(session, id, photos.mapNotNull { it.path })
                                 val pending = photos.filter { it.path == null }
-                                var completed = 0
-                                for (pair in pending.chunked(2)) {
-                                    uploadProgress = "در حال ارسال تصاویر ${completed + 1} تا ${completed + pair.size} از ${pending.size}…"
-                                    val results = uploadPhotoPair(pair) { photo ->
-                                        api.uploadPhoto(session, context.contentResolver,
-                                            photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
-                                    }
-                                    for ((photo, result) in results) {
-                                        val path = result.getOrNull()
-                                        if (path != null) {
-                                            val next = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
-                                            try {
-                                                api.attachPhotos(session, id, next.mapNotNull { it.path })
-                                                photos = next
-                                            } catch (cancel: kotlinx.coroutines.CancellationException) {
-                                                throw cancel
-                                            } catch (_: Exception) {
-                                                photoErrors = photoErrors + (photo.id to "اتصال به آگهی ناموفق؛ دوباره تلاش کن")
-                                            }
-                                        } else {
-                                            val failure = result.exceptionOrNull()
-                                            val detail = Regex("HTTP [0-9]{3}").find(failure?.message.orEmpty())?.value ?: "ارتباط یا آماده‌سازی ناموفق"
-                                            photoErrors = photoErrors + (photo.id to "$detail؛ دوباره تلاش کن")
+                                processedPhotos = 0
+                                totalUploadPhotos = pending.size
+                                var attachedPaths: List<String>? = null
+                                // Upload sequentially on weak mobile connections, then attach in groups of four.
+                                // A successful storage upload is retained locally even when the listing PATCH fails.
+                                for (group in pending.chunked(4)) {
+                                    for (photo in group) {
+                                        uploadProgress = "در حال ارسال عکس ${processedPhotos + 1} از ${pending.size}…"
+                                        try {
+                                            val path = api.uploadPhoto(session, context.contentResolver,
+                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
+                                            photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
+                                        } catch (cancel: kotlinx.coroutines.CancellationException) {
+                                            throw cancel
+                                        } catch (failure: Exception) {
+                                            photoErrors = photoErrors + (photo.id to
+                                                (failure.message?.takeIf { it.startsWith("ارسال ناموفق:") || it.startsWith("HTTP ") || it == "آماده‌سازی عکس ناموفق" }
+                                                    ?: "ارسال عکس ناموفق") + "؛ دوباره تلاش کن")
                                         }
-                                        completed++
+                                        processedPhotos++
+                                    }
+                                    val paths = photos.mapNotNull { it.path }
+                                    if (paths != attachedPaths) {
+                                        uploadProgress = "در حال اتصال ${paths.size} عکس به آگهی…"
+                                        try {
+                                            api.attachPhotos(session, id, paths)
+                                            attachedPaths = paths
+                                        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                        catch (_: Exception) { /* Retry the exact same paths at final reconciliation. */ }
                                     }
                                 }
-                                // One final reconciliation covers an attachment whose first response was lost.
-                                api.attachPhotos(session, id, photos.mapNotNull { it.path })
+                                val paths = photos.mapNotNull { it.path }
+                                if (paths != attachedPaths) {
+                                    uploadProgress = "در حال ثبت نهایی ${paths.size} عکس…"
+                                    api.attachPhotos(session, id, paths)
+                                }
                                 val missing = photos.count { it.path == null }
                                 if (missing == 0) onSaved()
-                                else info = "پیش‌نویس ذخیره شد؛ $missing عکس باقی مانده است. دوباره ذخیره را بزن یا آن عکس را جایگزین کن."
+                                else info = "پیش‌نویس ذخیره شد؛ ${paths.size} از ${photos.size} عکس متصل است. $missing عکس ناموفق؛ دوباره ذخیره را بزن."
 
                             } catch (cancel: kotlinx.coroutines.CancellationException) {
                                 throw cancel
@@ -1578,8 +1585,10 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                 }
             ) { Text(if (working) "در حال ذخیره و آپلود…" else "ذخیره پیش‌نویس و عکس‌ها") }
             if (working && uploadProgress.isNotBlank()) {
-                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                if (totalUploadPhotos > 0) LinearProgressIndicator(progress = { processedPhotos.toFloat() / totalUploadPhotos }, modifier = Modifier.fillMaxWidth())
+                else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
                 Text(uploadProgress, fontSize = 12.sp, color = Navy)
+                Text("پردازش‌شده: $processedPhotos از $totalUploadPhotos | بارگذاری‌شده: ${photos.count { it.path != null }} از ${photos.size}", fontSize = 12.sp, color = Navy)
             }
         }
         item { if (info.isNotBlank()) Text(info, color = Navy) }

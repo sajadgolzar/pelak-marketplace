@@ -94,11 +94,11 @@ private val photoPreparationWorkers = java.util.concurrent.ThreadPoolExecutor(
     java.util.concurrent.SynchronousQueue<Runnable>()
 )
 
-internal suspend fun preparePhotoBounded(resolver: ContentResolver, image: Uri, rotation: Int): ByteArray =
+internal suspend fun preparePhotoBounded(resolver: ContentResolver, image: Uri, rotation: Int, targetBytes: Int = 1024 * 1024): ByteArray =
     kotlinx.coroutines.withTimeoutOrNull(25000L) {
         kotlinx.coroutines.suspendCancellableCoroutine<ByteArray> { continuation ->
             val task = java.util.concurrent.FutureTask<Unit> {
-                val result = runCatching { preparePhoto(resolver, image, rotation) }
+                val result = runCatching { preparePhoto(resolver, image, rotation, targetBytes) }
                 if (continuation.isActive) continuation.resumeWith(result)
             }
             continuation.invokeOnCancellation { task.cancel(true) }
@@ -110,7 +110,7 @@ internal suspend fun preparePhotoBounded(resolver: ContentResolver, image: Uri, 
         }
     } ?: throw java.io.IOException("خواندن عکس بیش از حد طول کشید؛ دوباره تلاش کن.")
 
-internal fun preparePhoto(resolver: ContentResolver, image: Uri, rotation: Int): ByteArray {
+internal fun preparePhoto(resolver: ContentResolver, image: Uri, rotation: Int, targetBytes: Int = 1024 * 1024): ByteArray {
     // Read the provider only once; repeated opens may stall cloud-backed gallery items.
     val raw = resolver.openInputStream(image)?.use { input ->
         val output = ByteArrayOutputStream()
@@ -145,10 +145,10 @@ internal fun preparePhoto(resolver: ContentResolver, image: Uri, rotation: Int):
     }
     try {
         val stream = ByteArrayOutputStream()
-        for (quality in listOf(82, 72, 60)) {
+        for (quality in listOf(82, 74, 66, 58)) {
             stream.reset()
             check(oriented.compress(Bitmap.CompressFormat.JPEG, quality, stream))
-            if (stream.size() in 1..(1024 * 1024)) return stream.toByteArray()
+            if (stream.size() in 1..targetBytes) return stream.toByteArray()
         }
         require(stream.size() in 1..(6 * 1024 * 1024))
         return stream.toByteArray()
