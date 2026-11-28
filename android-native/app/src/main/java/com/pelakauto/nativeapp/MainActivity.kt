@@ -1352,14 +1352,18 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
         )
     }
     var negotiable by rememberSaveable(editing?.id) { mutableStateOf(editing?.priceNegotiable ?: false) }
+    val photoCheckpoint = remember(context, session.userId) { DraftPhotoCheckpoint(context, session.userId) }
+    val restoredPhotos = remember(editing?.id, session.userId) {
+        editing?.id?.let { photoCheckpoint.restore(it, editing.imagePaths) }
+    }
     var photos by rememberSaveable(editing?.id, stateSaver = DraftPhotoListSaver) {
-        mutableStateOf(editing?.imagePaths.orEmpty().map { DraftPhoto(path = it) })
+        mutableStateOf(restoredPhotos ?: editing?.imagePaths.orEmpty().map { DraftPhoto(path = it) })
     }
     var photoErrors by remember(editing?.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var draftId by rememberSaveable(editing?.id) { mutableStateOf(editing?.id) }
-    var step by rememberSaveable(editing?.id) { mutableIntStateOf(0) }
+    var step by rememberSaveable(editing?.id) { mutableIntStateOf(if (restoredPhotos != null) 2 else 0) }
     var working by remember { mutableStateOf(false) }
-    var info by remember { mutableStateOf("") }
+    var info by remember { mutableStateOf(if (restoredPhotos != null) "صف عکس‌های ذخیره‌شده روی این گوشی بازیابی شد؛ برای ادامه، ذخیره را بزن." else "") }
     var uploadProgress by remember { mutableStateOf("") }
     var processedPhotos by remember { mutableIntStateOf(0) }
     var totalUploadPhotos by remember { mutableIntStateOf(0) }
@@ -1524,6 +1528,9 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                 processedPhotos = 0
                                 totalUploadPhotos = pending.size
                                 var attachedPaths: List<String>? = null
+                                var lastKnownAttached = editing?.imagePaths.orEmpty()
+                                // Persist the chosen order and IDs before sending any photo.
+                                photoCheckpoint.save(id, photos, lastKnownAttached)
                                 // Upload sequentially on weak mobile connections, then attach in groups of four.
                                 // A successful storage upload is retained locally even when the listing PATCH fails.
                                 for (group in pending.chunked(4)) {
@@ -1533,6 +1540,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                             val path = api.uploadPhoto(session, context.contentResolver,
                                                 photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
                                             photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
+                                            photoCheckpoint.save(id, photos, lastKnownAttached)
                                         } catch (cancel: kotlinx.coroutines.CancellationException) {
                                             throw cancel
                                         } catch (failure: Exception) {
@@ -1548,6 +1556,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                         try {
                                             api.attachPhotos(session, id, paths)
                                             attachedPaths = paths
+                                            lastKnownAttached = paths
+                                            photoCheckpoint.save(id, photos, lastKnownAttached)
                                         } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                                         catch (_: Exception) { /* Retry the exact same paths at final reconciliation. */ }
                                     }
@@ -1556,9 +1566,11 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                 if (paths != attachedPaths) {
                                     uploadProgress = "در حال ثبت نهایی ${paths.size} عکس…"
                                     api.attachPhotos(session, id, paths)
+                                    lastKnownAttached = paths
+                                    photoCheckpoint.save(id, photos, lastKnownAttached)
                                 }
                                 val missing = photos.count { it.path == null }
-                                if (missing == 0) onSaved()
+                                if (missing == 0) { photoCheckpoint.clear(id); onSaved() }
                                 else info = "پیش‌نویس ذخیره شد؛ ${paths.size} از ${photos.size} عکس متصل است. $missing عکس ناموفق؛ دوباره ذخیره را بزن."
 
                             } catch (cancel: kotlinx.coroutines.CancellationException) {

@@ -126,6 +126,26 @@ class PhotoFlowTest {
         result.recycle()
     }
 
+    @Test fun checkpointRestoresPendingPhotosAfterReopeningAndIsolatesAccounts() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val owner = "test-owner"
+        val draft = "test-draft"
+        val previous = "test-owner/previous.jpg"
+        val uploaded = "test-owner/uploaded.jpg"
+        val photos = listOf(DraftPhoto(path = previous), DraftPhoto(uri = Uri.parse("content://test/a"), path = uploaded),
+            DraftPhoto(uri = Uri.parse("content://test/b"), rotation = 90))
+        val store = DraftPhotoCheckpoint(context, owner)
+        store.save(draft, photos, listOf(previous))
+        val reopened = DraftPhotoCheckpoint(context, owner)
+        assertEquals(photos, reopened.restore(draft, listOf(previous)))
+        assertEquals(photos, reopened.restore(draft, listOf(previous, uploaded)))
+        assertNull(reopened.restore(draft, listOf("other-device.jpg")))
+        assertNull(DraftPhotoCheckpoint(context, "different-owner").restore(draft, listOf(previous)))
+        assertNull(reopened.restore("different-draft", listOf(previous)))
+        reopened.clear(draft)
+        assertNull(reopened.restore(draft, listOf(previous)))
+    }
+
     @Test fun photoRecoveryRequiresExactFilenameAndByteCount() {
         val rows = """[{"name":"photo.jpg","metadata":{"size":200704}},{"name":"other.jpg","metadata":{"size":100}}]"""
         assertTrue(matchesUploadedPhoto(rows, "photo.jpg", 200704))

@@ -1,7 +1,7 @@
 name: PELAK photo transport regression QA (no publication)
 on:
   push:
-    branches: [fix/native-upload-reconcile-20261128, native-0.4.8-photo-fix, fix/native-049-upload-diagnostics]
+    branches: [fix/native-upload-reconcile-20261128, native-0.4.8-photo-fix, fix/native-049-upload-diagnostics, fix/native-050-durable-photo-queue]
     paths: ['.github/workflows/native-upload-regression.yml', 'android-native/**']
 permissions:
   contents: read
@@ -56,7 +56,7 @@ jobs:
         run: unzip -t android-native/app/build/outputs/apk/debug/app-debug.apk >/dev/null
       - uses: actions/upload-artifact@v4
         with:
-          name: pelak-native-049-qa-debug
+          name: pelak-native-0410-qa-debug
           path: android-native/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7
