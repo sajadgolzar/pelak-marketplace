@@ -16,7 +16,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/checkout@v4
         with:
-          ref: df3ff17a0ec57bfcd09b12b280991679a3fcd38b
+          ref: 1433c3af349be566dd0c445b496d3ebf9bd5c628
           path: native-source
           persist-credentials: false
       - uses: actions/setup-java@v4
@@ -29,11 +29,11 @@ jobs:
         run: |
           set -euo pipefail
           for i in $(seq 1 36); do
-            result=$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/46198336062 --jq '[.head_sha,.status,(.conclusion // "")]|join(" ")')
+            result=$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/46198587899 --jq '[.head_sha,.status,(.conclusion // "")]|join(" ")')
             case "$result" in
-              'df3ff17a0ec57bfcd09b12b280991679a3fcd38b completed success') exit 0 ;;
-              'df3ff17a0ec57bfcd09b12b280991679a3fcd38b completed '*) echo "::error::Native regression checks did not pass"; exit 1 ;;
-              'df3ff17a0ec57bfcd09b12b280991679a3fcd38b '*) sleep 10 ;;
+              '1433c3af349be566dd0c445b496d3ebf9bd5c628 completed success') exit 0 ;;
+              '1433c3af349be566dd0c445b496d3ebf9bd5c628 completed '*) echo "::error::Native regression checks did not pass"; exit 1 ;;
+              '1433c3af349be566dd0c445b496d3ebf9bd5c628 '*) sleep 10 ;;
               *) echo "::error::Unexpected native source SHA"; exit 1 ;;
             esac
           done
