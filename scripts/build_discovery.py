@@ -9,10 +9,10 @@ COMPS={c['slug']:c for c in DATA['comparisons']}
 paths=[]
 def link(path,text,cls=''):
  return f'<a href="{E(path)}"'+(f' class="{cls}"' if cls else '')+f'>{E(text)}</a>'
-def actions(query=None,ref=None):
+def actions(query=None,ref=None,model_name=None):
  qs='?model='+urllib.parse.quote(query) if query else ''
  find='?q='+urllib.parse.quote(query) if query else ''
- return '<div class="actions">'+link('/car-price.html'+qs,'تخمین قیمت خودرو','button')+link('/'+find,'مشاهده آگهی‌ها در پلاک','button secondary')+'</div>'
+ return '<div class="actions">'+link('/car-price.html'+qs,('تخمین قیمت '+model_name+' کارکرده') if model_name else 'تخمین قیمت خودرو','button')+link('/'+find,('آگهی‌های '+model_name) if model_name else 'مشاهده آگهی‌ها در پلاک','button secondary')+'</div>'
 def cards(items):
  return '<div class="cards">'+''.join(f'<a class="card" href="{E(p)}"><h3>{E(t)}</h3><p>{E(d)}</p></a>' for p,t,d in items)+'</div>'
 def write(path,title,description,body,parent=None,article=False):
@@ -29,14 +29,15 @@ def market(kind,key):
  return f'<section class="panel" aria-labelledby="market-heading"><h2 id="market-heading">'+('قیمت روز تیپ‌ها' if kind=='price' else 'کدام خودروهای صفر داخل این بودجه‌اند؟')+f'</h2><div id="market-content" data-kind="{kind}" data-key="{key}" aria-live="polite"><!--MARKET_START--><p>جدول قیمت تازه در حال دریافت است. اگر جدول نمایش داده نشد، دریافت مجدد قیمت را بزن یا محاسبه‌گر را باز کن.</p><!--MARKET_END--></div><button id="market-refresh" type="button">دریافت مجدد قیمت‌ها</button><noscript><p>برای تازه‌سازی خودکار جدول و استفاده از محاسبه‌گر، جاوااسکریپت را فعال کن. راهنمای متنی این صفحه بدون آن هم قابل خواندن است.</p></noscript></section>'
 def sections(items):return ''.join(f'<section><h2>{E(h)}</h2><p>{E(p)}</p></section>' for h,p in items)
 for m in DATA['models']:
- title='قیمت روز '+m['name']+'؛ صفر و راهنمای قیمت کارکرده'
- body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1><p class="lead">{E(m["intro"])}</p>'+actions(m['query'])+market('price',m['slug'])
+ title='قیمت '+m['name']+' امروز؛ صفر و راهنمای قیمت کارکرده'
+ body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1><p class="lead">{E(m["intro"])}</p>'+actions(m['query'],model_name=m['name'])+market('price',m['slug'])
+ body+='<p class="hint">قیمت‌های جدول برآورد بازار آزاد خودروی صفر هستند، نه قیمت کارخانه یا مبلغ قطعی معامله. تاریخ ثبت قیمت را بررسی کن؛ در صورت نبود داده تازه، مبلغی نمایش داده نمی‌شود.</p>'
  body+=sections([('قبل از مقایسه قیمت، تیپ را مشخص کن',m['trim']),('در بازدید چه چیزهایی را بررسی کنیم؟',m['inspect']),('چطور از قیمت روز به تصمیم خرید برسیم؟',m['decision'])])
  body+='<section class="panel"><h2>قیمت '+E(m['name'])+' کارکرده چگونه برآورد می‌شود؟</h2><p>در جدول، «تخمین همین تیپ» را انتخاب کن. مدل و تیپ به محاسبه‌گر منتقل می‌شود؛ سپس سال ساخت، کارکرد و وضعیت بدنه را تکمیل کن. قیمت صفرِ جدول، قیمت یک خودروی کارکرده با شرایط نامعلوم نیست. برای آسیب شاسی، سقف، ستون یا ایراد فنی جدی، ارزیابی حضوری لازم است.</p><p>اگر تیپ یا نسل خودروی تو در داده‌های موجود نیست، از نام نزدیک به جای آن استفاده نکن. در این حالت آگهی‌های واقعاً مشابه و گزارش کارشناسی، مبنای بهتری برای مذاکره‌اند.</p></section>'
  body+='<section><h2>پرسش‌های قیمت '+E(m['name'])+'</h2><details><summary>آیا این مبلغ، قیمت فروش قطعی یا موجودی پلاک است؟</summary><p>خیر. جدول، قیمت برآوردی بازار برای خودرو صفر است. مبلغ نهایی، تحویل و موجودی باید در معامله واقعی تأیید شود.</p></details><details><summary>چرا دو خودروی هم‌سال قیمت متفاوت دارند؟</summary><p>تیپ، موتور، گیربکس، کارکرد، رنگ، سابقه تعمیر و شرایط معامله می‌توانند متفاوت باشند. ابتدا مشخصات دو نمونه را یکسان و روشن کن.</p></details><details><summary>آیا قیمت فردا یا نمودار گذشته هم وجود دارد؟</summary><p>در این بخش پیش‌بینی قیمت یا نمودار تاریخی ارائه نمی‌شود. زمان ثبت قیمت‌های موجود کنار جدول نوشته شده است.</p></details></section>'
  if m['compare']:body+='<section><h2>مقایسه‌های مرتبط</h2>'+cards([('/comparisons/'+s+'/',COMPS[s]['title'],COMPS[s]['scope']) for s in m['compare']])+'</section>'
  body+='<section><h2>انتخاب بر اساس بودجه</h2>'+cards([('/buying-guides/'+b['slug']+'/', 'با '+b['label']+' چه ماشینی بخریم؟','گزینه‌های صفر داخل بودجه و راهنمای بررسی کارکرده') for b in DATA['budgets']])+'</section>'
- write('/prices/'+m['slug']+'/',title,'قیمت روز '+m['name']+' به تفکیک تیپ و سال، تخمین کارکرده و نکات مقایسه آگهی‌ها در پلاک.',body,('قیمت روز خودرو','/prices/'))
+ write('/prices/'+m['slug']+'/',title,'قیمت روز '+m['name']+' در بازار آزاد به تفکیک تیپ و سال (در صورت وجود داده تازه)، تخمین آنلاین قیمت کارکرده و آگهی‌های مرتبط در پلاک.',body,('قیمت روز خودرو','/prices/'))
 for c in DATA['comparisons']:
  body=f'<p class="kicker">مقایسه برای تصمیم خرید</p><h1>{E(c["title"])}</h1><p class="lead">{E(c["intro"])}</p><p class="note">دامنه مقایسه: {E(c["scope"])}</p><section class="panel"><h2>تفاوت‌های مشخص و قابل بررسی</h2><div class="table-wrap" tabindex="0" role="region" aria-label="جدول مقایسه"><table><thead><tr><th scope="col">معیار</th>'+''.join('<th scope="col">'+E(v)+'</th>' for v in c['columns'])+'</tr></thead><tbody>'+''.join('<tr><th scope="row">'+E(r[0])+'</th>'+''.join('<td>'+E(v)+'</td>' for v in r[1:])+'</tr>' for r in c['facts'])+'</tbody></table></div><p class="hint">اعداد و مشخصات این جدول مربوط به نسخه‌های ذکرشده در اسناد مبنا هستند؛ تجهیزات سال و کد کلاس دیگر را جدا بررسی کن.</p></section>'
  body+=sections(c['sections'])
