@@ -1144,6 +1144,75 @@ function card(row,own=false){const item=document.createElement('article');item.c
    item.append(hint);
  }return item;}
 const PELAK_PAGE_SIZE=9;
+// Separate server-filtered page state; never mutate the home feed.
+const pelakGlobalSearch = {key:'', generation:0, page:0, busy:false, rows:[], more:false, timer:null, failed:false};
+function pelakGlobalSearchFilters(){
+ const val=id=>String(document.getElementById(id)?.value||'').trim().slice(0,120);
+ const f={};
+ for(const [key,id] of Object.entries({make:'makeFilter',model:'modelFilter',trim:'trimFilter',country:'countryFilter',status:'statusFilter',currency:'currencyFilter',q:'searchText',custom_model:'customModelFilter',custom_trim:'customTrimFilter',negotiable:'negotiableFilter',body_condition:'filter_body_condition',technical_condition:'filter_technical_condition',comprehensive_insurance:'filter_comprehensive_insurance',third_party_insurance:'filter_third_party_insurance'})){
+  if(val(id))f[key]=val(id);
+ }
+ for(const [key,id] of Object.entries({min_year:'yearMinFilter',max_year:'yearMaxFilter',max_km:'kmMaxFilter',min_cc:'engineMinFilter',max_cc:'engineMaxFilter',min_hp:'powerMinFilter',max_hp:'powerMaxFilter',min_price:'priceMinFilter',max_price:'priceMaxFilter'})){
+  if(!val(id))continue;
+  const n=key.endsWith('_cc')&&window.pelakEngineSearchCC?window.pelakEngineSearchCC(id):
+    key.endsWith('_price')&&window.pelakNormalizeSearchPrice?window.pelakNormalizeSearchPrice(id):Number(val(id));
+  if(!Number.isFinite(n)||n<0)throw Error('بازه عددی جست‌وجو معتبر نیست.');
+  f[key]=n;
+ }
+ if(('min_price' in f||'max_price' in f)&&!f.currency)throw Error('برای فیلتر قیمت، ارز را انتخاب کنید.');
+ for(const k of ['year','cc','hp','price'])if(f['min_'+k]!=null&&f['max_'+k]!=null&&f['min_'+k]>f['max_'+k])throw Error('حداقل بازه نباید بیشتر از حداکثر باشد.');
+ return f;
+}
+function pelakInvalidateGlobalSearch(){
+ clearTimeout(pelakGlobalSearch.timer);
+ Object.assign(pelakGlobalSearch,{key:'',page:0,busy:false,rows:[],more:false,failed:false});
+ pelakGlobalSearch.generation++;
+}
+function pelakRenderGlobalSearch(){
+ const state=pelakGlobalSearch, grid=document.getElementById('carsGrid');
+ let pager=document.getElementById('pelakPublicPager');
+ if(!pager){pager=document.createElement('nav');pager.id='pelakPublicPager';pager.className='pelak-pagination';grid.after(pager);}
+ grid.replaceChildren();pager.replaceChildren();pager.hidden=false;
+ if(state.busy){const n=document.createElement('div');n.className='loading';n.textContent='در حال جست‌وجوی همه آگهی‌های منتشرشده…';grid.append(n);pager.hidden=true;return;}
+ if(state.failed){const n=document.createElement('div');n.className='empty span-all';n.textContent=state.failed;grid.append(n);const b=document.createElement('button');b.className='btn outline mini';b.textContent='تلاش مجدد';b.onclick=()=>{pelakInvalidateGlobalSearch();renderPublic();};pager.append(b);return;}
+ window.pelakVisiblePublicRows=state.rows;
+ if(!state.rows.length){const n=document.createElement('div');n.className='empty span-all';n.textContent='آگهی مطابق جست‌وجو پیدا نشد.';grid.append(n);}
+ state.rows.forEach(r=>grid.append(card(r)));
+ const prev=document.createElement('button');prev.className='btn outline mini';prev.textContent='→ قبلی';prev.disabled=state.page===0;prev.onclick=()=>pelakLoadGlobalSearchPage(state.page-1);
+ const next=document.createElement('button');next.className='btn outline mini';next.textContent='بعدی ←';next.disabled=!state.more;next.onclick=()=>pelakLoadGlobalSearchPage(state.page+1);
+ const label=document.createElement('span');label.textContent='صفحه '+(state.page+1).toLocaleString('fa-IR')+' • جست‌وجوی سراسری';
+ pager.append(prev,label,next);pager.hidden=state.page===0&&!state.more;
+}
+async function pelakLoadGlobalSearchPage(page){
+ const state=pelakGlobalSearch,key=state.key,gen=++state.generation;
+ if(!key||page<0)return;
+ state.busy=true;state.failed=false;pelakRenderGlobalSearch();
+ try{
+  const offset=page*PELAK_PAGE_SIZE;
+  const cols=window.pelakPublicFetchColumns;
+  if(!cols||cols==='*')throw Error('ستون‌های جست‌وجو آماده نیستند.');
+  const {data,error}=await db.rpc('pelak_search_public_v1',{p_filters:JSON.parse(key)})
+    .select(cols).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+PELAK_PAGE_SIZE);
+  if(gen!==state.generation||key!==state.key)return;
+  if(error)throw error;
+  state.page=page;state.more=(data||[]).length>PELAK_PAGE_SIZE;state.rows=(data||[]).slice(0,PELAK_PAGE_SIZE);
+ }catch(e){if(gen!==state.generation||key!==state.key)return;state.failed='جست‌وجوی سراسری ناموفق بود. دوباره تلاش کنید.';}
+ finally{if(gen===state.generation&&key===state.key){state.busy=false;pelakRenderGlobalSearch();}}
+}
+function pelakUseGlobalSearch(){
+ const state=pelakGlobalSearch;
+ if(!db||!window.pelakPublicFetchColumns)return false;
+ let f;
+ try{f=pelakGlobalSearchFilters();}catch(e){pelakInvalidateGlobalSearch();state.failed=e.message;pelakRenderGlobalSearch();return true;}
+ if(!Object.keys(f).length){if(state.key||state.failed)pelakInvalidateGlobalSearch();return false;}
+ const key=JSON.stringify(f);
+ if(key!==state.key){
+  pelakInvalidateGlobalSearch();state.key=key;state.busy=true;pelakRenderGlobalSearch();
+  state.timer=setTimeout(()=>pelakLoadGlobalSearchPage(0),300);
+ }else pelakRenderGlobalSearch();
+ return true;
+}
+
 let pelakPublicPage=1,pelakPublicKey='',pelakPublicMoreAvailable=false,pelakPublicLoadingMore=false;
 function pelakFilteredPublic(){
  const mk=$('makeFilter').value,ct=$('countryFilter').value,st=$('statusFilter').value,q=$('searchText').value.trim().toLocaleLowerCase();
@@ -1208,7 +1277,7 @@ window.pelakResetPublicFilters=function(){
  ids.forEach(id=>{const el=$(id);if(el){el.value='';if(el.tagName==='SELECT'&&!Array.from(el.options).some(o=>o.value===''))el.selectedIndex=0;}});
  pelakPublicPage=1;renderPublic();
 };
-async function loadPublic(){if(!db)return;$('carsGrid').innerHTML='<div class="loading">در حال دریافت آگهی‌ها…</div>';
+async function loadPublic(){if(!db)return;pelakInvalidateGlobalSearch();$('carsGrid').innerHTML='<div class="loading">در حال دریافت آگهی‌ها…</div>';
 let common='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths';
 const eng=',engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance', contact=',seller_phone,seller_whatsapp';
 const fetchCols=columns=>{window.pelakPublicFetchColumns=columns;return db.from('listings').select(columns).eq('listing_status','published').order('created_at',{ascending:false}).limit(100);};
@@ -1677,7 +1746,7 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
  function refreshModels(){const make=el('makeFilter').value;const listed=publicRows.filter(r=>!make||normalize(r.make)===normalize(make));const known=Object.keys(catalog).find(k=>normalize(k)===normalize(make));fill('modelFilter',unique([...(known?Object.keys(catalog[known]):[]),...listed.map(r=>r.model)]),'همه مدل‌ها');refreshTrims();}
  function refreshTrims(){const make=el('makeFilter').value,model=el('modelFilter').value;const known=Object.keys(catalog).find(k=>normalize(k)===normalize(make));const modelKey=known&&Object.keys(catalog[known]).find(k=>normalize(k)===normalize(model));const values=[...(modelKey?catalog[known][modelKey]:[]),...publicRows.filter(r=>(!make||normalize(r.make)===normalize(make))&&(!model||normalize(r.model)===normalize(model))).map(r=>r.trim)];fill('trimFilter',unique(values),'همه تیپ‌ها');}
  const originalRender=renderPublic;
- renderPublic=function(){originalRender();const filters={model:el('modelFilter').value,trim:el('trimFilter').value,currency:el('currencyFilter').value};const minYear=Number(el('yearMinFilter').value),maxYear=Number(el('yearMaxFilter').value),maxKm=Number(el('kmMaxFilter').value),minPrice=window.pelakNormalizeSearchPrice?window.pelakNormalizeSearchPrice('priceMinFilter'):Number(el('priceMinFilter').value),maxPrice=window.pelakNormalizeSearchPrice?window.pelakNormalizeSearchPrice('priceMaxFilter'):Number(el('priceMaxFilter').value);const has=id=>el(id).value!=='';const grid=el('carsGrid');const mk=el('makeFilter').value,ct=el('countryFilter').value,st=el('statusFilter').value,q=normalize(el('searchText').value);const rows=publicRows.filter(r=>(!mk||normalize(r.make)===normalize(mk))&&(!ct||r.country===ct)&&(!st||r.vehicle_status===st)&&(!q||normalize([r.title,r.make,r.model,r.trim].join(' ')).includes(q))&&(!filters.model||normalize(r.model)===normalize(filters.model))&&(!filters.trim||normalize(r.trim)===normalize(filters.trim))&&(!filters.currency||r.currency===filters.currency)&&(!has('yearMinFilter')||Number(r.year)>=minYear)&&(!has('yearMaxFilter')||Number(r.year)<=maxYear)&&(!has('kmMaxFilter')||(r.mileage_km!=null&&Number(r.mileage_km)<=maxKm))&&(!has('engineMinFilter')||(r.engine_cc!=null&&Number(r.engine_cc)>=(window.pelakEngineSearchCC?window.pelakEngineSearchCC('engineMinFilter'):Number(el('engineMinFilter').value))))&&(!has('engineMaxFilter')||(r.engine_cc!=null&&Number(r.engine_cc)<=(window.pelakEngineSearchCC?window.pelakEngineSearchCC('engineMaxFilter'):Number(el('engineMaxFilter').value))))&&(!has('powerMinFilter')||(r.engine_power_hp!=null&&Number(r.engine_power_hp)>=Number(el('powerMinFilter').value)))&&(!has('powerMaxFilter')||(r.engine_power_hp!=null&&Number(r.engine_power_hp)<=Number(el('powerMaxFilter').value)))&&['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'].every(key=>{const selected=el('filter_'+key).value;return !selected||(selected==='unknown'?(r[key]==null||r[key]==='unknown'):r[key]===selected);})&&(!el('negotiableFilter').value||(el('negotiableFilter').value==='negotiable'?!!r.price_negotiable:!r.price_negotiable))&&(!has('priceMinFilter')||(!r.price_negotiable&&filters.currency&&r.currency===filters.currency&&Number(r.price)>=minPrice))&&(!has('priceMaxFilter')||(!r.price_negotiable&&filters.currency&&r.currency===filters.currency&&Number(r.price)<=maxPrice)));
+ renderPublic=function(){if(pelakUseGlobalSearch())return;originalRender();const filters={model:el('modelFilter').value,trim:el('trimFilter').value,currency:el('currencyFilter').value};const minYear=Number(el('yearMinFilter').value),maxYear=Number(el('yearMaxFilter').value),maxKm=Number(el('kmMaxFilter').value),minPrice=window.pelakNormalizeSearchPrice?window.pelakNormalizeSearchPrice('priceMinFilter'):Number(el('priceMinFilter').value),maxPrice=window.pelakNormalizeSearchPrice?window.pelakNormalizeSearchPrice('priceMaxFilter'):Number(el('priceMaxFilter').value);const has=id=>el(id).value!=='';const grid=el('carsGrid');const mk=el('makeFilter').value,ct=el('countryFilter').value,st=el('statusFilter').value,q=normalize(el('searchText').value);const rows=publicRows.filter(r=>(!mk||normalize(r.make)===normalize(mk))&&(!ct||r.country===ct)&&(!st||r.vehicle_status===st)&&(!q||normalize([r.title,r.make,r.model,r.trim].join(' ')).includes(q))&&(!filters.model||normalize(r.model)===normalize(filters.model))&&(!filters.trim||normalize(r.trim)===normalize(filters.trim))&&(!filters.currency||r.currency===filters.currency)&&(!has('yearMinFilter')||Number(r.year)>=minYear)&&(!has('yearMaxFilter')||Number(r.year)<=maxYear)&&(!has('kmMaxFilter')||(r.mileage_km!=null&&Number(r.mileage_km)<=maxKm))&&(!has('engineMinFilter')||(r.engine_cc!=null&&Number(r.engine_cc)>=(window.pelakEngineSearchCC?window.pelakEngineSearchCC('engineMinFilter'):Number(el('engineMinFilter').value))))&&(!has('engineMaxFilter')||(r.engine_cc!=null&&Number(r.engine_cc)<=(window.pelakEngineSearchCC?window.pelakEngineSearchCC('engineMaxFilter'):Number(el('engineMaxFilter').value))))&&(!has('powerMinFilter')||(r.engine_power_hp!=null&&Number(r.engine_power_hp)>=Number(el('powerMinFilter').value)))&&(!has('powerMaxFilter')||(r.engine_power_hp!=null&&Number(r.engine_power_hp)<=Number(el('powerMaxFilter').value)))&&['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'].every(key=>{const selected=el('filter_'+key).value;return !selected||(selected==='unknown'?(r[key]==null||r[key]==='unknown'):r[key]===selected);})&&(!el('negotiableFilter').value||(el('negotiableFilter').value==='negotiable'?!!r.price_negotiable:!r.price_negotiable))&&(!has('priceMinFilter')||(!r.price_negotiable&&filters.currency&&r.currency===filters.currency&&Number(r.price)>=minPrice))&&(!has('priceMaxFilter')||(!r.price_negotiable&&filters.currency&&r.currency===filters.currency&&Number(r.price)<=maxPrice)));
  const cm=(el('customModelFilter')?.value||'').trim().toLocaleLowerCase(),ctm=(el('customTrimFilter')?.value||'').trim().toLocaleLowerCase();pelakDrawPublicRows(rows.filter(r=>(!cm||[r.make,r.model,r.trim,r.title].join(' ').toLocaleLowerCase().includes(cm))&&(!ctm||[r.trim,r.title].join(' ').toLocaleLowerCase().includes(ctm))));
  };
  const originalLoad=loadPublic;
