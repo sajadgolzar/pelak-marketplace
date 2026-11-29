@@ -1,0 +1,17 @@
+name: Verify web owner review state
+on:
+  push:
+    branches: [fix/web-owner-review-state-20261129]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/vehicle-condition-web.test.mjs tests/web-owner-review.test.mjs
