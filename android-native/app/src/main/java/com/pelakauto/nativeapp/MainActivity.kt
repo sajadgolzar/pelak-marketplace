@@ -1744,12 +1744,18 @@ internal fun CarPhoto(
         value = null
         failed = false
         loaded = false
-        value = path?.let { api.signedPhoto(it, jwt) }
+        value = path?.let { api.signedPhoto(it, jwt, forceRefresh = retry > 0) }
         if (path != null && value == null) failed = true
     }
-    val request = remember(url, path, jwt, highResolution) {
+    val request = remember(url, path, jwt, highResolution, retry) {
         coil.request.ImageRequest.Builder(context).data(url)
-            .apply { if (highResolution) size(1600) }
+            .apply {
+                if (highResolution) size(1600)
+                if (retry > 0) {
+                    memoryCachePolicy(coil.request.CachePolicy.WRITE_ONLY)
+                    diskCachePolicy(coil.request.CachePolicy.WRITE_ONLY)
+                }
+            }
             .memoryCacheKey(path?.let { photoCacheKey(it, jwt) })
             .diskCacheKey(path?.let { photoCacheKey(it, jwt) }).crossfade(false).build()
     }

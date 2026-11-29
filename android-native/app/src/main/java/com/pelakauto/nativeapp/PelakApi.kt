@@ -188,12 +188,13 @@ internal class PelakApi {
         private val photoLocks = Array(16) { kotlinx.coroutines.sync.Mutex() }
     }
 
-    suspend fun signedPhoto(path: String, jwt: String? = null): String? = withContext(Dispatchers.IO) {
+    suspend fun signedPhoto(path: String, jwt: String? = null, forceRefresh: Boolean = false): String? = withContext(Dispatchers.IO) {
         val key = photoCacheKey(path, jwt)
         val lock = photoLocks[(key.hashCode() and Int.MAX_VALUE) % photoLocks.size]
         lock.lock()
         try {
-            photoUrls[key]?.takeIf { it.expires > System.currentTimeMillis() }?.let { return@withContext it.url }
+            if (!forceRefresh) photoUrls[key]?.takeIf { it.expires > System.currentTimeMillis() }?.let { return@withContext it.url }
+            photoUrls.remove(key)
             val response = perform("/storage/v1/object/sign/car-images/" + Uri.encode(path, "/"),
                 "POST", JSONObject().put("expiresIn", 900), jwt)
             val signed = JSONObject(response).optString("signedURL")
@@ -203,7 +204,11 @@ internal class PelakApi {
                 signed.startsWith("https://" + Uri.parse(PelakConfig.API_ROOT).host + "/storage/v1/") -> signed
                 else -> return@withContext null
             }
-            if (photoUrls.size > 500) photoUrls.clear()
+            if (photoUrls.size >= 500) {
+                val now = System.currentTimeMillis()
+                photoUrls.entries.removeAll { it.value.expires <= now }
+                if (photoUrls.size >= 500) photoUrls.entries.sortedBy { it.value.expires }.take(50).forEach { photoUrls.remove(it.key, it.value) }
+            }
             photoUrls[key] = SignedPhoto(url, System.currentTimeMillis() + 12 * 60 * 1000)
             url
         } catch (cancel: kotlinx.coroutines.CancellationException) {
