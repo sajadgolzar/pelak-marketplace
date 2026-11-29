@@ -3362,28 +3362,36 @@ document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!shade.hidden)close
 function safeTime(value){try{return new Date(value).toLocaleString('fa-IR',{hour:'2-digit',minute:'2-digit',month:'short',day:'numeric'});}catch(_){return '';}}
 function makeMessage(row){const m=document.createElement('div');m.className='pelak-chat-message'+(row.sender_id===user?.id?' mine':'');
  const body=document.createElement('div');body.textContent=row.body;const time=document.createElement('small');time.textContent=safeTime(row.created_at);m.append(body,time);return m;}
-async function fetchThread(silent=false){if(!db||!user||!active)return;const version=seq, ctx=active;
- try{let q=db.from('pelak_listing_messages').select('id,listing_id,sender_id,recipient_id,body,created_at').eq('listing_id',ctx.listingId).order('created_at',{ascending:true}).limit(200);
-  const {data,error}=await q;if(error)throw error;if(version!==seq||!active)return;
-  const messages=(data||[]).filter(r=>r.sender_id===ctx.otherId||r.recipient_id===ctx.otherId||(!ctx.otherId&&(r.sender_id===user.id||r.recipient_id===user.id)));
+async function fetchThread(silent=false){if(!db||!user||!active||(silent&&document.hidden))return;const version=seq, ctx=active, uid=user.id;
+ if(ctx.fetching){if(!silent)ctx.refreshAgain=true;return;}
+ ctx.fetching=true;
+ try{let q=db.from('pelak_listing_messages').select('id,listing_id,sender_id,recipient_id,body,created_at').eq('listing_id',ctx.listingId);
+  if(!/^[0-9a-f-]{36}$/i.test(uid)||! /^[0-9a-f-]{36}$/i.test(ctx.otherId||''))throw Error('طرف گفتگو مشخص نیست.');
+  q=q.or('and(sender_id.eq.'+uid+',recipient_id.eq.'+ctx.otherId+'),and(sender_id.eq.'+ctx.otherId+',recipient_id.eq.'+uid+')');
+  const {data,error}=await q.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(200);
+  if(error)throw error;if(version!==seq||active!==ctx||user?.id!==uid)return;
+  const messages=(data||[]).reverse();
   const atBottom=msgBox.scrollHeight-msgBox.scrollTop-msgBox.clientHeight<60;
   const signature=messages.map(x=>x.id).join('|');if(signature!==ctx.lastSignature){ctx.lastSignature=signature;msgBox.replaceChildren();
    if(!messages.length){const p=document.createElement('p');p.className='hint';p.textContent='هنوز پیامی ردوبدل نشده. اولین پیام را ارسال کنید.';msgBox.append(p);}
    else messages.forEach(r=>msgBox.append(makeMessage(r)));if(atBottom||!silent)msgBox.scrollTop=msgBox.scrollHeight;
   }
   if(!silent)status.textContent='';
- }catch(err){if(version===seq)status.textContent='دریافت گفتگو ممکن نشد: '+(err.message||err)+' — ابتدا SQL نسخه ۵.۳۲ را اجرا کنید.';}
+ }catch(err){if(version===seq&&active===ctx&&user?.id===uid)status.textContent='دریافت گفتگو ممکن نشد: '+(err.message||err);}
+ finally{ctx.fetching=false;if(ctx.refreshAgain&&version===seq&&active===ctx&&user?.id===uid){ctx.refreshAgain=false;void fetchThread();}}
 }
 window.pelakOpenChat=async function(row,otherUserId=null){
  if(!row?.id)return;
  if(!user){document.querySelector('.pelak-detail-close')?.click();alert('برای چت پلاک ابتدا وارد حساب خود شوید.');window.pelakNavigate?.('auth');return;}
  document.querySelector('.pelak-detail-close')?.click();
- lastFocus=document.activeElement;seq++;active={listingId:row.id,otherId:otherUserId||null,lastSignature:null};shade.hidden=false;
+ lastFocus=document.activeElement;seq++;active={listingId:row.id,otherId:otherUserId||(row.user_id!==user.id?row.user_id:null),lastSignature:null};shade.hidden=false;
  byId('pelakChatTitle').textContent='💬 گفتگو درباره '+(row.title||'آگهی خودرو');byId('pelakChatText').value='';
  status.textContent='';msgBox.textContent='در حال دریافت پیام‌ها…';await fetchThread();
- if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!shade.hidden&&active)fetchThread(true);},12000);
+ if(!active||shade.hidden)return;
+ if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!document.hidden&&!shade.hidden&&active)fetchThread(true);},12000);
  byId('pelakChatText').focus({preventScroll:true});
 };
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!shade.hidden&&active)void fetchThread();});
 byId('pelakChatRefresh').onclick=()=>fetchThread();
 byId('pelakChatForm').addEventListener('submit',async e=>{
  e.preventDefault();if(!db||!user||!active)return;const body=byId('pelakChatText').value.trim();if(!body||body.length>1500)return;
