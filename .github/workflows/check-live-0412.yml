@@ -1,0 +1,41 @@
+name: Verify public PELAK 0.4.12 downloads
+on:
+  push:
+    branches: [qa/live-0412-download-check]
+    paths: ['.github/workflows/check-live-0412.yml']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: a34861c177db4073b076c7daf7c122ebd76c8d03
+          persist-credentials: false
+      - name: Verify live manifests, download pages and APK SHA256
+        run: |
+          set -euo pipefail
+          expected=$(sha256sum downloads/PELAK-Android-Latest.apk | cut -d' ' -f1)
+          for domain in pelakauto.ir pelakauto.com; do
+            ok=0
+            for attempt in 1 2 3 4; do
+              if curl -fsSL --max-time 20 "https://$domain/pelak-release.json" -o "$RUNNER_TEMP/manifest.json" &&
+                 python3 -c 'import json,sys; x=json.load(open(sys.argv[1]))["android"]; assert x["versionCode"]==19 and x["versionName"]=="0.4.12-native-preview"' "$RUNNER_TEMP/manifest.json" &&
+                 curl -fsSL --max-time 20 "https://$domain/android.html" -o "$RUNNER_TEMP/android.html" &&
+                 grep -Fq 'PELAK-Native-v0.4.12-preview.apk' "$RUNNER_TEMP/android.html" &&
+                 curl -fsSL --max-time 60 "https://$domain/downloads/PELAK-Android-Latest.apk" -o "$RUNNER_TEMP/live.apk" &&
+                 test "$(sha256sum "$RUNNER_TEMP/live.apk" | cut -d' ' -f1)" = "$expected" &&
+                 curl -fsSL --max-time 60 "https://$domain/downloads/PELAK-Native-v0.4.12-preview.apk" -o "$RUNNER_TEMP/version.apk" &&
+                 test "$(sha256sum "$RUNNER_TEMP/version.apk" | cut -d' ' -f1)" = "$expected" &&
+                 curl -fsSL --max-time 30 "https://$domain/index.html" -o "$RUNNER_TEMP/web.html" &&
+                 grep -Fq "pelak_search_public_v1" "$RUNNER_TEMP/web.html" &&
+                 grep -Fq 'id="filter_body_condition"' "$RUNNER_TEMP/web.html"; then
+                echo "VERIFIED $domain versionCode=19 sha256=$expected"
+                ok=1; break
+              fi
+              sleep 10
+            done
+            test "$ok" = 1
+          done
