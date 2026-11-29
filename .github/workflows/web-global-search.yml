@@ -7,6 +7,18 @@ permissions:
 jobs:
   verify:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:15
+        env:
+          POSTGRES_PASSWORD: pelak_test_only
+          POSTGRES_DB: pelak_test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
     steps:
       - uses: actions/checkout@v4
         with:
@@ -15,3 +27,14 @@ jobs:
         with:
           node-version: '22'
       - run: node --test tests/vehicle-condition-web.test.mjs tests/web-owner-review.test.mjs tests/web-vehicle-filters.test.mjs tests/web-global-search.test.mjs
+      - name: Test exact migration on isolated synthetic database
+        env:
+          PGHOST: localhost
+          PGPORT: 5432
+          PGUSER: postgres
+          PGPASSWORD: pelak_test_only
+          PGDATABASE: pelak_test
+        run: |
+          psql -v ON_ERROR_STOP=1 -f tests/web-global-search-fixture.sql
+          psql -v ON_ERROR_STOP=1 -f supabase/migrations/20261129102000_pelak_global_public_search.sql
+          psql -v ON_ERROR_STOP=1 -f tests/web-global-search-assertions.sql
