@@ -90,6 +90,12 @@ internal class PelakApi {
         } finally { connection.disconnect() }
     }
 
+    suspend fun recordAndroidLaunch(visitor: String) = withContext(Dispatchers.IO) {
+        perform("/rest/v1/rpc/pelak_growth_record", "POST", JSONObject()
+            .put("p_event", "android_launch").put("p_visitor", visitor))
+        Unit
+    }
+
     private val carFields = "id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,image_paths,seller_phone"
     private fun parseCars(response: String): List<Car> {
         val list = JSONArray(response)
