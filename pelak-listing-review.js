@@ -73,6 +73,13 @@
           section.append(make('p', '', 'وضعیت: برگشت داده‌شده برای اصلاح'));
           section.append(make('p', '', 'دلیل نیاز به اصلاح: ' + review.reason));
           section.append(make('p', '', 'آخرین مهلت اصلاح: ' + formatDate(review.delete_after)));
+          section.append(make('p', '', 'انتشار تا ذخیره اصلاحات و ارسال مجدد توسط فروشنده امکان‌پذیر نیست.'));
+          for (const button of actions.querySelectorAll('button')) {
+            if (button.textContent.includes('تأیید و انتشار پس از بررسی')) {
+              button.disabled = true;
+              button.textContent = 'در انتظار ارسال مجدد فروشنده';
+            }
+          }
         } else if (review?.review_state === 'resubmitted') {
           section.append(make('p', '', 'وضعیت: اصلاح و دوباره برای بررسی ارسال شده'));
           section.append(make('p', '', 'تاریخ ارسال دوباره: ' + formatDate(review.resubmitted_at)));
@@ -111,7 +118,7 @@
           const notice = byId('adminMessage');
           if (notice) {
             notice.className = 'notice success';
-            notice.textContent = 'آگهی رد شد. دلیل و مهلت اصلاح در حساب فروشنده قابل مشاهده است. اعلان گوشی و حذف خودکار هنوز فعال نشده‌اند.';
+            notice.textContent = 'آگهی رد شد. دلیل و مهلت اصلاح در حساب فروشنده قابل مشاهده است. وضعیت ارسال اعلان و حذف خودکار باید جداگانه بررسی شود.';
           }
         } catch (e) {
           section.append(make('p', 'pelak-review-error',
