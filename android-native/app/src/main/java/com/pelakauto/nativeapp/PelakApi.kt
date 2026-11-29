@@ -39,7 +39,9 @@ internal data class Car(
     val listingStatus: String,
     val imagePaths: List<String>,
     val sellerPhone: String,
-    val condition: VehicleCondition = VehicleCondition()
+    val condition: VehicleCondition = VehicleCondition(),
+    val review: PelakApi.RevisionNotice? = null,
+    val submitted: Boolean = false
 ) {
     val imagePath: String? get() = imagePaths.firstOrNull()
     fun priceLabel(): String {
@@ -166,10 +168,18 @@ internal class PelakApi {
                 "&offset=" + offset.coerceAtLeast(0)))
         }
     suspend fun mine(session: PelakSession, offset: Int = 0, pageSize: Int = 100): List<Car> = withContext(Dispatchers.IO) {
-        parseCars(perform("/rest/v1/listings?select=" + carFields +
+        val cars = parseCars(perform("/rest/v1/listings?select=" + carFields +
             "&user_id=eq." + session.userId + "&order=created_at.desc" +
             "&limit=" + pageSize.coerceIn(1, 100) + "&offset=" + offset.coerceAtLeast(0),
             jwt = session.accessToken))
+        val drafts = cars.filter { it.listingStatus == "draft" }
+        if (drafts.isEmpty()) return@withContext cars
+        val ids = drafts.joinToString(",") { it.id }
+        val reviews = myRevisionReasons(session, ids)
+        val rows = JSONArray(perform("/rest/v1/pelak_listing_submissions?select=listing_id&user_id=eq." +
+            Uri.encode(session.userId) + "&listing_id=in.(" + ids + ")", jwt = session.accessToken))
+        val submitted = (0 until rows.length()).map { rows.getJSONObject(it).getString("listing_id") }.toSet()
+        cars.map { it.copy(review = reviews[it.id], submitted = it.id in submitted) }
     }
     // The Storage API returns /object/sign/... on some versions and /storage/v1/object/sign/... on others.
     companion object {
@@ -519,21 +529,22 @@ internal class PelakApi {
                     .put("p_details", details.trim()), session.accessToken)
             Unit
         }
-    data class RevisionNotice(val reason: String, val deleteAfter: String?)
+    data class RevisionNotice(val reason: String, val deleteAfter: String?, val state: String = "needs_revision")
 
-    suspend fun myRevisionReasons(session: PelakSession): Map<String, RevisionNotice> =
+    private suspend fun myRevisionReasons(session: PelakSession, ids: String): Map<String, RevisionNotice> =
         withContext(Dispatchers.IO) {
             val rows = JSONArray(perform(
                 "/rest/v1/pelak_listing_rejections?select=listing_id,reason,review_state,delete_after" +
                     "&owner_id=eq." + Uri.encode(session.userId) +
-                    "&review_state=eq.needs_revision",
+                    "&listing_id=in.(" + ids + ")",
                 jwt = session.accessToken
             ))
             (0 until rows.length()).associate { index ->
                 val item = rows.getJSONObject(index)
                 item.getString("listing_id") to RevisionNotice(
                     item.optString("reason", "نیازمند اصلاح"),
-                    item.optString("delete_after").takeUnless { it.isBlank() || it == "null" }
+                    item.optString("delete_after").takeUnless { it.isBlank() || it == "null" },
+                    item.getString("review_state")
                 )
             }
         }
@@ -664,8 +675,9 @@ internal class PelakApi {
         }
 
     suspend fun submitDraft(session: PelakSession, id: String): Unit = withContext(Dispatchers.IO) {
-        perform("/rest/v1/rpc/pelak_submit_draft_for_review", "POST",
+        val result = perform("/rest/v1/rpc/pelak_submit_draft_for_review", "POST",
             JSONObject().put("p_listing_id", id), session.accessToken)
+        check(result.trim() == "true") { "ارسال آگهی تأیید نشد" }
     }
 
     suspend fun registerPush(session: PelakSession, token: String) = withContext(Dispatchers.IO) {

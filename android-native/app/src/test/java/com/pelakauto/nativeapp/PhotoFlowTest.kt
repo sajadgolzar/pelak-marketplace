@@ -149,6 +149,15 @@ class PhotoFlowTest {
         assertNull(reopened.restore(draft, listOf(previous)))
     }
 
+    @Test fun ownerReviewStatusTakesPrecedenceOverDraftSubmission() {
+        assertEquals("پیش‌نویس", ownerListingStatusLabel("draft", null, false))
+        assertEquals("در انتظار بررسی", ownerListingStatusLabel("draft", null, true))
+        assertEquals("نیازمند اصلاح", ownerListingStatusLabel("draft", "needs_revision", true))
+        assertEquals("در انتظار بررسی مجدد", ownerListingStatusLabel("draft", "resubmitted", true))
+        assertEquals("منتشرشده", ownerListingStatusLabel("published", "resubmitted", true))
+        assertEquals("وضعیت بررسی نامشخص", ownerListingStatusLabel("draft", "unexpected", false))
+    }
+
     @Test fun vehicleSpecsRoundTripAndValidation() {
         val specs = VehicleCondition(2500, "187.5", "minor_paint", "healthy", "valid", "expired")
         val json = specs.applyTo(org.json.JSONObject())

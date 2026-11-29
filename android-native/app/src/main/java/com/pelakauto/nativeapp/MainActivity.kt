@@ -80,6 +80,15 @@ internal fun listingStatusLabel(status: String, needsRevision: Boolean = false):
         else -> "وضعیت نامشخص"
     }
 
+internal fun ownerListingStatusLabel(status: String, review: String?, submitted: Boolean): String =
+    if (status != "draft") listingStatusLabel(status)
+    else when (review) {
+        "needs_revision" -> "نیازمند اصلاح"
+        "resubmitted" -> "در انتظار بررسی مجدد"
+        null -> if (submitted) "در انتظار بررسی" else "پیش‌نویس"
+        else -> "وضعیت بررسی نامشخص"
+    }
+
 internal fun listingMileageLabel(km: Int): String =
     java.text.NumberFormat.getIntegerInstance(java.util.Locale.US).format(km) + " کیلومتر"
 
@@ -222,7 +231,6 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
     var mine by remember { mutableStateOf<List<Car>>(emptyList()) }
-    var revisionReasons by remember { mutableStateOf<Map<String, PelakApi.RevisionNotice>>(emptyMap()) }
     var loading by remember { mutableStateOf(true) }
     var mineLoading by remember { mutableStateOf(false) }
     var mineHasMore by remember { mutableStateOf(false) }
@@ -376,9 +384,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
             mineLoading = true
             try {
                 val result = api.mine(current)
-                val reasons = runCatching { api.myRevisionReasons(current) }.getOrDefault(emptyMap())
                 if (session?.userId == current.userId) {
-                    revisionReasons = reasons
                     mine = result; mineHasMore = result.size == 100
                     mineError = null; mineMoreError = null
                 }
@@ -618,7 +624,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     supportMessage = supportMessage,
                     onLogout = {
                         val current = session
-                        session = null; store.clear(); mine = emptyList(); revisionReasons = emptyMap();
+                        session = null; store.clear(); mine = emptyList();
                         favoriteIds = emptySet(); favorites = emptyList();
                         mineHasMore = false; mineError = null; mineMoreError = null; tab = 0
                         if (current != null) scope.launch {
@@ -654,7 +660,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     if (vehicleName.isNotBlank()) Text(vehicleName, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Ink)
                     Text(car.priceLabel(), color = Navy, fontWeight = FontWeight.Bold, fontSize = 22.sp)
                     if (car.listingStatus != "published")
-                        Text(listingStatusLabel(car.listingStatus, car.id in revisionReasons),
+                        Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted),
                             color = Navy, fontWeight = FontWeight.Medium,
                             modifier = Modifier.background(Pale, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp))
                     HorizontalDivider(color = Color(0xFFE2E8F0))
@@ -691,7 +697,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     HorizontalDivider(color = Color(0xFFE2E8F0))
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (car.userId == session?.userId && car.listingStatus == "draft" &&
-                        car.id !in revisionReasons) {
+                        car.review == null && !car.submitted) {
                         Button(modifier = Modifier.fillMaxWidth(), onClick = { editing = car; selected = null; tab = 2 }) {
                             Text("ویرایش پیش‌نویس")
                         }
@@ -700,8 +706,8 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                         }) { Text("ارسال برای بررسی") }
                     }
                     if (car.userId == session?.userId) {
-                        if (car.id in revisionReasons && car.listingStatus == "draft") {
-                            val notice = revisionReasons[car.id]!!
+                        if (car.listingStatus == "draft" && car.review?.state == "needs_revision") {
+                            val notice = requireNotNull(car.review)
                             Text("علت بازگشت: " + notice.reason, color = Navy)
                             notice.deleteAfter?.let { deadline ->
                                 val deadlineMs = revisionDeadlineMillis(deadline)
@@ -721,7 +727,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                                 Text("اصلاح آگهی")
                             }
                             val deadlinePassed = revisionDeadlineMillis(notice.deleteAfter)
-                                ?.let { it <= System.currentTimeMillis() } ?: false
+                                ?.let { it <= System.currentTimeMillis() } ?: true
                             if (!deadlinePassed) {
                                 if (car.imagePaths.isNotEmpty()) {
                                     TextButton(onClick = {
@@ -737,6 +743,9 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                                 Text("مهلت تمام شده؛ آگهی و تصاویر آن در صف حذف خودکار هستند.",
                                     fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                             }
+                        }
+                        if (car.listingStatus == "draft" && (car.review?.state == "resubmitted" || (car.review == null && car.submitted))) {
+                            Text("آگهی برای بررسی مدیر ارسال شده است.", color = Navy, fontSize = 13.sp)
                         }
                         if (car.listingStatus == "published" || car.listingStatus == "archived") {
                             OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { ownerActionConfirm = car to "renew"; selected = null }) {
@@ -847,7 +856,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                             refreshMine(active)
                             Toast.makeText(context, "درخواست با موفقیت ثبت شد.", Toast.LENGTH_SHORT).show()
                         } catch (_: Exception) {
-                            Toast.makeText(context, "عملیات انجام نشد؛ وضعیت آگهی یا دسترسی را بررسی کن.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, if (action == "resubmit") "ابتدا اصلاحات را ذخیره کن؛ سپس با عکس و شماره تماس معتبر و پیش از پایان مهلت، دوباره ارسال کن." else "عملیات انجام نشد؛ وضعیت آگهی یا دسترسی را بررسی کن.", Toast.LENGTH_LONG).show()
                         } finally { ownerActionBusy = false }
                     }
                 }) { Text(if (ownerActionBusy) "در حال انجام…" else "تأیید") }
@@ -1199,7 +1208,7 @@ private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
                 }
                 if (status.isNotBlank()) Text(status, color = ListingMuted, fontSize = 11.sp)
                 if (car.listingStatus != "published")
-                    Text(listingStatusLabel(car.listingStatus), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
+                    Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 if (car.listingStatus == "published") {
                     TextButton(onClick = {
                         val details = listOf(car.make, car.model, car.trim).filter { it.isNotBlank() }.joinToString(" ")
