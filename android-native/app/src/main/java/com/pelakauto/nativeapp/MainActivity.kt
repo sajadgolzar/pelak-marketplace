@@ -1770,24 +1770,42 @@ internal fun CarPhoto(
 }
 
 @Composable
+private fun rememberChatForeground(): Boolean {
+    val context = LocalContext.current
+    val lifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+    var foreground by remember(lifecycle) {
+        mutableStateOf(lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) ?: true)
+    }
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { source, _ ->
+            foreground = source.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+    return foreground
+}
+
+@Composable
 private fun ChatInbox(api: PelakApi, session: PelakSession, onThread: (ChatTarget) -> Unit) {
     var messages by remember(session.userId) { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var inboxSearch by rememberSaveable(session.userId) { mutableStateOf("") }
     var busy by remember(session.userId) { mutableStateOf(true) }
     var error by remember(session.userId) { mutableStateOf<String?>(null) }
     var reload by remember(session.userId) { mutableIntStateOf(0) }
-    // Refresh inbox while this screen is visible; cancelled when the user navigates away.
-    LaunchedEffect(session.userId) {
+    val foreground = rememberChatForeground()
+    // Schedule the next read after the previous one completes; no background polling.
+    LaunchedEffect(session.userId, session.accessToken, reload, foreground) {
+        if (!foreground) return@LaunchedEffect
+        var failures = 0
         while (true) {
-            delay(20000)
-            reload++
+            if (messages.isEmpty()) busy = true
+            try { messages = api.inbox(session); error = null; failures = 0 }
+            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { error = "دریافت پیام‌ها ممکن نشد"; failures++ }
+            finally { busy = false }
+            delay(if (failures > 0) 60000L else 20000L)
         }
-    }
-    LaunchedEffect(session.userId, session.accessToken, reload) {
-        if (messages.isEmpty()) busy = true
-        try { messages = api.inbox(session); error = null }
-        catch (_: Exception) { error = "دریافت پیام‌ها ممکن نشد" }
-        finally { busy = false }
     }
     Column(Modifier.fillMaxSize().padding(16.dp)) {
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
@@ -1850,16 +1868,16 @@ private fun ChatDialog(api: PelakApi, session: PelakSession, target: ChatTarget,
     LaunchedEffect(messages.lastOrNull()?.id) {
         messageScroll.animateScrollTo(messageScroll.maxValue)
     }
-    // Lightweight polling until native realtime subscriptions are available.
-    LaunchedEffect(target.listingId, target.peerId) {
+    val foreground = rememberChatForeground()
+    LaunchedEffect(target.listingId, target.peerId, session.accessToken, reload, foreground) {
+        if (!foreground) return@LaunchedEffect
+        var failures = 0
         while (true) {
-            delay(12000)
-            reload++
+            try { messages = api.thread(session, target.listingId, target.peerId); error = null; failures = 0 }
+            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { error = "خواندن پیام‌ها ممکن نشد."; failures++ }
+            delay(if (failures > 0) 60000L else 12000L)
         }
-    }
-    LaunchedEffect(target.listingId, target.peerId, session.accessToken, reload) {
-        try { messages = api.thread(session, target.listingId, target.peerId); error = null }
-        catch (_: Exception) { error = "خواندن پیام‌ها ممکن نشد." }
     }
     AlertDialog(
         onDismissRequest = onClose,

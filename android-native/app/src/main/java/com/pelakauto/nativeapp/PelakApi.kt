@@ -502,11 +502,9 @@ internal class PelakApi {
     }
     suspend fun thread(session: PelakSession, listingId: String, peerId: String): List<ChatMessage> =
         withContext(Dispatchers.IO) {
-            parseMessages(perform("/rest/v1/pelak_listing_messages?select=id,listing_id,sender_id,recipient_id,body,created_at" +
-                "&listing_id=eq." + Uri.encode(listingId) +
-                "&order=created_at.asc&limit=200", jwt = session.accessToken))
+            parseMessages(perform(listingThreadPath(session.userId, listingId, peerId), jwt = session.accessToken))
                 .filter { (it.senderId == session.userId && it.recipientId == peerId) ||
-                    (it.senderId == peerId && it.recipientId == session.userId) }
+                    (it.senderId == peerId && it.recipientId == session.userId) }.asReversed()
         }
     private fun parseMessages(response: String): List<ChatMessage> {
         val array = JSONArray(response)
@@ -697,3 +695,12 @@ internal class PelakApi {
     }
 }
 
+
+internal fun listingThreadPath(user: String, listing: String, peer: String): String {
+    val uuid = Regex("[0-9a-fA-F-]{36}")
+    require(listOf(user, listing, peer).all { uuid.matches(it) })
+    return "/rest/v1/pelak_listing_messages?select=id,listing_id,sender_id,recipient_id,body,created_at" +
+        "&listing_id=eq." + listing +
+        "&or=(and(sender_id.eq.$user,recipient_id.eq.$peer),and(sender_id.eq.$peer,recipient_id.eq.$user))" +
+        "&order=created_at.desc,id.desc&limit=200"
+}
