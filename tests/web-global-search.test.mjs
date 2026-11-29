@@ -17,3 +17,8 @@ test('filter normalization, numeric ranges and separate server pagination',()=>{
  assert.ok(code.includes('gen!==state.generation'));
  assert.ok(!code.includes('publicRows.push'));
 });
+
+test('details and card actions resolve visible server results rather than home feed',()=>{
+ assert.equal(html.split("(card.closest('#carsGrid')?(window.pelakVisiblePublicRows||publicRows):myRows).find").length,4);
+ assert.ok(!html.includes("(card.closest('#carsGrid')?publicRows:myRows).find"));
+});
