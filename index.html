@@ -3651,6 +3651,14 @@ window.pelakAdminEditPlate=async function({listingId,photoPath},afterSave){
  const safe=(value)=>String(value??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  const pnum=v=>Number(v).toLocaleString('fa-IR');
  const imgCache=new Map();let adminRole=null;let photoSignQueue=Promise.resolve();
+ const photoStarts=new Map();
+ const photoObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{
+  for(const entry of entries){if(!entry.isIntersecting)continue;const start=photoStarts.get(entry.target);photoObserver.unobserve(entry.target);photoStarts.delete(entry.target);if(entry.target.isConnected)start?.();}
+ },{rootMargin:'180px 0px',threshold:0}):null;
+ function prunePhotoObservers(){for(const el of photoStarts.keys())if(!el.isConnected){photoObserver?.unobserve(el);photoStarts.delete(el);}}
+ function deferPhoto(el,start){if(!photoObserver){start();return;}photoStarts.set(el,start);photoObserver.observe(el);}
+ function startPhotoNow(el){photoObserver?.unobserve(el);photoStarts.delete(el);}
+ function prunePhotoCache(){const now=Date.now();for(const [key,entry] of imgCache)if(entry.expires<=now)imgCache.delete(key);while(imgCache.size>=160)imgCache.delete(imgCache.keys().next().value);}
  const isUUID=v=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(String(v));
  const imgPaths=r=>Array.isArray(r.image_paths)?r.image_paths.filter(p=>typeof p==='string'&&p.trim()):[];
  function lookupRow(card){let r=null;const id=card.dataset.listingId;if(!id)return null;
@@ -3666,17 +3674,20 @@ window.pelakAdminEditPlate=async function({listingId,photoPath},afterSave){
   const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));
   return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':pnum(days)+' روز پیش');
  }
- function imageUrl(r,idx){const path=imgPaths(r)[idx];if(!path)return Promise.resolve(null);
-  const key=String(r.id)+'|'+path;const entry=imgCache.get(key);
-  if(entry&&entry.expires>Date.now())return entry.task;
-  // Requests are concurrent for visible cards only; other 100+ results are never signed in advance.
-  const task=db.storage.from('car-images').createSignedUrl(path,600).then(({data,error})=>{if(error||!data?.signedUrl)throw error||Error('پیوند عکس دریافت نشد');return data.signedUrl;}).catch(e=>{imgCache.delete(key);throw e;});
-  imgCache.set(key,{task,expires:Date.now()+500000});return task;
+ function imageUrl(r,idx,publicCard,force=false){const path=imgPaths(r)[idx];if(!path)return Promise.resolve(null);
+  const key=String(r.id)+'|'+path;
+  const cacheable=publicCard&&r.listing_status==='published';
+  const entry=cacheable?imgCache.get(key):null;
+  if(!force&&entry&&entry.expires>Date.now()){imgCache.delete(key);imgCache.set(key,entry);return entry.task;}
+  if(cacheable)prunePhotoCache();
+  // Private owner images never enter the shared gallery cache.
+  const task=db.storage.from('car-images').createSignedUrl(path,600).then(({data,error})=>{if(error||!data?.signedUrl)throw error||Error('پیوند عکس دریافت نشد');return data.signedUrl;}).catch(e=>{if(cacheable&&imgCache.get(key)?.task===task)imgCache.delete(key);throw e;});
+  if(cacheable)imgCache.set(key,{task,expires:Date.now()+500000});return task;
  }
  function makeGallery(card,row){const photo=card.querySelector('.car-photo');if(!photo)return;const paths=imgPaths(row),count=paths.length;
   if(!count){const tip=document.createElement('span');tip.className='pelak-photo-absent';tip.textContent='تصویر ثبت نشده';photo.append(tip);return;}
   photo.classList.add('pelak-image-waiting');
-  let current=0,req=0;
+  let current=0,req=0,retryButton=null;const publicCard=!!card.closest('#carsGrid');
   let img=photo.querySelector('img');if(!img){img=document.createElement('img');img.alt='تصویر خودرو: '+(row.title||'');img.decoding='async';img.loading='lazy';photo.append(img);}
   img.style.cssText='position:absolute;inset:0;width:100%;height:100%;object-fit:cover;z-index:0';
   const status=photo.querySelector('.tag');if(status){status.style.position='absolute';status.style.zIndex='5';}
@@ -3696,17 +3707,18 @@ window.pelakAdminEditPlate=async function({listingId,photoPath},afterSave){
   }
   function updateCounter(){if(countText)countText.textContent=pnum(current+1)+' از '+pnum(count);}
   function change(by){current=(current+by+count)%count;show();}
-  async function show(){const n=++req;photo.classList.add('pelak-image-waiting');updateCounter();
-   try{const url=await imageUrl(row,current);if(req!==n)return;
-    const markLoaded=()=>{if(req!==n)return;photo.classList.remove('pelak-image-waiting');photo.querySelector('svg')?.remove();photo.querySelector('.pelak-photo-absent')?.remove();};
+  async function show(force=false){startPhotoNow(photo);const n=++req;photo.classList.add('pelak-image-waiting');updateCounter();retryButton?.remove();retryButton=null;
+   try{const url=await imageUrl(row,current,publicCard,force);if(req!==n||!photo.isConnected)return;
+    const markLoaded=()=>{if(req!==n||!photo.isConnected)return;photo.classList.remove('pelak-image-waiting');photo.querySelector('svg')?.remove();photo.querySelector('.pelak-photo-absent')?.remove();};
     img.onload=markLoaded;
     img.onerror=()=>{if(req===n)markError('عکس موجود نیست');};
     img.src=url;
     if(img.complete&&img.naturalWidth)markLoaded();
    }catch(_){if(req===n)markError('عکس در دسترس نیست');}
   }
-  function markError(txt){photo.classList.remove('pelak-image-waiting');let n=photo.querySelector('.pelak-photo-absent');if(!n){n=document.createElement('span');n.className='pelak-photo-absent';photo.append(n);}n.textContent=txt;}
-  show();
+  function markError(txt){if(!photo.isConnected)return;photo.classList.remove('pelak-image-waiting');let n=photo.querySelector('.pelak-photo-absent');if(!n){n=document.createElement('span');n.className='pelak-photo-absent';photo.append(n);}n.textContent=txt;
+   retryButton?.remove();retryButton=document.createElement('button');retryButton.type='button';retryButton.className='btn outline mini';retryButton.style.cssText='position:absolute;z-index:7;bottom:8px;left:8px';retryButton.textContent='دریافت دوباره عکس';retryButton.onclick=e=>{e.stopPropagation();e.preventDefault();show(true);};photo.append(retryButton);}
+  updateCounter();deferPhoto(photo,()=>show());
  }
  function addShareToolbar(card,row){if(!row.id)return;const bar=document.createElement('div');bar.className='pelak-share-actions card-actions';
   function button(text,cb,extra=''){const b=document.createElement('button');b.type='button';b.className=extra;b.textContent=text;b.addEventListener('click',e=>{e.stopPropagation();cb();});bar.append(b);return b;}
@@ -3727,7 +3739,7 @@ window.pelakAdminEditPlate=async function({listingId,photoPath},afterSave){
   const body=card.querySelector('.card-body');if(body){const when=document.createElement('div');when.className='pelak-publish-time';when.textContent='◷ '+publishLabel(row);body.append(when);}
   addShareToolbar(card,row);
  }
- function renderEnhancements(){document.querySelectorAll('#carsGrid .car-card,#myGrid .car-card').forEach(enhanceCard);}
+ function renderEnhancements(){prunePhotoObservers();document.querySelectorAll('#carsGrid .car-card,#myGrid .car-card').forEach(enhanceCard);}
  let pending=false;const schedule=()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;renderEnhancements();});};
  for(const el of [$('carsGrid'),$('myGrid')])if(el)new MutationObserver(schedule).observe(el,{childList:true});
  window.addEventListener('pelak:admin-role',e=>{adminRole=e.detail?.role||null;document.querySelectorAll('.pelak-share-actions .pelak-owner-remove-admin').forEach(e=>e.remove());

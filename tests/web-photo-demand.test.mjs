@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const html=readFileSync('index.html','utf8');
+test('photo requests are viewport driven, bounded and separated from private cards',async()=>{
+ const code=html.slice(html.indexOf('const imgCache=new Map();'),html.indexOf(' const isUUID=v=>',html.indexOf('const imgCache=new Map();')));
+ const fn=html.slice(html.indexOf(' function imageUrl(r,idx,publicCard'),html.indexOf(' function makeGallery(card,row)'));
+ let observer, calls=0;
+ const ctx={IntersectionObserver:class {constructor(cb){this.cb=cb;observer=this;} observe(){} unobserve(){}},db:{storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'url'+(++calls)}})})}},imgPaths:r=>r.image_paths};
+ vm.createContext(ctx);vm.runInContext(code+fn,ctx);
+ let started=0;const el={isConnected:true};
+ ctx.deferPhoto(el,()=>started++);
+ assert.equal(started,0);observer.cb([{target:el,isIntersecting:false}]);assert.equal(started,0);
+ observer.cb([{target:el,isIntersecting:true}]);assert.equal(started,1);
+ observer.cb([{target:el,isIntersecting:true}]);assert.equal(started,1);
+ const row={id:'x',listing_status:'published',image_paths:['a']};
+ await Promise.all([ctx.imageUrl(row,0,true),ctx.imageUrl(row,0,true)]);assert.equal(calls,1);
+ await ctx.imageUrl(row,0,true,true);assert.equal(calls,2);
+ await ctx.imageUrl(row,0,false);await ctx.imageUrl(row,0,false);assert.equal(calls,4);
+ for(let i=0;i<180;i++)await ctx.imageUrl({...row,id:String(i)},0,true);
+ assert.ok(vm.runInContext('imgCache.size',ctx)<=160);
+ const gone={isConnected:false};ctx.deferPhoto(gone,()=>started++);ctx.prunePhotoObservers();observer.cb([{target:gone,isIntersecting:true}]);assert.equal(started,1);
+});
