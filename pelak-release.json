@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 22,
-    "versionName": "0.4.15-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.15-preview.apk",
+    "versionCode": 23,
+    "versionName": "0.4.16-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.16-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "حذف کامل پس‌زمینه تیره از منبع آیکون اندروید، بدون بزرگ‌کردن لوگو."
+    "notes": "ارسال مستقیم آگهی و ارسال مجدد برای بررسی مدیر از مرحله آخر فرم، پس از ذخیره موفق اطلاعات و عکس‌ها."
   },
   "web": {
     "version": "2026-11-28.2",
