@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 17,
-    "versionName": "0.4.10-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.10-preview.apk",
+    "versionCode": 18,
+    "versionName": "0.4.11-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.11-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "بهینه‌سازی ارسال تصاویر، بازیابی صف پیش‌نویس، اصلاح هدر و آیکون. نسخه آزمایشی؛ تست عملی روی سامسونگ هنوز باقی است."
+    "notes": "افزودن مشخصات موتور، بدنه، فنی و بیمه، اصلاح ویرایش آگهی و گزینه اتصال دستگاه برای اعلان. آزمون واقعی گوشی هنوز باقی است."
   },
   "web": {
     "version": "2026-11-28.2",
