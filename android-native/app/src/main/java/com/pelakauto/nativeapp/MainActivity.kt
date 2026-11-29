@@ -653,6 +653,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     HorizontalDivider(color = Color(0xFFE2E8F0))
                     Text("سال ساخت: ${car.year}", color = Ink, fontSize = 14.sp)
                     car.mileageKm?.let { Text("کارکرد: " + listingMileageLabel(it), color = Ink, fontSize = 14.sp) }
+                    car.condition.rows().forEach { (label, value) -> Text("$label: $value", color = Ink, fontSize = 14.sp) }
                     Text("موقعیت: " + listOf(car.country, car.city).filter { it.isNotBlank() }.joinToString("، "), color = ListingMuted, fontSize = 14.sp)
                     if (session != null && car.listingStatus == "published") {
                         TextButton(
@@ -1332,6 +1333,13 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
     var model by rememberSaveable(editing?.id) { mutableStateOf(editing?.model.orEmpty()) }
     var trim by rememberSaveable(editing?.id) { mutableStateOf(editing?.trim.orEmpty()) }
     var mileage by rememberSaveable(editing?.id) { mutableStateOf(editing?.mileageKm?.toString().orEmpty()) }
+    var engineCc by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.engineCc?.toString().orEmpty()) }
+    var powerHp by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.powerHp.orEmpty()) }
+    var bodyCondition by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.body.orEmpty()) }
+    var technicalCondition by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.technical.orEmpty()) }
+    var comprehensive by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.comprehensive.orEmpty()) }
+    var thirdParty by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.thirdParty.orEmpty()) }
+    val condition = VehicleCondition(engineCc.toIntOrNull(), powerHp.takeIf { it.isNotBlank() }, bodyCondition.takeIf { it.isNotBlank() }, technicalCondition.takeIf { it.isNotBlank() }, comprehensive.takeIf { it.isNotBlank() }, thirdParty.takeIf { it.isNotBlank() })
     var vehicleStatus by rememberSaveable(editing?.id) { mutableStateOf(editing?.vehicleStatus ?: "ready") }
     var description by rememberSaveable(editing?.id) { mutableStateOf(editing?.description.orEmpty()) }
     var year by rememberSaveable(editing?.id) { mutableStateOf(editing?.year?.toString().orEmpty()) }
@@ -1399,6 +1407,14 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
         item {
             ListingGuide(R.string.listing_guide_year) { ListingYearPicker(year.toIntOrNull(), make) { year = it.toString() } }
         }
+        item { NativeField("حجم موتور (سی‌سی)", engineCc, KeyboardType.Number) { engineCc = normalizedSpecNumber(it).filter { c -> c in '0'..'9' }.take(5) }
+            Text("مثلاً 2500؛ برای خودروی برقی یا مقدار نامشخص خالی بگذار.", fontSize = 12.sp, color = Color.Gray) }
+        item { NativeField("قدرت موتور (اسب بخار)", powerHp, KeyboardType.Decimal) { powerHp = normalizedSpecNumber(it).filter { c -> c in '0'..'9' || c == '.' }.take(7) } }
+        item { Text("وضعیت خودرو و بیمه", color = Navy, fontWeight = FontWeight.Bold) }
+        item { VehicleConditionPicker("وضعیت بدنه", bodyCondition, BodyConditions) { bodyCondition = it } }
+        item { VehicleConditionPicker("وضعیت فنی", technicalCondition, TechnicalConditions) { technicalCondition = it } }
+        item { VehicleConditionPicker("بیمه بدنه", comprehensive, InsuranceConditions) { comprehensive = it } }
+        item { VehicleConditionPicker("بیمه شخص ثالث", thirdParty, InsuranceConditions) { thirdParty = it } }
         }
         if (step == 1) {
         item {
@@ -1481,6 +1497,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                         step == 0 && (title.isBlank() || make.isBlank() || model.isBlank() ||
                             y == null || y !in 1950..2100 || (mileage.isNotBlank() && mileage.toIntOrNull() == null)) ->
                             "عنوان، برند، مدل و سال ساخت معتبر را وارد کن."
+                        step == 0 && !validVehicleNumbers(engineCc, powerHp) -> "حجم و قدرت موتور را به صورت عدد معتبر وارد کن."
                         step == 1 && !negotiable && listingPriceExceedsStorage(p) -> ListingPriceLimitMessage
                         step == 1 && (country.isBlank() || city.isBlank() || normalizedPhone == null ||
                             (!negotiable && (p == null || p <= BigDecimal.ZERO))) ->
@@ -1501,7 +1518,9 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                 onClick = {
                     val y = year.toIntOrNull()
                     val p = price.toBigDecimalOrNull()
-                    if (!negotiable && listingPriceExceedsStorage(p)) {
+                    if (!validVehicleNumbers(engineCc, powerHp)) {
+                        info = "حجم و قدرت موتور را بررسی کن."; step = 0
+                    } else if (!negotiable && listingPriceExceedsStorage(p)) {
                         info = ListingPriceLimitMessage
                     } else if (title.isBlank() || make.isBlank() || model.isBlank() ||
                         y == null || y !in 1950..2100 || country.isBlank() || city.isBlank() ||
@@ -1517,11 +1536,11 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                 val savedId = draftId
                                 var lastKnownAttached = emptyList<String>()
                                 val id = if (savedId == null) {
-                                    api.createDraft(session, title, make, model, y, rials, country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus)
+                                    api.createDraft(session, title, make, model, y, rials, country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
                                         .also { draftId = it }
                                 } else {
                                     lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, rials,
-                                        country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus)
+                                        country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
                                     savedId
                                 }
                                 photoErrors = emptyMap()
@@ -1608,6 +1627,18 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                 color = Color.Gray, fontSize = 12.sp)
         }
     }
+}
+
+@Composable
+private fun VehicleConditionPicker(label: String, selected: String, options: Map<String, String>, onSelect: (String) -> Unit) {
+    var open by remember { mutableStateOf(false) }
+    OutlinedButton(onClick = { open = true }, modifier = Modifier.fillMaxWidth()) {
+        Text("$label: " + (options[selected] ?: "انتخاب کنید"))
+    }
+    if (open) AlertDialog(onDismissRequest = { open = false }, title = { Text(label) },
+        text = { Column { options.forEach { (code, name) ->
+            TextButton(onClick = { onSelect(code); open = false }, modifier = Modifier.fillMaxWidth()) { Text(name) }
+        } } }, confirmButton = { TextButton(onClick = { open = false }) { Text("بستن") } })
 }
 
 // The existing native form is Persian. Keep hints in the same language until app-wide locale selection is wired.

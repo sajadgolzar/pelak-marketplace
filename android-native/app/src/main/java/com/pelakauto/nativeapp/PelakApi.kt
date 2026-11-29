@@ -38,7 +38,8 @@ internal data class Car(
     val vehicleStatus: String,
     val listingStatus: String,
     val imagePaths: List<String>,
-    val sellerPhone: String
+    val sellerPhone: String,
+    val condition: VehicleCondition = VehicleCondition()
 ) {
     val imagePath: String? get() = imagePaths.firstOrNull()
     fun priceLabel(): String {
@@ -118,7 +119,7 @@ internal class PelakApi {
         } finally { connection.disconnect() }
     }
 
-    private val carFields = "id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,image_paths,seller_phone"
+    private val carFields = "id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,image_paths,seller_phone,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance"
     private fun parseCars(response: String): List<Car> {
         val list = JSONArray(response)
         return (0 until list.length()).map { index ->
@@ -143,7 +144,8 @@ internal class PelakApi {
                 listingStatus = j.optString("listing_status"),
                 imagePaths = if (paths == null) emptyList() else (0 until paths.length())
                     .mapNotNull { paths.optString(it).takeIf(String::isNotBlank) },
-                sellerPhone = j.optString("seller_phone")
+                sellerPhone = j.optString("seller_phone"),
+                condition = VehicleCondition.fromJson(j)
             )
         }
     }
@@ -301,8 +303,8 @@ internal class PelakApi {
     private fun listingPayload(
         title: String, make: String, model: String, year: Int, priceRials: String?,
         country: String, city: String, phone: String, trim: String = "", mileageKm: Int? = null,
-        description: String = "", vehicleStatus: String = "ready"
-    ): JSONObject = JSONObject()
+        description: String = "", vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
+    ): JSONObject = condition.applyTo(JSONObject()
         .put("title", title.trim()).put("make", make.trim()).put("model", model.trim())
         .put("year", year).put("currency", "IRR")
         .put("trim", trim.trim()).put("mileage_km", mileageKm ?: JSONObject.NULL)
@@ -311,15 +313,15 @@ internal class PelakApi {
         .put("vehicle_status", vehicleStatus).put("seller_phone", phone.trim())
         .put("seller_contact_consent", true)
         .put("price_negotiable", priceRials == null)
-        .put("price", if (priceRials == null) JSONObject.NULL else BigDecimal(priceRials))
+        .put("price", if (priceRials == null) JSONObject.NULL else BigDecimal(priceRials)))
     suspend fun createDraft(
         session: PelakSession, title: String, make: String, model: String,
         year: Int, priceRials: String?, country: String, city: String, phone: String,
         trim: String = "", mileageKm: Int? = null, description: String = "",
-        vehicleStatus: String = "ready"
+        vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
     ): String = withContext(Dispatchers.IO) {
         val payload = listingPayload(title, make, model, year, priceRials, country, city, phone,
-            trim, mileageKm, description, vehicleStatus)
+            trim, mileageKm, description, vehicleStatus, condition)
             .put("user_id", session.userId).put("listing_status", "draft")
         val row = JSONArray(perform("/rest/v1/listings", "POST", payload, session.accessToken))
         if (row.length() == 0) throw IllegalStateException("پیش‌نویس ذخیره نشد")
@@ -329,10 +331,11 @@ internal class PelakApi {
         session: PelakSession, id: String, title: String, make: String,
         model: String, year: Int, priceRials: String?, country: String, city: String, phone: String,
         trim: String = "", mileageKm: Int? = null, description: String = "",
-        vehicleStatus: String = "ready"
+        vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
     ) = withContext(Dispatchers.IO) {
         val payload = listingPayload(title, make, model, year, priceRials, country, city, phone,
-            trim, mileageKm, description, vehicleStatus)
+            trim, mileageKm, description, vehicleStatus, condition)
+        payload.put("updated_at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date()))
         val result = JSONArray(perform("/rest/v1/listings?id=eq." + Uri.encode(id) +
             "&user_id=eq." + session.userId + "&listing_status=eq.draft",
             "PATCH", payload, session.accessToken))
@@ -556,7 +559,7 @@ internal class PelakApi {
         withContext(Dispatchers.IO) {
             val result = perform("/rest/v1/rpc/pelak_resubmit_rejected_listing", "POST",
                 JSONObject().put("p_listing_id", listingId), session.accessToken)
-            if (result.isBlank() || result.trim() == "null")
+            if (!JSONObject(result).optBoolean("success"))
                 throw IllegalStateException("ارسال مجدد آگهی تأیید نشد")
             Unit
         }
