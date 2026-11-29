@@ -158,25 +158,50 @@
       if (!currentUserId || !grid || !Array.isArray(myRows) || !myRows.length) return result;
       const cards = [...grid.querySelectorAll('.car-card[data-listing-id]')];
       if (!cards.length) return result;
-      const { data, error } = await db.from('pelak_listing_rejections')
-        .select('listing_id,reason,review_state,delete_after,resubmitted_at')
-        .eq('owner_id', currentUserId).limit(100);
-      if (!grid.isConnected || user?.id !== currentUserId) return result;
-      if (error) {
-        const errorMessage = make('p', 'pelak-review-error',
-          'وضعیت بررسی آگهی‌ها دریافت نشد: ' + error.message);
-        grid.prepend(errorMessage);
+      const draftIds = cards.map(c => String(c.dataset.listingId))
+        .filter(id => myRows.some(x => String(x.id) === id && x.listing_status === 'draft'));
+      if (!draftIds.length) return result;
+      const [reviews, submissions] = await Promise.all([
+        db.from('pelak_listing_rejections')
+          .select('listing_id,reason,review_state,delete_after,resubmitted_at')
+          .eq('owner_id', currentUserId).in('listing_id', draftIds),
+        db.from('pelak_listing_submissions').select('listing_id')
+          .eq('user_id', currentUserId).in('listing_id', draftIds)
+      ]);
+      if (!grid.isConnected || user?.id !== currentUserId || !cards.some(c => grid.contains(c))) return result;
+      if (reviews.error || submissions.error) {
+        for (const card of cards) {
+          if (!grid.contains(card) || !draftIds.includes(String(card.dataset.listingId))) continue;
+          const tag = card.querySelector('.car-photo .tag');
+          if (tag) tag.textContent = 'وضعیت بررسی نامشخص';
+        }
+        grid.prepend(make('p', 'pelak-review-error', 'وضعیت بررسی آگهی‌ها دریافت نشد؛ فهرست را تازه‌سازی کنید.'));
         return result;
       }
-      const lookup = new Map((data || []).map(x => [String(x.listing_id), x]));
+      const lookup = new Map((reviews.data || []).map(x => [String(x.listing_id), x]));
+      const submitted = new Set((submissions.data || []).map(x => String(x.listing_id)));
       for (const card of cards) {
         if (!card.isConnected || !grid.contains(card)) continue;
         const r = lookup.get(String(card.dataset.listingId));
-        if (!r) continue;
         const item = myRows.find(x => String(x.id) === String(card.dataset.listingId));
         if (!item || item.listing_status !== 'draft') continue;
+        if (!r) {
+          if (submitted.has(String(item.id))) {
+            const tag = card.querySelector('.car-photo .tag');
+            if (tag) tag.textContent = 'در انتظار بررسی';
+            const panel = make('section', 'pelak-review-panel');
+            panel.append(make('h3', '', 'در انتظار بررسی'),
+              make('p', '', 'آگهی برای بررسی مدیر ارسال شده است.'));
+            card.append(panel);
+          }
+          continue;
+        }
         const declined = r.review_state === 'needs_revision';
-        if (!declined && r.review_state !== 'resubmitted') continue;
+        if (!declined && r.review_state !== 'resubmitted') {
+          const tag = card.querySelector('.car-photo .tag');
+          if (tag) tag.textContent = 'وضعیت بررسی نامشخص';
+          continue;
+        }
         // Editable database draft; visible seller label reflects the review state.
         const statusTag = card.querySelector('.car-photo .tag');
         if (statusTag) statusTag.textContent = declined ? 'نیازمند اصلاح' : 'در انتظار بررسی مجدد';
@@ -222,6 +247,10 @@
                 resubmit.disabled = false;
               }
             });
+            // Keep the explicit correction action, not two overlapping edit buttons.
+            for (const button of card.querySelectorAll('.card-actions button')) {
+              if (button.textContent.trim() === 'ویرایش') button.remove();
+            }
             buttons.append(edit, resubmit);
             panel.append(buttons);
           }
