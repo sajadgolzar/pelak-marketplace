@@ -89,9 +89,9 @@ class PelakMessagingService : FirebaseMessagingService() {
         }
         PelakPush.initialize(this)
         val title = if (updateNotice) "نسخه جدید پلاک آماده است"
-            else message.notification?.title ?: "اعلان پلاک"
+            else message.notification?.title ?: if (message.data["kind"] == "listing_needs_revision") "آگهی نیازمند اصلاح است" else "اعلان پلاک"
         val body = if (updateNotice) "برای دریافت نسخه جدید، وارد پلاک شو و بررسی به‌روزرسانی را بزن."
-            else message.notification?.body ?: "برای بررسی پیام جدید به پلاک برگرد."
+            else message.notification?.body ?: if (message.data["kind"] == "listing_needs_revision") "دلیل برگشت و مهلت اصلاح را در آگهی‌های من ببین." else "برای بررسی پیام جدید به پلاک برگرد."
         val launch = Intent(this, MainActivity::class.java)
             .putExtra("pelak_kind", message.data["kind"].orEmpty())
             .putExtra("pelak_source", message.data["source_id"].orEmpty())

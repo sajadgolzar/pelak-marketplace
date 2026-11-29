@@ -320,11 +320,18 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
     }
     LaunchedEffect(session?.accessToken) {
         val active = session ?: return@LaunchedEffect
-        PelakPush.token(context) { token ->
-            if (!token.isNullOrBlank()) scope.launch {
-                try { if (session?.userId == active.userId) api.registerPush(active, token) }
-                catch (_: Exception) { /* FCM delivery may not be configured server-side yet. */ }
+        repeat(3) { attempt ->
+            val token = kotlinx.coroutines.withTimeoutOrNull(15000L) {
+                kotlinx.coroutines.suspendCancellableCoroutine<String?> { cont ->
+                    PelakPush.token(context) { value -> if (cont.isActive) cont.resumeWith(Result.success(value)) }
+                }
             }
+            if (!token.isNullOrBlank() && session?.userId == active.userId) {
+                try { api.registerPush(active, token); return@LaunchedEffect }
+                catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                catch (_: Exception) { android.util.Log.w("PelakPush", "Device registration failed") }
+            }
+            if (attempt < 2) delay(5000L * (attempt + 1))
         }
     }
     // Save only settled searches, not every intermediate character while typing.

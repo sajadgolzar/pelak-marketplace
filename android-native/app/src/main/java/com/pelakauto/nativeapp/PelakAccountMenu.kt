@@ -25,6 +25,7 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.launch
 
 private data class AccountEntry(val title: String, val icon: ImageVector, val action: String)
 
@@ -38,6 +39,31 @@ internal fun PelakAccountMenu(
 ) {
     val context = LocalContext.current
     val email = session.email
+    val pushScope = rememberCoroutineScope()
+    var pushStatus by remember(session.userId) { mutableStateOf("وضعیت اتصال دستگاه بررسی نشده است.") }
+    var pushBusy by remember { mutableStateOf(false) }
+    fun registerDevice() {
+        if (pushBusy) return
+        pushBusy = true
+        pushStatus = "در حال اتصال دستگاه…"
+        pushScope.launch {
+            try {
+                val token = kotlinx.coroutines.withTimeoutOrNull(15000L) {
+                    kotlinx.coroutines.suspendCancellableCoroutine<String?> { cont ->
+                        PelakPush.token(context) { value -> if (cont.isActive) cont.resumeWith(Result.success(value)) }
+                    }
+                }
+                if (token.isNullOrBlank()) {
+                    pushStatus = "دریافت شناسه اعلان ناموفق بود؛ اینترنت و سرویس‌های گوگل را بررسی کن."
+                } else if (PelakSessionStore(context).load()?.userId == session.userId) {
+                    api.registerPush(session, token)
+                    pushStatus = "دستگاه در پلاک ثبت شد؛ دریافت واقعی اعلان هنوز باید آزمایش شود."
+                }
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { pushStatus = "ثبت دستگاه در سرور ناموفق بود؛ دوباره تلاش کن." }
+            finally { pushBusy = false }
+        }
+    }
     var page by remember { mutableStateOf<String?>(null) }
     var dialog by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
@@ -47,7 +73,7 @@ internal fun PelakAccountMenu(
     }
     val notificationPermission = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted -> notificationAllowed = granted }
+    ) { granted -> notificationAllowed = granted; if (granted) registerDevice() }
     val entries = listOf(
         AccountEntry("آگهی‌های من", Icons.Outlined.ListAlt, "mine"),
         AccountEntry("نمایشگاه مجازی", Icons.Outlined.Storefront, "dealer"),
@@ -99,14 +125,16 @@ internal fun PelakAccountMenu(
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
             HorizontalDivider()
         }
-        if (Build.VERSION.SDK_INT >= 33) item {
+        item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Text("اعلان‌های پلاک", style = MaterialTheme.typography.titleMedium)
                 Text(if (notificationAllowed) "مجوز نمایش اعلان‌ها فعال است."
                     else "برای دیدن پیام‌ها و اطلاعیه‌ها، مجوز اعلان را فعال کن.",
                     style = MaterialTheme.typography.bodySmall)
-                if (!notificationAllowed) {
+                Text(pushStatus, style = MaterialTheme.typography.bodySmall)
+                OutlinedButton(enabled = !pushBusy, onClick = { registerDevice() }) { Text("بررسی و اتصال دستگاه") }
+                if (!notificationAllowed && Build.VERSION.SDK_INT >= 33) {
                     OutlinedButton(onClick = {
                         notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
                     }) { Text("فعال‌کردن اعلان‌ها") }

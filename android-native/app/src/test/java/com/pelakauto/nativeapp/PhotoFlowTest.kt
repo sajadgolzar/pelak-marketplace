@@ -149,6 +149,19 @@ class PhotoFlowTest {
         assertNull(reopened.restore(draft, listOf(previous)))
     }
 
+    @Test fun vehicleSpecsRoundTripAndValidation() {
+        val specs = VehicleCondition(2500, "187.5", "minor_paint", "healthy", "valid", "expired")
+        val json = specs.applyTo(org.json.JSONObject())
+        assertEquals(specs, VehicleCondition.fromJson(json))
+        assertTrue(VehicleCondition().applyTo(org.json.JSONObject()).isNull("engine_cc"))
+        assertEquals("2500.5", normalizedSpecNumber("۲۵۰۰٫۵"))
+        assertTrue(validVehicleNumbers("2500", "187.50"))
+        assertTrue(validVehicleNumbers("", ""))
+        assertFalse(validVehicleNumbers("-1", "187"))
+        assertFalse(validVehicleNumbers("2500", "3001"))
+        assertFalse(validVehicleNumbers("2500", "187.555"))
+    }
+
     @Test fun photoRecoveryRequiresExactFilenameAndByteCount() {
         val rows = """[{"name":"photo.jpg","metadata":{"size":200704}},{"name":"other.jpg","metadata":{"size":100}}]"""
         assertTrue(matchesUploadedPhoto(rows, "photo.jpg", 200704))
