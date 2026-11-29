@@ -97,6 +97,7 @@ $('price-form').addEventListener('submit',e=>{e.preventDefault();hideResult();tr
        const guide = document.createElement('p');
        guide.textContent = 'در Safari دکمهٔ اشتراک‌گذاری را بزن و افزودن به صفحهٔ اصلی (Add to Home Screen) را انتخاب کن.';
        offer.append(guide);
+       offer.addEventListener('toggle',()=>{if(offer.open)window.pelakTrackStandaloneIosGuide?.();});
      } else {
        const download = document.createElement('a');
        download.href = './android.html';

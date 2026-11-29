@@ -66,7 +66,7 @@
     '<button type="button" id="paReload" class="btn outline mini">به‌روزرسانی آمار</button></div>',
     '<p id="paMsg" role="status">در حال دریافت آمار…</p>',
     '<div class="pa-metrics"><div>بازدید سایت<strong id="paSite">—</strong></div><div>بازدید جزئیات آگهی‌ها<strong id="paListing">—</strong></div><div>کلیک دانلود اندروید<strong id="paAndroidClicks">—</strong></div></div>',
-    '<p id="paGrowth" class="pa-note"></p>',
+    '<h4>دریافت و اولین اجرای برنامه (۳۰ روز اخیر)</h4><div class="pa-metrics"><div>اولین اجرای ثبت‌شده اندروید<strong id="paAndroidLaunch">—</strong></div><div>بازکنندگان راهنمای آیفون<strong id="paIosGuide">—</strong></div><div>اولین اجرای ثبت‌شده وب‌اپ آیفون<strong id="paIosLaunch">—</strong></div></div><p id="paInstallStatus" class="pa-note">در حال دریافت آمار نصب…</p><p id="paGrowth" class="pa-note"></p>',
     '<h4>روند روزانه (۱۴ روز آخر بازه)</h4><div id="paDaily" class="pa-daily"></div>',
     '<div class="pa-search"><h4>تعداد بازدید هر آگهی</h4><input id="paSearch" type="search" placeholder="جست‌وجوی برند، مدل یا عنوان…" maxlength="80"></div>',
     '<div class="pa-overflow"><table><thead><tr><th>آگهی</th><th>وضعیت</th><th>بازدید</th></tr></thead><tbody id="paRows"></tbody></table></div>',
@@ -94,13 +94,19 @@
       const c=await client();if(!c)throw Error('اتصال Supabase برقرار نیست.');
       $('paAndroidClicks').textContent='—';
       $('paGrowth').textContent='';
+      for(const key of ['paAndroidLaunch','paIosGuide','paIosLaunch']) $(key).textContent='—';
+      $('paInstallStatus').textContent='در حال دریافت آمار نصب…';
       void c.rpc('pelak_growth_counts').then(({data:g,error}) => {
-        if(error || !g || id!==token || panel.hidden) return;
+        if(id!==token || panel.hidden) return;
+        if(error || !g){$('paInstallStatus').textContent='آمار اولین اجرا در دسترس نیست؛ اتصال RPC رشد را بررسی کن.';return;}
+        $('paAndroidLaunch').textContent=num(g.android_launch);
+        $('paIosGuide').textContent=num(g.ios_guide);
+        $('paIosLaunch').textContent=num(g.ios_launch);
+        $('paInstallStatus').textContent='شمارش شناسه‌های مستقل مرورگر و برنامه در ۳۰ روز اخیر؛ کلیک دانلود در بازه انتخابی بالا است. این اعداد شمارش افراد یکتا یا نرخ تبدیل قطعی نیستند. شناسه مرورگر و اپ قابل تطبیق نیست.';
         const rate = g.share_cohort ? num(Math.round(100*g.share_returned/g.share_cohort))+'٪' : 'داده کافی نیست';
-        $('paGrowth').textContent = '۳۰ روز اخیر • آیفون: '+num(g.ios_guide)+' مرورگر بازکنندهٔ راهنما، '
-          +num(g.ios_launch)+' اولین اجرای ثبت‌شدهٔ وب‌اپ • اشتراک: '+num(g.share_open)
+        $('paGrowth').textContent = '۳۰ روز اخیر • اشتراک: '+num(g.share_open)
           +' مرورگر ورودی • بازگشت هفت‌روزهٔ گروه‌های کامل: '+rate;
-      }).catch(() => {});
+      }).catch(() => {if(id===token&&!panel.hidden)$('paInstallStatus').textContent='دریافت آمار اولین اجرا ممکن نشد.';});
 
       void (async () => {
         try {

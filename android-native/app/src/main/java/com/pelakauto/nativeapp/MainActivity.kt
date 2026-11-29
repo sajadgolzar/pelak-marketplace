@@ -185,6 +185,7 @@ private fun PelakNativeApp() {
     }
 
     LaunchedEffect(Unit) { refresh() }
+    LaunchedEffect(Unit) { PelakLaunchAnalytics.record(context.applicationContext, api) }
     LaunchedEffect(tab, session) {
         val current = session
         if (tab == 3 && current != null) refreshMine(current)
