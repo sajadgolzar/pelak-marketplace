@@ -972,13 +972,22 @@ private fun ListingsPanel(
     var negotiableOnly by rememberSaveable { mutableStateOf(false) }
     var photosOnly by rememberSaveable { mutableStateOf(false) }
     var sortMode by rememberSaveable { mutableStateOf("جدیدترین") }
+    var minCc by rememberSaveable { mutableStateOf("") }
+    var maxCc by rememberSaveable { mutableStateOf("") }
+    var minHp by rememberSaveable { mutableStateOf("") }
+    var maxHp by rememberSaveable { mutableStateOf("") }
+    var bodyFilter by rememberSaveable { mutableStateOf("") }
+    var techFilter by rememberSaveable { mutableStateOf("") }
+    var comprehensiveFilter by rememberSaveable { mutableStateOf("") }
+    var thirdPartyFilter by rememberSaveable { mutableStateOf("") }
+    val specFilters = VehicleSpecFilters(minCc,maxCc,minHp,maxHp,bodyFilter,techFilter,comprehensiveFilter,thirdPartyFilter)
     val requestedFilters = ListingFilters(brandFilter, cityFilter, minYear, maxYear, minMileage, maxMileage,
-        minPrice, maxPrice, priceCurrency, statusFilter, negotiableOnly, photosOnly, sortMode)
+        minPrice, maxPrice, priceCurrency, statusFilter, negotiableOnly, photosOnly, sortMode, specFilters)
     LaunchedEffect(requestedFilters, serverFiltered) {
         if (serverFiltered) { delay(350); onFiltersChanged(requestedFilters) }
     }
     val filteredCars = remember(cars, serverFiltered, brandFilter, cityFilter, minYear, maxYear,
-        minMileage, maxMileage, minPrice, maxPrice, priceCurrency, statusFilter, negotiableOnly, photosOnly) {
+        minMileage, maxMileage, minPrice, maxPrice, priceCurrency, statusFilter, negotiableOnly, photosOnly, specFilters) {
         if (serverFiltered) cars else cars.filter { car ->
             val searchFields = listOf(car.make, car.model, car.trim, car.title).joinToString(" ")
             val amount = car.price?.toBigDecimalOrNull()
@@ -997,7 +1006,7 @@ private fun ListingsPanel(
                 (maxPrice.toBigDecimalOrNull()?.let { priceInSelectedUnit != null && priceInSelectedUnit <= it } ?: true) &&
                 (statusFilter == "همه" || car.vehicleStatus == statusFilter) &&
                 (!negotiableOnly || car.priceNegotiable) &&
-                (!photosOnly || car.imagePaths.isNotEmpty())
+                (!photosOnly || car.imagePaths.isNotEmpty()) && specFilters.matches(car.condition)
         }
     }
     // Compare prices only within one currency; mixed-currency feeds must not imply an FX rate.
@@ -1069,7 +1078,7 @@ private fun ListingsPanel(
             Text(if (filterOpen) "بستن فیلترها" else "⚙ فیلترهای پیشرفته")
         }
         if (filterOpen) {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp),
+            Column(Modifier.fillMaxWidth().heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 VehicleBrandField(brandFilter, "برند، مدل یا تیپ") { brandFilter = it }
                 OutlinedTextField(cityFilter, { cityFilter = it }, label = { Text("شهر یا کشور") },
@@ -1086,6 +1095,28 @@ private fun ListingsPanel(
                     OutlinedTextField(maxMileage, { maxMileage = it.filter(Char::isDigit) },
                         label = { Text("کارکرد تا (km)") }, modifier = Modifier.weight(1f), singleLine = true)
                 }
+                Text("مشخصات فنی و بیمه", fontSize = 13.sp, fontWeight = FontWeight.Bold)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(minCc, { minCc = normalizedSpecNumber(it).filter { c -> c in '0'..'9' }.take(5) },
+                        label = { Text("حجم از (cc)") }, modifier = Modifier.weight(1f), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                    OutlinedTextField(maxCc, { maxCc = normalizedSpecNumber(it).filter { c -> c in '0'..'9' }.take(5) },
+                        label = { Text("حجم تا (cc)") }, modifier = Modifier.weight(1f), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number))
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    OutlinedTextField(minHp, { minHp = normalizedSpecNumber(it).filter { c -> c in '0'..'9' || c == '.' }.take(7) },
+                        label = { Text("قدرت از (hp)") }, modifier = Modifier.weight(1f), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                    OutlinedTextField(maxHp, { maxHp = normalizedSpecNumber(it).filter { c -> c in '0'..'9' || c == '.' }.take(7) },
+                        label = { Text("قدرت تا (hp)") }, modifier = Modifier.weight(1f), singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal))
+                }
+                if (!specFilters.valid()) Text("بازه حجم یا قدرت موتور معتبر نیست.", color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
+                VehicleConditionPicker("وضعیت بدنه", bodyFilter, mapOf("" to "همه") + BodyConditions) { bodyFilter = it }
+                VehicleConditionPicker("وضعیت فنی", techFilter, mapOf("" to "همه") + TechnicalConditions) { techFilter = it }
+                VehicleConditionPicker("بیمه بدنه", comprehensiveFilter, mapOf("" to "همه") + InsuranceConditions) { comprehensiveFilter = it }
+                VehicleConditionPicker("بیمه شخص ثالث", thirdPartyFilter, mapOf("" to "همه") + InsuranceConditions) { thirdPartyFilter = it }
                 Text("ارز قیمت برای فیلتر", fontSize = 12.sp)
                 Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                     listOf("تومان" to "IRR", "دلار" to "USD", "یورو" to "EUR",
@@ -1122,6 +1153,8 @@ private fun ListingsPanel(
                     brandFilter = ""; cityFilter = ""; minYear = ""; maxYear = ""
                     minMileage = ""; maxMileage = ""; minPrice = ""; maxPrice = ""
                     statusFilter = "همه"; priceCurrency = "IRR"; negotiableOnly = false; photosOnly = false
+                    minCc = ""; maxCc = ""; minHp = ""; maxHp = ""
+                    bodyFilter = ""; techFilter = ""; comprehensiveFilter = ""; thirdPartyFilter = ""
                 }) { Text("پاک‌کردن فیلترها") }
                 Text(if (serverFiltered) "فیلترها روی همهٔ آگهی‌های منتشرشده اعمال می‌شوند. مرتب‌سازی قیمت در ارز انتخاب‌شده انجام می‌شود." else "فیلترها روی آگهی‌های بارگذاری‌شده اعمال می‌شوند.",
                     color = Color.Gray, fontSize = 11.sp)

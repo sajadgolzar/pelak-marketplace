@@ -149,6 +149,22 @@ class PhotoFlowTest {
         assertNull(reopened.restore(draft, listOf(previous)))
     }
 
+    @Test fun specFiltersMatchServerAndLocalConditions() {
+        val f = VehicleSpecFilters(minCc="۱۶۰۰", maxHp="200", body="clean", thirdParty="valid")
+        assertTrue(f.parameters().contains("&engine_cc=gte.1600"))
+        assertTrue(f.parameters().contains("&engine_power_hp=lte.200"))
+        assertTrue(f.parameters().contains("&body_condition=eq.clean"))
+        assertTrue(f.parameters().contains("&third_party_insurance=eq.valid"))
+        assertTrue(f.matches(VehicleCondition(1800,"180","clean",null,null,"valid")))
+        assertFalse(f.matches(VehicleCondition(null,"180","clean",null,null,"valid")))
+        assertFalse(f.matches(VehicleCondition(1800,"220","clean",null,null,"valid")))
+        assertTrue(VehicleSpecFilters(body="unknown").matches(VehicleCondition()))
+        assertTrue(VehicleSpecFilters(body="unknown").parameters().contains("body_condition.is.null"))
+        assertFalse(VehicleSpecFilters(minCc="3000",maxCc="1000").valid())
+        assertEquals("&id=is.null",VehicleSpecFilters(minCc="3000",maxCc="1000").parameters())
+        assertEquals("",VehicleSpecFilters().parameters())
+    }
+
     @Test fun ownerReviewStatusTakesPrecedenceOverDraftSubmission() {
         assertEquals("پیش‌نویس", ownerListingStatusLabel("draft", null, false))
         assertEquals("در انتظار بررسی", ownerListingStatusLabel("draft", null, true))
