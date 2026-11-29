@@ -6,8 +6,8 @@
     <application
         android:allowBackup="false"
         android:label="پلاک"
-        android:icon="@mipmap/pelak_clean_icon"
-        android:roundIcon="@mipmap/pelak_clean_icon"
+        android:icon="@mipmap/pelak_frameless_icon"
+        android:roundIcon="@mipmap/pelak_frameless_icon"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
