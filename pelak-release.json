@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 18,
-    "versionName": "0.4.11-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.11-preview.apk",
+    "versionCode": 19,
+    "versionName": "0.4.12-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.12-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "افزودن مشخصات موتور، بدنه، فنی و بیمه، اصلاح ویرایش آگهی و گزینه اتصال دستگاه برای اعلان. آزمون واقعی گوشی هنوز باقی است."
+    "notes": "اصلاح وضعیت بررسی آگهی و افزودن فیلترهای پیشرفته موتور، بدنه، فنی و بیمه. دریافت اعلان نیازمند اتصال Firebase است."
   },
   "web": {
     "version": "2026-11-28.2",
