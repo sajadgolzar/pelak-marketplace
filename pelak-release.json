@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 21,
-    "versionName": "0.4.14-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.14-preview.apk",
+    "versionCode": 22,
+    "versionName": "0.4.15-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.15-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "اصلاح گوشه‌ها و حذف قاب دوبل آیکون پلاک، بهبود کش عکس‌ها و حفظ قابلیت‌های نسخه قبلی."
+    "notes": "حذف کامل پس‌زمینه تیره از منبع آیکون اندروید، بدون بزرگ‌کردن لوگو."
   },
   "web": {
     "version": "2026-11-28.2",
