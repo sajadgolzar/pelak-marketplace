@@ -99,6 +99,6 @@ internal fun DraftPhotoEditor(
                 }
             }
         }
-        Text("تغییرات عکس‌ها با ذخیرهٔ پیش‌نویس ثبت می‌شوند.", style = MaterialTheme.typography.bodySmall)
+        Text("تغییرات عکس‌ها هنگام ذخیره یا ارسال آگهی ثبت می‌شوند.", style = MaterialTheme.typography.bodySmall)
     }
 }

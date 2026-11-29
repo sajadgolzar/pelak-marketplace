@@ -1,7 +1,7 @@
 name: PELAK photo transport regression QA (no publication)
 on:
   push:
-    branches: [fix/native-upload-reconcile-20261128, native-0.4.8-photo-fix, fix/native-049-upload-diagnostics, fix/native-050-durable-photo-queue, fix/native-0411-vehicle-specs, fix/native-0412-review-state, fix/native-0413-photo-cache, fix/native-0414-clean-launcher, fix/native-0415-frameless-launcher]
+    branches: [fix/native-upload-reconcile-20261128, native-0.4.8-photo-fix, fix/native-049-upload-diagnostics, fix/native-050-durable-photo-queue, fix/native-0411-vehicle-specs, fix/native-0412-review-state, fix/native-0413-photo-cache, fix/native-0414-clean-launcher, fix/native-0415-frameless-launcher, fix/native-0416-submit-form]
     paths: ['.github/workflows/native-upload-regression.yml', 'android-native/**']
 permissions:
   contents: read
@@ -75,7 +75,7 @@ jobs:
         run: unzip -t android-native/app/build/outputs/apk/debug/app-debug.apk >/dev/null
       - uses: actions/upload-artifact@v4
         with:
-          name: pelak-native-0415-qa-debug
+          name: pelak-native-0416-qa-debug
           path: android-native/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
           retention-days: 7

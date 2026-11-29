@@ -1424,6 +1424,144 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
     var uploadProgress by remember { mutableStateOf("") }
     var processedPhotos by remember { mutableIntStateOf(0) }
     var totalUploadPhotos by remember { mutableIntStateOf(0) }
+    fun saveListing(send: Boolean) {
+        if (working) return
+        val reviewAction = listingFormReviewAction(editing?.listingStatus, editing?.review?.state,
+            editing?.submitted ?: false, revisionDeadlineMillis(editing?.review?.deleteAfter), System.currentTimeMillis())
+                    val y = year.toIntOrNull()
+                    val p = price.toBigDecimalOrNull()
+                    if (send && reviewAction == null) {
+                        info = "این آگهی در وضعیت قابل ارسال نیست."
+                    } else if (send && photos.isEmpty()) {
+                        info = "برای ارسال آگهی دست‌کم یک عکس خودرو اضافه کن."
+                    } else if (!validVehicleNumbers(engineCc, powerHp)) {
+                        info = "حجم و قدرت موتور را بررسی کن."; step = 0
+                    } else if (!negotiable && listingPriceExceedsStorage(p)) {
+                        info = ListingPriceLimitMessage
+                    } else if (title.isBlank() || make.isBlank() || model.isBlank() ||
+                        y == null || y !in 1950..2100 || country.isBlank() || city.isBlank() ||
+                        (mileage.isNotBlank() && mileage.toIntOrNull() == null) || normalizedPhone == null || (!negotiable && (p == null || p <= BigDecimal.ZERO))) {
+                        info = "عنوان، برند، مدل، سال، کارکرد، کشور، شهر، شماره تماس و قیمت را درست وارد کن."
+                    } else {
+                        focusManager.clearFocus()
+                        working = true
+                        info = ""
+                        uploadProgress = "در حال ذخیره اطلاعات آگهی…"
+                        scope.launch {
+                            try {
+                                val rials = if (negotiable) null else
+                                    p!!.multiply(BigDecimal.TEN).toPlainString()
+                                val savedId = draftId
+                                var lastKnownAttached = emptyList<String>()
+                                val id = if (savedId == null) {
+                                    api.createDraft(session, title, make, model, y, rials, country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
+                                        .also { draftId = it }
+                                } else {
+                                    lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, rials,
+                                        country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
+                                    savedId
+                                }
+                                photoErrors = emptyMap()
+                                val pending = photos.filter { it.path == null }
+                                processedPhotos = 0
+                                totalUploadPhotos = pending.size
+                                var attachedPaths: List<String>? = lastKnownAttached
+                                var uncertainAttachments = emptyList<List<String>>()
+                                // Persist the chosen order and IDs before sending any photo.
+                                photoCheckpoint.save(id, photos, lastKnownAttached)
+                                // Upload sequentially on weak mobile connections, then attach in groups of four.
+                                // A successful storage upload is retained locally even when the listing PATCH fails.
+                                for (group in pending.chunked(4)) {
+                                    for (photo in group) {
+                                        uploadProgress = "در حال ارسال عکس ${processedPhotos + 1} از ${pending.size}…"
+                                        try {
+                                            val path = api.uploadPhoto(session, context.contentResolver,
+                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
+                                            photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
+                                            photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
+                                        } catch (cancel: kotlinx.coroutines.CancellationException) {
+                                            throw cancel
+                                        } catch (failure: Exception) {
+                                            photoErrors = photoErrors + (photo.id to
+                                                (failure.message?.takeIf { it.startsWith("ارسال ناموفق:") || it.startsWith("HTTP ") || it == "آماده‌سازی عکس ناموفق" }
+                                                    ?: "ارسال عکس ناموفق") + "؛ دوباره تلاش کن")
+                                        }
+                                        processedPhotos++
+                                    }
+                                    val paths = photos.mapNotNull { it.path }
+                                    if (paths != attachedPaths) {
+                                        uploadProgress = "در حال اتصال ${paths.size} عکس به آگهی…"
+                                        try {
+                                            uncertainAttachments = (uncertainAttachments + listOf(paths)).distinct().takeLast(3)
+                                            photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
+                                            api.attachPhotos(session, id, paths)
+                                            attachedPaths = paths
+                                            lastKnownAttached = paths
+                                            uncertainAttachments = emptyList()
+                                            photoCheckpoint.save(id, photos, lastKnownAttached)
+                                        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                        catch (_: Exception) { /* Retry the exact same paths at final reconciliation. */ }
+                                    }
+                                }
+                                val paths = photos.mapNotNull { it.path }
+                                if (paths != attachedPaths) {
+                                    uploadProgress = "در حال ثبت نهایی ${paths.size} عکس…"
+                                    uncertainAttachments = (uncertainAttachments + listOf(paths)).distinct().takeLast(3)
+                                    photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
+                                    api.attachPhotos(session, id, paths)
+                                    lastKnownAttached = paths
+                                    photoCheckpoint.save(id, photos, lastKnownAttached)
+                                }
+                                val missing = photos.count { it.path == null }
+                                if (missing == 0) {
+                                    photoCheckpoint.clear(id)
+                                    if (send) {
+                                        uploadProgress = "در حال ارسال آگهی برای بررسی…"
+                                        try {
+                                            when (reviewAction) {
+                                                "submit" -> api.submitDraft(session, id)
+                                                "resubmit" -> api.resubmitMyListing(session, id)
+                                                else -> error("Invalid review action")
+                                            }
+                                        } catch (cancel: kotlinx.coroutines.CancellationException) {
+                                            throw cancel
+                                        } catch (_: Exception) {
+                                            // A response may be lost after the server commits the request.
+                                            // Re-read the owner state before claiming failure or allowing retry.
+                                            val actual = try { api.mine(session).firstOrNull { it.id == id } }
+                                                catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                                catch (_: Exception) { null }
+                                            val confirmed = actual != null && (actual.listingStatus == "published" ||
+                                                actual.review?.state == "resubmitted" ||
+                                                (actual.review == null && actual.submitted))
+                                            if (!confirmed) {
+                                                info = "پیش‌نویس و عکس‌ها ذخیره شدند، اما ارسال برای بررسی تأیید نشد. وضعیت را در آگهی‌های من بررسی کن."
+                                                return@launch
+                                            }
+                                        }
+                                        Toast.makeText(context, "آگهی برای بررسی مدیر ارسال شد.", Toast.LENGTH_LONG).show()
+                                    } else {
+                                        Toast.makeText(context, "پیش‌نویس ذخیره شد.", Toast.LENGTH_SHORT).show()
+                                    }
+                                    onSaved()
+                                }
+                                else info = "پیش‌نویس ذخیره شد؛ ${paths.size} از ${photos.size} عکس متصل است. $missing عکس ناموفق؛ دوباره ذخیره را بزن."
+
+                            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                                throw cancel
+                            } catch (_: Exception) {
+                                val pendingPhotos = photos.count { it.path == null }
+                                info = if (draftId == null) {
+                                    "ثبت پیش‌نویس انجام نشد؛ اتصال اینترنت و اطلاعات آگهی را بررسی کن و دوباره تلاش کن."
+                                } else if (pendingPhotos > 0) {
+                                    "پیش‌نویس با شناسه ${draftId} ذخیره شده، اما ${pendingPhotos} عکس هنوز متصل نشده است. دوباره ذخیره را بزن؛ عکس‌های قبلی تکراری بارگذاری نمی‌شوند."
+                                } else {
+                                    "ذخیره آگهی کامل نشد؛ پیش‌نویس موجود است. دوباره تلاش کن."
+                                }
+                            } finally { working = false; uploadProgress = "" }
+                        }
+                    }
+    }
     LaunchedEffect(step) { formScroll.scrollToItem(0) }
     LazyColumn(
         state = formScroll,
@@ -1434,7 +1572,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
         item {
             Text(if (editing == null) "ثبت آگهی خودرو" else "ویرایش آگهی",
                 fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
-            if (!keyboardVisible) Text("آگهی را ذخیره کن و از «آگهی‌های من» برای بررسی بفرست.",
+            if (!keyboardVisible) Text("در مرحله آخر آگهی را برای بررسی ارسال کن یا به‌صورت پیش‌نویس نگه دار.",
                 fontSize = 12.sp, color = Color.Gray)
         }
         item {
@@ -1561,108 +1699,18 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
             }
         }
         if (step == 2) item {
-            Button(
-                modifier = Modifier.fillMaxWidth(),
-                enabled = !working,
-                onClick = {
-                    val y = year.toIntOrNull()
-                    val p = price.toBigDecimalOrNull()
-                    if (!validVehicleNumbers(engineCc, powerHp)) {
-                        info = "حجم و قدرت موتور را بررسی کن."; step = 0
-                    } else if (!negotiable && listingPriceExceedsStorage(p)) {
-                        info = ListingPriceLimitMessage
-                    } else if (title.isBlank() || make.isBlank() || model.isBlank() ||
-                        y == null || y !in 1950..2100 || country.isBlank() || city.isBlank() ||
-                        (mileage.isNotBlank() && mileage.toIntOrNull() == null) || normalizedPhone == null || (!negotiable && (p == null || p <= BigDecimal.ZERO))) {
-                        info = "عنوان، برند، مدل، سال، کارکرد، کشور، شهر، شماره تماس و قیمت را درست وارد کن."
-                    } else {
-                        focusManager.clearFocus()
-                        scope.launch {
-                            working = true; info = ""; uploadProgress = "در حال ذخیره اطلاعات آگهی…"
-                            try {
-                                val rials = if (negotiable) null else
-                                    p!!.multiply(BigDecimal.TEN).toPlainString()
-                                val savedId = draftId
-                                var lastKnownAttached = emptyList<String>()
-                                val id = if (savedId == null) {
-                                    api.createDraft(session, title, make, model, y, rials, country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
-                                        .also { draftId = it }
-                                } else {
-                                    lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, rials,
-                                        country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
-                                    savedId
-                                }
-                                photoErrors = emptyMap()
-                                val pending = photos.filter { it.path == null }
-                                processedPhotos = 0
-                                totalUploadPhotos = pending.size
-                                var attachedPaths: List<String>? = lastKnownAttached
-                                var uncertainAttachments = emptyList<List<String>>()
-                                // Persist the chosen order and IDs before sending any photo.
-                                photoCheckpoint.save(id, photos, lastKnownAttached)
-                                // Upload sequentially on weak mobile connections, then attach in groups of four.
-                                // A successful storage upload is retained locally even when the listing PATCH fails.
-                                for (group in pending.chunked(4)) {
-                                    for (photo in group) {
-                                        uploadProgress = "در حال ارسال عکس ${processedPhotos + 1} از ${pending.size}…"
-                                        try {
-                                            val path = api.uploadPhoto(session, context.contentResolver,
-                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
-                                            photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
-                                            photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
-                                        } catch (cancel: kotlinx.coroutines.CancellationException) {
-                                            throw cancel
-                                        } catch (failure: Exception) {
-                                            photoErrors = photoErrors + (photo.id to
-                                                (failure.message?.takeIf { it.startsWith("ارسال ناموفق:") || it.startsWith("HTTP ") || it == "آماده‌سازی عکس ناموفق" }
-                                                    ?: "ارسال عکس ناموفق") + "؛ دوباره تلاش کن")
-                                        }
-                                        processedPhotos++
-                                    }
-                                    val paths = photos.mapNotNull { it.path }
-                                    if (paths != attachedPaths) {
-                                        uploadProgress = "در حال اتصال ${paths.size} عکس به آگهی…"
-                                        try {
-                                            uncertainAttachments = (uncertainAttachments + listOf(paths)).distinct().takeLast(3)
-                                            photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
-                                            api.attachPhotos(session, id, paths)
-                                            attachedPaths = paths
-                                            lastKnownAttached = paths
-                                            uncertainAttachments = emptyList()
-                                            photoCheckpoint.save(id, photos, lastKnownAttached)
-                                        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-                                        catch (_: Exception) { /* Retry the exact same paths at final reconciliation. */ }
-                                    }
-                                }
-                                val paths = photos.mapNotNull { it.path }
-                                if (paths != attachedPaths) {
-                                    uploadProgress = "در حال ثبت نهایی ${paths.size} عکس…"
-                                    uncertainAttachments = (uncertainAttachments + listOf(paths)).distinct().takeLast(3)
-                                    photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
-                                    api.attachPhotos(session, id, paths)
-                                    lastKnownAttached = paths
-                                    photoCheckpoint.save(id, photos, lastKnownAttached)
-                                }
-                                val missing = photos.count { it.path == null }
-                                if (missing == 0) { photoCheckpoint.clear(id); onSaved() }
-                                else info = "پیش‌نویس ذخیره شد؛ ${paths.size} از ${photos.size} عکس متصل است. $missing عکس ناموفق؛ دوباره ذخیره را بزن."
-
-                            } catch (cancel: kotlinx.coroutines.CancellationException) {
-                                throw cancel
-                            } catch (_: Exception) {
-                                val pendingPhotos = photos.count { it.path == null }
-                                info = if (draftId == null) {
-                                    "ثبت پیش‌نویس انجام نشد؛ اتصال اینترنت و اطلاعات آگهی را بررسی کن و دوباره تلاش کن."
-                                } else if (pendingPhotos > 0) {
-                                    "پیش‌نویس با شناسه ${draftId} ذخیره شده، اما ${pendingPhotos} عکس هنوز متصل نشده است. دوباره ذخیره را بزن؛ عکس‌های قبلی تکراری بارگذاری نمی‌شوند."
-                                } else {
-                                    "ذخیره آگهی کامل نشد؛ پیش‌نویس موجود است. دوباره تلاش کن."
-                                }
-                            } finally { working = false; uploadProgress = "" }
-                        }
-                    }
+            val reviewAction = listingFormReviewAction(editing?.listingStatus, editing?.review?.state,
+                editing?.submitted ?: false, revisionDeadlineMillis(editing?.review?.deleteAfter), System.currentTimeMillis())
+            if (reviewAction != null) {
+                Button(modifier = Modifier.fillMaxWidth(), enabled = !working,
+                    onClick = { saveListing(true) }) {
+                    Text(if (working) "در حال انجام…" else if (reviewAction == "resubmit")
+                        "ارسال مجدد برای بررسی" else "ارسال آگهی برای بررسی")
                 }
-            ) { Text(if (working) "در حال ذخیره و آپلود…" else "ذخیره پیش‌نویس و عکس‌ها") }
+                if (photos.isEmpty()) Text("برای ارسال حداقل یک عکس لازم است.", color = Color.Gray, fontSize = 12.sp)
+            }
+            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !working,
+                onClick = { saveListing(false) }) { Text("ذخیره پیش‌نویس و عکس‌ها") }
             if (working && uploadProgress.isNotBlank()) {
                 if (totalUploadPhotos > 0) LinearProgressIndicator(progress = { processedPhotos.toFloat() / totalUploadPhotos }, modifier = Modifier.fillMaxWidth())
                 else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -1672,7 +1720,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
         }
         item { if (info.isNotBlank()) Text(info, color = Navy) }
         item {
-            Text("انتشار و بازبینی عکس‌ها همچنان طبق قوانین مدیر انجام می‌شود.",
+            Text("آگهی پس از بررسی و تأیید مدیر منتشر می‌شود.",
                 color = Color.Gray, fontSize = 12.sp)
         }
     }
