@@ -1,0 +1,85 @@
+name: Publish verified PELAK Android 0.4.18 preview
+on:
+  push:
+    branches: [release/native-0418-20261130]
+    paths: ['.github/workflows/publish-native-0418.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: pelak-publication-0418
+  cancel-in-progress: false
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - name: Download exact successfully verified signed APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          verified=0
+          run_id=""
+          for i in $(seq 1 180); do
+            run_id=$(gh api --method GET repos/"$GITHUB_REPOSITORY"/actions/runs -f branch=qa/signed-native-0418-20261130 -f head_sha=752fd4400a744ec6e0dd21ad2eb0998211a3511d -f event=push --jq '.workflow_runs[] | select(.head_sha=="752fd4400a744ec6e0dd21ad2eb0998211a3511d" and .path==".github/workflows/android-native-0418-signed-qa.yml") | .id' | head -n1)
+            if [ -z "$run_id" ]; then sleep 10; continue; fi
+            result=$(gh api repos/"$GITHUB_REPOSITORY"/actions/runs/"$run_id" --jq '[.head_sha,.status,(.conclusion // "")]|join(" ")')
+            case "$result" in
+              '752fd4400a744ec6e0dd21ad2eb0998211a3511d completed success') verified=1; break ;;
+              '752fd4400a744ec6e0dd21ad2eb0998211a3511d completed '*) echo "::error::Signed verification failed"; exit 1 ;;
+              '752fd4400a744ec6e0dd21ad2eb0998211a3511d '*) sleep 10 ;;
+              *) echo "::error::Unexpected signed source"; exit 1 ;;
+            esac
+          done
+          test "$verified" = 1
+          mkdir -p "$RUNNER_TEMP/pelak-0418"
+          gh run download "$run_id" --repo "$GITHUB_REPOSITORY" --name pelak-native-0418-signed-qa-apk --dir "$RUNNER_TEMP/pelak-0418"
+          test -s "$RUNNER_TEMP/pelak-0418/PELAK-Native-v0.4.18-preview.apk"
+      - name: Verify signature, package, version and upgrade compatibility
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'build-tools;35.0.0'
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          apk="$RUNNER_TEMP/pelak-0418/PELAK-Native-v0.4.18-preview.apk"
+          previous="downloads/PELAK-Native-v0.4.17-preview.apk"
+          unzip -t "$apk" >/dev/null
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/pelak-0418/current-cert.txt"
+          "$tools/apksigner" verify --print-certs "$previous" > "$RUNNER_TEMP/pelak-0418/previous-cert.txt"
+          current=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/pelak-0418/current-cert.txt")
+          prior=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/pelak-0418/previous-cert.txt")
+          test -n "$current" && test "$current" = "$prior"
+          test "$current" = '023d6082c50c0e1da26a3853719e149ad814bee75d575af8d5e57e1c49390ef0'
+          badging=$("$tools/aapt" dump badging "$apk")
+          grep -F "package: name='com.pelakauto.nativepreview' versionCode='25' versionName='0.4.18-native-preview'" <<< "$badging"
+          if grep -q '^application-debuggable' <<< "$badging"; then exit 1; fi
+      - name: Publish APK and version metadata atomically
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git checkout --detach origin/main
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          release=Path('pelak-release.json')
+          config=json.loads(release.read_text(encoding='utf-8'))
+          assert config['android']['versionCode']==24, 'Public version changed; stop'
+          config['android'].update(versionCode=25, versionName='0.4.18-native-preview', apkUrl='https://pelakauto.ir/downloads/PELAK-Native-v0.4.18-preview.apk', notes='بهبود نمای آگهی‌ها، جزئیات تمام‌صفحه، مشخصات دوستونه و دکمه‌های ثابت ارتباط با فروشنده.')
+          release.write_text(json.dumps(config, ensure_ascii=False, indent=2)+'\n', encoding='utf-8')
+          page=Path('android.html')
+          html=page.read_text(encoding='utf-8')
+          assert html.count('PELAK-Native-v0.4.17-preview.apk')==1
+          assert html.count('۰٫۴٫۱۷')==1
+          page.write_text(html.replace('PELAK-Native-v0.4.17-preview.apk','PELAK-Native-v0.4.18-preview.apk').replace('۰٫۴٫۱۷','۰٫۴٫۱۸'),encoding='utf-8')
+          PY
+          name=PELAK-Native-v0.4.18-preview.apk
+          cp "$RUNNER_TEMP/pelak-0418/$name" "downloads/$name"
+          cp "$RUNNER_TEMP/pelak-0418/$name" downloads/PELAK-Android-Latest.apk
+          cmp "downloads/$name" downloads/PELAK-Android-Latest.apk
+          sha256sum "downloads/$name"
+          git add "downloads/$name" downloads/PELAK-Android-Latest.apk android.html pelak-release.json
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Publish signed PELAK Android 0.4.18 preview"
+          git push origin HEAD:main
