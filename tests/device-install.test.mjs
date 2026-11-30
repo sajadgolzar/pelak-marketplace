@@ -98,3 +98,14 @@ test('installed public card moves existing bookmark outside photo and reserves s
  assert.match(html,/\.car-card>button\.pelak-heart\{position:absolute!important;grid-area:auto!important;top:3px!important;left:3px!important/);
  assert.match(html,/\.card-body>div\.meta\{padding-left:34px!important\}/);
 });
+
+test('showroom promotion and navigation are hidden only in installed PWA',()=>{
+ assert.match(html,/html\.pelak-pwa-mode #pelakV526ShowroomHome,/);
+ assert.match(html,/html\.pelak-pwa-mode #pelakMenuItems button\[data-target="dealer"\]/);
+ const shell=html.split('<script id="pelak-pwa-native-shell">')[1].split('</script>')[0];
+ assert.doesNotMatch(shell,/entry\(8,\(\)=>navigate\('dealer'\)\)/);
+ assert.match(html,/id="pelakV526ShowroomHome"/);
+ assert.match(html,/id="pelakDealerPanel"/);
+ assert.match(html,/\['نمایشگاه مجازی','dealer'\]/);
+ assert.match(html,/!document\.documentElement\.classList\.contains\('pelak-pwa-mode'\)\)button\('🏬 صفحه فروشنده'/);
+});
