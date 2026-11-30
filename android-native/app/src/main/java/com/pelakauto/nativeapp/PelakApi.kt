@@ -41,7 +41,8 @@ internal data class Car(
     val sellerPhone: String,
     val condition: VehicleCondition = VehicleCondition(),
     val review: PelakApi.RevisionNotice? = null,
-    val submitted: Boolean = false
+    val submitted: Boolean = false,
+    val publishedAt: String? = null
 ) {
     val imagePath: String? get() = imagePaths.firstOrNull()
     fun priceLabel(): String {
@@ -121,7 +122,7 @@ internal class PelakApi {
         } finally { connection.disconnect() }
     }
 
-    private val carFields = "id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,image_paths,seller_phone,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance"
+    private val carFields = "id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,image_paths,seller_phone,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,published_at"
     private fun parseCars(response: String): List<Car> {
         val list = JSONArray(response)
         return (0 until list.length()).map { index ->
@@ -147,7 +148,8 @@ internal class PelakApi {
                 imagePaths = if (paths == null) emptyList() else (0 until paths.length())
                     .mapNotNull { paths.optString(it).takeIf(String::isNotBlank) },
                 sellerPhone = j.optString("seller_phone"),
-                condition = VehicleCondition.fromJson(j)
+                condition = VehicleCondition.fromJson(j),
+                publishedAt = if (j.isNull("published_at")) null else j.optString("published_at").takeIf { it.isNotBlank() }
             )
         }
     }
