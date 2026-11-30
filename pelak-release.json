@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 23,
-    "versionName": "0.4.16-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.16-preview.apk",
+    "versionCode": 24,
+    "versionName": "0.4.17-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.17-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "ارسال مستقیم آگهی و ارسال مجدد برای بررسی مدیر از مرحله آخر فرم، پس از ذخیره موفق اطلاعات و عکس‌ها."
+    "notes": "اصلاح آیکون تطبیقی اندروید با زمینه سرمه‌ای یکپارچه و نشان کامل پلاک؛ حفظ امکانات نسخه پیشین."
   },
   "web": {
     "version": "2026-11-28.2",
