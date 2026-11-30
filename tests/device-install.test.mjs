@@ -1,13 +1,13 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {readFileSync} from 'node:fs';
+import {readFileSync,statSync} from 'node:fs';
 import vm from 'node:vm';
 const html=readFileSync('index.html','utf8');
 const script=html.split('<script id="pelak-v5495-pwa-install">')[1].split('</script>')[0];
 test('installer script syntax',()=>assert.doesNotThrow(()=>new vm.Script(script)));
 test('native Android has priority over browser prompt; explicit web choice remains available',()=>{assert.match(script,/if\(isAndroid\(\)&&!webOnly\)return 'native-android';\s*if\(deferredPrompt\)/);assert.match(script,/window\.location\.assign\('\/android\.html'\)/);assert.match(script,/pelakOpenInstallGuide=\(\)=>openInstall\('web'\)/);});
 test('auto offer covers mobile and desktop, suppresses repeats and skips active forms',()=>{assert.match(script,/isIOS\(\)\|\|isAndroid\(\)\|\|isDesktop\(\)/);assert.match(script,/if\(visits<2\)return/);assert.match(script,/90\*24\*3600\*1000/);assert.match(script,/document\.activeElement\?\.matches/);assert.match(script,/has\('listing'\)/);});
-test('release metadata matches web script and keeps Android release',()=>{const r=JSON.parse(readFileSync('pelak-release.json','utf8'));assert.match(readFileSync('pelak-platform-downloads.js','utf8'),new RegExp('bundledWebBuild = '+r.web.build));assert.equal(r.android.versionCode,14);});
+test('release metadata matches web script and keeps Android release',()=>{const r=JSON.parse(readFileSync('pelak-release.json','utf8'));assert.match(readFileSync('pelak-platform-downloads.js','utf8'),new RegExp('bundledWebBuild = '+r.web.build));const a=r.android;assert.ok(Number.isInteger(a.versionCode)&&a.versionCode>=14,'Android release must not predate the original supported release');assert.ok(Number.isInteger(a.minimumVersionCode)&&a.minimumVersionCode>=1&&a.minimumVersionCode<=a.versionCode);const version=a.versionName.match(/^(\d+\.\d+\.\d+)-native-preview$/);assert.ok(version,'Invalid Android release name');const expected='/downloads/PELAK-Native-v'+version[1]+'-preview.apk';const url=new URL(a.apkUrl);assert.equal(url.origin,'https://pelakauto.ir');assert.equal(url.pathname,expected);assert.ok(statSync('.'+expected).size>1000000,'Published APK is missing or unexpectedly small');assert.ok(readFileSync('android.html','utf8').includes('href=".'+expected+'"'),'Download page must link to the current APK');});
 
 function fixture(ua,{visits=1,installed=false,busy=false,prompt=false,language='fa'}={}){
  const nodes=new Map(), listeners=new Map(), storage=new Map([['pelak-device-install-intro-count-v2',String(visits)]]), session=new Map(), timers=[];
