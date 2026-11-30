@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 27,
-    "versionName": "0.4.20-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.20-preview.apk",
+    "versionCode": 28,
+    "versionName": "0.4.21-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.21-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "ورق‌زدن عکس با انگشت و بخش آمار آگهی‌های من، با حفظ امکانات قبلی."
+    "notes": "نمایش تاریخ شمسی و ساعت واقعی انتشار روی کارت آگهی، با حفظ گالری و آمار آگهی‌ها."
   },
   "web": {
     "version": "2026-11-28.2",
