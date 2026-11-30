@@ -5391,7 +5391,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script src="./pelak-platform-downloads.js?v=20261128-1" defer></script>
+<script>window.pelakLoadedWebBuild = 3;</script>
+<script src="./pelak-platform-downloads.js?v=3" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=2">
 <script src="./pelak-visual-polish.js?v=2" defer></script>
@@ -5527,6 +5528,10 @@ const langRow=node('label',localized[0]);langRow.className='pwa-account-language
 const original=$('pelakSiteLang');if(original){const select=document.createElement('select');select.setAttribute('aria-label',localized[0]);for(const option of original.options)select.append(new Option(option.textContent,option.value));select.value=original.value;select.addEventListener('change',()=>{original.value=select.value;original.dispatchEvent(new Event('change',{bubbles:true}));});langRow.append(select);menu.append(langRow);}
 if(!me)entry(15,()=>navigate('auth'));
 else{const b=makeButton(localized[1],()=>$('authBtn')?.click());menu.append(b);}
+const updateLabel=({fa:'بررسی به‌روزرسانی',en:'Check for updates',ar:'التحقق من التحديثات',ka:'განახლების შემოწმება'})[root.lang]||'بررسی به‌روزرسانی';
+const updateEntry=makeButton(updateLabel,()=>{if(typeof window.pelakCheckWebUpdate==='function')window.pelakCheckWebUpdate(true);else alert(updateLabel+' — '+tr(24));});
+updateEntry.id='pelakPwaCheckUpdate';const updateState=node('span','');updateState.id='pelakPwaUpdateState';updateState.setAttribute('aria-live','polite');updateEntry.append(updateState);menu.append(updateEntry);
+window.pelakRenderWebUpdateState?.(updateState);
 entry(6,()=>navigate('mine'));entry(7,()=>{if(!accountUser()){navigate('auth');return;}insightsOpen=true;showInsights();});
 entry(8,()=>navigate('dealer'));entry(9,()=>$('pelakMenuTrigger')?.click());entry(10,()=>navigate('support'));
 entry(11,()=>location.assign('/prices/'));entry(12,()=>location.assign('/car-price'));entry(13,()=>location.assign('/comparisons/'));entry(14,()=>location.assign('/import-cost/'));wrap.append(menu);}
