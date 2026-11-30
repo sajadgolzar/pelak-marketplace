@@ -71,7 +71,7 @@ test('standalone compact card actions retain details, reporting and account cont
  assert.match(html,/pelak-share-actions:not\(:has\(\.pelak-owner-remove-admin\)\)/);
  assert.match(html,/original\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
  assert.match(html,/headerNav\.append\(menuTrigger\)/);
- assert.match(html,/button\.pelak-heart\.is-saved::after/);
+ assert.match(html,/pelak-bookmark\.is-saved::after/);
 });
 
 test('web release number matches loaded HTML and script cache key',()=>{
@@ -92,11 +92,14 @@ test('web updater detects only newer valid builds, avoids false update loops',()
  assert.match(code,/safeToOffer\(\)/);
 });
 
-test('installed public card moves existing bookmark outside photo and reserves space for title',()=>{
- assert.match(html,/card\.closest\('#carsGrid'\)\?card:photo;target\.append\(b\)/);
- assert.match(html,/if\(bookmark\)card\.append\(bookmark\)/);
- assert.match(html,/\.car-card>button\.pelak-heart\{position:absolute!important;grid-area:auto!important;top:3px!important;left:3px!important/);
- assert.match(html,/\.card-body>div\.meta\{padding-left:34px!important\}/);
+test('public bookmark shares the bottom row and full detail uses the same favorite state',()=>{
+ assert.match(html,/target=card\.querySelector\('\.pelak-card-bottom'\)/);
+ assert.match(html,/row\.prepend\(btn\)/);
+ assert.match(html,/window\.pelakMountDetailBookmark\?\.\(r,body\)/);
+ assert.match(html,/makeBookmark\(row\.id,true\)/);
+ assert.match(html,/querySelectorAll\('button\.pelak-heart'\)/);
+ assert.match(html,/pelak-card-bottom \.pelak-bookmark\{grid-column:2;grid-row:1/);
+ assert.doesNotMatch(html,/if\(bookmark\)card\.append\(bookmark\)/);
 });
 
 test('showroom promotion and navigation are hidden only in installed PWA',()=>{
