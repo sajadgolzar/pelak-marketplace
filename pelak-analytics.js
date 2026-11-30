@@ -52,8 +52,29 @@
     };
   } catch (_) { /* Analytics remains optional when browser storage is unavailable. */ }
   void record();
+  // A random browser ID is retained per origin, never an IP or personal identifier.
+  let viewerKey=null;
+  try {
+    viewerKey=localStorage.getItem('pelak_listing_viewer_v2');
+    if(!/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/i.test(viewerKey||'')){
+      viewerKey=crypto.randomUUID();localStorage.setItem('pelak_listing_viewer_v2',viewerKey);
+    }
+  } catch (_) { viewerKey=sid; }
+  function listingSource(){
+    const standalone=navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+    const ios=/iPhone|iPad|iPod/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+    return standalone?(ios?'ios_pwa':'other_pwa'):(location.hostname.endsWith('.com')?'web_com':'web_ir');
+  }
+  async function recordOwnerMetric(listingId){
+    try{
+      const c=await client();if(!c)return;
+      const session=await c.auth.getSession();if(session.error)return;
+      await c.rpc('pelak_record_listing_view',{p_listing:listingId,p_visitor:viewerKey,p_source:listingSource()});
+    }catch(_){/* Optional analytics never blocks listing display. */}
+  }
   window.pelakTrackListingView=function(row){
     if(!row?.id||row.listing_status!=='published')return;
+    void recordOwnerMetric(row.id);
     if(typeof user!=='undefined'&&user?.id===row.user_id)return;
     window.pelakTrackSharedOpen?.(row);
     void record(row.id);
