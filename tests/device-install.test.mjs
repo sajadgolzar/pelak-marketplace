@@ -65,7 +65,7 @@ test('compact PWA shell does not activate in ordinary browser or desktop',()=>{
  }
 });
 test('standalone compact card actions retain details, reporting and account controls',()=>{
- assert.match(html,/window\.pelakPublicDetailExtras\?\.\(r,body\)/);
+ assert.match(html,/window\.pelakPublicDetailExtras\?\.\(r,secondary\)/);
  assert.match(html,/addShareToolbar\(section,row,\{detail:true\}\)/);
  assert.match(html,/window\.pelakOpenListingReport\(row\)/);
  assert.match(html,/pelak-share-actions:not\(:has\(\.pelak-owner-remove-admin\)\)/);
@@ -95,7 +95,7 @@ test('web updater detects only newer valid builds, avoids false update loops',()
 test('public bookmark shares the bottom row and full detail uses the same favorite state',()=>{
  assert.match(html,/target=card\.querySelector\('\.pelak-card-bottom'\)/);
  assert.match(html,/row\.prepend\(btn\)/);
- assert.match(html,/window\.pelakMountDetailBookmark\?\.\(r,body\)/);
+ assert.match(html,/window\.pelakMountDetailBookmark\?\.\(r,bookmarkSlot\)/);
  assert.match(html,/makeBookmark\(row\.id,true\)/);
  assert.match(html,/querySelectorAll\('button\.pelak-heart'\)/);
  assert.match(html,/pelak-card-bottom \.pelak-bookmark\{grid-column:2;grid-row:1/);
@@ -126,4 +126,12 @@ test('public feed stays compact; full detail preserves conditional seller and co
  assert.doesNotMatch(html,/viewShowroom\(row\.user_id\)/);
  assert.match(html,/tel:\s*'\+phone|href='tel:'\+phone/);
  assert.match(html,/window\.pelakOpenChat\?\.\(r\)/);
+});
+
+test('full listing header holds bookmark and contact precedes secondary actions',()=>{
+ assert.match(html,/class="pelak-detail-header"><div id="pelakDetailBookmarkSlot"/);
+ assert.match(html,/id="pelakDetailActions" class="pelak-detail-actions"><\/div><div id="pelakDetailSecondary"/);
+ assert.match(html,/bookmarkSlot\.replaceChildren\(\);bookmarkSlot\.hidden=true;secondary\.replaceChildren\(\);secondary\.hidden=true/);
+ assert.match(html,/window\.pelakMountDetailBookmark\?\.\(r,bookmarkSlot\)/);
+ assert.match(html,/window\.pelakPublicDetailExtras\?\.\(r,secondary\)/);
 });
