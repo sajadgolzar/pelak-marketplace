@@ -1120,17 +1120,7 @@ function pelakMakePublicContact(row){
  return wrap;
 }
 
-function card(row,own=false){const item=document.createElement('article');item.className='car-card';item.dataset.listingId=row.id;const image=row._url?`<img src="${esc(row._url)}" alt="عکس خودرو">`:placeholder;item.innerHTML=`<div class="car-photo"><span class="tag">${esc(own?(row.listing_status==='draft'?'پیش‌نویس':row.listing_status):(statusNames[row.vehicle_status]||row.vehicle_status))}</span>${image}</div><div class="card-body"><h3 dir="auto" data-pelak-user-text="1">${esc(row.title)}</h3><div class="meta">${[row.make,row.model,window.pelakModelYearText(row.year)].filter(pelakListingHasValue).map(esc).join(' · ')}</div><div class="specs">${[row.country,row.city,statusNames[row.vehicle_status],row.mileage_km==null?null:number(row.mileage_km)+' کیلومتر'].filter(pelakListingHasValue).map(v=>'<span>'+esc(v)+'</span>').join('')}${row.engine_cc!=null?'<span>موتور '+number(row.engine_cc)+' cc</span>':''}${row.engine_power_hp!=null?'<span>'+number(row.engine_power_hp)+' hp</span>':''}</div><div class="price-row">${row.price_negotiable||pelakListingHasValue(row.price)?`<span class="price">${pelakReadablePrice(row.price,row.currency,row.price_negotiable)}</span>`:''}<span class="status">${own?'آگهی من':'آگهی ثبت‌شده'}</span></div>${row.description?`<p class="meta" dir="auto" data-pelak-user-text="1">${esc(row.description).slice(0,320)}</p>`:''}</div>`;if(!own&&row.listing_status==='published'){
-  const bar=pelakMakePublicContact(row);item.append(bar);
-  if(user&&row.user_id===user.id){
-   const actions=document.createElement('div');actions.className='card-actions pelak-own-actions pelak-home-owner-actions';
-   const edit=document.createElement('button');edit.type='button';edit.className='btn outline mini';edit.textContent='✎ ویرایش قیمت و تماس';
-   edit.addEventListener('click',async()=>{try{if(!myRows.some(x=>x.id===row.id))await loadMine();openQuickSaleEditor(row.id);}catch(e){alert('بارگذاری اطلاعات آگهی ناموفق بود: '+errText(e));}});
-   const remove=document.createElement('button');remove.type='button';remove.className='btn outline mini';remove.textContent='حذف از نمایش';
-   remove.addEventListener('click',async()=>{try{if(!myRows.some(x=>x.id===row.id))await loadMine();await pelakCancelMyListing(row.id);}catch(e){alert('لغو آگهی ناموفق بود: '+errText(e));}});
-   actions.append(edit,remove);item.append(actions);
-  }
- }if(own&&row.listing_status==='draft'){const actions=document.createElement('div');actions.className='card-actions';actions.style.padding='0 16px 16px';const edit=document.createElement('button');edit.className='btn outline mini';edit.textContent='ویرایش';edit.onclick=()=>editListing(row.id);const del=document.createElement('button');del.type='button';del.className='btn outline mini';del.textContent='لغو و انتقال به سوابق';del.onclick=()=>pelakCancelMyListing(row.id);actions.append(edit,del);item.append(actions);}if(own&&row.listing_status==='published'){const a=document.createElement('div');a.className='card-actions pelak-own-actions';const b=document.createElement('button');b.type='button';b.className='btn outline mini';b.textContent='✎ تغییر قیمت و راه تماس';b.onclick=()=>openQuickSaleEditor(row.id);a.append(b);
+function card(row,own=false){const item=document.createElement('article');item.className='car-card'+(own?'':' pelak-compact-public-card');item.dataset.listingId=row.id;const image=row._url?`<img src="${esc(row._url)}" alt="عکس خودرو">`:placeholder;item.innerHTML=`<div class="car-photo"><span class="tag">${esc(own?(row.listing_status==='draft'?'پیش‌نویس':row.listing_status):(statusNames[row.vehicle_status]||row.vehicle_status))}</span>${image}</div><div class="card-body"><h3 dir="auto" data-pelak-user-text="1">${esc(row.title)}</h3><div class="meta">${[row.make,row.model,window.pelakModelYearText(row.year)].filter(pelakListingHasValue).map(esc).join(' · ')}</div><div class="specs">${[row.country,row.city,statusNames[row.vehicle_status],row.mileage_km==null?null:number(row.mileage_km)+' کیلومتر'].filter(pelakListingHasValue).map(v=>'<span>'+esc(v)+'</span>').join('')}${own&&row.engine_cc!=null?'<span>موتور '+number(row.engine_cc)+' cc</span>':''}${own&&row.engine_power_hp!=null?'<span>'+number(row.engine_power_hp)+' hp</span>':''}</div><div class="price-row">${row.price_negotiable||pelakListingHasValue(row.price)?`<span class="price">${pelakReadablePrice(row.price,row.currency,row.price_negotiable)}</span>`:''}${own?'<span class="status">آگهی من</span>':''}</div>${own&&row.description?`<p class="meta" dir="auto" data-pelak-user-text="1">${esc(row.description).slice(0,320)}</p>`:''}</div>`;if(own&&row.listing_status==='draft'){const actions=document.createElement('div');actions.className='card-actions';actions.style.padding='0 16px 16px';const edit=document.createElement('button');edit.className='btn outline mini';edit.textContent='ویرایش';edit.onclick=()=>editListing(row.id);const del=document.createElement('button');del.type='button';del.className='btn outline mini';del.textContent='لغو و انتقال به سوابق';del.onclick=()=>pelakCancelMyListing(row.id);actions.append(edit,del);item.append(actions);}if(own&&row.listing_status==='published'){const a=document.createElement('div');a.className='card-actions pelak-own-actions';const b=document.createElement('button');b.type='button';b.className='btn outline mini';b.textContent='✎ تغییر قیمت و راه تماس';b.onclick=()=>openQuickSaleEditor(row.id);a.append(b);
    const renew=document.createElement('button');renew.type='button';renew.className='btn outline mini';renew.textContent='↻ تمدید ۳۰ روز';renew.onclick=()=>pelakRenewMyListing(row.id);
    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn outline mini';cancel.textContent='لغو آگهی';cancel.onclick=()=>pelakCancelMyListing(row.id);
    a.append(renew,cancel);item.append(a);
@@ -2543,7 +2533,7 @@ window.pelakSellerReset();
   }
 
   if(!opts.admin&&r.listing_status==='published'){
-   if(document.documentElement.classList.contains('pelak-pwa-mode'))window.pelakPwaDetailExtras?.(r,body);
+   window.pelakPublicDetailExtras?.(r,body);
    const phone=typeof r.seller_phone==='string'&&/^\+[1-9]\d{7,14}$/.test(r.seller_phone)?r.seller_phone:null;
    if(phone){
     const call=document.createElement('a');call.className='btn primary pelak-contact-action';call.href='tel:'+phone;call.textContent='📞 تماس با فروشنده';actions.append(call);
@@ -2552,6 +2542,10 @@ window.pelakSellerReset();
     const shown=note('شماره تماس فروشنده: '+(phone.startsWith('+98')?'0'+phone.slice(3):phone)+' — قبل از بررسی خودرو و مدارک، بیعانه پرداخت نکنید.');body.append(shown);
    }else{body.append(note('این آگهی قدیمی هنوز شماره تماس ثبت‌شده ندارد؛ مالک باید آن را تکمیل کند.'));}
    act('💬 چت پلاک',()=>window.pelakOpenChat?.(r),'outline');
+   if(typeof user!=='undefined'&&user?.id===r.user_id){
+    act('✎ ویرایش قیمت و تماس',async()=>{try{if(!myRows.some(x=>x.id===r.id))await loadMine();hide();openQuickSaleEditor(r.id);}catch(e){alert('بارگذاری اطلاعات آگهی ناموفق بود: '+errText(e));}});
+    act('حذف از نمایش',async()=>{try{if(!myRows.some(x=>x.id===r.id))await loadMine();hide();await pelakCancelMyListing(r.id);}catch(e){alert('لغو آگهی ناموفق بود: '+errText(e));}});
+   }
   }
   if(opts.admin){
    if(!full){body.append(note('آگهی را بدون دیدن متن و عکس‌های کامل منتشر نکنید. مجوز مشاهده مدیران (RLS) را بررسی کنید.',true));return;}
@@ -2621,7 +2615,7 @@ window.pelakSellerReset();
  });
  // Accessible visible affordance on each public card even without a hover-capable pointer.
  const decorate=()=>{for(const card of document.querySelectorAll('#carsGrid .car-card,#myGrid .car-card')){
-  if(card.querySelector('.pelak-card-open'))continue;const btn=document.createElement('button');btn.className='pelak-card-open';btn.type='button';btn.textContent='مشاهده جزئیات ←';
+  if(card.querySelector('.pelak-card-open'))continue;const btn=document.createElement('button');btn.className='pelak-card-open';btn.type='button';btn.textContent=card.closest('#carsGrid')?'مشاهده آگهی کامل ←':'مشاهده جزئیات ←';
   btn.addEventListener('click',()=>{const id=card.dataset.listingId;const row=(card.closest('#carsGrid')?(window.pelakVisiblePublicRows||publicRows):myRows).find(x=>String(x.id)===String(id));if(row)show(row,{admin:false});});
   card.append(btn);
  }};
@@ -3735,44 +3729,71 @@ window.pelakAdminEditPlate=async function({listingId,photoPath},afterSave){
    retryButton?.remove();retryButton=document.createElement('button');retryButton.type='button';retryButton.className='btn outline mini';retryButton.style.cssText='position:absolute;z-index:7;bottom:8px;left:8px';retryButton.textContent='دریافت دوباره عکس';retryButton.onclick=e=>{e.stopPropagation();e.preventDefault();show(true);};photo.append(retryButton);}
   updateCounter();deferPhoto(photo,()=>show());
  }
- function addShareToolbar(card,row){if(!row.id)return;const bar=document.createElement('div');bar.className='pelak-share-actions card-actions';
+ function addShareToolbar(card,row,{detail=false}={}){if(!row.id||row.listing_status!=='published')return;const bar=document.createElement('div');bar.className='pelak-share-actions card-actions';
   function button(text,cb,extra=''){const b=document.createElement('button');b.type='button';b.className=extra;b.textContent=text;b.addEventListener('click',e=>{e.stopPropagation();cb();});bar.append(b);return b;}
   button('↗ اشتراک‌گذاری',()=>nativeShare(row));
   button('✉️ ارسال لینک با پیامک',()=>{const body='آگهی خودرو در پلاک: '+(row.title||'')+'\n'+shareUrl(row);
     const onIOS=/iPad|iPhone|iPod/.test(navigator.userAgent);window.location.href=(onIOS?'sms:&body=':'sms:?body=')+encodeURIComponent(body);
   });
   button('🔗 کپی لینک',()=>pelakCopyLink(shareUrl(row)));
-  if(!card.closest('#myGrid')&&!document.documentElement.classList.contains('pelak-pwa-mode'))button('🏬 صفحه فروشنده',()=>viewShowroom(row.user_id));
-  if(adminRole==='super_admin'&&card.closest('#carsGrid')){
+  if(detail&&adminRole==='super_admin'){
    button('🗑 حذف دائمی — مدیر',()=>deleteListingAsOwner(row.id),'pelak-owner-remove-admin');
   }
   // Insert before the existing detail button while retaining original contact and owner controls.
-  const open=card.querySelector('.pelak-card-open');if(open)open.before(bar);else card.append(bar);
+  const open=card.querySelector('.pelak-card-open');if(open)open.before(bar);else card.append(bar);return bar;
  }
- window.pelakPwaDetailExtras=(row,host)=>{
-  if(!document.documentElement.classList.contains('pelak-pwa-mode')||row.listing_status!=='published'||!host)return;
-  const section=document.createElement('div');section.className='pwa-detail-extras';
-  addShareToolbar(section,row);
+ window.pelakPublicDetailExtras=(row,host)=>{
+  if(row.listing_status!=='published'||!host)return;
+  const section=document.createElement('section');section.className='pwa-detail-extras pelak-public-detail-extras';
+  const date=document.createElement('p');date.className='pelak-publish-time';date.textContent='◷ '+publishLabel(row);section.append(date);
+  const bar=addShareToolbar(section,row,{detail:true});
   if(typeof user==='undefined'||user?.id!==row.user_id){
    const b=document.createElement('button');b.type='button';b.className='btn outline';b.textContent='🚩 گزارش آگهی';
    b.onclick=()=>{if(typeof window.pelakOpenListingReport==='function')Promise.resolve(window.pelakOpenListingReport(row)).catch(e=>alert(e.message||String(e)));};
-   section.querySelector('.pelak-share-actions')?.append(b);
+   bar?.append(b);
   }
   host.append(section);
+  // One lookup only when the full ad is opened; never one query per feed card.
+  void (async()=>{
+   try{
+    const {data,error}=await db.rpc('pelak_public_listing_seller_options',{p_listing:row.id});
+    if(error||!data||!section.isConnected||section.closest('.pelak-detail-backdrop')?.hidden)return;
+    const b=document.createElement('button');b.type='button';b.className='btn outline pelak-seller-more';
+    if(typeof data.showroom_slug==='string'&&/^[a-z0-9-]{4,100}$/i.test(data.showroom_slug)&&typeof window.pelakShowFreeShowroom==='function'){
+     b.textContent='مشاهده نمایشگاه';
+     b.onclick=()=>{section.closest('.pelak-detail-dialog')?.querySelector('.pelak-detail-close')?.click();window.pelakShowFreeShowroom(data.showroom_slug);};
+    }else if(data.other_ads===true){
+     b.textContent='سایر آگهی‌های فروشنده';
+     let list=null;
+     b.onclick=async()=>{
+      if(list){list.hidden=!list.hidden;return;}
+      b.disabled=true;
+      try{
+       const {data:rows,error:err}=await db.from('listings').select('id,title,make,model,year,price,currency,price_negotiable').eq('user_id',row.user_id).eq('listing_status','published').neq('id',row.id).or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).order('created_at',{ascending:false}).limit(30);
+       if(err)throw err;if(!section.isConnected)return;
+       list=document.createElement('div');list.className='pelak-seller-other-list';section.append(list);
+       if(!rows?.length){list.textContent='آگهی دیگری در دسترس نیست.';return;}
+       for(const ad of rows){
+        const link=document.createElement('button');link.type='button';link.className='btn outline';link.textContent=(ad.title||'آگهی خودرو')+' — '+pelakReadablePrice(ad.price,ad.currency,ad.price_negotiable);
+        link.onclick=async()=>{link.disabled=true;try{const {data:full,error:e}=await db.from('listings').select('*').eq('id',ad.id).eq('listing_status','published').maybeSingle();if(e||!full)throw Error(e?.message||'آگهی در دسترس نیست.');if(section.isConnected)window.pelakOpenDetails?.(full);}catch(e){alert(e.message);}finally{link.disabled=false;}};
+        list.append(link);
+       }
+      }catch(e){alert('دریافت آگهی‌های فروشنده ناموفق بود. دوباره تلاش کنید.');}finally{b.disabled=false;}
+     };
+    }else return;
+    bar?.append(b);
+   }catch(_){/* Optional seller links never block the listing. */}
+  })();
  };
  function enhanceCard(card){if(card.dataset.pelakV538==='1')return;const row=lookupRow(card);if(!row)return;
   card.dataset.pelakV538='1';makeGallery(card,row);
   const body=card.querySelector('.card-body');if(body){const when=document.createElement('div');when.className='pelak-publish-time';when.textContent='◷ '+publishLabel(row);body.append(when);}
-  addShareToolbar(card,row);
+  if(card.closest('#myGrid'))addShareToolbar(card,row);
  }
  function renderEnhancements(){prunePhotoObservers();document.querySelectorAll('#carsGrid .car-card,#myGrid .car-card').forEach(enhanceCard);}
  let pending=false;const schedule=()=>{if(pending)return;pending=true;queueMicrotask(()=>{pending=false;renderEnhancements();});};
  for(const el of [$('carsGrid'),$('myGrid')])if(el)new MutationObserver(schedule).observe(el,{childList:true});
- window.addEventListener('pelak:admin-role',e=>{adminRole=e.detail?.role||null;document.querySelectorAll('.pelak-share-actions .pelak-owner-remove-admin').forEach(e=>e.remove());
-  if(adminRole==='super_admin')for(const card of document.querySelectorAll('#carsGrid .car-card')){const row=lookupRow(card);const bar=card.querySelector('.pelak-share-actions');if(row&&bar&&!bar.querySelector('.pelak-owner-remove-admin')){
-   const b=document.createElement('button');b.type='button';b.className='pelak-owner-remove-admin';b.textContent='🗑 حذف دائمی — مدیر';b.onclick=e=>{e.stopPropagation();deleteListingAsOwner(row.id);};bar.append(b);
-  }};
- });
+ window.addEventListener('pelak:admin-role',e=>{adminRole=e.detail?.role||null;if(adminRole!=='super_admin')document.querySelectorAll('.pelak-owner-remove-admin').forEach(b=>b.remove());});
  async function deleteListingAsOwner(id){if(!isUUID(id))return;
   if(!confirm('آیا مطمئنی این آگهی و همه عکس‌های آن برای همیشه حذف شوند؟ این کار برگشت‌پذیر نیست.'))return;
   if(prompt('برای تأیید نهایی عبارت «حذف» را بنویس:')!=='حذف')return;
@@ -4206,6 +4227,7 @@ const attrs={"برند یا مدل خودرو را بنویسید؛ مثلاً �
 const locales={fa:'fa-IR',en:'en-US',ar:'ar',ka:'ka-GE'};
 const nrm=v=>String(v||'').replace(/[\u200c\u200d\u200e\u200f]/g,' ').replace(/\s+/g,' ').trim();
 for(const [fa,...translations] of [["سازنده خودرو را از فهرست انتخاب کنید.","Select your car’s manufacturer.","اختر الشركة المصنّعة لسيارتك.","აირჩიეთ ავტომობილის მწარმოებელი."],["مدل دقیق خودرو را مشخص کنید.","Select the exact model.","حدّد طراز السيارة بدقة.","მიუთითეთ ავტომობილის ზუსტი მოდელი."],["نسخه و سطح تجهیزات خودرو را مشخص کنید.","Specify the trim and equipment level.","حدّد الفئة ومستوى التجهيز.","მიუთითეთ კომპლექტაცია და აღჭურვილობის დონე."],["سال تولید خودرو را مشخص کنید.","Specify the production year.","حدّد سنة إنتاج السيارة.","მიუთითეთ გამოშვების წელი."],["کارکرد واقعی خودرو را به کیلومتر وارد کنید.","Enter the actual mileage in kilometres.","أدخل المسافة الفعلية المقطوعة بالكيلومتر.","მიუთითეთ რეალური გარბენი კილომეტრებში."],["کوتاه، دقیق و متمایز بنویسید.","Write a concise, accurate and distinctive title.","اكتب عنواناً موجزاً ودقيقاً ومميزاً.","დაწერეთ მოკლე, ზუსტი და გამორჩეული სათაური."],["حجم موتور را مطابق مشخصات خودرو وارد کنید.","Enter the engine displacement as specified.","أدخل سعة المحرك وفق المواصفات.","მიუთითეთ ძრავის მოცულობა სპეციფიკაციის მიხედვით."],["قدرت موتور را به اسب بخار وارد کنید.","Enter engine power in horsepower.","أدخل قوة المحرك بالحصان.","მიუთითეთ ძრავის სიმძლავრე ცხენის ძალებში."],["قیمت متناسب با شرایط خودرو را وارد کنید.","Enter a price that reflects the car’s condition.","أدخل سعراً يناسب حالة السيارة.","მიუთითეთ ავტომობილის მდგომარეობის შესაბამისი ფასი."],["واحد پول موردنظر برای فروش را انتخاب کنید.","Choose the currency for the sale.","اختر عملة البيع.","აირჩიეთ გაყიდვის ვალუტა."],["کشور محل فعلی خودرو را مشخص کنید.","Specify the country where the car is located.","حدّد الدولة التي توجد فيها السيارة حالياً.","მიუთითეთ ქვეყანა, სადაც ავტომობილი იმყოფება."],["شهر محل فعلی خودرو را وارد کنید.","Enter the city where the car is located.","أدخل المدينة التي توجد فيها السيارة حالياً.","მიუთითეთ ქალაქი, სადაც ავტომობილი იმყოფება."],["وضعیت فعلی خودرو برای تحویل را مشخص کنید.","Specify the car’s current delivery status.","حدّد حالة السيارة الحالية للتسليم.","მიუთითეთ ავტომობილის მიმდინარე მიწოდების სტატუსი."],["راه ارتباط مستقیم خریداران با شما.","A direct way for buyers to reach you.","وسيلة تواصل مباشرة بينك وبين المشترين.","მყიდველებთან პირდაპირი კავშირის საშუალება."],["تصاویر واضح و واقعی، اعتماد بیشتری ایجاد می‌کنند.","Clear, genuine photos build trust.","الصور الواضحة والحقيقية تعزز الثقة.","მკაფიო და რეალური ფოტოები ნდობას ზრდის."],["از ویژگی‌ها و شرایط واقعی خودرو بنویسید.","Describe the car’s real condition and features.","صف حالة السيارة الفعلية ومميزاتها.","აღწერეთ ავტომობილის რეალური მდგომარეობა და მახასიათებლები."]])d[nrm(fa)]=translations;
+for(const [fa,translations] of Object.entries({"مشاهده آگهی کامل ←":["View full listing →","عرض الإعلان الكامل ←","სრული განცხადების ნახვა →"],"سایر آگهی‌های فروشنده":["Other listings by this seller","إعلانات البائع الأخرى","გამყიდველის სხვა განცხადებები"],"مشاهده نمایشگاه":["View showroom","عرض المعرض","ავტოსალონის ნახვა"]}))d[nrm(fa)]=translations;
 const lead=v=>(String(v).match(/^[^\p{L}\p{N}]*/u)||[''])[0];
 const key=v=>nrm(String(v).slice(lead(v).length));
 for(const [fa,translations] of Object.entries({"برند یا مدل خودرو":["Make or model","الماركة أو الموديل","ბრენდი ან მოდელი"],"قیمت روز خودرو":["Daily car prices","أسعار السيارات اليوم","ავტომობილების დღიური ფასები"],"محاسبه هزینه واردات":["Import cost calculator","حاسبة تكلفة الاستيراد","იმპორტის ხარჯების კალკულატორი"],"سال مدل (میلادی-شمسی)":["Model year (AD/SH)","سنة الموديل (ميلادي/شمسي)","მოდელის წელი (AD/SH)"],"کارکرد":["Mileage","المسافة المقطوعة","გარბენი"],"قیمت":["Price","السعر","ფასი"],"وضعیت خودرو":["Vehicle status","حالة السيارة","ავტომობილის სტატუსი"],"وضعیت آگهی":["Listing status","حالة الإعلان","განცხადების სტატუსი"],"حجم موتور":["Engine displacement","سعة المحرك","ძრავის მოცულობა"],"قدرت موتور":["Engine power","قوة المحرك","ძრავის სიმძლავრე"],"وضعیت بدنه":["Body condition","حالة الهيكل","ძარის მდგომარეობა"],"وضعیت فنی":["Mechanical condition","الحالة الميكانيكية","ტექნიკური მდგომარეობა"],"بیمه بدنه":["Comprehensive insurance","التأمين الشامل","სრული დაზღვევა"],"بیمه شخص ثالث":["Third-party insurance","تأمين الطرف الثالث","მესამე მხარის დაზღვევა"],"سالم و بدون رنگ":["Original paint, undamaged","سليم بطلائه الأصلي","დაუზიანებელი, ქარხნული საღებავით"],"یک یا دو قطعه رنگ":["One or two repainted panels","قطعة أو قطعتان مطليتان","ერთი ან ორი შეღებილი დეტალი"],"چند قطعه یا تمام رنگ":["Multiple panels or full repaint","عدة قطع أو طلاء كامل","რამდენიმე დეტალი ან სრული შეღებვა"],"قطعه تعویض شده":["Panel replaced","قطعة مستبدلة","შეცვლილი დეტალი"],"تصادفی":["Accident damage","متضررة بحادث","ავარიით დაზიანებული"],"سالم":["Good condition","سليم","კარგ მდგომარეობაში"],"نیازمند سرویس":["Service needed","تحتاج إلى صيانة","საჭიროებს მომსახურებას"],"نیازمند تعمیر":["Repair needed","تحتاج إلى إصلاح","საჭიროებს შეკეთებას"],"دارای اعتبار":["Valid","ساري المفعول","მოქმედი"],"منقضی شده":["Expired","منتهي الصلاحية","ვადაგასული"],"ندارد":["None","لا يوجد","არ აქვს"],"نامشخص":["Not specified","غير محدد","მიუთითებელი"],"فروخته شده":["Sold","مباع","გაყიდული"],"آگهی ثبت شده":["Listed","إعلان مسجل","განთავსებული განცხადება"],"آگهی من":["My listing","إعلاني","ჩემი განცხადება"],"توضیحات فروشنده":["Seller description","وصف البائع","გამყიდველის აღწერა"],"عکس ها را ورق بزنید":["Swipe photos","مرّر الصور","გადაათვალიერეთ ფოტოები"],"ارتباط با فروشنده":["Contact seller","تواصل مع البائع","გამყიდველთან დაკავშირება"],"تماس با فروشنده":["Call seller","اتصل بالبائع","დაურეკეთ გამყიდველს"],"تماس":["Call","اتصال","დარეკვა"],"ارسال پیامک":["Send SMS","إرسال رسالة نصية","SMS-ის გაგზავნა"],"چت پلاک":["PELAK chat","دردشة بلاك","PELAK ჩატი"],"اشتراک گذاری":["Share","مشاركة","გაზიარება"],"ارسال لینک با پیامک":["Send link by SMS","إرسال الرابط برسالة نصية","ბმულის SMS-ით გაგზავნა"],"کپی لینک":["Copy link","نسخ الرابط","ბმულის კოპირება"],"صفحه فروشنده":["Seller page","صفحة البائع","გამყიდველის გვერდი"],"مشاهده جزئیات ←":["View details ←","عرض التفاصيل ←","დეტალების ნახვა ←"],"مشاهده جزئیات":["View details","عرض التفاصيل","დეტალების ნახვა"],"گزارش آگهی":["Report listing","الإبلاغ عن الإعلان","განცხადების გასაჩივრება"],"عکس قبلی":["Previous photo","الصورة السابقة","წინა ფოტო"],"عکس بعدی":["Next photo","الصورة التالية","შემდეგი ფოტო"],"تصویر ثبت نشده":["No photo","لا توجد صورة","ფოტო არ არის"]}))d[nrm(fa)]=translations;
@@ -5373,7 +5395,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 <script src="./pelak-listing-review.js"></script>
 <script src="./pelak-analytics.js?v=7"></script>
-<script src="./pelak-listing-reports.js"></script>
+<script src="./pelak-listing-reports.js?v=8"></script>
 <script id="pelak-simple-opt-in">
 (function(){
   // Keep the known-good classic site as the default. This is strictly opt-in.
@@ -5391,8 +5413,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 7;</script>
-<script src="./pelak-platform-downloads.js?v=7" defer></script>
+<script>window.pelakLoadedWebBuild = 8;</script>
+<script src="./pelak-platform-downloads.js?v=8" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=2">
 <script src="./pelak-visual-polish.js?v=2" defer></script>
@@ -5565,4 +5587,21 @@ labels();mark('listings');const menuTrigger=$('pelakMenuTrigger');const headerNa
 for(const card of document.querySelectorAll('#carsGrid .car-card')){const bookmark=card.querySelector('.car-photo button.pelak-heart');if(bookmark)card.append(bookmark);}
 })();
 </script>
+<style id="pelak-compact-public-cards-v8">
+/* Only the public feed changes; account management cards are untouched. */
+#carsGrid .pelak-compact-public-card .card-body{padding:10px 13px 8px!important}
+#carsGrid .pelak-compact-public-card .card-body h3{margin:0 0 2px!important;line-height:1.55!important}
+#carsGrid .pelak-compact-public-card .specs{padding:5px 0!important;margin:3px 0!important;gap:4px!important}
+#carsGrid .pelak-compact-public-card .price-row{border:0!important;padding:4px 0!important;margin:2px 0!important}
+#carsGrid .pelak-compact-public-card .pelak-publish-time{margin:3px 0 0!important;font-size:11px!important}
+#carsGrid .pelak-compact-public-card .pelak-card-open{background:#edf2f7!important;border-top:1px solid #e4eaf1!important;color:#16314e!important;min-height:44px!important;padding:8px 12px!important;font-weight:800}
+#carsGrid .pelak-compact-public-card .pelak-contact-card,#carsGrid .pelak-compact-public-card .pelak-share-actions,#carsGrid .pelak-compact-public-card .pelak-listing-report-action{display:none!important}
+#carsGrid .pelak-compact-public-card .car-photo .pelak-gallery-hint{display:none!important}
+html.pelak-pwa-mode #carsGrid .pelak-compact-public-card .card-body{padding:0 8px!important}
+.pelak-public-detail-extras{margin:12px 0;border-top:1px solid #e0e7ef;padding-top:8px}
+.pelak-public-detail-extras .pelak-share-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;padding:8px 0!important;background:transparent!important;border:0!important}
+.pelak-public-detail-extras button{min-height:44px!important;white-space:normal!important;overflow-wrap:anywhere}
+.pelak-seller-other-list{display:grid;gap:6px;margin-top:8px}
+.pelak-seller-other-list button{text-align:start;white-space:normal}
+</style>
 </body></html>

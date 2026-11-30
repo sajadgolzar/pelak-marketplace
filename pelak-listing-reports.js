@@ -60,25 +60,7 @@ $('pelakReportForm').onsubmit=async e=>{
  finally{busy=false;$('pelakReportSend').disabled=false;}
 };
 function closeAfterSuccess(){setTimeout(()=>{if(!busy)close();},1100);}
-function getPublicRow(id){return typeof publicRows!=='undefined'&&Array.isArray(publicRows)?publicRows.find(x=>String(x.id)===String(id)):null;}
-function decorate(){
- const grid=$('carsGrid');if(!grid)return;
- for(const card of grid.querySelectorAll('.car-card[data-listing-id]')){
-  const row=getPublicRow(card.dataset.listingId),currentButton=card.querySelector('.pelak-listing-report-action');
-  const own=row&&typeof user!=='undefined'&&user?.id===row.user_id;
-  if(!row||row.listing_status!=='published'||own){currentButton?.remove();continue;}
-  if(currentButton)continue;
-  const actions=node('div','card-actions pelak-listing-report-action');
-  const button=node('button','btn outline mini','🚩 گزارش آگهی');button.type='button';
-  button.onclick=e=>{e.preventDefault();e.stopPropagation();void open(row).catch(err=>alert(err.message||String(err)));};
-  actions.append(button);card.append(actions);
- }
-}
-if($('carsGrid')){
- const obs=new MutationObserver(decorate);obs.observe($('carsGrid'),{childList:true});
- window.addEventListener('pelak:public-loaded',()=>setTimeout(decorate,0));
- decorate();
-}
+// Public report actions are mounted only inside the full listing viewer.
 // Owner's reports inbox
 const admin=$('adminListings');if(!admin?.parentNode)return;
 const toggle=node('button','btn outline','🚩 گزارش‌های آگهی');toggle.type='button';toggle.id='pelakOwnerReportsToggle';toggle.hidden=true;toggle.setAttribute('aria-expanded','false');
