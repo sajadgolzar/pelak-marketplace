@@ -91,3 +91,10 @@ test('web updater detects only newer valid builds, avoids false update loops',()
  assert.match(code,/location\.replace\(url\.href\)/);
  assert.match(code,/safeToOffer\(\)/);
 });
+
+test('installed public card moves existing bookmark outside photo and reserves space for title',()=>{
+ assert.match(html,/card\.closest\('#carsGrid'\)\?card:photo;target\.append\(b\)/);
+ assert.match(html,/if\(bookmark\)card\.append\(bookmark\)/);
+ assert.match(html,/\.car-card>button\.pelak-heart\{position:absolute!important;grid-area:auto!important;top:3px!important;left:3px!important/);
+ assert.match(html,/\.card-body>div\.meta\{padding-left:34px!important\}/);
+});
