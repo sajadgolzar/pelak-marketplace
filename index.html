@@ -2014,7 +2014,7 @@ const ids=['pelakPwaAccount','pelakMineSection','pelakMessagesSection','cars','b
 let adminAllowed=false,viewNow='listings';const history=[];
 function closeDrawer(){drawer.classList.remove('open');drawer.setAttribute('aria-hidden','true');trigger.setAttribute('aria-expanded','false');}
 function show(view, options={}){
- if(!visible[view]||(view==='admin'&&!adminAllowed))return false;
+ if(!visible[view]||(view==='admin'&&!adminAllowed)||(view==='account'&&!document.documentElement.classList.contains('pelak-pwa-mode')))return false;
  if(view==='mine'&&(typeof user==='undefined'||!user))view='auth';
  // Refresh review reasons and status when opening My Listings.
  if(view==='mine' && typeof user!=='undefined' && user && typeof loadMine==='function'){
@@ -5390,7 +5390,8 @@ html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(saf
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
 html.pelak-pwa-mode header.nav.pelak-premium-header{width:100%!important;margin:0!important;border:0!important;border-radius:0!important;box-shadow:none!important;background:#10233f!important;padding-top:env(safe-area-inset-top)!important}
 html.pelak-pwa-mode header.nav.pelak-premium-header .navin{min-height:60px!important;padding:8px 16px!important;display:flex!important;justify-content:center!important}
-html.pelak-pwa-mode header.nav.pelak-premium-header .pelak-header-brand-stack,html.pelak-pwa-mode header.nav.pelak-premium-header .pelak-big-wordmark span{display:none!important}
+html.pelak-pwa-mode header.nav.pelak-premium-header .pelak-header-brand-stack{display:flex!important;justify-content:center!important;align-items:center!important;flex:1 1 auto!important;gap:0!important}
+html.pelak-pwa-mode header.nav.pelak-premium-header .pelak-header-brand-stack>.brand,html.pelak-pwa-mode header.nav.pelak-premium-header .pelak-header-tagline,html.pelak-pwa-mode header.nav.pelak-premium-header .pelak-big-wordmark span{display:none!important}
 html.pelak-pwa-mode header.nav.pelak-premium-header .pelak-big-wordmark{display:flex!important;flex:0 1 152px!important;justify-content:center!important}
 html.pelak-pwa-mode header.nav.pelak-premium-header .pelak-big-wordmark img{width:152px!important;max-height:34px!important;filter:none!important}
 html.pelak-pwa-mode .pelak-control-row{min-height:42px!important;margin:6px auto 0!important;gap:6px!important}
@@ -5479,7 +5480,7 @@ function entry(i,action){const b=makeButton(tr(i),action);b.append(node('span','
 if(!me)entry(15,()=>navigate('auth'));
 entry(6,()=>navigate('mine'));entry(7,()=>{if(!accountUser()){navigate('auth');return;}insightsOpen=true;showInsights();});
 entry(8,()=>navigate('dealer'));entry(9,()=>$('pelakMenuTrigger')?.click());entry(10,()=>navigate('support'));
-entry(11,()=>location.assign('/prices/'));entry(12,()=>location.assign('/car-price.html'));entry(13,()=>location.assign('/comparisons/'));entry(14,()=>location.assign('/import-cost/'));wrap.append(menu);}
+entry(11,()=>location.assign('/prices/'));entry(12,()=>location.assign('/car-price'));entry(13,()=>location.assign('/comparisons/'));entry(14,()=>location.assign('/import-cost/'));wrap.append(menu);}
 async function showInsights(append=false){const me=accountUser();if(!me||!insightsOpen)return;const request=++seq;if(!append){offset=0;wrap.replaceChildren(node('h2',tr(7)),makeButton('‹ '+tr(4),renderAccount),node('p',tr(23)),makeButton(tr(22),()=>showInsights()));}
 wrap.querySelector('.pwa-insight-more')?.remove();const state=node('p',tr(27));wrap.append(state);
 try{const {data,error}=await db.rpc('pelak_my_listing_insights',{p_offset:offset});if(error)throw error;if(request!==seq||!insightsOpen||accountUser()?.id!==me.id)return;state.remove();if(!data.length&&!offset)wrap.append(node('p',tr(25)));
