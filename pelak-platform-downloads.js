@@ -134,8 +134,8 @@
       const url=new URL(location.href);url.searchParams.set('pelakUpdate',String(latest.build));url.searchParams.set('_v',String(Date.now()));location.replace(url.href);
     });
     async function checkWebUpdate(manual=false){
+      if(pending){await pending;if(manual)return checkWebUpdate(true);return;}
       if(manual)manualVisible=true;
-      if(pending){await pending;if(manual&&latest&&webUpdateRelation(loadedWebBuild,latest.build)==='new')paintUpdate();return;}
       busy=true;renderState();
       pending=(async()=>{
         try{
