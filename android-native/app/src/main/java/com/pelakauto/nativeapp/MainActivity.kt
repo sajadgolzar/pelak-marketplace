@@ -829,63 +829,57 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     if (car.listingStatus == "published") {
                         HorizontalDivider(color = ListingLine)
                         Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (car.sellerPhone.isNotBlank()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        if (car.sellerPhone.isNotBlank()) {
-                            ListingAction(Modifier.weight(1f), "تماس", Icons.Filled.Phone, primary = true, onClick = {
-                                try {
-                                    context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(
-                                        "tel:" + car.sellerPhone.filter { it.isDigit() || it == '+' })))
-                                } catch (_: ActivityNotFoundException) {
-                                    Toast.makeText(context, "برنامه تماس روی دستگاه موجود نیست.", Toast.LENGTH_SHORT).show()
-                                }
-                            })
-                        }
-                        if (car.sellerPhone.isNotBlank()) {
-                            ListingAction(Modifier.weight(1f), "پیامک", Icons.Filled.Email, onClick = {
-                                val phone = car.sellerPhone.filter { it.isDigit() || it == '+' }
-                                try {
-                                    context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phone")).apply {
-                                        putExtra("sms_body", "سلام، درباره آگهی " + car.title + " در پلاک پیام می‌دهم.")
+                            if (car.sellerPhone.isNotBlank()) {
+                                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    ListingAction(Modifier.weight(1f), "تماس", Icons.Filled.Phone, primary = true, onClick = {
+                                        try {
+                                            context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse("tel:" + car.sellerPhone.filter { it.isDigit() || it == '+' })))
+                                        } catch (_: ActivityNotFoundException) {
+                                            Toast.makeText(context, "برنامه تماس روی دستگاه موجود نیست.", Toast.LENGTH_SHORT).show()
+                                        }
                                     })
-                                } catch (_: ActivityNotFoundException) {
-                                    Toast.makeText(context, "برنامه پیامک روی دستگاه موجود نیست.", Toast.LENGTH_SHORT).show()
+                                    ListingAction(Modifier.weight(1f), "پیامک", Icons.Filled.Email, onClick = {
+                                        val phone = car.sellerPhone.filter { it.isDigit() || it == '+' }
+                                        try {
+                                            context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phone")).apply {
+                                                putExtra("sms_body", "سلام، درباره آگهی " + car.title + " در پلاک پیام می‌دهم.")
+                                            })
+                                        } catch (_: ActivityNotFoundException) {
+                                            Toast.makeText(context, "برنامه پیامک روی دستگاه موجود نیست.", Toast.LENGTH_SHORT).show()
+                                        }
+                                    })
                                 }
-                            })
-                        }
-                        }
-                        if (session != null && car.userId != session?.userId) {
-                            ListingAction(Modifier.fillMaxWidth(), "چت پلاک", Icons.Filled.Chat, primary = car.sellerPhone.isBlank(), onClick = {
-                                chatTarget = ChatTarget(car.id, car.userId, car.title)
-                                selected = null
-                            })
-                        }
-                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ListingAction(Modifier.weight(1f), "اشتراک‌گذاری", Icons.Filled.Share, onClick = { reporting = car; selected = null }) { Text("گزارش آگهی") }
-                        }
-                        TextButton(onClick = {
-                            // Share the exact listing ID until the website supports a verified deep-link route.
-                            val message = listOf(
-                                car.title,
-                                listOf(car.make, car.model, car.trim).filter { it.isNotBlank() }.joinToString(" "),
-                                "سال ساخت: ${car.year}",
-                                car.mileageKm?.let { "کارکرد: " + listingMileageLabel(it) }.orEmpty(),
-                                "قیمت: ${car.priceLabel()}",
-                                "موقعیت: ${car.city}، ${car.country}",
-                                "شناسه آگهی: ${car.id}",
-                                "پلاک: https://pelakauto.ir/?listing=${Uri.encode(car.id)}&src=share"
-                            ).filter { it.isNotBlank() }.joinToString("\n")
-                            try {
-                                context.startActivity(Intent.createChooser(
-                                    Intent(Intent.ACTION_SEND).apply {
-                                        type = "text/plain"
-                                        putExtra(Intent.EXTRA_TEXT, message)
-                                    }, "اشتراک‌گذاری آگهی"
-                                ))
-                            } catch (_: ActivityNotFoundException) {
-                                Toast.makeText(context, "برنامه‌ای برای اشتراک‌گذاری موجود نیست.", Toast.LENGTH_SHORT).show()
                             }
-                        })
-                        if (session != null && car.userId != session?.userId) {
+                            if (session != null && car.userId != session?.userId) {
+                                ListingAction(Modifier.fillMaxWidth(), "چت پلاک", Icons.Filled.Chat, primary = car.sellerPhone.isBlank(), onClick = {
+                                    chatTarget = ChatTarget(car.id, car.userId, car.title)
+                                    selected = null
+                                })
+                            }
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                ListingAction(Modifier.weight(1f), "اشتراک‌گذاری", Icons.Filled.Share, onClick = {
+                                    val message = listOf(
+                                        car.title,
+                                        listOf(car.make, car.model, car.trim).filter { it.isNotBlank() }.joinToString(" "),
+                                        "سال ساخت: ${car.year}",
+                                        car.mileageKm?.let { "کارکرد: " + listingMileageLabel(it) }.orEmpty(),
+                                        "قیمت: ${car.priceLabel()}",
+                                        "موقعیت: ${car.city}، ${car.country}",
+                                        "شناسه آگهی: ${car.id}",
+                                        "پلاک: https://pelakauto.ir/?listing=${Uri.encode(car.id)}&src=share"
+                                    ).filter { it.isNotBlank() }.joinToString("\n")
+                                    try {
+                                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                                            type = "text/plain"
+                                            putExtra(Intent.EXTRA_TEXT, message)
+                                        }, "اشتراک‌گذاری آگهی"))
+                                    } catch (_: ActivityNotFoundException) {
+                                        Toast.makeText(context, "برنامه‌ای برای اشتراک‌گذاری موجود نیست.", Toast.LENGTH_SHORT).show()
+                                    }
+                                })
+                                if (session != null && car.userId != session?.userId) {
+                                    ListingAction(Modifier.weight(1f), "گزارش", Icons.Filled.Flag, onClick = { reporting = car; selected = null })
+                                }
                             }
                         }
                     }
