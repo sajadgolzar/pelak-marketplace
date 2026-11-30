@@ -4013,7 +4013,7 @@ window.pelakAdminEditPlate=async function({listingId,photoPath},afterSave){
   }finally{pendingIds.delete(id);}
  }
  function addHeart(card){if(card.querySelector('.pelak-heart'))return;const id=card.dataset.listingId;if(!idOk(id))return;const photo=card.querySelector('.car-photo');if(!photo)return;photo.style.position='relative';const b=document.createElement('button');b.type='button';b.className='pelak-heart';b.dataset.id=id;
-  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();toggle(id);});photo.append(b);paintHearts();}
+  b.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();toggle(id);});const target=document.documentElement.classList.contains('pelak-pwa-mode')&&card.closest('#carsGrid')?card:photo;target.append(b);paintHearts();}
  function scanCards(){document.querySelectorAll('#carsGrid .car-card, #myGrid .car-card').forEach(addHeart);}
  let observerQueued=false;function deferScan(){if(observerQueued)return;observerQueued=true;queueMicrotask(()=>{observerQueued=false;scanCards();});}
  for(const host of [$('carsGrid'),$('myGrid')])if(host)new MutationObserver(deferScan).observe(host,{childList:true});
@@ -5391,8 +5391,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 3;</script>
-<script src="./pelak-platform-downloads.js?v=3" defer></script>
+<script>window.pelakLoadedWebBuild = 4;</script>
+<script src="./pelak-platform-downloads.js?v=4" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=2">
 <script src="./pelak-visual-polish.js?v=2" defer></script>
@@ -5501,6 +5501,10 @@ html.pelak-pwa-mode .pwa-detail-extras .pelak-share-actions{display:grid!importa
 html.pelak-pwa-mode .pwa-detail-extras button{min-height:44px!important;white-space:normal!important;font-size:12px!important}
 html.pelak-pwa-mode #pelakPwaAccount .pwa-account-language{display:flex;align-items:center;justify-content:space-between;padding:10px 14px;min-height:52px;gap:8px;border-bottom:1px solid #edf1f5;color:#10233f;font-size:14px}
 html.pelak-pwa-mode #pelakPwaAccount .pwa-account-language select{min-height:44px;max-width:60%;font-size:16px}
+/* Installed feed: bookmark at physical top-left of the card, away from the photo. */
+html.pelak-pwa-mode #carsGrid .car-card{position:relative!important}
+html.pelak-pwa-mode #carsGrid .car-card>button.pelak-heart{position:absolute!important;grid-area:auto!important;top:3px!important;left:3px!important;right:auto!important;bottom:auto!important;z-index:12!important;width:44px!important;height:44px!important;min-width:44px!important;margin:0!important}
+html[dir="rtl"].pelak-pwa-mode #carsGrid .car-card:has(>button.pelak-heart) .card-body h3,html[dir="rtl"].pelak-pwa-mode #carsGrid .car-card:has(>button.pelak-heart) .card-body>div.meta{padding-left:34px!important}
 </style>
 <script id="pelak-pwa-native-shell">
 (()=>{'use strict';
@@ -5549,6 +5553,8 @@ if(typeof db!=='undefined')db.auth.onAuthStateChange(()=>setTimeout(()=>{if(prio
 const fav=$('pelakFavoritesShade');if(fav)new MutationObserver(()=>{if(!fav.hidden){for(const b of nav.children){if(b.dataset.route==='favorites')b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}}else mark(prior)}).observe(fav,{attributes:true,attributeFilter:['hidden']});
 window.visualViewport?.addEventListener('resize',()=>root.classList.toggle('pelak-pwa-keyboard',window.innerHeight-window.visualViewport.height>160));
 labels();mark('listings');const menuTrigger=$('pelakMenuTrigger');const headerNav=document.querySelector('header.nav.pelak-premium-header .navin');if(menuTrigger&&headerNav)headerNav.append(menuTrigger);$('home').append(panel);document.querySelector('.pelak-new-intro')?.append(filter);document.body.append(nav);document.body.dataset.pelakPwaView='listings';root.classList.add('pelak-pwa-mode');
+// Move existing buttons without recreating their handlers or saved state.
+for(const card of document.querySelectorAll('#carsGrid .car-card')){const bookmark=card.querySelector('.car-photo button.pelak-heart');if(bookmark)card.append(bookmark);}
 })();
 </script>
 </body></html>
