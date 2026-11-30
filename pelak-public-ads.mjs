@@ -13,9 +13,9 @@ async function query(params,fetcher,now){
  for(let attempt=0;attempt<2;attempt++){
   const controller=new AbortController();const timer=setTimeout(()=>controller.abort(),6000);
   try{
-   const r=await fetcher(u.toString(),{headers:{apikey:KEY,Accept:'application/json'},redirect:'error',signal:controller.signal});
-   if(!r.ok){const e=new Error('listing source HTTP '+r.status);e.permanent=r.status>=400&&r.status<500&&r.status!==429;throw e;}
-   const rows=await r.json();if(!Array.isArray(rows))throw Error('invalid listing response');return rows;
+   const r=await fetcher(u.toString(),{method:'GET',headers:{apikey:KEY,Accept:'application/json','User-Agent':'PELAK-Public-SEO/1.0'},redirect:'manual',signal:controller.signal});
+   if(!r.ok){const e=new Error('listing source HTTP '+r.status);e.safeCode='UPSTREAM_HTTP_'+r.status;e.permanent=r.status>=400&&r.status<500&&r.status!==429;throw e;}
+   const rows=await r.json();if(!Array.isArray(rows)){const e=Error('invalid listing response');e.safeCode='UPSTREAM_FORMAT';throw e;}return rows;
   }catch(e){console.warn('pelak-public-ads upstream',attempt+1,e?.name,String(e?.message||'unknown').slice(0,160));if(e?.permanent||attempt===1)throw e;}
   finally{clearTimeout(timer);}
  }
@@ -46,5 +46,5 @@ export async function directory(request,fetcher=(...args)=>globalThis.fetch(...a
 export async function sitemap(fetcher=(...args)=>globalThis.fetch(...args),now=Date.now()){
  try{const ids=[];let last='';for(let i=0;i<51;i++){const rows=await query({select:'id,listing_status,expires_at',order:'id.asc',limit:'1000',...(last?{id:'gt.'+last}:{})},fetcher,now);if(!rows.length)break;for(const r of rows){if(last&&r.id<=last)throw Error('pagination order');if(!UUID.test(r?.id??''))throw Error('invalid listing id');if(isPublic(r,now))ids.push(r.id);last=r.id;}if(ids.length>50000)throw Error('sitemap requires partitioning');if(rows.length<1000)break;if(i===50)throw Error('sitemap pagination limit');}
  return new Response('<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+ids.map(id=>'<url><loc>'+SITE+pathFor(id)+'</loc></url>').join('')+'</urlset>',{headers:{'Content-Type':'application/xml; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
- }catch{return new Response('Temporarily unavailable',{status:503,headers:{'Cache-Control':'no-store','Retry-After':'60'}});}
+ }catch(e){const code=/^UPSTREAM_(HTTP_[0-9]{3}|FORMAT)$/.test(e?.safeCode||'')?e.safeCode:e?.name==='AbortError'?'UPSTREAM_TIMEOUT':e?.name==='TypeError'?'UPSTREAM_NETWORK':'PROCESSING_ERROR';return new Response('Temporarily unavailable ('+code+')',{status:503,headers:{'Cache-Control':'no-store','Retry-After':'60'}});}
 }
