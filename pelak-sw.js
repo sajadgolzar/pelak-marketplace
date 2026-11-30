@@ -2,7 +2,7 @@
 self.addEventListener('install', () => self.skipWaiting());
 
 // Only cache public site assets. Never cache Supabase API, private photos or auth.
-const PELAK_CACHE = 'pelak-public-shell-v9';
+const PELAK_CACHE = 'pelak-public-shell-v10';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
@@ -10,6 +10,7 @@ const PELAK_STATIC = new Set([
   '/pelak-icon-192.png', '/pelak-icon-512.png',
   '/pelak-app-icon-v6-192.png', '/pelak-app-icon-v6-512.png',
   '/pelak-app-icon-v6-180.png', '/pelak-app-icon-v6-maskable.png',
+  '/apple-touch-icon.png', '/apple-touch-icon-180x180.png', '/apple-touch-icon-precomposed.png',
   '/pelak-font.css', '/fonts/Vazirmatn-variable.woff2', '/discovery.css', '/pelak-car-price.css'
 ]);
 
