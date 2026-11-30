@@ -19,21 +19,26 @@ internal data class ListingInsight(val id: String, val title: String, val status
     val otherPwa: Long = 0, val legacy: Long = 0, val guest: Long = 0)
 
 @Composable
-internal fun PelakListingInsights(api: PelakApi, session: PelakSession) {
+internal fun PelakListingInsights(api: PelakApi, session: PelakSession, sessionRecovery: PelakSessionRecovery) {
     var rows by remember(session.userId) { mutableStateOf(emptyList<ListingInsight>()) }
     var busy by remember(session.userId) { mutableStateOf(false) }
-    var error by remember(session.userId) { mutableStateOf(false) }
+    var error by remember(session.userId) { mutableStateOf<String?>(null) }
     var more by remember(session.userId) { mutableStateOf(false) }
     val scope = rememberCoroutineScope()
     suspend fun load(reset: Boolean) {
         if (busy) return
-        busy = true; error = false
+        busy = true; error = null
         try {
-            val next = api.myListingInsights(session, if (reset) 0 else rows.size)
+            val offset = if (reset) 0 else rows.size
+            val next = sessionRecovery.read(session.userId) { api.myListingInsights(it, offset) }
             rows = if (reset) next else (rows + next).distinctBy { it.id }
             more = next.size == 50
         } catch (cancel: CancellationException) { throw cancel }
-        catch (_: Exception) { error = true }
+        catch (e: Exception) {
+            error = if (e is PelakHttpException && e.status == 401)
+                "اعتبار ورود بازیابی نشد؛ اتصال اینترنت را بررسی کن یا دوباره وارد حساب شو."
+            else "دریافت آمار ناموفق بود. اتصال اینترنت را بررسی کن و دوباره تلاش کن."
+        }
         finally { busy = false }
     }
     LaunchedEffect(session.userId) { load(true) }
@@ -45,8 +50,8 @@ internal fun PelakListingInsights(api: PelakApi, session: PelakSession) {
                 style = MaterialTheme.typography.bodySmall)
             OutlinedButton(enabled = !busy, onClick = { scope.launch { load(true) } }) { Text("تازه‌سازی آمار") }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            if (error) Text("دریافت آمار ناموفق بود. دوباره تلاش کنید.", color = MaterialTheme.colorScheme.error)
-            if (!busy && !error && rows.isEmpty()) Text("هنوز آگهی‌ای برای نمایش آمار ندارید.")
+            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
+            if (!busy && error == null && rows.isEmpty()) Text("هنوز آگهی‌ای برای نمایش آمار ندارید.")
         }
         items(rows, key = { it.id }) { row ->
             Card(shape = RoundedCornerShape(16.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {

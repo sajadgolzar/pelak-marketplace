@@ -33,6 +33,7 @@ private data class AccountEntry(val title: String, val icon: ImageVector, val ac
 internal fun PelakAccountMenu(
     api: PelakApi,
     session: PelakSession,
+    sessionRecovery: PelakSessionRecovery,
     onNavigate: (Int) -> Unit,
     onLogout: () -> Unit,
     supportMessage: String? = null
@@ -102,7 +103,7 @@ internal fun PelakAccountMenu(
             Box(Modifier.weight(1f)) {
                 when (currentPage) {
                     "dealer" -> PelakShowroomPage(api, session)
-                    "insights" -> PelakListingInsights(api, session)
+                    "insights" -> PelakListingInsights(api, session, sessionRecovery)
                     "help" -> PelakSupportPage(api, session, supportMessage)
                     "news" -> PelakNewsPage()
                     "safety" -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

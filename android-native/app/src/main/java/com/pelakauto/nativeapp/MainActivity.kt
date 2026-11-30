@@ -424,21 +424,17 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         store.save(value)
         session = value
     }
-    LaunchedEffect(session?.refreshToken) {
-        while (session != null) {
+    val sessionRecovery = remember {
+        PelakSessionRecovery(current = { session }, refresh = { api.refreshSession(it) }, save = { saveSession(it) })
+    }
+    LaunchedEffect(session?.userId) {
+        while (true) {
             val current = session ?: break
             delay((current.expiresAtMs - System.currentTimeMillis() - 180000L)
-                .coerceIn(0L, 45L * 60L * 1000L))
-            val before = session ?: break
-            try {
-                val renewed = api.refreshSession(before)
-                // Never restore a session after logout or an account switch.
-                if (session?.userId == before.userId && session?.refreshToken == before.refreshToken) {
-                    saveSession(renewed)
-                }
-            } catch (_: Exception) {
-                delay(30000L)
-            }
+                .coerceIn(1000L, 45L * 60L * 1000L))
+            try { sessionRecovery.fresh(current.userId) }
+            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { delay(30000L) }
         }
     }
     LaunchedEffect(session?.accessToken) {
@@ -741,6 +737,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     api = api,
                     session = session,
                     onLogin = { saveSession(it); tab = 4; refreshMine(it) },
+                    sessionRecovery = sessionRecovery,
                     onNavigate = { tab = it },
                     supportMessage = supportMessage,
                     onLogout = {
@@ -1441,13 +1438,14 @@ private fun LoginRequired(onGoToLogin: () -> Unit) {
 private fun AccountPanel(
     api: PelakApi,
     session: PelakSession?,
+    sessionRecovery: PelakSessionRecovery,
     onLogin: (PelakSession) -> Unit,
     onLogout: () -> Unit,
     onNavigate: (Int) -> Unit,
     supportMessage: String? = null
 ) {
     if (session != null) {
-        PelakAccountMenu(api, session, onNavigate, onLogout, supportMessage)
+        PelakAccountMenu(api, session, sessionRecovery, onNavigate, onLogout, supportMessage)
     } else {
         PelakAuthPanel(api, onLogin)
     }

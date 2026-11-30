@@ -117,7 +117,7 @@ internal class PelakApi {
             val code = connection.responseCode
             val source = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = source?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            if (code !in 200..299) throw IllegalStateException("خطای سرور (" + code + ")")
+            if (code !in 200..299) throw PelakHttpException(code)
             return body
         } finally { connection.disconnect() }
     }
