@@ -1317,6 +1317,19 @@ private fun ListingsPanel(
     }
 }
 
+internal fun listingPublishedDate(raw: String?): java.util.Date? {
+    if (raw.isNullOrBlank()) return null
+    return runCatching { java.util.Date.from(java.time.OffsetDateTime.parse(raw).toInstant()) }.getOrNull()
+}
+
+private fun listingPublicationLabel(car: Car): String? {
+    if (car.listingStatus != "published") return null
+    val date = listingPublishedDate(car.publishedAt) ?: return null
+    val format = android.icu.text.SimpleDateFormat("d MMMM y، HH:mm", android.icu.util.ULocale("fa_IR@calendar=persian"))
+    format.timeZone = android.icu.util.TimeZone.getTimeZone("Asia/Tehran")
+    return "انتشار: " + format.format(date)
+}
+
 @Composable
 private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
     val context = LocalContext.current
@@ -1364,6 +1377,9 @@ private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
                     else -> ""
                 }
                 if (status.isNotBlank()) Text(status, color = Navy, fontSize = 11.sp, modifier = Modifier.background(ListingTint, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
+                listingPublicationLabel(car)?.let { label ->
+                    Text(label, color = ListingMuted, fontSize = 11.sp, lineHeight = 17.sp)
+                }
                 if (car.listingStatus != "published")
                     Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 if (car.listingStatus == "published") {
