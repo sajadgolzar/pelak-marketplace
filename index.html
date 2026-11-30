@@ -5509,6 +5509,10 @@ html[dir="rtl"].pelak-pwa-mode #carsGrid .car-card:has(>button.pelak-heart) .car
 html.pelak-pwa-mode #pelakV526ShowroomHome,
 html.pelak-pwa-mode #pelakMenuItems button[data-target="dealer"],
 html.pelak-pwa-mode footer a[href="/showrooms/"]{display:none!important}
+/* Installed app uses its five-tab navigation, not the website footer. */
+html.pelak-pwa-mode footer.foot{display:none!important}
+html.pelak-pwa-mode #pelakPwaAccount .pwa-account-info{margin:12px 4px 0;color:#52647a;font-size:12px;line-height:1.8}
+html.pelak-pwa-mode #pelakPwaAccount .pwa-account-info a{color:#173451;text-decoration:underline;display:inline-flex;align-items:center;min-height:44px}
 </style>
 <script id="pelak-pwa-native-shell">
 (()=>{'use strict';
@@ -5542,7 +5546,7 @@ updateEntry.id='pelakPwaCheckUpdate';const updateState=node('span','');updateSta
 window.pelakRenderWebUpdateState?.(updateState);
 entry(6,()=>navigate('mine'));entry(7,()=>{if(!accountUser()){navigate('auth');return;}insightsOpen=true;showInsights();});
 entry(9,()=>$('pelakMenuTrigger')?.click());entry(10,()=>navigate('support'));
-entry(11,()=>location.assign('/prices/'));entry(12,()=>location.assign('/car-price'));entry(13,()=>location.assign('/comparisons/'));entry(14,()=>location.assign('/import-cost/'));wrap.append(menu);}
+entry(11,()=>location.assign('/prices/'));entry(12,()=>location.assign('/car-price'));entry(13,()=>location.assign('/comparisons/'));entry(14,()=>location.assign('/import-cost/'));wrap.append(menu);const info=node('div','');info.className='pwa-account-info';const copy=({fa:['درباره پلاک','پیش از معامله، مدارک و وضعیت خودرو را مستقلاً بررسی کنید.'],en:['About PELAK','Independently verify vehicle condition and documents before a transaction.'],ar:['عن بلاك','تحقق من وثائق السيارة وحالتها بشكل مستقل قبل المعاملة.'],ka:['PELAK-ის შესახებ','გარიგებამდე დამოუკიდებლად შეამოწმეთ ავტომობილის მდგომარეობა და დოკუმენტები.']})[root.lang]||['درباره پلاک','پیش از معامله، مدارک و وضعیت خودرو را مستقلاً بررسی کنید.'];const about=node('a',copy[0]);about.href='/about/';info.append(about,node('p',copy[1]));wrap.append(info);}
 async function showInsights(append=false){const me=accountUser();if(!me||!insightsOpen)return;const request=++seq;if(!append){offset=0;wrap.replaceChildren(node('h2',tr(7)),makeButton('‹ '+tr(4),renderAccount),node('p',tr(23)),makeButton(tr(22),()=>showInsights()));}
 wrap.querySelector('.pwa-insight-more')?.remove();const state=node('p',tr(27));wrap.append(state);
 try{const {data,error}=await db.rpc('pelak_my_listing_insights',{p_offset:offset});if(error)throw error;if(request!==seq||!insightsOpen||accountUser()?.id!==me.id)return;state.remove();if(!data.length&&!offset)wrap.append(node('p',tr(25)));
