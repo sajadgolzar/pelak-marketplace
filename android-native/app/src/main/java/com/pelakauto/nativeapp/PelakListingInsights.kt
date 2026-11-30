@@ -14,7 +14,9 @@ import kotlinx.coroutines.launch
 
 internal data class ListingInsight(val id: String, val title: String, val status: String,
     val total: Long, val today: Long, val week: Long, val favorites: Long,
-    val buyers: Long, val messages: Long)
+    val buyers: Long, val messages: Long,
+    val webIr: Long = 0, val webCom: Long = 0, val iosPwa: Long = 0, val android: Long = 0,
+    val otherPwa: Long = 0, val legacy: Long = 0, val guest: Long = 0)
 
 @Composable
 internal fun PelakListingInsights(api: PelakApi, session: PelakSession) {
@@ -39,7 +41,7 @@ internal fun PelakListingInsights(api: PelakApi, session: PelakSession) {
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
             Text("عملکرد آگهی‌ها", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-            Text("بازدید ثبت‌شده: هر حساب دیگر، حداکثر یک بار در روز. فعلاً بازدیدهای اندرویدِ کاربران واردشده ثبت می‌شوند؛ آمار قدیمی بازسازی نمی‌شود.",
+            Text("مجموع سایت، وب‌اپ و اندروید؛ هر حساب یا شناسه مرورگر حداکثر یک بار در روز برای هر آگهی. بازدید مالکِ واردشده حذف می‌شود. آمار قدیمی بازسازی نمی‌شود.",
                 style = MaterialTheme.typography.bodySmall)
             OutlinedButton(enabled = !busy, onClick = { scope.launch { load(true) } }) { Text("تازه‌سازی آمار") }
             if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -54,6 +56,11 @@ internal fun PelakListingInsights(api: PelakApi, session: PelakSession) {
                     MetricPair("کل بازدید ثبت‌شده", row.total, "بازدید امروز", row.today)
                     MetricPair("۷ روز اخیر", row.week, "نشان‌های فعال", row.favorites)
                     MetricPair("خریداران پیام‌دهنده", row.buyers, "پیام‌های دریافتی", row.messages)
+                    Text("منابع بازدید", style = MaterialTheme.typography.titleSmall, fontWeight = FontWeight.Bold)
+                    MetricPair("سایت ایران (.ir)", row.webIr, "سایت بین‌المللی (.com)", row.webCom)
+                    MetricPair("وب‌اپ آیفون", row.iosPwa, "اندروید", row.android)
+                    MetricPair("سایر وب‌اپ‌ها", row.otherPwa, "منبع قدیمی نامشخص", row.legacy)
+                    Text("از این تعداد، بازدید مهمان: " + row.guest, style = MaterialTheme.typography.bodySmall)
                 }
             }
         }

@@ -336,6 +336,12 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
     val context = LocalContext.current
     val store = remember { PelakSessionStore(context) }
     val recentStore = remember { PelakRecentViews(context) }
+    val analyticsVisitor = remember {
+        val prefs = context.getSharedPreferences("pelak_listing_metrics", android.content.Context.MODE_PRIVATE)
+        val saved = prefs.getString("visitor_v2", null)
+        val valid = saved?.let { runCatching { java.util.UUID.fromString(it) }.getOrNull()?.toString() }
+        valid ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("visitor_v2", it).apply() }
+    }
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
@@ -511,8 +517,8 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                 recentStore.record(session?.userId, it.id)
                 recentRevision++
                 val active = session
-                if (active != null && active.userId != it.userId) {
-                    try { api.trackListingDetail(active, it.id) }
+                run {
+                    try { api.trackListingDetail(active, it.id, analyticsVisitor) }
                     catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                     catch (_: Exception) { /* Viewing an ad must remain available when analytics is offline. */ }
                 }

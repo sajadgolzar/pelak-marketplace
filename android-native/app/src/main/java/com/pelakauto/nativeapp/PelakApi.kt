@@ -230,19 +230,22 @@ internal class PelakApi {
         rows.sortedBy { order[it.id] ?: Int.MAX_VALUE }
     }
 
-    suspend fun trackListingDetail(session: PelakSession, listingId: String) = withContext(Dispatchers.IO) {
-        perform("/rest/v1/rpc/pelak_track_listing_detail", "POST", JSONObject().put("p_listing", listingId), session.accessToken)
+    suspend fun trackListingDetail(session: PelakSession?, listingId: String, visitorId: String) = withContext(Dispatchers.IO) {
+        perform("/rest/v1/rpc/pelak_record_listing_view", "POST",
+            JSONObject().put("p_listing", listingId).put("p_visitor", visitorId).put("p_source", "android"), session?.accessToken)
         Unit
     }
 
     suspend fun myListingInsights(session: PelakSession, offset: Int = 0): List<ListingInsight> = withContext(Dispatchers.IO) {
-        val rows = JSONArray(perform("/rest/v1/rpc/pelak_my_listing_insights", "POST",
+        val rows = JSONArray(perform("/rest/v1/rpc/pelak_my_listing_insights_v2", "POST",
             JSONObject().put("p_offset", offset), session.accessToken))
         (0 until rows.length()).map { i ->
             val r = rows.getJSONObject(i)
             ListingInsight(r.getString("listing_id"), r.getString("title"), r.getString("listing_status"),
                 r.getLong("views_total"), r.getLong("views_today"), r.getLong("views_week"),
-                r.getLong("favorites_count"), r.getLong("buyers_count"), r.getLong("incoming_messages"))
+                r.getLong("favorites_count"), r.getLong("buyers_count"), r.getLong("incoming_messages"),
+                r.getLong("web_ir"), r.getLong("web_com"), r.getLong("ios_pwa"), r.getLong("android"),
+                r.getLong("other_pwa"), r.getLong("legacy"), r.getLong("guest"))
         }
     }
 
