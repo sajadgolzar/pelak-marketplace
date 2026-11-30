@@ -228,6 +228,22 @@ internal class PelakApi {
         rows.sortedBy { order[it.id] ?: Int.MAX_VALUE }
     }
 
+    suspend fun trackListingDetail(session: PelakSession, listingId: String) = withContext(Dispatchers.IO) {
+        perform("/rest/v1/rpc/pelak_track_listing_detail", "POST", JSONObject().put("p_listing", listingId), session.accessToken)
+        Unit
+    }
+
+    suspend fun myListingInsights(session: PelakSession, offset: Int = 0): List<ListingInsight> = withContext(Dispatchers.IO) {
+        val rows = JSONArray(perform("/rest/v1/rpc/pelak_my_listing_insights", "POST",
+            JSONObject().put("p_offset", offset), session.accessToken))
+        (0 until rows.length()).map { i ->
+            val r = rows.getJSONObject(i)
+            ListingInsight(r.getString("listing_id"), r.getString("title"), r.getString("listing_status"),
+                r.getLong("views_total"), r.getLong("views_today"), r.getLong("views_week"),
+                r.getLong("favorites_count"), r.getLong("buyers_count"), r.getLong("incoming_messages"))
+        }
+    }
+
     // Favorites are stored in the existing RLS-protected pelak_favorites table.
     suspend fun favoriteIds(session: PelakSession): Set<String> = withContext(Dispatchers.IO) {
         val rows = JSONArray(perform("/rest/v1/pelak_favorites?select=listing_id&user_id=eq." +
