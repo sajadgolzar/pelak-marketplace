@@ -79,43 +79,90 @@
       }).join('');
     }
     render();
-    // This value is bumped together with pelak-release.json when the web bundle changes.
-    const bundledWebBuild = 2;
-    const updateBar = document.createElement('div');
-    updateBar.id = 'pelakWebUpdateBar';
-    updateBar.setAttribute('role', 'status');
-    updateBar.style.cssText = 'display:none;position:fixed;bottom:16px;left:12px;right:12px;z-index:99999;max-width:520px;margin:auto;background:#10233f;color:#fff;border-radius:13px;padding:13px;box-shadow:0 8px 28px #0004;text-align:center;line-height:1.8';
-    updateBar.innerHTML = '<span id="pelakWebUpdateText"></span> <button type="button" id="pelakWebReload" style="background:#c9a158;color:#10233f;border:0;border-radius:8px;padding:7px 12px;font:inherit;font-weight:bold;cursor:pointer">بارگذاری نسخه جدید</button> <button type="button" id="pelakWebDismiss" aria-label="بستن" style="background:none;color:#fff;border:0;font-size:19px;cursor:pointer">×</button>';
-    document.body.appendChild(updateBar);
-    updateBar.querySelector('#pelakWebReload').addEventListener('click', function () { window.location.reload(); });
-    updateBar.querySelector('#pelakWebDismiss').addEventListener('click', function () { updateBar.style.display = 'none'; });
-    const updateButton = document.createElement('button');
-    updateButton.type = 'button';
-    updateButton.textContent = 'بررسی به‌روزرسانی سایت';
-    updateButton.style.cssText = 'margin:12px auto;display:block;border:1px solid #b69153;border-radius:10px;padding:9px 14px;background:transparent;color:inherit;font:inherit;cursor:pointer';
-    footerBox.appendChild(updateButton);
-    async function checkWebUpdate(manual) {
-      try {
-        const response = await fetch('./pelak-release.json?t=' + Date.now(), { cache: 'no-store' });
-        if (!response.ok) throw new Error('manifest');
-        const info = (await response.json()).web;
-        if (!info || !Number.isInteger(info.build)) throw new Error('version');
-        if (info.build > bundledWebBuild) {
-          updateBar.querySelector('#pelakWebUpdateText').textContent = info.notes || 'نسخه جدید پلاک آماده است.';
-          updateBar.style.display = 'block';
-        } else if (manual) {
-          window.alert('نسخه وب پلاک به‌روز است.');
-        }
-      } catch (_) {
-        if (manual) window.alert('بررسی نسخه ممکن نشد. اینترنت را بررسی کن.');
-      }
+    // Keep this release number, the HTML marker and pelak-release.json in sync.
+    const bundledWebBuild = 3;
+    // The executing HTML, not a separately cached JS file, determines the installed build.
+    const loadedWebBuild = Number.isInteger(window.pelakLoadedWebBuild) ? window.pelakLoadedWebBuild : 2;
+    const updateWords = {
+      fa:['نسخه جدید پلاک آماده است.','مسیر: پلاک من ← بررسی به‌روزرسانی','به‌روزرسانی اکنون','بعداً','بررسی به‌روزرسانی سایت','نسخه پلاک به‌روز است.','بررسی نسخه ممکن نشد. اینترنت را بررسی کنید.','نسخه جدید موجود است','در حال بررسی…','انتشار نسخه‌ها هنوز هماهنگ نشده؛ دوباره بررسی کنید.','با بارگذاری نسخه جدید ممکن است تغییرات ذخیره‌نشده از بین بروند. ادامه می‌دهید؟'],
+      en:['A new PELAK version is available.','My PELAK → Check for updates','Update now','Later','Check for web updates','PELAK is up to date.','Could not check the version. Check your connection.','Update available','Checking…','Release synchronization is pending; check again.','Reloading may discard unsaved changes. Continue?'],
+      ar:['يتوفر إصدار جديد من بلاك.','بلاك الخاص بي ← التحقق من التحديثات','حدّث الآن','لاحقاً','التحقق من تحديثات الموقع','بلاك محدّث.','تعذر التحقق من الإصدار. تحقق من الاتصال.','يتوفر تحديث','جارٍ التحقق…','مزامنة الإصدارات لم تكتمل؛ حاول مجدداً.','قد تفقد التغييرات غير المحفوظة عند إعادة التحميل. هل تريد المتابعة؟'],
+      ka:['PELAK-ის ახალი ვერსია ხელმისაწვდომია.','ჩემი PELAK → განახლების შემოწმება','განახლება ახლა','მოგვიანებით','ვებგანახლების შემოწმება','PELAK განახლებულია.','ვერსია ვერ შემოწმდა. შეამოწმეთ კავშირი.','განახლება ხელმისაწვდომია','შემოწმება…','ვერსიების სინქრონიზაცია მიმდინარეობს; სცადეთ ხელახლა.','გადატვირთვამ შესაძლოა წაშალოს შეუნახავი ცვლილებები. გააგრძელოთ?']
+    };
+    const tUpdate=()=>updateWords[document.documentElement.lang]||updateWords.fa;
+    const installed=()=>document.documentElement.classList.contains('pelak-pwa-mode');
+    const updateBar=document.createElement('div');updateBar.id='pelakWebUpdateBar';updateBar.setAttribute('role','status');
+    updateBar.dataset.pelakUserText='1';
+    updateBar.style.cssText='display:none;position:fixed;left:12px;right:12px;z-index:360;max-width:520px;margin:auto;background:#10233f;color:#fff;border-radius:13px;padding:12px;box-shadow:0 8px 28px #0004;text-align:center;line-height:1.6';
+    updateBar.innerHTML='<strong id="pelakWebUpdateText" style="display:block"></strong><small id="pelakWebUpdatePath" style="display:block;margin:4px 0 8px"></small><button type="button" id="pelakWebReload" style="background:#c9a158;color:#10233f;border:0;border-radius:8px;padding:7px 12px;min-height:44px;font:inherit;font-weight:bold;cursor:pointer"></button> <button type="button" id="pelakWebDismiss" style="background:none;color:#fff;border:1px solid #ffffff80;border-radius:8px;min-height:44px;padding:6px 12px;font:inherit;cursor:pointer"></button>';
+    document.body.append(updateBar);
+    const updateButton=document.createElement('button');updateButton.type='button';
+    updateButton.style.cssText='margin:12px auto;display:block;border:1px solid #b69153;border-radius:10px;padding:9px 14px;background:transparent;color:inherit;font:inherit;cursor:pointer';
+    footerBox.append(updateButton);
+    let latest=null,busy=false,pending=null,dismissedBuild=0,dismissedUntil=0,manualVisible=false;
+    function webUpdateRelation(loaded,remote){
+      if(!Number.isInteger(loaded)||!Number.isInteger(remote)||loaded<1||remote<1)return 'invalid';
+      return remote>loaded?'new':remote===loaded?'current':'lagging';
     }
-    updateButton.addEventListener('click', function () { checkWebUpdate(true); });
+    function safeToOffer(){
+      if(document.hidden||document.activeElement?.matches('input,textarea,select,[contenteditable=true]'))return false;
+      if(document.body.classList.contains('pelak-detail-open')||document.body.classList.contains('pelak-fav-dialog-open'))return false;
+      if(document.querySelector('dialog[open],.pelak-report-overlay:not([hidden]),#pelakDrawer.open'))return false;
+      if(installed())return ['listings','account'].includes(document.body.dataset.pelakPwaView);
+      return document.getElementById('sell')?.classList.contains('hidden')!==false;
+    }
+    function renderState(target){
+      const el=target||document.getElementById('pelakPwaUpdateState');if(!el)return;
+      el.textContent=busy?tUpdate()[8]:latest&&webUpdateRelation(loadedWebBuild,latest.build)==='new'?tUpdate()[7]:'';
+    }
+    window.pelakRenderWebUpdateState=renderState;
+    function paintUpdate(){
+      const t=tUpdate();updateButton.textContent=t[4];updateBar.querySelector('#pelakWebUpdateText').textContent=t[0];
+      updateBar.querySelector('#pelakWebUpdatePath').textContent=installed()?t[1]:'';
+      updateBar.querySelector('#pelakWebReload').textContent=t[2];updateBar.querySelector('#pelakWebDismiss').textContent=t[3];
+      updateBar.style.bottom=installed()?'calc(78px + env(safe-area-inset-bottom))':'16px';
+      const available=latest&&webUpdateRelation(loadedWebBuild,latest.build)==='new';
+      const snoozed=available&&dismissedBuild===latest.build&&Date.now()<dismissedUntil;
+      updateBar.style.display=available&&(manualVisible||(!snoozed&&safeToOffer()))?'block':'none';
+      renderState();
+    }
+    updateBar.querySelector('#pelakWebDismiss').addEventListener('click',()=>{dismissedBuild=latest?.build||0;dismissedUntil=Date.now()+30*60*1000;manualVisible=false;paintUpdate();});
+    updateBar.querySelector('#pelakWebReload').addEventListener('click',()=>{
+      if(!latest||webUpdateRelation(loadedWebBuild,latest.build)!=='new')return;
+      if(!safeToOffer()&&!window.confirm(tUpdate()[10]))return;
+      // User-initiated, cache-busted navigation. Never reload automatically or clear auth/storage.
+      const url=new URL(location.href);url.searchParams.set('pelakUpdate',String(latest.build));url.searchParams.set('_v',String(Date.now()));location.replace(url.href);
+    });
+    async function checkWebUpdate(manual=false){
+      if(manual)manualVisible=true;
+      if(pending){await pending;if(manual&&latest&&webUpdateRelation(loadedWebBuild,latest.build)==='new')paintUpdate();return;}
+      busy=true;renderState();
+      pending=(async()=>{
+        try{
+          const response=await fetch('./pelak-release.json?t='+Date.now(),{cache:'no-store'});
+          if(!response.ok)throw Error('manifest');
+          const info=(await response.json()).web;
+          const relation=webUpdateRelation(loadedWebBuild,info?.build);
+          if(relation==='invalid')throw Error('version');
+          latest=info;
+          if(relation!=='new'){manualVisible=false;if(manual)alert(relation==='current'?tUpdate()[5]:tUpdate()[9]);}
+        }catch(_){if(manual){manualVisible=false;alert(tUpdate()[6]);}}
+        finally{busy=false;paintUpdate();}
+      })();
+      try{await pending;}finally{pending=null;}
+    }
+    window.pelakCheckWebUpdate=checkWebUpdate;
+    updateButton.addEventListener('click',()=>checkWebUpdate(true));
     checkWebUpdate(false);
-    window.setInterval(function () { if (!document.hidden) checkWebUpdate(false); }, 15 * 60 * 1000);
-    document.addEventListener('visibilitychange', function () { if (!document.hidden) checkWebUpdate(false); });
-    const language = document.getElementById('pelakSiteLang');
-    if (language) language.addEventListener('change', function () { setTimeout(function () { render(); footerBox.appendChild(updateButton); }, 0); });
+    window.setInterval(()=>{if(!document.hidden)checkWebUpdate(false);},5*60*1000);
+    document.addEventListener('visibilitychange',()=>{if(!document.hidden)checkWebUpdate(false);});
+    window.addEventListener('online',()=>checkWebUpdate(false));
+    window.addEventListener('pelak:pwa-route',()=>{manualVisible=false;paintUpdate();});
+    window.addEventListener('pelak:language-changed',()=>{paintUpdate();});
+    const language=document.getElementById('pelakSiteLang');
+    if(language)language.addEventListener('change',()=>setTimeout(()=>{render();footerBox.append(updateButton);paintUpdate();},0));
+    // Remove only update navigation parameters after the new HTML is running.
+    try{const u=new URL(location.href);if(u.searchParams.has('pelakUpdate')){u.searchParams.delete('pelakUpdate');u.searchParams.delete('_v');history.replaceState(history.state,'',u.href);}}catch(_){}
     menu.addEventListener('click', function (event) {
       if (event.target.closest('button[data-target="apps"]') !== menuButton) return;
       event.preventDefault();
