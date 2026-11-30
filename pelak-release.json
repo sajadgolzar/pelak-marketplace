@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 29,
-    "versionName": "0.4.22-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.22-preview.apk",
+    "versionCode": 30,
+    "versionName": "0.4.23-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.23-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "آمار مشترک بازدید آگهی از همه بسترها، تفکیک منابع و بازدید مهمان."
+    "notes": "رفع خطای تکراری آمار با تمدید هماهنگ نشست و تلاش مجدد خودکار پس از خطای ۴۰۱."
   },
   "web": {
     "version": "2026-12-01.13",
