@@ -65,8 +65,8 @@ test('compact PWA shell does not activate in ordinary browser or desktop',()=>{
  }
 });
 test('standalone compact card actions retain details, reporting and account controls',()=>{
- assert.match(html,/window\.pelakPwaDetailExtras\?\.\(r,body\)/);
- assert.match(html,/addShareToolbar\(section,row\)/);
+ assert.match(html,/window\.pelakPublicDetailExtras\?\.\(r,body\)/);
+ assert.match(html,/addShareToolbar\(section,row,\{detail:true\}\)/);
  assert.match(html,/window\.pelakOpenListingReport\(row\)/);
  assert.match(html,/pelak-share-actions:not\(:has\(\.pelak-owner-remove-admin\)\)/);
  assert.match(html,/original\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
@@ -107,5 +107,20 @@ test('showroom promotion and navigation are hidden only in installed PWA',()=>{
  assert.match(html,/id="pelakV526ShowroomHome"/);
  assert.match(html,/id="pelakDealerPanel"/);
  assert.match(html,/\['نمایشگاه مجازی','dealer'\]/);
- assert.match(html,/!document\.documentElement\.classList\.contains\('pelak-pwa-mode'\)\)button\('🏬 صفحه فروشنده'/);
+ assert.match(html,/db\.rpc\('pelak_public_listing_seller_options',\{p_listing:row\.id\}\)/);
+});
+
+test('public feed stays compact; full detail preserves conditional seller and contact actions',()=>{
+ const card=html.split('function card(row,own=false)')[1].split("if(own&&row.listing_status==='draft')")[0];
+ assert.match(card,/pelak-compact-public-card/);
+ assert.match(card,/own&&row\.description/);
+ assert.match(card,/own&&row\.engine_cc/);
+ assert.doesNotMatch(card,/pelakMakePublicContact|آگهی ثبت‌شده/);
+ assert.match(html,/مشاهده آگهی کامل/);
+ assert.match(html,/if\(card\.closest\('#myGrid'\)\)addShareToolbar\(card,row\)/);
+ assert.match(html,/data\.other_ads===true/);
+ assert.match(html,/window\.pelakShowFreeShowroom\(data\.showroom_slug\)/);
+ assert.doesNotMatch(html,/viewShowroom\(row\.user_id\)/);
+ assert.match(html,/tel:\s*'\+phone|href='tel:'\+phone/);
+ assert.match(html,/window\.pelakOpenChat\?\.\(r\)/);
 });
