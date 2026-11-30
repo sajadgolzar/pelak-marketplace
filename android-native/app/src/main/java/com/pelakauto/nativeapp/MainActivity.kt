@@ -19,7 +19,10 @@ import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.enableEdgeToEdge
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.gestures.detectTransformGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.calculatePan
+import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.geometry.Offset
@@ -189,6 +192,11 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, onO
     }
 }
 
+internal fun swipePhotoPage(page: Int, count: Int, dx: Float, dy: Float, threshold: Float): Int {
+    if (count < 1 || kotlin.math.abs(dx) < threshold || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.4f) return page
+    return (page + if (dx < 0) 1 else -1).coerceIn(0, count - 1)
+}
+
 @Composable
 private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: () -> Unit) {
     var page by remember(car.id, initial) { mutableIntStateOf(initial.coerceIn(0, (car.imagePaths.size - 1).coerceAtLeast(0))) }
@@ -205,14 +213,41 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
                 var scale by remember(page) { mutableStateOf(1f) }
                 var offset by remember(page) { mutableStateOf(Offset.Zero) }
                 Box(Modifier.fillMaxSize().pointerInput(page, widthPx, heightPx) {
-                        detectTransformGestures { _, pan, zoom, _ ->
-                            val next = (scale * zoom).coerceIn(1f, 4f)
-                            val maxX = widthPx * (next - 1f) / 2f
-                            val maxY = heightPx * (next - 1f) / 2f
-                            offset = if (next == 1f) Offset.Zero else Offset(
-                                (offset.x + pan.x).coerceIn(-maxX, maxX),
-                                (offset.y + pan.y).coerceIn(-maxY, maxY))
-                            scale = next
+                        awaitEachGesture {
+                            val down = awaitFirstDown(requireUnconsumed = false)
+                            var dx = 0f
+                            var dy = 0f
+                            var transformed = scale > 1.01f
+                            var cancelled = false
+                            do {
+                                val event = awaitPointerEvent()
+                                if (event.changes.any { it.isConsumed }) { cancelled = true; break }
+                                val fingers = event.changes.count { it.pressed }
+                                val pan = event.calculatePan()
+                                if (fingers > 1 || scale > 1.01f) {
+                                    transformed = true
+                                    val next = (scale * event.calculateZoom()).coerceIn(1f, 4f)
+                                    val maxX = widthPx * (next - 1f) / 2f
+                                    val maxY = heightPx * (next - 1f) / 2f
+                                    offset = if (next <= 1.01f) Offset.Zero else Offset(
+                                        (offset.x + pan.x).coerceIn(-maxX, maxX),
+                                        (offset.y + pan.y).coerceIn(-maxY, maxY))
+                                    scale = if (next <= 1.01f) 1f else next
+                                    event.changes.forEach { if (it.position != it.previousPosition) it.consume() }
+                                } else if (!transformed) {
+                                    val change = event.changes.firstOrNull { it.id == down.id }
+                                    if (change != null) {
+                                        dx += change.position.x - change.previousPosition.x
+                                        dy += change.position.y - change.previousPosition.y
+                                        if (kotlin.math.abs(dx) > viewConfiguration.touchSlop &&
+                                            kotlin.math.abs(dx) > kotlin.math.abs(dy)) change.consume()
+                                    }
+                                }
+                            } while (event.changes.any { it.pressed })
+                            if (!cancelled && !transformed) {
+                                val threshold = maxOf(viewConfiguration.touchSlop * 3, widthPx * 0.14f)
+                                page = swipePhotoPage(page, car.imagePaths.size, dx, dy, threshold)
+                            }
                         }
                     }) {
                     CarPhoto(car.imagePaths.getOrNull(page), car.title, jwt,
@@ -223,13 +258,13 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(enabled = page > 0, onClick = { page-- }) { Text("عکس قبل", color = if (page > 0) Color.White else Color.Gray) }
+                TextButton(enabled = page > 0, onClick = { page-- }) { Text("قبلی", color = if (page > 0) Color.White else Color.Gray) }
                 ListingPhotoCount(page, car.imagePaths.size)
                 TextButton(enabled = page < car.imagePaths.lastIndex, onClick = { page++ }) {
-                    Text("عکس بعد", color = if (page < car.imagePaths.lastIndex) Color.White else Color.Gray)
+                    Text("بعدی", color = if (page < car.imagePaths.lastIndex) Color.White else Color.Gray)
                 }
             }
-            Text("برای بزرگ‌نمایی از دو انگشت استفاده کنید.", color = Color(0xFFD8E1ED), fontSize = 12.sp)
+            Text("برای ورق‌زدن بکشید؛ برای بزرگ‌نمایی از دو انگشت استفاده کنید.", color = Color(0xFFD8E1ED), fontSize = 12.sp)
         }
     }
 }
@@ -475,6 +510,12 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
             if (it.listingStatus == "published") {
                 recentStore.record(session?.userId, it.id)
                 recentRevision++
+                val active = session
+                if (active != null && active.userId != it.userId) {
+                    try { api.trackListingDetail(active, it.id) }
+                    catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                    catch (_: Exception) { /* Viewing an ad must remain available when analytics is offline. */ }
+                }
             }
         }
     }
