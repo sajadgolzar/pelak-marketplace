@@ -88,6 +88,16 @@ internal fun listingDisplayNumber(value: String): String = value.map { c ->
     }
 }.joinToString("")
 
+internal fun listingHasValue(value: String?): Boolean =
+    value != null && value.trim().lowercase(java.util.Locale.ROOT) !in setOf("", "—", "–", "-", "نامشخص", "ثبت نشده", "قیمت نامشخص", "unknown", "null", "undefined")
+
+internal fun visibleListingSpecs(car: Car): List<Pair<String, String>> =
+    (listOf("سال ساخت" to car.year.takeIf { it in 1950..2100 }?.toString(),
+        "کارکرد" to car.mileageKm?.let { listingMileageLabel(it) }) +
+        car.condition.rows()).mapNotNull { (label, value) ->
+        value?.takeIf(::listingHasValue)?.let { label to it }
+    }
+
 @Composable
 private fun ListingSpecGrid(rows: List<Pair<String, String>>) {
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -719,21 +729,25 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                         verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     ListingGallery(car.imagePaths, car.title,
                         session?.takeIf { it.userId == car.userId }?.accessToken) { expandedPhoto = car to it }
-                    val vehicleName = listOf(car.make, car.model, car.trim).filter { it.isNotBlank() }.joinToString(" ")
+                    val vehicleName = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
                     Text(car.title, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = Ink)
                     if (vehicleName.isNotBlank()) Text(vehicleName, fontSize = 15.sp, color = ListingMuted)
-                    Text(listingDisplayNumber(car.priceLabel()), color = Navy, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                    if ((car.priceNegotiable || listingHasValue(car.price)) && listingHasValue(car.priceLabel())) Text(listingDisplayNumber(car.priceLabel()), color = Navy, fontWeight = FontWeight.Bold, fontSize = 25.sp)
                     if (car.listingStatus != "published")
                         Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted),
                             color = Navy, fontWeight = FontWeight.Medium,
                             modifier = Modifier.background(Pale, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp))
                     HorizontalDivider(color = Color(0xFFE2E8F0))
-                    Text("مشخصات خودرو", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
-                    ListingSpecGrid(listOf("سال ساخت" to car.year.toString(),
-                        "کارکرد" to (car.mileageKm?.let { listingMileageLabel(it) } ?: "ثبت نشده")) +
-                        car.condition.rows().map { (label, value) -> label to if (value == "نامشخص") "ثبت نشده" else value })
-                    Text("موقعیت خودرو", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
-                    Text(listOf(car.country, car.city).filter { it.isNotBlank() }.joinToString("، "), color = Ink, fontSize = 15.sp)
+                    val visibleSpecs = visibleListingSpecs(car)
+                    if (visibleSpecs.isNotEmpty()) {
+                        Text("مشخصات خودرو", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                        ListingSpecGrid(visibleSpecs)
+                    }
+                    val location = listOf(car.country, car.city).filter(::listingHasValue).joinToString("، ")
+                    if (location.isNotBlank()) {
+                        Text("موقعیت خودرو", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                        Text(location, color = Ink, fontSize = 15.sp)
+                    }
                     if (session != null && car.listingStatus == "published") {
                         TextButton(
                             enabled = !favoriteBusy,
@@ -860,7 +874,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                                 ListingAction(Modifier.weight(1f), "اشتراک‌گذاری", Icons.Filled.Share, onClick = {
                                     val message = listOf(
                                         car.title,
-                                        listOf(car.make, car.model, car.trim).filter { it.isNotBlank() }.joinToString(" "),
+                                        listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" "),
                                         "سال ساخت: ${car.year}",
                                         car.mileageKm?.let { "کارکرد: " + listingMileageLabel(it) }.orEmpty(),
                                         "قیمت: ${car.priceLabel()}",
@@ -1291,12 +1305,13 @@ private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
                 Text(car.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Ink, fontSize = 15.sp)
-                val details = listOf(car.make, car.model, car.trim).filter { it.isNotBlank() }
+                val details = listOf(car.make, car.model, car.trim).filter(::listingHasValue)
                     .joinToString(" · ")
                 if (details.isNotBlank()) Text(details, color = Ink, fontSize = 12.sp, maxLines = 2)
-                Text("سال ${car.year} • ${car.country}، ${car.city}",
-                    color = ListingMuted, fontSize = 12.sp, maxLines = 2)
-                Text(listingDisplayNumber(car.priceLabel()), color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
+                val location = listOf(car.country, car.city).filter(::listingHasValue).joinToString("، ")
+                val meta = listOfNotNull(car.year.takeIf { it in 1950..2100 }?.let { "سال $it" }, location.takeIf { it.isNotBlank() }).joinToString(" • ")
+                if (meta.isNotBlank()) Text(meta, color = ListingMuted, fontSize = 12.sp, maxLines = 2)
+                if ((car.priceNegotiable || listingHasValue(car.price)) && listingHasValue(car.priceLabel())) Text(listingDisplayNumber(car.priceLabel()), color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 car.mileageKm?.let {
                     Text("کارکرد " + listingMileageLabel(it), color = ListingMuted, fontSize = 12.sp)
                 }
@@ -1312,7 +1327,7 @@ private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
                     Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 if (car.listingStatus == "published") {
                     TextButton(onClick = {
-                        val details = listOf(car.make, car.model, car.trim).filter { it.isNotBlank() }.joinToString(" ")
+                        val details = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
                         val message = listOf(car.title, details, "سال ساخت: ${car.year}",
                             car.mileageKm?.let { "کارکرد: " + listingMileageLabel(it) }.orEmpty(),
                             "قیمت: ${car.priceLabel()}", "موقعیت: ${car.city}، ${car.country}",
