@@ -2529,18 +2529,18 @@ window.pelakSellerReset();
   [['برند',r.make],['مدل',r.model],['تیپ',r.trim||'—'],['سال مدل (میلادی-شمسی)',pelakListingHasValue(r.year)?window.pelakModelYearText(r.year):null],['کارکرد',r.mileage_km==null?'نامشخص':num(r.mileage_km)+' کیلومتر'],['قیمت',r.price_negotiable||pelakListingHasValue(r.price)?(window.pelakReadablePrice?window.pelakReadablePrice(r.price,r.currency,r.price_negotiable):(r.price_negotiable?'توافقی':num(r.price)+' '+(r.currency||''))):null],['کشور',r.country],['شهر',r.city||'—'],['وضعیت خودرو',status[r.vehicle_status]||r.vehicle_status],['وضعیت آگهی',({draft:'پیش‌نویس',published:'منتشرشده',archived:'غیرفعال / بایگانی',sold:'فروخته‌شده'})[r.listing_status]||r.listing_status],['حجم موتور',r.engine_cc==null?'—':num(r.engine_cc)+' cc'],['قدرت موتور',r.engine_power_hp==null?'—':num(r.engine_power_hp)+' hp'],['وضعیت بدنه',({"clean":"سالم و بدون رنگ","minor_paint":"یک یا دو قطعه رنگ","painted":"چند قطعه یا تمام‌رنگ","panel_replaced":"قطعه تعویض‌شده","accident":"تصادفی","unknown":"نامشخص"})[r.body_condition]||'نامشخص'],['وضعیت فنی',({"healthy":"سالم","needs_service":"نیازمند سرویس","needs_repair":"نیازمند تعمیر","unknown":"نامشخص"})[r.technical_condition]||'نامشخص'],['بیمه بدنه',({"valid":"دارای اعتبار","expired":"منقضی شده","none":"ندارد","unknown":"نامشخص"})[r.comprehensive_insurance]||'نامشخص'],['بیمه شخص ثالث',({"valid":"دارای اعتبار","expired":"منقضی شده","none":"ندارد","unknown":"نامشخص"})[r.third_party_insurance]||'نامشخص']].forEach(([key,value])=>{if(opts.admin?value!==undefined:pelakListingHasValue(value))specs.append(p(key,value));});if(specs.childElementCount)body.append(specs);
   if(opts.admin||pelakListingHasValue(r.description)){
    const h=document.createElement('h3');h.textContent='توضیحات فروشنده';body.append(h);
-   const desc=document.createElement('p');desc.className='pelak-detail-description';desc.dir='auto';if(full&&r.description)desc.dataset.pelakUserText='1';desc.textContent=full?(r.description||'توضیحی وارد نشده است.'):'برای بررسی متن کامل، دسترسی مدیریتی به آگهی در Supabase لازم است.';body.append(desc);
+   const desc=document.createElement('p');desc.className='pelak-detail-description';desc.dir='rtl';if(full&&r.description)desc.dataset.pelakUserText='1';desc.textContent=full?(r.description||'توضیحی وارد نشده است.'):'برای بررسی متن کامل، دسترسی مدیریتی به آگهی در Supabase لازم است.';body.append(desc);
   }
 
   if(!opts.admin&&r.listing_status==='published'){
    const phone=typeof r.seller_phone==='string'&&/^\+[1-9]\d{7,14}$/.test(r.seller_phone)?r.seller_phone:null;
    if(phone){
-    const call=document.createElement('a');call.className='btn primary pelak-contact-action';call.href='tel:'+phone;call.textContent='📞 تماس با فروشنده';actions.append(call);
+    const call=document.createElement('a');call.className='btn primary pelak-contact-action pelak-detail-call';call.href='tel:'+phone;call.textContent='📞 تماس با فروشنده';actions.append(call);
     const sms=document.createElement('a');sms.className='btn outline pelak-contact-action';sms.href='sms:'+phone;sms.textContent='✉️ ارسال پیامک';actions.append(sms);
     if(r.seller_whatsapp===true){const wa=document.createElement('a');wa.className='btn outline pelak-contact-action';wa.href='https://wa.me/'+phone.slice(1);wa.rel='noopener noreferrer';wa.target='_blank';wa.textContent='💬 واتساپ فروشنده';actions.append(wa);}
-    const shown=note('شماره تماس فروشنده: '+(phone.startsWith('+98')?'0'+phone.slice(3):phone)+' — قبل از بررسی خودرو و مدارک، بیعانه پرداخت نکنید.');body.append(shown);
+    const shown=note('پیش از بررسی خودرو و مدارک، بیعانه پرداخت نکنید.');shown.classList.add('pelak-detail-safety');body.append(shown);
    }else{body.append(note('این آگهی قدیمی هنوز شماره تماس ثبت‌شده ندارد؛ مالک باید آن را تکمیل کند.'));}
-   act('💬 چت پلاک',()=>window.pelakOpenChat?.(r),'outline');
+   act('💬 چت پلاک',()=>window.pelakOpenChat?.(r),'outline pelak-detail-chat');
    secondary.hidden=false;window.pelakPublicDetailExtras?.(r,secondary);
    if(typeof user!=='undefined'&&user?.id===r.user_id){
     act('✎ ویرایش قیمت و تماس',async()=>{try{if(!myRows.some(x=>x.id===r.id))await loadMine();hide();openQuickSaleEditor(r.id);}catch(e){alert('بارگذاری اطلاعات آگهی ناموفق بود: '+errText(e));}});
@@ -5421,8 +5421,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 10;</script>
-<script src="./pelak-platform-downloads.js?v=10" defer></script>
+<script>window.pelakLoadedWebBuild = 11;</script>
+<script src="./pelak-platform-downloads.js?v=11" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=2">
 <script src="./pelak-visual-polish.js?v=2" defer></script>
@@ -5627,5 +5627,15 @@ html.pelak-pwa-mode #carsGrid .pelak-card-bottom{padding:5px 0 0!important;gap:6
 .pelak-public-detail-view .pelak-detail-actions,html.pelak-pwa-mode .pelak-public-detail-view .pelak-detail-actions{position:static!important;display:flex!important;gap:7px!important;padding:8px 0!important;border:0!important}
 .pelak-public-detail-view .pelak-detail-actions>*{flex:1 1 28%;min-width:0;min-height:44px;white-space:normal!important;text-align:center;overflow-wrap:anywhere}
 #pelakDetailSecondary .pelak-public-detail-extras{margin:8px 0 0;padding-top:8px}
+</style>
+<style id="pelak-detail-contact-v11">
+.pelak-detail-dialog .pelak-detail-description{direction:rtl!important;text-align:right!important;unicode-bidi:isolate;line-height:1.9!important}
+.pelak-detail-dialog .pelak-detail-safety{background:transparent!important;color:#64748b!important;text-align:right;direction:rtl;padding:4px 2px!important;margin:6px 0!important;font-size:12px!important;line-height:1.7}
+.pelak-public-detail-view .pelak-detail-actions .pelak-detail-call{background:#15803d!important;border-color:#15803d!important;color:#fff!important}
+.pelak-public-detail-view .pelak-detail-actions .pelak-detail-chat{background:#087eb5!important;border-color:#087eb5!important;color:#fff!important}
+.pelak-public-detail-view .pelak-detail-actions .pelak-detail-call:hover{background:#116b33!important;border-color:#116b33!important}
+.pelak-public-detail-view .pelak-detail-actions .pelak-detail-chat:hover{background:#076c9c!important;border-color:#076c9c!important}
+.pelak-public-detail-view .pelak-detail-actions .pelak-detail-call:focus-visible,.pelak-public-detail-view .pelak-detail-actions .pelak-detail-chat:focus-visible{outline:2px solid #142b43;outline-offset:3px}
+.pelak-public-detail-view .pelak-detail-actions>.pelak-contact-action,.pelak-public-detail-view .pelak-detail-actions>.pelak-detail-chat{display:flex;align-items:center;justify-content:center;line-height:1.5;min-height:48px!important;padding:9px 5px!important;border-radius:11px}
 </style>
 </body></html>

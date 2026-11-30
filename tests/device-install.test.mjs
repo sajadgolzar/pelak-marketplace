@@ -135,3 +135,14 @@ test('full listing header holds bookmark and contact precedes secondary actions'
  assert.match(html,/window\.pelakMountDetailBookmark\?\.\(r,bookmarkSlot\)/);
  assert.match(html,/window\.pelakPublicDetailExtras\?\.\(r,secondary\)/);
 });
+
+test('full listing uses RTL descriptions, private-in-button phone presentation and distinct contact colors',()=>{
+ assert.match(html,/desc\.className='pelak-detail-description';desc\.dir='rtl'/);
+ assert.match(html,/pelak-detail-description\{direction:rtl!important;text-align:right!important/);
+ assert.doesNotMatch(html,/note\('شماره تماس فروشنده: '/);
+ assert.match(html,/call\.href='tel:'\+phone/);
+ assert.match(html,/sms\.href='sms:'\+phone/);
+ assert.match(html,/pelak-detail-call\{background:#15803d!important/);
+ assert.match(html,/pelak-detail-chat\{background:#087eb5!important/);
+ assert.match(html,/note\('پیش از بررسی خودرو و مدارک، بیعانه پرداخت نکنید\.'\)/);
+});
