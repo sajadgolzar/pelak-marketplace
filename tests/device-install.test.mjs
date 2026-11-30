@@ -56,3 +56,20 @@ test('Android explicit web app option still opens web installer',async()=>{
 test('English Android offer is translated',()=>{
  const x=fixture('Android',{language:'en'});assert.equal(x.node('#pelakInstallDo').textContent,'Get the Android app');
 });
+
+test('compact PWA shell does not activate in ordinary browser or desktop',()=>{
+ const source=html.split('<script id="pelak-pwa-native-shell">')[1].split('</script>')[0];
+ for(const scenario of [{standalone:false,mobile:true,touch:true},{standalone:true,mobile:false,touch:true},{standalone:true,mobile:true,touch:false}]){
+  const window={matchMedia:q=>({matches:q.includes('standalone')?scenario.standalone:q.includes('max-width')?scenario.mobile:scenario.touch})};
+  vm.runInNewContext(source,{window,navigator:{standalone:false}});
+ }
+});
+test('standalone compact card actions retain details, reporting and account controls',()=>{
+ assert.match(html,/window\.pelakPwaDetailExtras\?\.\(r,body\)/);
+ assert.match(html,/addShareToolbar\(section,row\)/);
+ assert.match(html,/window\.pelakOpenListingReport\(row\)/);
+ assert.match(html,/pelak-share-actions:not\(:has\(\.pelak-owner-remove-admin\)\)/);
+ assert.match(html,/original\.dispatchEvent\(new Event\('change',\{bubbles:true\}\)\)/);
+ assert.match(html,/headerNav\.append\(menuTrigger\)/);
+ assert.match(html,/button\.pelak-heart\.is-saved::after/);
+});
