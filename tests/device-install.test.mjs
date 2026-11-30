@@ -146,3 +146,13 @@ test('full listing uses RTL descriptions, private-in-button phone presentation a
  assert.match(html,/pelak-detail-chat\{background:#087eb5!important/);
  assert.match(html,/note\('پیش از بررسی خودرو و مدارک، بیعانه پرداخت نکنید\.'\)/);
 });
+
+test('email domain typo suggestions preserve local part and never rewrite valid or unfamiliar addresses',()=>{
+ const source=html.split('function pelakSuggestedEmail(email){')[1].split('const pelakEmailTypoOverride=')[0];
+ const suggest=vm.runInNewContext('(function pelakSuggestedEmail(email){'+source+')');
+ for(const [input,expected] of [['friend@gnail.com','friend@gmail.com'],['name+tag@GMIAL.COM','name+tag@gmail.com'],['a@yahoo.con','a@yahoo.com'],['a@outlok.com','a@outlook.com'],['a@iclod.com','a@icloud.com'],['a@gmail.com',null],['a@example.org',null],['a@company.ir',null],['a@sub.gmail.com',null],['a@@gnail.com',null]])assert.equal(suggest(input),expected,input);
+ assert.match(html,/if\(!pelakCheckEmailTypo\(\$\('email'\),\(\)=>login\(signup\)\)\)return/);
+ assert.match(html,/if\(!pelakCheckEmailTypo\(\$\('pelakResetEmail'\)/);
+ assert.match(html,/yes\.addEventListener\('click',\(\)=>\{if\(input\.value\.trim\(\)\.toLowerCase\(\)!==value\)\{cleanup\(\);return;\}input\.value=suggestion/);
+ assert.match(html,/pelakEmailTypoOverride\.set\(input,value\);cleanup\(\);retry\(\)/);
+});

@@ -1323,11 +1323,47 @@ function pelakEmailCloseCode(){pelakPendingEmail='';$('pelakEmailOtpPanel').hidd
 function pelakEmailRestorePending(){try{const o=JSON.parse(sessionStorage.getItem('pelak_email_otp_pending')||'null');if(o?.email&&Date.now()-o.time<24*60*60*1000){$('email').value=o.email;pelakEmailShowCode(o.email,true);}else sessionStorage.removeItem('pelak_email_otp_pending');}catch(_){} }
 function pelakReturnHomeAfterLogin(){if(typeof window.pelakNavigate==='function')window.pelakNavigate('listings',{noHistory:true,scroll:false});window.scrollTo(0,0);}
  function pelakFinishLogin(u,verified=false){user=u;pelakEmailCloseCode();$('password').value='';updateAuth();msg('sellerMessage',verified?'✅ ایمیلت تأیید شد و وارد پلاک شدی. خوش آمدی!':'✅ با موفقیت وارد پلاک شدی.','success');pelakReturnHomeAfterLogin();}
+/* PELAK: exact common domain typos only; never change an address silently. */
+function pelakSuggestedEmail(email){
+ const value=String(email||'').trim();const at=value.lastIndexOf('@');
+ if(at<1||value.indexOf('@')!==at)return null;
+ const domain=value.slice(at+1).toLowerCase();
+ const typoDomains=new Map([
+ ['gnail.com','gmail.com'],['gmal.com','gmail.com'],['gmai.com','gmail.com'],['gmial.com','gmail.com'],['gamil.com','gmail.com'],['gmail.con','gmail.com'],['gmail.cmo','gmail.com'],['gmail.co','gmail.com'],['gmail.cm','gmail.com'],['gmaill.com','gmail.com'],['gmaik.com','gmail.com'],['gmeil.com','gmail.com'],
+ ['yaho.com','yahoo.com'],['yhaoo.com','yahoo.com'],['yahoo.con','yahoo.com'],['hotmial.com','hotmail.com'],['hotmai.com','hotmail.com'],['hotmail.con','hotmail.com'],['outlok.com','outlook.com'],['outllook.com','outlook.com'],['outlook.con','outlook.com'],['iclod.com','icloud.com'],['icoud.com','icloud.com'],['icloud.con','icloud.com']]);
+ const corrected=typoDomains.get(domain);
+ return corrected?value.slice(0,at+1)+corrected:null;
+}
+const pelakEmailTypoOverride=new WeakMap();
+function pelakCheckEmailTypo(input,retry){
+ const value=input.value.trim().toLowerCase(),suggestion=pelakSuggestedEmail(value);
+ if(pelakEmailTypoOverride.get(input)===value){pelakEmailTypoOverride.delete(input);return true;}
+ if(!suggestion)return true;
+ const previous=input.parentElement.querySelector('.pelak-email-typo');if(previous)previous.remove();
+ const box=document.createElement('div');box.className='pelak-email-typo';box.setAttribute('role','group');box.setAttribute('aria-label','بررسی آدرس ایمیل');
+ const translations={
+ fa:['احتمالاً دامنه ایمیل را اشتباه نوشته‌ای. منظورت این آدرس است؟','اصلاح و ادامه','آدرس خودم درست است'],
+ en:['There may be a typo in your email domain. Did you mean this address?','Correct and continue','Keep my address'],
+ ar:['قد يوجد خطأ في نطاق بريدك الإلكتروني. هل تقصد هذا العنوان؟','تصحيح ومتابعة','عنواني صحيح'],
+ ka:['შესაძლოა ელფოსტის დომენში შეცდომაა. ამ მისამართს გულისხმობთ?','შესწორება და გაგრძელება','ჩემი მისამართი სწორია']};
+ const words=translations[document.documentElement.lang]||translations.fa;
+ const message=document.createElement('p');message.textContent=words[0];message.setAttribute('role','alert');
+ const address=document.createElement('strong');address.dir='ltr';address.textContent=suggestion;
+ const buttons=document.createElement('div');buttons.className='pelak-email-typo-actions';
+ const yes=document.createElement('button');yes.type='button';yes.className='btn primary mini';yes.textContent=words[1];
+ const no=document.createElement('button');no.type='button';no.className='btn outline mini';no.textContent=words[2];
+ const cleanup=()=>{box.remove();input.removeEventListener('input',cleanup);};
+ yes.addEventListener('click',()=>{if(input.value.trim().toLowerCase()!==value){cleanup();return;}input.value=suggestion;cleanup();retry();});
+ no.addEventListener('click',()=>{if(input.value.trim().toLowerCase()!==value){cleanup();return;}pelakEmailTypoOverride.set(input,value);cleanup();retry();});
+ input.addEventListener('input',cleanup,{once:true});buttons.append(yes,no);box.append(message,address,buttons);input.insertAdjacentElement('afterend',box);yes.focus();return false;
+}
 async function login(signup=false){
  window.pelakHideLoginRecovery?.();
  if(!db){msg('authMessage','اتصال Supabase آماده نیست؛ اینترنت یا فیلترشکن را بررسی کن.','error');return;}
  const email=$('email').value.trim().toLowerCase(),password=$('password').value;
  if(!$('email').checkValidity()||password.length<6){msg('authMessage','ایمیل معتبر و رمز عبور حداقل ۶ نویسه وارد کن.','error');if(!signup&&$('email').checkValidity()&&password.length>0)window.pelakShowLoginRecovery?.();return;}
+ if($('signupBtn').disabled||$('loginBtn').disabled)return;
+ if(!pelakCheckEmailTypo($('email'),()=>login(signup)))return;
  const btn=signup?$('signupBtn'):$('loginBtn');const other=signup?$('loginBtn'):$('signupBtn');
  try{if($('pelakRememberEmail')?.checked)localStorage.setItem('pelak_saved_email',email);else localStorage.removeItem('pelak_saved_email');}catch(_e){}
  btn.disabled=true;other.disabled=true;btn.textContent=signup?'در حال ثبت‌نام و ارسال کد…':'در حال ورود…';
@@ -3243,7 +3279,9 @@ panel.hidden=true; // Assistant stays closed until the user explicitly chooses V
   e.preventDefault();const mail=$('pelakResetEmail').value.trim().toLowerCase();
   if(!mail||!$('pelakResetEmail').checkValidity())return resetFeedback('ایمیل معتبر وارد کنید.',true);
   if(typeof db==='undefined'||!db)return resetFeedback('اتصال Supabase برقرار نیست؛ دوباره تلاش کنید.',true);
-  const btn=e.target.querySelector('[type="submit"]');btn.disabled=true;btn.textContent='در حال ارسال…';
+  const btn=e.target.querySelector('[type="submit"]');if(btn.disabled)return;
+  if(!pelakCheckEmailTypo($('pelakResetEmail'),()=>e.target.requestSubmit()))return;
+  btn.disabled=true;btn.textContent='در حال ارسال…';
   try{
    await sendRecoveryCode(mail);resetEmail=mail;recoveryAuthorized=false;showResetStage('code');setResendCooldown(60);
    resetFeedback('اگر حسابی با این ایمیل ثبت شده باشد، کد بازیابی ارسال می‌شود. صندوق ورودی و Spam را بررسی کنید.',false,true);
@@ -5421,8 +5459,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 12;</script>
-<script src="./pelak-platform-downloads.js?v=12" defer></script>
+<script>window.pelakLoadedWebBuild = 13;</script>
+<script src="./pelak-platform-downloads.js?v=13" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=2">
 <script src="./pelak-visual-polish.js?v=2" defer></script>
@@ -5637,5 +5675,10 @@ html.pelak-pwa-mode #carsGrid .pelak-card-bottom{padding:5px 0 0!important;gap:6
 .pelak-public-detail-view .pelak-detail-actions .pelak-detail-chat:hover{background:#076c9c!important;border-color:#076c9c!important}
 .pelak-public-detail-view .pelak-detail-actions .pelak-detail-call:focus-visible,.pelak-public-detail-view .pelak-detail-actions .pelak-detail-chat:focus-visible{outline:2px solid #142b43;outline-offset:3px}
 .pelak-public-detail-view .pelak-detail-actions>.pelak-contact-action,.pelak-public-detail-view .pelak-detail-actions>.pelak-detail-chat{display:flex;align-items:center;justify-content:center;line-height:1.5;min-height:48px!important;padding:9px 5px!important;border-radius:11px}
+</style>
+<style id="pelak-email-typo-v13">
+.pelak-email-typo{border:1px solid #e6ce93;background:#fffaf0;color:#624719;border-radius:12px;padding:12px;margin:6px 0;display:grid;gap:8px;font-size:13px;line-height:1.75}
+.pelak-email-typo p{margin:0}.pelak-email-typo strong{display:block;text-align:left;overflow-wrap:anywhere;user-select:all;color:#163451}
+.pelak-email-typo-actions{display:flex;flex-wrap:wrap;gap:6px}.pelak-email-typo-actions button{flex:1 1 130px;min-height:44px;white-space:normal}
 </style>
 </body></html>
