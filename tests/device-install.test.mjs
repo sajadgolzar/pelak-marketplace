@@ -73,3 +73,21 @@ test('standalone compact card actions retain details, reporting and account cont
  assert.match(html,/headerNav\.append\(menuTrigger\)/);
  assert.match(html,/button\.pelak-heart\.is-saved::after/);
 });
+
+test('web release number matches loaded HTML and script cache key',()=>{
+ const release=JSON.parse(readFileSync('pelak-release.json','utf8')).web;
+ assert.match(html,new RegExp('window\\.pelakLoadedWebBuild = '+release.build+';'));
+ assert.ok(html.includes('pelak-platform-downloads.js?v='+release.build+'"'));
+ assert.match(html,/pelakPwaCheckUpdate/);
+});
+test('web updater detects only newer valid builds, avoids false update loops',()=>{
+ const code=readFileSync('pelak-platform-downloads.js','utf8');
+ const rule=code.match(/function webUpdateRelation\(loaded,remote\)\{[\s\S]*?\n    \}/)[0];
+ const compare=vm.runInNewContext('('+rule+')');
+ assert.equal(compare(2,3),'new');assert.equal(compare(3,3),'current');
+ assert.equal(compare(4,3),'lagging');assert.equal(compare(3,'4'),'invalid');
+ assert.equal(compare(3,0),'invalid');assert.equal(compare(3,null),'invalid');
+ assert.match(code,/window\.pelakLoadedWebBuild/);
+ assert.match(code,/location\.replace\(url\.href\)/);
+ assert.match(code,/safeToOffer\(\)/);
+});
