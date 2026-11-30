@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 26,
-    "versionName": "0.4.19-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.19-preview.apk",
+    "versionCode": 27,
+    "versionName": "0.4.20-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.20-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "حذف فیلدهای خالی از نمای آگهی، با حفظ مقادیر واقعی و امکانات قبلی."
+    "notes": "ورق‌زدن عکس با انگشت و بخش آمار آگهی‌های من، با حفظ امکانات قبلی."
   },
   "web": {
     "version": "2026-11-28.2",
