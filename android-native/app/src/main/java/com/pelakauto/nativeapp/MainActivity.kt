@@ -38,6 +38,15 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Phone
+import androidx.compose.material.icons.filled.Email
+import androidx.compose.material.icons.filled.Share
+import androidx.compose.material.icons.filled.Chat
+import androidx.compose.material.icons.filled.Flag
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.window.Dialog
 import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -66,6 +75,54 @@ private val Gold = Color(0xFFC9A158)
 private val Pale = Color(0xFFF6F8FB)
 private val Ink = Color(0xFF172940)
 private val ListingMuted = Color(0xFF52647A)
+private val ListingLine = Color(0xFFE0E7EF)
+private val ListingTint = Color(0xFFE8EEF5)
+
+internal fun listingDisplayNumber(value: String): String = value.map { c ->
+    when (c) {
+        in '۰'..'۹' -> '0' + (c - '۰')
+        in '٠'..'٩' -> '0' + (c - '٠')
+        '٬' -> ','
+        '٫' -> '.'
+        else -> c
+    }
+}.joinToString("")
+
+@Composable
+private fun ListingSpecGrid(rows: List<Pair<String, String>>) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        rows.chunked(2).forEach { pair ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                pair.forEach { (label, value) ->
+                    Surface(modifier = Modifier.weight(1f), color = Pale, shape = RoundedCornerShape(12.dp)) {
+                        Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                            Text(label, color = ListingMuted, fontSize = 12.sp)
+                            Text(listingDisplayNumber(value), color = Ink, fontSize = 15.sp, fontWeight = FontWeight.SemiBold)
+                        }
+                    }
+                }
+                if (pair.size == 1) Spacer(Modifier.weight(1f))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ListingAction(modifier: Modifier, label: String, icon: ImageVector, primary: Boolean = false, onClick: () -> Unit) {
+    val content: @Composable RowScope.() -> Unit = {
+        Icon(icon, contentDescription = null, modifier = Modifier.size(19.dp))
+        Spacer(Modifier.width(6.dp))
+        Text(label, maxLines = 1, fontSize = 13.sp, fontWeight = FontWeight.SemiBold)
+    }
+    val size = modifier.heightIn(min = 48.dp)
+    val shape = RoundedCornerShape(12.dp)
+    if (primary) Button(onClick = onClick, modifier = size, shape = shape,
+        colors = ButtonDefaults.buttonColors(containerColor = Navy, contentColor = Color.White),
+        contentPadding = PaddingValues(horizontal = 8.dp), content = content)
+    else OutlinedButton(onClick = onClick, modifier = size, shape = shape, border = BorderStroke(1.dp, ListingLine),
+        colors = ButtonDefaults.outlinedButtonColors(contentColor = Navy),
+        contentPadding = PaddingValues(horizontal = 8.dp), content = content)
+}
 
 internal fun listingStatusLabel(status: String, needsRevision: Boolean = false): String =
     if (needsRevision) "نیازمند اصلاح" else when (status) {
@@ -110,10 +167,13 @@ private fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modif
 private fun ListingGallery(paths: List<String>, title: String, jwt: String?, onOpen: (Int) -> Unit) {
     if (paths.isEmpty()) return
     val pager = rememberPagerState(pageCount = { paths.size })
-    Box(Modifier.fillMaxWidth().aspectRatio(1.5f).clip(RoundedCornerShape(12.dp)).background(Pale)) {
+    Box(Modifier.fillMaxWidth().aspectRatio(1.12f).clip(RoundedCornerShape(16.dp)).background(ListingTint)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+        }
+        Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
+            Text("نمایش کامل عکس", color = Color.White, fontSize = 11.sp, modifier = Modifier.clickable { onOpen(pager.currentPage) }.padding(9.dp))
         }
         ListingPhotoCount(pager.currentPage, paths.size, Modifier.align(Alignment.BottomEnd).padding(10.dp))
     }
@@ -190,6 +250,10 @@ class MainActivity : ComponentActivity() {
                     colorScheme = lightColorScheme(
                         primary = Navy,
                         secondary = Gold,
+                        secondaryContainer = ListingTint,
+                        onSecondaryContainer = Navy,
+                        primaryContainer = ListingTint,
+                        onPrimaryContainer = Navy,
                         background = Pale,
                         surface = Color.White,
                         onPrimary = Color.White,
@@ -644,30 +708,32 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         val context = LocalContext.current
         Dialog(onDismissRequest = { selected = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)) {
-            Surface(modifier = Modifier.fillMaxWidth(0.94f).wrapContentHeight(),
-                shape = RoundedCornerShape(20.dp), color = Color.White) {
-                Column(Modifier.fillMaxWidth().padding(16.dp)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(car.title, fontWeight = FontWeight.Bold, fontSize = 20.sp,
-                            color = Navy, modifier = Modifier.weight(1f))
-                        ListingClose(onClose = { selected = null })
+            Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
+                Column(Modifier.fillMaxSize()) {
+                    Row(Modifier.fillMaxWidth().background(Navy).padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text("جزئیات آگهی", fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                            color = Color.White, modifier = Modifier.weight(1f))
+                        ListingClose(onClose = { selected = null }, light = true)
                     }
-                    Column(Modifier.weight(1f, fill = false).fillMaxWidth().verticalScroll(rememberScrollState()),
-                        verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                    Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(14.dp)) {
                     ListingGallery(car.imagePaths, car.title,
                         session?.takeIf { it.userId == car.userId }?.accessToken) { expandedPhoto = car to it }
                     val vehicleName = listOf(car.make, car.model, car.trim).filter { it.isNotBlank() }.joinToString(" ")
-                    if (vehicleName.isNotBlank()) Text(vehicleName, fontSize = 17.sp, fontWeight = FontWeight.SemiBold, color = Ink)
-                    Text(car.priceLabel(), color = Navy, fontWeight = FontWeight.Bold, fontSize = 22.sp)
+                    Text(car.title, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = Ink)
+                    if (vehicleName.isNotBlank()) Text(vehicleName, fontSize = 15.sp, color = ListingMuted)
+                    Text(listingDisplayNumber(car.priceLabel()), color = Navy, fontWeight = FontWeight.Bold, fontSize = 25.sp)
                     if (car.listingStatus != "published")
                         Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted),
                             color = Navy, fontWeight = FontWeight.Medium,
                             modifier = Modifier.background(Pale, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp))
                     HorizontalDivider(color = Color(0xFFE2E8F0))
-                    Text("سال ساخت: ${car.year}", color = Ink, fontSize = 14.sp)
-                    car.mileageKm?.let { Text("کارکرد: " + listingMileageLabel(it), color = Ink, fontSize = 14.sp) }
-                    car.condition.rows().forEach { (label, value) -> Text("$label: $value", color = Ink, fontSize = 14.sp) }
-                    Text("موقعیت: " + listOf(car.country, car.city).filter { it.isNotBlank() }.joinToString("، "), color = ListingMuted, fontSize = 14.sp)
+                    Text("مشخصات خودرو", color = Navy, fontSize = 17.sp, fontWeight = FontWeight.Bold)
+                    ListingSpecGrid(listOf("سال ساخت" to car.year.toString(),
+                        "کارکرد" to (car.mileageKm?.let { listingMileageLabel(it) } ?: "ثبت نشده")) +
+                        car.condition.rows().map { (label, value) -> label to if (value == "نامشخص") "ثبت نشده" else value })
+                    Text("موقعیت خودرو", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
+                    Text(listOf(car.country, car.city).filter { it.isNotBlank() }.joinToString("، "), color = Ink, fontSize = 15.sp)
                     if (session != null && car.listingStatus == "published") {
                         TextButton(
                             enabled = !favoriteBusy,
@@ -692,7 +758,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     if (car.description.isNotBlank()) {
                         HorizontalDivider(color = Color(0xFFE2E8F0))
                         Text("توضیحات", fontWeight = FontWeight.Bold, color = Navy)
-                        Text(car.description, color = Ink)
+                        Text(car.description, color = Ink, fontSize = 15.sp, lineHeight = 24.sp)
                     }
                     HorizontalDivider(color = Color(0xFFE2E8F0))
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -758,25 +824,24 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                             }
                         }
                     }
+                    }
+                    }
                     if (car.listingStatus == "published") {
-                        if (session != null && car.userId != session?.userId) {
-                            Button(modifier = Modifier.fillMaxWidth(), onClick = {
-                                chatTarget = ChatTarget(car.id, car.userId, car.title)
-                                selected = null
-                            }) { Text("چت پلاک") }
-                        }
+                        HorizontalDivider(color = ListingLine)
+                        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        if (car.sellerPhone.isNotBlank()) Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         if (car.sellerPhone.isNotBlank()) {
-                            TextButton(onClick = {
+                            ListingAction(Modifier.weight(1f), "تماس", Icons.Filled.Phone, primary = true, onClick = {
                                 try {
                                     context.startActivity(Intent(Intent.ACTION_DIAL, Uri.parse(
                                         "tel:" + car.sellerPhone.filter { it.isDigit() || it == '+' })))
                                 } catch (_: ActivityNotFoundException) {
                                     Toast.makeText(context, "برنامه تماس روی دستگاه موجود نیست.", Toast.LENGTH_SHORT).show()
                                 }
-                            }) { Text("تماس") }
+                            })
                         }
                         if (car.sellerPhone.isNotBlank()) {
-                            TextButton(onClick = {
+                            ListingAction(Modifier.weight(1f), "پیامک", Icons.Filled.Email, onClick = {
                                 val phone = car.sellerPhone.filter { it.isDigit() || it == '+' }
                                 try {
                                     context.startActivity(Intent(Intent.ACTION_SENDTO, Uri.parse("smsto:$phone")).apply {
@@ -785,10 +850,17 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                                 } catch (_: ActivityNotFoundException) {
                                     Toast.makeText(context, "برنامه پیامک روی دستگاه موجود نیست.", Toast.LENGTH_SHORT).show()
                                 }
-                            }) { Text("پیامک") }
+                            })
+                        }
                         }
                         if (session != null && car.userId != session?.userId) {
-                            TextButton(onClick = { reporting = car; selected = null }) { Text("گزارش آگهی") }
+                            ListingAction(Modifier.fillMaxWidth(), "چت پلاک", Icons.Filled.Chat, primary = car.sellerPhone.isBlank(), onClick = {
+                                chatTarget = ChatTarget(car.id, car.userId, car.title)
+                                selected = null
+                            })
+                        }
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ListingAction(Modifier.weight(1f), "اشتراک‌گذاری", Icons.Filled.Share, onClick = { reporting = car; selected = null }) { Text("گزارش آگهی") }
                         }
                         TextButton(onClick = {
                             // Share the exact listing ID until the website supports a verified deep-link route.
@@ -812,9 +884,10 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                             } catch (_: ActivityNotFoundException) {
                                 Toast.makeText(context, "برنامه‌ای برای اشتراک‌گذاری موجود نیست.", Toast.LENGTH_SHORT).show()
                             }
-                        }) { Text("اشتراک‌گذاری") }
-                    }
-                }
+                        })
+                        if (session != null && car.userId != session?.userId) {
+                            }
+                        }
                     }
                 }
             }
@@ -1202,33 +1275,34 @@ private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
         shape = RoundedCornerShape(15.dp),
-        colors = CardDefaults.cardColors(containerColor = Color.White)
+        colors = CardDefaults.cardColors(containerColor = Color.White),
+        border = BorderStroke(1.dp, ListingLine)
     ) {
-        Row(Modifier.fillMaxWidth().padding(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (photoCount > 0) {
                 val pager = rememberPagerState(pageCount = { photoCount })
-                Box(Modifier.size(112.dp).clip(RoundedCornerShape(11.dp)).background(Pale)) {
+                Box(Modifier.size(124.dp).clip(RoundedCornerShape(12.dp)).background(Pale)) {
                     HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
                         CarPhoto(car.imagePaths.getOrNull(page), car.title,
                             session?.takeIf { it.userId == car.userId }?.accessToken,
                             Modifier.fillMaxSize().clickable(onClick = onClick),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
                     }
                     ListingPhotoCount(pager.currentPage, photoCount,
                         Modifier.align(Alignment.BottomEnd).padding(5.dp))
                 }
             } else {
-                CarPhoto(null, car.title, null, Modifier.size(112.dp))
+                CarPhoto(null, car.title, null, Modifier.size(124.dp))
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
-                Text(car.title, fontWeight = FontWeight.Bold, maxLines = 2, color = Ink)
+                Text(car.title, fontWeight = FontWeight.Bold, maxLines = 2, overflow = TextOverflow.Ellipsis, color = Ink, fontSize = 15.sp)
                 val details = listOf(car.make, car.model, car.trim).filter { it.isNotBlank() }
                     .joinToString(" · ")
                 if (details.isNotBlank()) Text(details, color = Ink, fontSize = 12.sp, maxLines = 2)
                 Text("سال ${car.year} • ${car.country}، ${car.city}",
                     color = ListingMuted, fontSize = 12.sp, maxLines = 2)
-                Text(car.priceLabel(), color = Navy, fontWeight = FontWeight.Bold, fontSize = 16.sp)
+                Text(listingDisplayNumber(car.priceLabel()), color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 car.mileageKm?.let {
                     Text("کارکرد " + listingMileageLabel(it), color = ListingMuted, fontSize = 12.sp)
                 }
@@ -1239,7 +1313,7 @@ private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
                     "ready" -> "آماده تحویل"
                     else -> ""
                 }
-                if (status.isNotBlank()) Text(status, color = ListingMuted, fontSize = 11.sp)
+                if (status.isNotBlank()) Text(status, color = Navy, fontSize = 11.sp, modifier = Modifier.background(ListingTint, RoundedCornerShape(6.dp)).padding(horizontal = 7.dp, vertical = 4.dp))
                 if (car.listingStatus != "published")
                     Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
                 if (car.listingStatus == "published") {
