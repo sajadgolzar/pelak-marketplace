@@ -3742,7 +3742,7 @@ window.pelakAdminEditPlate=async function({listingId,photoPath},afterSave){
     const onIOS=/iPad|iPhone|iPod/.test(navigator.userAgent);window.location.href=(onIOS?'sms:&body=':'sms:?body=')+encodeURIComponent(body);
   });
   button('🔗 کپی لینک',()=>pelakCopyLink(shareUrl(row)));
-  if(!card.closest('#myGrid'))button('🏬 صفحه فروشنده',()=>viewShowroom(row.user_id));
+  if(!card.closest('#myGrid')&&!document.documentElement.classList.contains('pelak-pwa-mode'))button('🏬 صفحه فروشنده',()=>viewShowroom(row.user_id));
   if(adminRole==='super_admin'&&card.closest('#carsGrid')){
    button('🗑 حذف دائمی — مدیر',()=>deleteListingAsOwner(row.id),'pelak-owner-remove-admin');
   }
@@ -5391,8 +5391,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 4;</script>
-<script src="./pelak-platform-downloads.js?v=4" defer></script>
+<script>window.pelakLoadedWebBuild = 5;</script>
+<script src="./pelak-platform-downloads.js?v=5" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=2">
 <script src="./pelak-visual-polish.js?v=2" defer></script>
@@ -5505,6 +5505,10 @@ html.pelak-pwa-mode #pelakPwaAccount .pwa-account-language select{min-height:44p
 html.pelak-pwa-mode #carsGrid .car-card{position:relative!important}
 html.pelak-pwa-mode #carsGrid .car-card>button.pelak-heart{position:absolute!important;grid-area:auto!important;top:3px!important;left:3px!important;right:auto!important;bottom:auto!important;z-index:12!important;width:44px!important;height:44px!important;min-width:44px!important;margin:0!important}
 html[dir="rtl"].pelak-pwa-mode #carsGrid .car-card:has(>button.pelak-heart) .card-body h3,html[dir="rtl"].pelak-pwa-mode #carsGrid .car-card:has(>button.pelak-heart) .card-body>div.meta{padding-left:34px!important}
+/* Showroom stays available on the ordinary website, not the installed mobile shell. */
+html.pelak-pwa-mode #pelakV526ShowroomHome,
+html.pelak-pwa-mode #pelakMenuItems button[data-target="dealer"],
+html.pelak-pwa-mode footer a[href="/showrooms/"]{display:none!important}
 </style>
 <script id="pelak-pwa-native-shell">
 (()=>{'use strict';
@@ -5537,7 +5541,7 @@ const updateEntry=makeButton(updateLabel,()=>{if(typeof window.pelakCheckWebUpda
 updateEntry.id='pelakPwaCheckUpdate';const updateState=node('span','');updateState.id='pelakPwaUpdateState';updateState.setAttribute('aria-live','polite');updateEntry.append(updateState);menu.append(updateEntry);
 window.pelakRenderWebUpdateState?.(updateState);
 entry(6,()=>navigate('mine'));entry(7,()=>{if(!accountUser()){navigate('auth');return;}insightsOpen=true;showInsights();});
-entry(8,()=>navigate('dealer'));entry(9,()=>$('pelakMenuTrigger')?.click());entry(10,()=>navigate('support'));
+entry(9,()=>$('pelakMenuTrigger')?.click());entry(10,()=>navigate('support'));
 entry(11,()=>location.assign('/prices/'));entry(12,()=>location.assign('/car-price'));entry(13,()=>location.assign('/comparisons/'));entry(14,()=>location.assign('/import-cost/'));wrap.append(menu);}
 async function showInsights(append=false){const me=accountUser();if(!me||!insightsOpen)return;const request=++seq;if(!append){offset=0;wrap.replaceChildren(node('h2',tr(7)),makeButton('‹ '+tr(4),renderAccount),node('p',tr(23)),makeButton(tr(22),()=>showInsights()));}
 wrap.querySelector('.pwa-insight-more')?.remove();const state=node('p',tr(27));wrap.append(state);
