@@ -47,6 +47,8 @@ function label(kind:string):{title:string;body:string}{
     listing_report:{title:"گزارش جدید آگهی",body:"گزارش تازه‌ای در پنل مدیریت پلاک دریافت شد."},
     support_message:{title:"پیام جدید پشتیبانی",body:"برای مشاهده پیام وارد پلاک شوید."},
     listing_message:{title:"پیام جدید درباره خودرو",body:"برای پاسخ وارد پیام‌های پلاک شوید."},
+    radar_new_listing:{title:"خودروی موردنظر پیدا شد",body:"برای مشاهده جزئیات به رادار من مراجعه کنید."},
+    radar_price_drop:{title:"کاهش قیمت خودرو",body:"خودروی منطبق با رادار شما ارزان‌تر شده است."},
     new_draft:{title:"آگهی جدید برای بررسی",body:"پیش‌نویس جدیدی در پنل مدیریت ثبت شد."},
   };
   return messages[kind]||{title:"اعلان جدید پلاک",body:"برای مشاهده جزئیات وارد حساب پلاک شوید."};
@@ -82,6 +84,8 @@ Deno.serve(async request=>{
   const projectId=account.project_id;
   try{
     const token=await getGoogleAccessToken(account);
+    const input=await request.json().catch(()=>({}));
+    if(input?.health_only===true)return json(200,{ok:true,firebase_oauth:true,queue_untouched:true});
     const {data:jobs,error:claimError}=await client.rpc("pelak_android_push_claim",{p_limit:25});
     if(claimError)throw Error("Could not claim notification queue");
     let processed=0,failed=0;
@@ -91,6 +95,10 @@ Deno.serve(async request=>{
         const {data:devices,error:deviceError}=await client.from("pelak_android_push_tokens")
           .select("token").eq("user_id",job.recipient_id).limit(15);
         if(deviceError)throw Error("Device lookup failed");
+        if(!devices?.length){
+          errorText="No registered Android device";
+        }
+        let accepted=0;
         for(const device of devices||[]){
           const notification=label(String(job.kind||"general"));
           const fcm=await fetch(
@@ -101,7 +109,7 @@ Deno.serve(async request=>{
                 message:{
                   token:device.token,
                   notification,
-                  android:{notification:{channel_id:"pelak_updates"}},
+                  android:{notification:{channel_id:"pelak_native_alerts"}},
                   data:{kind:String(job.kind||"general"),source_id:String(job.source_id||"")}
                 }
               })
@@ -115,8 +123,9 @@ Deno.serve(async request=>{
             }else{
               errorText="FCM HTTP "+fcm.status; // Never log or return token data.
             }
-          }
+          }else{accepted++;}
         }
+        if(accepted===0&&!errorText)errorText="No valid Android device";
       }catch(_){errorText="Native push worker delivery error"}
       if(errorText){
         failed++;
