@@ -1,4 +1,10 @@
 (()=>{const label=()=>({fa:'قیمت روز و راهنمای خرید',en:'Prices and buying guides',ar:'الأسعار ودليل الشراء',ka:'ფასები და გზამკვლევები'})[document.documentElement.lang]||'قیمت روز و راهنمای خرید';
+const radarLabel=()=>({fa:'رادار خودرو (آزمایشی)',en:'Car radar (beta)',ar:'رادار السيارات (تجريبي)',ka:'ავტომობილის რადარი (ბეტა)'})[document.documentElement.lang]||'رادار خودرو (آزمایشی)';
+function addRadarLink(){
+ const root=document.getElementById('pelakMenuItems');if(!root||root.querySelector('[data-radar-link]'))return;
+ const a=document.createElement('a');a.href='/radar.html';a.dataset.radarLink='1';a.textContent=radarLabel();a.style.cssText='display:block;padding:12px 16px;color:inherit;text-underline-offset:4px';
+ const search=root.querySelector('[data-target="search"]');if(search)search.after(a);else root.append(a);
+}
 function showSavedModel(){
  try {
   const model=localStorage.getItem('pelak_saved_model_search');
@@ -14,7 +20,7 @@ function showSavedModel(){
  } catch (_) {}
 }
 window.pelakShowSavedModel=showSavedModel;
-function init(){showSavedModel();for(const selector of ['#pelakMenuItems','footer.foot .wrap']){const root=document.querySelector(selector);if(root&&!root.querySelector('[data-discovery-link]')){const a=document.createElement('a');a.href='/car-guide/';a.dataset.discoveryLink='1';a.textContent=label();a.style.cssText='display:block;padding:12px 16px;color:inherit;text-underline-offset:4px';root.append(a);}}
+function init(){showSavedModel();addRadarLink();for(const selector of ['#pelakMenuItems','footer.foot .wrap']){const root=document.querySelector(selector);if(root&&!root.querySelector('[data-discovery-link]')){const a=document.createElement('a');a.href='/car-guide/';a.dataset.discoveryLink='1';a.textContent=label();a.style.cssText='display:block;padding:12px 16px;color:inherit;text-underline-offset:4px';root.append(a);}}
  const params=new URLSearchParams(location.search),q=params.get('q');if(!q||q.length>80||params.has('listing'))return;
  let edited=false;document.addEventListener('input',e=>{if(e.isTrusted&&e.target?.matches?.('#pelakQuickQuery,.searchbox input,.searchbox select'))edited=true;});
  function apply(){if(edited)return;const input=document.getElementById('pelakQuickQuery');if(input){window.pelakNavigate?.('listings');input.value=q;input.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('pelakQuickSubmit')?.click();}}
@@ -23,4 +29,4 @@ function init(){showSavedModel();for(const selector of ['#pelakMenuItems','foote
  window.addEventListener('pelak:public-loaded',()=>setTimeout(apply,0),{once:true});
  if(document.readyState==='complete')setTimeout(apply,0);else window.addEventListener('load',()=>setTimeout(apply,0),{once:true});
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();window.addEventListener('pelak:language-changed',()=>document.querySelectorAll('[data-discovery-link]').forEach(a=>a.textContent=label()));})();
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();window.addEventListener('pelak:language-changed',()=>{document.querySelectorAll('[data-discovery-link]').forEach(a=>a.textContent=label());document.querySelectorAll('[data-radar-link]').forEach(a=>a.textContent=radarLabel());});})();
