@@ -274,8 +274,10 @@ internal data class NotificationRoute(val kind: String, val sourceId: String, va
 class MainActivity : ComponentActivity() {
     private var notification by mutableStateOf<NotificationRoute?>(null)
     private fun readNotification(intent: Intent?) {
-        val kind = intent?.getStringExtra("pelak_kind") ?: return
-        val source = intent.getStringExtra("pelak_source").orEmpty()
+        val kind = intent?.getStringExtra("pelak_kind")
+            ?: intent?.getStringExtra("kind")?.takeIf { it in listOf("radar_new_listing", "radar_price_drop") }
+            ?: return
+        val source = intent.getStringExtra("pelak_source") ?: intent.getStringExtra("source_id").orEmpty()
         notification = NotificationRoute(kind, source, System.nanoTime())
     }
     override fun onNewIntent(intent: Intent) {
