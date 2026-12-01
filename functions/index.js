@@ -6,6 +6,13 @@ const escapeHtml = value => String(value).replace(/[&<>"']/g, char =>
 
 export async function onRequestGet({ request, next }) {
   const url = new URL(request.url);
+  // Normalize only the empty showroom URL; preserve other app routes.
+  if (url.pathname === "/" && url.searchParams.has("showroom") &&
+      url.searchParams.getAll("showroom").length === 1 &&
+      url.searchParams.get("showroom") === "" &&
+      [...url.searchParams.keys()].length === 1) {
+    return Response.redirect("https://pelakauto.ir/showrooms/", 301);
+  }
   const id = url.searchParams.get("listing");
   if (!uuid.test(id ?? "")) return next();
   try {
