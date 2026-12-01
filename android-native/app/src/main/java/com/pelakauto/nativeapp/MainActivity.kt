@@ -554,11 +554,12 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
             }
             "support_message" -> { supportMessage = route.sourceId; tab = 4 }
             "listing_needs_revision", "listing_published" -> tab = 3
+            "radar_new_listing", "radar_price_drop" -> { selected = null; expandedPhoto = null; chatTarget = null; tab = 8 }
         }
     }
 
     BackHandler(enabled = tab != 0 && selected == null && expandedPhoto == null && chatTarget == null) {
-        tab = if (tab in listOf(3, 6, 7)) 4 else 0
+        tab = if (tab in listOf(3, 6, 7, 8)) 4 else 0
     }
 
     Scaffold(
@@ -585,7 +586,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                         selected = tab == item.third ||
                             (tab == 1 && item.third == 0) ||
                             (tab == 3 && item.third == 4) ||
-                            (tab == 7 && item.third == 4),
+                            (tab in listOf(7, 8) && item.third == 4),
                         onClick = {
                             if (item.third == 2 && tab != 2) editing = null
                             tab = item.third
@@ -752,6 +753,11 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                         }
                     }
                 )
+                8 -> {
+                    val current = session
+                    if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
+                    else key(current.userId) { RadarPanel(api, current, sessionRecovery, onBack = { tab = 4 }, onListing = { selected = it }) }
+                }
                 else -> if (session == null) LoginRequired(onGoToLogin = { tab = 4 })
                 else ChatInbox(api, session!!, onThread = { chatTarget = it })
             }
