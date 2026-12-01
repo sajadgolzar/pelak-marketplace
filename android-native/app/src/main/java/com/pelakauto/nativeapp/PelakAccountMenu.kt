@@ -77,6 +77,7 @@ internal fun PelakAccountMenu(
     ) { granted -> notificationAllowed = granted; if (granted) registerDevice() }
     val entries = listOf(
         AccountEntry("آگهی‌های من", Icons.Outlined.ListAlt, "mine"),
+        AccountEntry("رادار خودرو (آزمایشی)", Icons.Outlined.Search, "radar"),
         AccountEntry("آمار آگهی‌های من", Icons.Outlined.BarChart, "insights"),
         AccountEntry("نمایشگاه مجازی", Icons.Outlined.Storefront, "dealer"),
         AccountEntry("نشان‌ها", Icons.Outlined.BookmarkBorder, "favorites"),
@@ -155,6 +156,7 @@ internal fun PelakAccountMenu(
                 Modifier.fillMaxWidth().clickable {
                     when (entry.action) {
                         "mine" -> onNavigate(3)
+                        "radar" -> onNavigate(8)
                         "favorites" -> onNavigate(6)
                         "recent" -> onNavigate(7)
                         "share" -> {
