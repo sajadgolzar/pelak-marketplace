@@ -47,8 +47,18 @@ private val Pale = Color(0xFFF6F8FB)
 private val Ink = Color(0xFF172940)
 
 class MainActivity : ComponentActivity() {
+    private var radarRequest by mutableIntStateOf(0)
+    private fun receiveRadarIntent(intent: Intent?) {
+        if (intent?.getStringExtra("kind") in listOf("radar_new_listing", "radar_price_drop")) radarRequest++
+    }
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        receiveRadarIntent(intent)
+    }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        if (savedInstanceState == null) receiveRadarIntent(intent)
         window.statusBarColor = android.graphics.Color.rgb(16, 35, 63)
         runCatching { PelakPush.initialize(applicationContext) }
         setContent {
@@ -62,7 +72,7 @@ class MainActivity : ComponentActivity() {
                         onPrimary = Color.White,
                         onSurface = Ink
                     )
-                ) { PelakNativeApp() }
+                ) { PelakNativeApp(radarRequest) }
             }
         }
     }
@@ -80,7 +90,7 @@ private val nav = listOf(
 )
 
 @Composable
-private fun PelakNativeApp() {
+private fun PelakNativeApp(radarRequest: Int) {
     val api = remember { PelakApi() }
     val context = LocalContext.current
     val store = remember { PelakSessionStore(context) }
@@ -107,6 +117,7 @@ private fun PelakNativeApp() {
     var moreLoading by remember { mutableStateOf(false) }
     var searchHasMore by remember { mutableStateOf(true) }
     var homeHasMore by remember { mutableStateOf(true) }
+    LaunchedEffect(radarRequest) { if (radarRequest > 0) { selected = null; reporting = null; chatTarget = null; tab = 6 } }
     fun saveSession(value: PelakSession) {
         store.save(value)
         session = value
@@ -317,6 +328,7 @@ private fun PelakNativeApp() {
                     api = api,
                     session = session,
                     onLogin = { saveSession(it); tab = 3 },
+                    onRadar = { tab = 6 },
                     onLogout = {
                         val current = session
                         session = null; store.clear(); mine = emptyList(); mineHasMore = false; mineError = null; mineMoreError = null; tab = 0
@@ -327,6 +339,11 @@ private fun PelakNativeApp() {
                         }
                     }
                 )
+                6 -> {
+                    val current = session
+                    if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
+                    else key(current.userId) { RadarPanel(api, current, onBack = { tab = 4 }, onListing = { selected = it }) }
+                }
                 else -> if (session == null) LoginRequired(onGoToLogin = { tab = 4 })
                 else ChatInbox(api, session!!, onThread = { chatTarget = it })
             }
@@ -627,7 +644,8 @@ private fun AccountPanel(
     api: PelakApi,
     session: PelakSession?,
     onLogin: (PelakSession) -> Unit,
-    onLogout: () -> Unit
+    onLogout: () -> Unit,
+    onRadar: () -> Unit
 ) {
     if (session != null) {
         val context = LocalContext.current
@@ -638,6 +656,7 @@ private fun AccountPanel(
             Spacer(Modifier.height(10.dp))
             Text(session.email)
             Spacer(Modifier.height(20.dp))
+            Button(onClick = onRadar, modifier = Modifier.fillMaxWidth()) { Text("رادار خودرو (آزمایشی)") }
             Button(onClick = onLogout) { Text("خروج از حساب در این دستگاه") }
             Spacer(Modifier.height(10.dp))
             Text("ورود به‌صورت رمزگذاری‌شده روی همین گوشی حفظ می‌شود.",

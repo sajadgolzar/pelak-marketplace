@@ -84,6 +84,7 @@ class PelakMessagingService : FirebaseMessagingService() {
             else message.notification?.body ?: "برای بررسی پیام جدید به پلاک برگرد."
         val launch = Intent(this, MainActivity::class.java)
             .addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            .apply { if (message.data["kind"] in listOf("radar_new_listing", "radar_price_drop")) putExtra("kind", message.data["kind"]) }
         val flags = PendingIntent.FLAG_UPDATE_CURRENT or
             if (Build.VERSION.SDK_INT >= 23) PendingIntent.FLAG_IMMUTABLE else 0
         val id = (System.currentTimeMillis() % Int.MAX_VALUE).toInt()
