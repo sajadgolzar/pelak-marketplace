@@ -11,6 +11,8 @@ create table public.pelak_radar_rules (
  model text not null default '' check (char_length(model)<=80),
  city text not null default '' check (char_length(city)<=80),
  max_budget_toman bigint check (max_budget_toman between 1 and 1000000000000),
+ slot smallint not null default 1 check (slot between 1 and 20),
+ unique(user_id,slot),
  active boolean not null default true,
  notify_new boolean not null default true,
  notify_price_drop boolean not null default true,
@@ -20,7 +22,7 @@ create table public.pelak_radar_rules (
 alter table public.pelak_radar_rules enable row level security;
 revoke all on public.pelak_radar_rules from public, anon, authenticated;
 grant select, delete on public.pelak_radar_rules to authenticated;
-grant insert(make,model,city,max_budget_toman,active,notify_new,notify_price_drop)
+grant insert(make,model,city,max_budget_toman,slot,active,notify_new,notify_price_drop)
  on public.pelak_radar_rules to authenticated;
 grant update(make,model,city,max_budget_toman,active,notify_new,notify_price_drop)
  on public.pelak_radar_rules to authenticated;
