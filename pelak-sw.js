@@ -69,10 +69,13 @@ self.addEventListener('push', event => {
   const kind = [
     'new_draft',
     'listing_message',
-    'support_message'
+    'support_message', 'radar_new_listing', 'radar_price_drop'
   ].includes(data.kind) ? data.kind : 'message';
 
+  const radar = kind === 'radar_new_listing' || kind === 'radar_price_drop';
   const title =
+    kind === 'radar_new_listing' ? 'پلاک | خودروی موردنظر پیدا شد' :
+    kind === 'radar_price_drop' ? 'پلاک | کاهش قیمت خودرو' :
     kind === 'new_draft'
       ? 'پلاک | آگهی جدید'
       : kind === 'listing_message'
@@ -80,11 +83,13 @@ self.addEventListener('push', event => {
         : 'پلاک | پیام پشتیبانی';
 
   const body =
+    radar ? 'برای مشاهده جزئیات به رادار من مراجعه کنید.' :
     kind === 'new_draft'
       ? 'یک آگهی جدید در انتظار بررسی است.'
       : 'پیام تازه‌ای دریافت کرده‌اید.';
 
   const target =
+    radar ? 'radar' :
     kind === 'new_draft'
       ? 'admin'
       : kind === 'support_message'
@@ -109,8 +114,8 @@ self.addEventListener('notificationclick', event => {
   const target =
     event.notification.data?.target || 'messages';
 
-  const url = new URL('./', self.registration.scope);
-  url.searchParams.set('pelakView', target);
+  const url = new URL(target === 'radar' ? './radar.html' : './', self.registration.scope);
+  if (target !== 'radar') url.searchParams.set('pelakView', target);
 
   event.waitUntil((async () => {
     const windows = await clients.matchAll({
