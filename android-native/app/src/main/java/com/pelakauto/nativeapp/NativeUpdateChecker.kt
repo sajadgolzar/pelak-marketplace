@@ -1,8 +1,6 @@
 package com.pelakauto.nativeapp
 
 import android.content.ActivityNotFoundException
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
@@ -10,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -19,8 +18,7 @@ import java.net.URL
 
 // Only our own fixed HTTPS endpoints are trusted. Metadata cannot redirect downloads to arbitrary hosts.
 private const val UPDATE_MANIFEST = "https://pelakauto.ir/pelak-release.json"
-private const val APK_DOWNLOAD = "https://pelakauto.ir/downloads/PELAK-Android-Latest.apk"
-private data class UpdateInfo(val code: Int, val label: String, val notes: String, val required: Boolean)
+private data class UpdateInfo(val code: Int, val label: String, val notes: String, val required: Boolean, val apkUrl: String)
 
 internal suspend fun loadPelakRelease(): JSONObject = withContext(Dispatchers.IO) {
     val conn = URL(UPDATE_MANIFEST + "?fresh=" + System.currentTimeMillis()).openConnection() as HttpURLConnection
@@ -39,7 +37,8 @@ internal suspend fun loadPelakRelease(): JSONObject = withContext(Dispatchers.IO
 private suspend fun fetchUpdateInfo(): UpdateInfo {
     val data = loadPelakRelease().getJSONObject("android")
     return UpdateInfo(data.getInt("versionCode"), data.optString("versionName"), data.optString("notes"),
-        data.optInt("minimumVersionCode", 0) > BuildConfig.VERSION_CODE)
+        data.optInt("minimumVersionCode", 0) > BuildConfig.VERSION_CODE,
+        PelakUpdateFiles.trustedUrl(data.getString("apkUrl")))
 }
 
 @Composable
@@ -50,24 +49,27 @@ internal fun NativeUpdateChecker(modifier: Modifier = Modifier, compactHeader: B
     var message by remember { mutableStateOf<String?>(null) }
     var update by remember { mutableStateOf<UpdateInfo?>(null) }
     var checked by remember { mutableStateOf(false) }
+    var downloading by remember { mutableStateOf(false) }
+    var progress by remember { mutableStateOf<Int?>(null) }
 
     fun check(manual: Boolean) {
-        if (checking) return
+        if (checking || downloading) return
         scope.launch {
             checking = true
             try {
                 val latest = fetchUpdateInfo()
                 update = if (latest.code > BuildConfig.VERSION_CODE) latest else null
                 if (manual && update == null) message = "نسخه پلاک به‌روز است (نسخه ${BuildConfig.VERSION_NAME})."
-            } catch (_: Exception) {
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) {
                 if (manual) message = "بررسی نسخه ممکن نشد. اتصال اینترنت را بررسی کن."
             } finally { checking = false }
         }
     }
 
-    LaunchedEffect(Unit) { if (!checked) { checked = true; check(false) } }
+    LaunchedEffect(Unit) { if (!checked) { checked = true; PelakUpdateFiles.cleanupInstalled(context); check(false) } }
 
-    TextButton(onClick = { check(true) }, enabled = !checking, modifier = modifier,
+    TextButton(onClick = { check(true) }, enabled = !checking && !downloading, modifier = modifier,
         contentPadding = if (compactHeader) PaddingValues(horizontal = 2.dp, vertical = 4.dp)
             else ButtonDefaults.TextButtonContentPadding) {
         if (compactHeader) Text(
@@ -81,20 +83,36 @@ internal fun NativeUpdateChecker(modifier: Modifier = Modifier, compactHeader: B
 
     update?.let { available ->
         AlertDialog(
-            onDismissRequest = { if (!available.required) update = null },
+            onDismissRequest = { if (!available.required && !downloading) update = null },
             title = { Text("نسخه جدید پلاک آماده است") },
-            text = { Text("نسخه ${available.label}\n${available.notes}\nبرای نصب، فایل APK را دریافت کن و نصب را تأیید کن.") },
+            text = { Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text("نسخه ${available.label}\n${available.notes}\nفایل در فضای موقت پلاک ذخیره می‌شود. نصب فقط با تأیید شما انجام می‌شود.")
+                if (downloading) {
+                    LinearProgressIndicator(Modifier.fillMaxWidth())
+                    Text(progress?.let { "دریافت فایل: $it٪" } ?: "در حال بررسی و دریافت فایل…")
+                }
+            } },
             confirmButton = {
-                Button(onClick = {
-                    try {
-                        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(APK_DOWNLOAD)).addCategory(Intent.CATEGORY_BROWSABLE))
-                    } catch (_: ActivityNotFoundException) {
-                        message = "مرورگر برای دریافت فایل پیدا نشد."
+                Button(enabled = !downloading, onClick = {
+                    if (!downloading) {
+                        downloading = true; progress = null
+                        scope.launch {
+                            try {
+                                val apk = PelakUpdateFiles.download(context, available.code, available.apkUrl) { progress = it }
+                                if (PelakUpdateFiles.install(context, apk)) {
+                                    if (!available.required) update = null
+                                } else message = "اجازه نصب از پلاک را در تنظیمات اندروید فعال کن، سپس دوباره دریافت به‌روزرسانی را بزن. فایل سالم دوباره دانلود نمی‌شود."
+                            } catch (cancel: CancellationException) { throw cancel }
+                            catch (_: ActivityNotFoundException) { message = "نصب‌کننده اندروید در دسترس نیست." }
+                            catch (e: IllegalStateException) { message = e.message ?: "دریافت فایل ناموفق بود." }
+                            catch (_: Exception) { message = "دریافت یا نصب فایل ناموفق بود. اینترنت را بررسی کن و دوباره تلاش کن." }
+                            finally { downloading = false; progress = null }
+                        }
                     }
-                }) { Text("دریافت به‌روزرسانی") }
+                }) { Text(if (downloading) "در حال دریافت…" else "دریافت و نصب") }
             },
             dismissButton = {
-                if (!available.required) TextButton(onClick = { update = null }) { Text("بعداً") }
+                if (!available.required) TextButton(enabled = !downloading, onClick = { update = null }) { Text("بعداً") }
             }
         )
     }

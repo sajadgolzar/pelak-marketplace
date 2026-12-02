@@ -77,6 +77,11 @@ internal fun matchesUploadedPhoto(body: String, filename: String, bytes: Int): B
     }
 }.getOrDefault(false)
 
+internal data class RadarRule(val id: String, val slot: Int, val make: String, val model: String, val city: String, val budget: Long?, val active: Boolean, val notifyNew: Boolean, val notifyDrop: Boolean, val notifyDevice: Boolean) {
+    fun label(): String = listOfNotNull(make.takeIf { it.isNotBlank() }, model.takeIf { it.isNotBlank() }, city.takeIf { it.isNotBlank() }, budget?.let { NumberFormat.getNumberInstance(Locale("fa","IR")).format(it) + " تومان" }).joinToString(" — ").ifBlank { "همه خودروها" }
+}
+internal data class RadarAlert(val id: String, val radarId: String, val listingId: String, val kind: String, val oldPrice: String?, val newPrice: String?, val currency: String, val observedAt: String, val isRead: Boolean)
+
 internal class PelakApi {
     private val preferredPhotoRelay = java.util.concurrent.atomic.AtomicBoolean(false)
     private val photoUploadClient = okhttp3.OkHttpClient.Builder()
@@ -169,6 +174,46 @@ internal class PelakApi {
                 filters.parameters() + "&limit=" + pageSize.coerceIn(1,100) +
                 "&offset=" + offset.coerceAtLeast(0)))
         }
+    private fun radarOwner(session: PelakSession) = "&user_id=eq." + Uri.encode(session.userId)
+    suspend fun radarRules(session: PelakSession): List<RadarRule> = withContext(Dispatchers.IO) {
+        val rows = JSONArray(perform("/rest/v1/pelak_radar_rules?select=id,slot,make,model,city,max_budget_toman,active,notify_new,notify_price_drop,notify_device&order=slot&limit=20" + radarOwner(session), jwt=session.accessToken))
+        (0 until rows.length()).map { i ->
+            val j=rows.getJSONObject(i)
+            RadarRule(j.getString("id"), j.getInt("slot"), j.optString("make"),j.optString("model"),j.optString("city"),if(j.isNull("max_budget_toman")) null else j.getLong("max_budget_toman"),j.getBoolean("active"),j.getBoolean("notify_new"),j.getBoolean("notify_price_drop"),j.getBoolean("notify_device"))
+        }
+    }
+    suspend fun radarAlerts(session: PelakSession): List<RadarAlert> = withContext(Dispatchers.IO) {
+        val rows=JSONArray(perform("/rest/v1/pelak_radar_alerts?select=id,radar_id,listing_id,kind,old_price,new_price,currency,observed_at,read_at&order=observed_at.desc&limit=100" + radarOwner(session),jwt=session.accessToken))
+        (0 until rows.length()).map { i ->
+            val j=rows.getJSONObject(i)
+            RadarAlert(j.getString("id"),j.getString("radar_id"),j.getString("listing_id"),j.getString("kind"),if(j.isNull("old_price")) null else j.getString("old_price"),if(j.isNull("new_price")) null else j.getString("new_price"),j.optString("currency"),j.getString("observed_at"),!j.isNull("read_at"))
+        }
+    }
+    suspend fun saveRadar(session: PelakSession, slot: Int, make: String, model: String, city: String, budget: Long?, newAlert: Boolean, dropAlert: Boolean, deviceAlert: Boolean) = withContext(Dispatchers.IO) {
+        require(slot in 1..20 && (newAlert || dropAlert) && (budget==null || budget in 1L..1000000000000L))
+        val data=JSONObject().put("slot",slot).put("make",make.trim().take(80)).put("model",model.trim().take(80)).put("city",city.trim().take(80)).put("max_budget_toman",budget ?: JSONObject.NULL).put("notify_new",newAlert).put("notify_price_drop",dropAlert).put("notify_device",deviceAlert)
+        check(JSONArray(perform("/rest/v1/pelak_radar_rules?select=id","POST",data,session.accessToken)).length()==1)
+    }
+    suspend fun changeRadar(session: PelakSession, id: String, active: Boolean?=null, device: Boolean?=null) = withContext(Dispatchers.IO) {
+        val data=JSONObject()
+        active?.let { data.put("active",it) }
+        device?.let { data.put("notify_device",it) }
+        require(data.length()>0)
+        check(JSONArray(perform("/rest/v1/pelak_radar_rules?select=id&id=eq."+Uri.encode(id)+radarOwner(session),"PATCH",data,session.accessToken)).length()==1)
+    }
+    suspend fun deleteRadar(session: PelakSession,id: String) = withContext(Dispatchers.IO) {
+        perform("/rest/v1/pelak_radar_rules?id=eq."+Uri.encode(id)+radarOwner(session),"DELETE",jwt=session.accessToken)
+        check(radarRules(session).none { it.id==id })
+    }
+    suspend fun readRadarAlert(session: PelakSession,id: String) = withContext(Dispatchers.IO) {
+        val stamp=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
+        check(JSONArray(perform("/rest/v1/pelak_radar_alerts?select=id&id=eq."+Uri.encode(id)+radarOwner(session),"PATCH",JSONObject().put("read_at",stamp),session.accessToken)).length()==1)
+    }
+    suspend fun radarListing(id: String): Car? = withContext(Dispatchers.IO) {
+        val stamp=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply { timeZone=java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date())
+        parseCars(perform("/rest/v1/listings?select="+carFields+"&id=eq."+Uri.encode(id)+"&listing_status=eq.published&or=(expires_at.is.null,expires_at.gt."+Uri.encode(stamp)+")&limit=1")).firstOrNull()
+    }
+
     suspend fun mine(session: PelakSession, offset: Int = 0, pageSize: Int = 100): List<Car> = withContext(Dispatchers.IO) {
         val cars = parseCars(perform("/rest/v1/listings?select=" + carFields +
             "&user_id=eq." + session.userId + "&order=created_at.desc" +
