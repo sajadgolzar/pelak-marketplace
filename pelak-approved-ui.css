@@ -98,3 +98,11 @@ html.pelak-approved-ui .pv-footer-compact .pv-footer-extra p{font-size:11px;line
 html.pelak-approved-ui .pv-footer-compact :is(button,a,summary):focus-visible{outline:2px solid #fff;outline-offset:2px}
 @media(min-width:761px){html.pelak-approved-ui footer.foot>.wrap.pv-footer-compact{grid-template-columns:minmax(90px,1fr) minmax(0,2fr) minmax(0,3fr)!important;grid-template-areas:"brand links apps" "more more more" "rights rights rights"}}
 @media(max-width:350px){html.pelak-approved-ui footer.foot>.wrap.pv-footer-compact{grid-template-columns:minmax(60px,1fr) minmax(0,3fr)!important;gap:5px 8px!important;padding:0 10px!important}}
+
+/* Keep platform actions in a predictable two-row grid, even with late language updates. */
+html.pelak-approved-ui .pv-footer-compact #pelakPlatformFooter{display:grid!important;grid-template-columns:minmax(0,1fr);justify-items:end;gap:0!important}
+html.pelak-approved-ui .pv-footer-compact #pelakPlatformFooter .pelak-platform-grid{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));width:100%;max-width:230px;gap:4px!important}
+html.pelak-approved-ui .pv-footer-compact #pelakPlatformFooter .pelak-platform-choice{width:100%!important;height:44px!important;max-height:44px!important;min-width:0!important;margin:0!important;justify-content:center;line-height:1.3!important;padding:3px 4px!important}
+html.pelak-approved-ui .pv-footer-compact #pelakPlatformFooter .pelak-platform-choice strong{min-width:0;overflow:hidden;text-overflow:ellipsis}
+html.pelak-approved-ui .pv-footer-compact #pelakPlatformFooter>button{height:44px!important;line-height:1.4!important}
+html.pelak-approved-ui .pv-footer-compact .pv-footer-extra>a{padding:0!important}
