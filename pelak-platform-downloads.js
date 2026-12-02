@@ -91,6 +91,7 @@
     };
     const tUpdate=()=>updateWords[document.documentElement.lang]||updateWords.fa;
     const installed=()=>Boolean(window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true);
+    const mobileShell=()=>document.documentElement.classList.contains('pelak-pwa-mode');
     const updateBar=document.createElement('div');updateBar.id='pelakWebUpdateBar';updateBar.setAttribute('role','status');
     updateBar.dataset.pelakUserText='1';
     updateBar.style.cssText='display:none;position:fixed;left:12px;right:12px;z-index:360;max-width:520px;margin:auto;background:#10233f;color:#fff;border-radius:13px;padding:12px;box-shadow:0 8px 28px #0004;text-align:center;line-height:1.6';
@@ -108,7 +109,7 @@
       if(document.hidden||document.activeElement?.matches('input,textarea,select,[contenteditable=true]'))return false;
       if(document.body.classList.contains('pelak-detail-open')||document.body.classList.contains('pelak-fav-dialog-open'))return false;
       if(document.querySelector('dialog[open],.pelak-report-overlay:not([hidden]),#pelakDrawer.open'))return false;
-      if(installed())return ['listings','account'].includes(document.body.dataset.pelakPwaView);
+      if(mobileShell())return ['listings','account'].includes(document.body.dataset.pelakPwaView);
       return document.getElementById('sell')?.classList.contains('hidden')!==false;
     }
     function renderState(target){
@@ -118,9 +119,9 @@
     window.pelakRenderWebUpdateState=renderState;
     function paintUpdate(){
       const t=tUpdate();updateButton.textContent=t[4];updateBar.querySelector('#pelakWebUpdateText').textContent=t[0];
-      updateBar.querySelector('#pelakWebUpdatePath').textContent=installed()?t[1]:'';
+      updateBar.querySelector('#pelakWebUpdatePath').textContent=mobileShell()?t[1]:'';
       updateBar.querySelector('#pelakWebReload').textContent=t[2];updateBar.querySelector('#pelakWebDismiss').textContent=t[3];
-      updateBar.style.bottom=installed()?'calc(78px + env(safe-area-inset-bottom))':'16px';
+      updateBar.style.bottom=mobileShell()?'calc(78px + env(safe-area-inset-bottom))':'16px';
       const available=latest&&webUpdateRelation(loadedWebBuild,latest.build)==='new';
       const snoozed=available&&dismissedBuild===latest.build&&Date.now()<dismissedUntil;
       updateBar.style.display=available&&(manualVisible||(!snoozed&&safeToOffer()))?'block':'none';
