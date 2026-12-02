@@ -184,7 +184,7 @@ test('mobile first-paint guard releases after layout initialization or bounded f
  const stalled=simulate(true);assert.equal(stalled.timers[0].delay,4500);stalled.timers[0].fn();assert.ok(!stalled.classes.has('pelak-first-paint'));
  assert.equal(simulate(false).classes.size,0);assert.equal(simulate(true,'?classic=1').classes.size,0);
  assert.ok(html.indexOf('id="pelak-first-paint-guard"')<html.indexOf('<body>'));
- assert.ok(html.includes('rel="preload" as="style" href="/pelak-approved-ui.css?v=17"'));
+ const styleHref=html.match(/<link rel="stylesheet" href="(\/pelak-approved-ui\.css\?v=\d+)">/)?.[1];assert.ok(styleHref);assert.ok(html.includes('rel="preload" as="style" href="'+styleHref+'"'));
 });
 
 test('linked empty search offers radar draft without automatic subscription',()=>{
@@ -196,4 +196,27 @@ test('linked empty search offers radar draft without automatic subscription',()=
  const prefill=radar.split('function prefillLinkedSearch(){')[1].split('prefillLinkedSearch();')[0];
  assert.ok(prefill.includes("el('newAlert').checked=true"));assert.ok(prefill.includes("el('deviceAlert').checked=false"));
  assert.doesNotMatch(prefill,/\.insert\(|\.click\(|requestPermission/);
+});
+
+test('approved menu keeps public tools outside management and hides the guest heading',()=>{
+ const script=readFileSync('pelak-approved-ui.js','utf8');
+ const body=script.split('function organizeApprovedMenu(){')[1].split('\nfunction sync(){')[0];
+ const children=[], observers=[];
+ function item(key,id,expanded='false'){
+  const attrs=new Map();if(key)attrs.set('data-pelak-menu-group',key);
+  const x={dataset:{pelakMenuGroup:key},id,hidden:false,get previousElementSibling(){return children[children.indexOf(this)-1]||null},get nextElementSibling(){return children[children.indexOf(this)+1]||null},hasAttribute:k=>attrs.has(k),getAttribute:k=>k==='aria-expanded'?expanded:attrs.get(k)||null,setAttribute:(k,v)=>attrs.set(k,v),removeAttribute:k=>attrs.delete(k)};
+  children.push(x);return x;
+ }
+ const main=item('main'),knowledge=item('knowledge'),services=item('services'),title=item('admin'),admin=item(null,'pelakAdminMenuItem'),price=item(null,'price'),radar=item(null,'radar'),other=item(null,'other');admin.hidden=true;
+ const menu={children,querySelectorAll:s=>s.includes('a[data-pelak-price-link]')?[price,radar]:children.filter(x=>x.dataset.pelakMenuGroup),insertBefore(n,next){children.splice(children.indexOf(n),1);children.splice(next?children.indexOf(next):children.length,0,n);}};
+ const events={};const setup=vm.runInNewContext('(function(menu,$,MutationObserver,window){function organizeApprovedMenu(){'+body+';organizeApprovedMenu();})');
+ setup(menu,id=>id===admin.id?admin:null,class{constructor(fn){observers.push(fn)}observe(){}},{addEventListener:(k,fn)=>events[k]=fn});
+ assert.equal(title.hidden,true);
+ assert.equal(knowledge.nextElementSibling,price);
+ assert.equal(price.nextElementSibling,radar);
+ assert.equal(radar.nextElementSibling,services);
+ assert.equal(other.nextElementSibling,title);
+ assert.equal(price.getAttribute('data-pv-group-collapsed'),'true');
+ admin.hidden=false;events['pelak:admin-role']();assert.equal(title.hidden,false);
+ admin.hidden=true;observers[1]();assert.equal(title.hidden,true);
 });

@@ -49,10 +49,38 @@ const importLink=document.createElement('a');importLink.href='/import-cost/';imp
 if(!mobile){const auth=document.querySelector('.pelak-control-auth');if(auth)menu.before(auth);}
 function updateLabels(){trigger.setAttribute('aria-label',tr(0));paintAccountLabel();submit.setAttribute('aria-label',tr(2));chipButtons.forEach(b=>{b.innerHTML=(b.dataset.status==='filter'?icon('filter'):'')+tr(Number(b.dataset.labelIndex))});heading.textContent=tr(8);toolLinks.forEach(a=>a.querySelector('span').textContent=tr(Number(a.dataset.labelIndex)));if(languageLabel){languageLabel.textContent=tr(13);languageSelect.setAttribute('aria-label',tr(13));languageSelect.value=lang.value;}importLink.querySelector('span').textContent=tr(14);paintChips()}
 function addMenuIcons(){const map={listings:'car',sell:'plus',search:'search',mine:'user',messages:'chat',compare:'compare',support:'help',dealer:'car',apps:'plus',brands:'car',journal:'book',about:'help',admin:'user'};for(const b of menu.querySelectorAll('button[data-target]')){const k=map[b.dataset.target];if(!k||b.querySelector('.pelak-ui-menu-icon'))continue;const span=document.createElement('span');span.className='pelak-ui-menu-icon';span.setAttribute('aria-hidden','true');span.innerHTML=icon(k);b.prepend(span)}}
+function organizeApprovedMenu(){
+ const titles=[...menu.querySelectorAll(':scope > [data-pelak-menu-group]')];
+ const groups=new Map(titles.map(t=>[t.dataset.pelakMenuGroup,t]));
+ const admin=$('pelakAdminMenuItem');
+ const parentGroup=n=>{for(let p=n.previousElementSibling;p;p=p.previousElementSibling){if(p.hasAttribute('data-pelak-menu-group'))return p;}return null;};
+ function place(n,key){
+  const title=groups.get(key);if(!title||!n)return;
+  if(parentGroup(n)!==title){let next=title.nextElementSibling;while(next&&!next.hasAttribute('data-pelak-menu-group'))next=next.nextElementSibling;menu.insertBefore(n,next);}
+  const collapsed=title.getAttribute('aria-expanded')==='false';
+  if(collapsed&&n.getAttribute('data-pv-group-collapsed')!=='true')n.setAttribute('data-pv-group-collapsed','true');
+  if(!collapsed&&n.hasAttribute('data-pv-group-collapsed'))n.removeAttribute('data-pv-group-collapsed');
+ }
+ function syncMenu(){
+  // Move public tools out of the admin group, including late feature links.
+  for(const n of menu.querySelectorAll(':scope > a[data-pelak-price-link],:scope > a[data-discovery-link],:scope > a[data-radar-link],:scope > a[href="/import-cost/"]'))place(n,'knowledge');
+  const adminTitle=groups.get('admin');
+  if(adminTitle){
+   for(const n of [...menu.children])if(n!==admin&&!n.hasAttribute('data-pelak-menu-group')&&parentGroup(n)===adminTitle)place(n,'services');
+   if(admin){place(admin,'admin');adminTitle.hidden=admin.hidden;}
+   else adminTitle.hidden=true;
+  }
+ }
+ syncMenu();
+ new MutationObserver(syncMenu).observe(menu,{childList:true});
+ if(admin)new MutationObserver(syncMenu).observe(admin,{attributes:true,attributeFilter:['hidden']});
+ window.addEventListener('pelak:admin-role',syncMenu);
+}
+
 function sync(){const cars=$('cars');const on=!!cars&&!cars.classList.contains('hidden');toolsBox.classList.toggle('pelak-ui-hidden',!on);intro.classList.toggle('pelak-ui-hidden',!on);if(!on)showRecent(false);paintChips()}
 const cars=$('cars');if(cars)new MutationObserver(sync).observe(cars,{attributes:true,attributeFilter:['class']});
 window.addEventListener('pelak:pwa-route',sync);window.addEventListener('pelak:language-changed',()=>{updateLabels();addMenuIcons()});window.addEventListener('pelak:public-loaded',paintChips);
-updateLabels();addMenuIcons();root.classList.add('pelak-approved-ui');sync();
+updateLabels();addMenuIcons();organizeApprovedMenu();root.classList.add('pelak-approved-ui');sync();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
