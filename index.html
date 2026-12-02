@@ -5459,13 +5459,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 13;</script>
-<script src="./pelak-platform-downloads.js?v=13" defer></script>
+<script>window.pelakLoadedWebBuild = 14;</script>
+<script src="./pelak-platform-downloads.js?v=14" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=2">
-<script src="./pelak-visual-polish.js?v=2" defer></script>
+<script src="./pelak-visual-polish.js?v=3" defer></script>
 <script src="./pelak-price-entry.js?v=20261128-2" defer></script>
-<script src="./pelak-discovery-entry.js?v=2" defer></script>
+<script src="./pelak-discovery-entry.js?v=3" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
@@ -5578,7 +5578,8 @@ html.pelak-pwa-mode #pelakPwaAccount .pwa-account-info a{color:#173451;text-deco
 </style>
 <script id="pelak-pwa-native-shell">
 (()=>{'use strict';
-if(!(window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)||!window.matchMedia('(max-width: 760px)').matches||!window.matchMedia('(pointer: coarse)').matches)return;
+const installed=window.matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;const classic=new URLSearchParams(location.search).get('classic')==='1';
+if(!window.matchMedia('(max-width: 760px)').matches||(classic&&(!installed||!window.matchMedia('(pointer: coarse)').matches)))return;
 const root=document.documentElement,$=id=>document.getElementById(id);
 if(!$('home')||typeof window.pelakNavigate!=='function')return;
 const words={fa:['آگهی‌ها','نشان‌ها','ثبت آگهی','چت','پلاک من','فیلترهای پیشرفته','آگهی‌های من','آمار آگهی‌های من','نمایشگاه مجازی','اعلان‌ها و تنظیمات','پشتیبانی','قیمت روز خودرو','تخمین قیمت','مقایسه خودروها','محاسبه هزینه واردات','ورود / عضویت','بازدید ثبت‌شده','امروز','۷ روز اخیر','نشان‌های فعال','خریداران پیام‌دهنده','پیام‌های دریافتی','تازه‌سازی','مجموع سایت، وب‌اپ و اندروید؛ هر حساب یا شناسه مرورگر روزی یک بار برای هر آگهی. بازدید مالکِ واردشده حذف می‌شود.','آمار قابل دریافت نیست. دوباره تلاش کنید.','هنوز آگهی ندارید.','آگهی‌های بیشتر','در حال دریافت…'],en:['Listings','Saved','Post ad','Chat','My PELAK','Advanced filters','My listings','Listing insights','Virtual showroom','Notifications & settings','Support','Daily car prices','Price estimate','Compare cars','Import costs','Log in / Sign up','Recorded views','Today','Last 7 days','Active saves','Interested buyers','Incoming messages','Refresh','Site, web app and Android views; once per account or browser ID per listing per day. Signed-in owner views excluded.','Could not load insights. Please retry.','No listings yet.','More listings','Loading…'],ar:['الإعلانات','المفضلة','إضافة إعلان','الدردشة','بلاك الخاص بي','فلاتر متقدمة','إعلاناتي','إحصاءات إعلاناتي','المعرض الافتراضي','الإشعارات والإعدادات','الدعم','أسعار السيارات اليوم','تقدير السعر','مقارنة السيارات','تكاليف الاستيراد','دخول / تسجيل','المشاهدات المسجلة','اليوم','آخر 7 أيام','المفضلة النشطة','المشترون المهتمون','الرسائل الواردة','تحديث','مشاهدات الموقع وتطبيق الويب وأندرويد؛ مرة لكل حساب أو معرّف متصفح لكل إعلان يومياً، باستثناء المالك المسجل.','تعذر تحميل الإحصاءات. حاول مجدداً.','لا توجد إعلانات بعد.','المزيد من الإعلانات','جارٍ التحميل…'],ka:['განცხადებები','რჩეულები','დამატება','ჩატი','ჩემი PELAK','გაფართოებული ფილტრები','ჩემი განცხადებები','განცხადებების სტატისტიკა','ვირტუალური ავტოსალონი','შეტყობინებები და პარამეტრები','მხარდაჭერა','დღიური ფასები','ფასის შეფასება','შედარება','იმპორტის ხარჯები','შესვლა / რეგისტრაცია','აღრიცხული ნახვები','დღეს','ბოლო 7 დღე','შენახული','დაინტერესებული მყიდველები','მიღებული შეტყობინებები','განახლება','საიტის, ვებაპისა და Android-ის ნახვები; დღეში ერთხელ თითო ანგარიშზე ან ბრაუზერზე თითო განცხადებისთვის. შესული მფლობელი გამორიცხულია.','სტატისტიკა ვერ ჩაიტვირთა. სცადეთ ხელახლა.','განცხადებები ჯერ არ არის.','მეტი განცხადება','იტვირთება…']};
@@ -5622,7 +5623,7 @@ window.addEventListener('pelak:language-changed',()=>{labels();if(prior==='accou
 if(typeof db!=='undefined')db.auth.onAuthStateChange(()=>setTimeout(()=>{if(prior==='account')renderAccount()},0));
 const fav=$('pelakFavoritesShade');if(fav)new MutationObserver(()=>{if(!fav.hidden){for(const b of nav.children){if(b.dataset.route==='favorites')b.setAttribute('aria-current','page');else b.removeAttribute('aria-current')}}else mark(prior)}).observe(fav,{attributes:true,attributeFilter:['hidden']});
 window.visualViewport?.addEventListener('resize',()=>root.classList.toggle('pelak-pwa-keyboard',window.innerHeight-window.visualViewport.height>160));
-labels();mark('listings');const menuTrigger=$('pelakMenuTrigger');const headerNav=document.querySelector('header.nav.pelak-premium-header .navin');if(menuTrigger&&headerNav)headerNav.append(menuTrigger);$('home').append(panel);document.querySelector('.pelak-new-intro')?.append(filter);document.body.append(nav);document.body.dataset.pelakPwaView='listings';root.classList.add('pelak-pwa-mode');
+labels();mark('listings');const menuTrigger=$('pelakMenuTrigger');const headerNav=document.querySelector('header.nav.pelak-premium-header .navin');if(menuTrigger&&headerNav)headerNav.append(menuTrigger);$('home').append(panel);document.querySelector('.pelak-new-intro')?.append(filter);document.body.append(nav);document.body.dataset.pelakPwaView='listings';root.classList.add('pelak-pwa-mode');if(!installed)root.classList.add('pelak-browser-mobile');
 // Public bookmarks are mounted in the shared bottom action row in all display modes.
 })();
 </script>
@@ -5681,4 +5682,6 @@ html.pelak-pwa-mode #carsGrid .pelak-card-bottom{padding:5px 0 0!important;gap:6
 .pelak-email-typo p{margin:0}.pelak-email-typo strong{display:block;text-align:left;overflow-wrap:anywhere;user-select:all;color:#163451}
 .pelak-email-typo-actions{display:flex;flex-wrap:wrap;gap:6px}.pelak-email-typo-actions button{flex:1 1 130px;min-height:44px;white-space:normal}
 </style>
+<link rel="stylesheet" href="/pelak-approved-ui.css?v=14">
+<script src="/pelak-approved-ui.js?v=14" defer></script>
 </body></html>
