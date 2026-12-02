@@ -12,25 +12,24 @@ const mobile=root.classList.contains('pelak-pwa-mode');
 const account=document.createElement('button');account.type='button';account.className='pelak-header-account';account.innerHTML=icon('user');account.addEventListener('click',()=>mobile?window.pelakNavigate('account'):window.pelakNavigate('mine'));
 navin.append(trigger,account);trigger.innerHTML=icon('menu');trigger.dataset.pelakUserText='1';
 const submit=$('pelakQuickSubmit');submit.innerHTML=icon('search');submit.dataset.pelakUserText='1';const searchSymbol=quick.querySelector('.pelak-search-symbol');if(searchSymbol){searchSymbol.hidden=true;searchSymbol.setAttribute('aria-hidden','true');}
-// Keep recent searches available only while interacting with the search field.
-const query=$('pelakQuickQuery'),recent=document.querySelector('.pelak-next-search'),details=recent?.querySelector('details');
+// The legacy recent-search panel is created at DOMContentLoaded, after deferred scripts may run.
+// Resolve it on each interaction instead of capturing a potentially absent node.
 function showRecent(show){
+ const recent=document.querySelector('.pelak-next-search'),details=recent?.querySelector('details');
  if(!recent||!details)return;
  recent.classList.toggle('pelak-recent-visible',show);
  details.open=show;
 }
-if(query&&recent&&details){
- const inside=target=>target&&typeof target.closest==='function'&&(target.closest('.pelak-quick-search')||recent.contains(target));
- query.addEventListener('focus',()=>showRecent(true));
- query.addEventListener('click',()=>showRecent(true));
- document.addEventListener('pointerdown',e=>{if(!inside(e.target))showRecent(false)},true);
- document.addEventListener('focusin',e=>{if(!inside(e.target))showRecent(false)});
- document.addEventListener('keydown',e=>{if(e.key==='Escape')showRecent(false)});
- submit.addEventListener('click',()=>showRecent(false),true);
- query.addEventListener('keydown',e=>{if(e.key==='Enter')showRecent(false)});
- recent.addEventListener('click',e=>{if(e.target.closest?.('[data-next-query],#pelakNextRecent button'))showRecent(false)});
- showRecent(false);
-}
+const isSearchField=target=>target?.id==='pelakQuickQuery';
+const insideSearch=target=>!!target?.closest?.('.pelak-quick-search,.pelak-next-search');
+document.addEventListener('focusin',e=>{if(isSearchField(e.target))showRecent(true);else if(!insideSearch(e.target))showRecent(false)});
+document.addEventListener('pointerdown',e=>{if(!insideSearch(e.target))showRecent(false)},true);
+document.addEventListener('click',e=>{
+ if(isSearchField(e.target))showRecent(true);
+ else if(e.target.closest?.('#pelakQuickSubmit,[data-next-query],#pelakNextRecent button'))showRecent(false);
+},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'||(e.key==='Enter'&&isSearchField(e.target)))showRecent(false)},true);
+showRecent(false);
 const chips=document.createElement('div');chips.className='pelak-filter-chips';chips.dataset.pelakUserText='1';
 const items=[['filter',3],['',4],['ready',5],['in_transit',6],['abroad',7]];
 const chipButtons=items.map(([v,i])=>{const b=document.createElement('button');b.type='button';b.dataset.status=v;b.dataset.labelIndex=String(i);b.addEventListener('click',()=>{if(v==='filter'){window.pelakNavigate('search');return;}window.pelakNavigate('listings',{scroll:false});window.pelakResetPublicFilters?.();status.value=v;status.dispatchEvent(new Event('change',{bubbles:true}));$('searchBtn')?.click();paintChips()});chips.append(b);return b});intro.append(chips);
