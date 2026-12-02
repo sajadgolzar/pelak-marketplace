@@ -186,3 +186,14 @@ test('mobile first-paint guard releases after layout initialization or bounded f
  assert.ok(html.indexOf('id="pelak-first-paint-guard"')<html.indexOf('<body>'));
  assert.ok(html.includes('rel="preload" as="style" href="/pelak-approved-ui.css?v=17"'));
 });
+
+test('linked empty search offers radar draft without automatic subscription',()=>{
+ const entry=readFileSync('pelak-discovery-entry.js','utf8');const radar=readFileSync('radar.html','utf8');
+ assert.ok(html.includes("n.dataset.pelakSearchEmpty='1'"));
+ assert.ok(entry.includes('[data-pelak-search-empty="1"]'));
+ assert.ok(entry.includes("url.searchParams.set('model',radarTarget.model)"));
+ assert.ok(entry.includes("url.searchParams.set('make',radarTarget.make)"));
+ const prefill=radar.split('function prefillLinkedSearch(){')[1].split('prefillLinkedSearch();')[0];
+ assert.ok(prefill.includes("el('newAlert').checked=true"));assert.ok(prefill.includes("el('deviceAlert').checked=false"));
+ assert.doesNotMatch(prefill,/\.insert\(|\.click\(|requestPermission/);
+});

@@ -49,11 +49,11 @@ function init(){showSavedModel();addRadarLink();observePwaRadar();for(const sele
  const params=new URLSearchParams(location.search),q=(params.get('q')||'').trim();
  if(!q||q.length>80||params.has('listing')||params.has('pelakView')||params.has('showroom'))return;
  const $=id=>document.getElementById(id);
- let cancelled=false,applied=false,scrolled=false;
- function cancel(){cancelled=true;$('pelakLinkedSearch')?.remove();}
+ let cancelled=false,applied=false,scrolled=false,radarTarget=null,radarObserver=null;
+ function cancel(){cancelled=true;radarObserver?.disconnect();$('pelakLinkedSearch')?.remove();$('pelakEmptyRadar')?.remove();}
  document.addEventListener('input',e=>{if(e.isTrusted&&e.target?.matches?.('#pelakQuickQuery,.searchbox input,.searchbox select'))cancel();},true);
  document.addEventListener('change',e=>{if(e.isTrusted&&e.target?.matches?.('.searchbox input,.searchbox select'))cancel();},true);
- document.addEventListener('click',e=>{if(e.isTrusted&&e.target?.closest?.('[data-pelak-view],[data-target],.pelak-header-account,#pelakQuickSubmit,#searchBtn,[data-pelak-close],.pwa-bottom-nav button'))cancel();},true);
+ document.addEventListener('click',e=>{if(e.isTrusted&&e.target?.closest?.('[data-pelak-view],[data-target],.pelak-header-account,#pelakQuickSubmit,#searchBtn,[data-pelak-close],.pwa-bottom-nav button,#pelakPwaBottomNav button,.pelak-filter-chips button'))cancel();},true);
  window.addEventListener('pelak:pwa-route',e=>{if(e.detail?.view!=='listings')cancel();});
  function banner(text){
   const grid=$('carsGrid');if(!grid)return;
@@ -63,6 +63,23 @@ function init(){showSavedModel();addRadarLink();observePwaRadar();for(const sele
    const all=document.createElement('a');all.className='btn outline';all.href='/';all.textContent=({fa:'مشاهده همه خودروها',en:'View all cars',ar:'عرض جميع السيارات',ka:'ყველა ავტომობილი'})[document.documentElement.lang]||'مشاهده همه خودروها';
    panel.append(label,all);grid.before(panel);}
   panel.querySelector('[data-linked-search-label]').textContent=(({fa:'آگهی‌های مرتبط با ',en:'Listings for ',ar:'إعلانات ',ka:'განცხადებები: '})[document.documentElement.lang]||'آگهی‌های مرتبط با ')+text;
+ }
+ function syncEmptyRadar(){
+  const grid=$('carsGrid');if(!grid)return;
+  const empty=grid.querySelector('[data-pelak-search-empty="1"]');
+  const current=$('pelakEmptyRadar');
+  if(cancelled||!radarTarget||!empty||!$('pelakLinkedSearch')){current?.remove();return;}
+  if(current&&empty.contains(current))return;
+  current?.remove();
+  const url=new URL('/radar.html',location.origin);
+  url.searchParams.set('src','empty-search');
+  if(radarTarget.make)url.searchParams.set('make',radarTarget.make);
+  url.searchParams.set('model',radarTarget.model);
+  const c=document.createElement('div');c.id='pelakEmptyRadar';c.dataset.pelakUserText='1';c.style.cssText='display:grid;justify-items:center;gap:8px;margin-top:12px';
+  const lang=document.documentElement.lang;
+  const words=({fa:['هر وقت این خودرو آگهی شد، خبرم کن','شرایط جست‌وجو را در رادار حساب پلاک ذخیره کن.'],en:['Notify me when this car is listed','Save this search in your PELAK account radar.'],ar:['أخبرني عند نشر إعلان لهذه السيارة','احفظ البحث في رادار حساب بلاك.'],ka:['შემატყობინე ამ მანქანის დამატებისას','შეინახე ძიება PELAK-ის რადარში.']})[lang]||['هر وقت این خودرو آگهی شد، خبرم کن','شرایط جست‌وجو را در رادار حساب پلاک ذخیره کن.'];
+  const a=document.createElement('a');a.className='btn primary';a.href=url.href;a.textContent=words[0];a.style.cssText='min-height:44px;text-align:center;white-space:normal';
+  const note=document.createElement('small');note.textContent=words[1];c.append(a,note);empty.append(c);
  }
  function apply(){
   if(cancelled)return;
@@ -92,6 +109,9 @@ function init(){showSavedModel();addRadarLink();observePwaRadar();for(const sele
   if(typeof window.renderPublic==='function')window.renderPublic();
   else $('searchBtn')?.click();
   banner(exact?[exact.make,exact.model].join(' '):q);
+  radarTarget={make:exact?.make||'',model:exact?.model||q};
+  if(!radarObserver&&$('carsGrid')){radarObserver=new MutationObserver(syncEmptyRadar);radarObserver.observe($('carsGrid'),{childList:true});}
+  syncEmptyRadar();
   applied=true;
   if(!scrolled){scrolled=true;$('cars')?.scrollIntoView({behavior:'smooth',block:'start'});}
  }

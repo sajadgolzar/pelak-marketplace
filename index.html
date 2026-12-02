@@ -1189,7 +1189,7 @@ function pelakRenderGlobalSearch(){
  if(state.busy){const n=document.createElement('div');n.className='loading';n.textContent='در حال جست‌وجوی همه آگهی‌های منتشرشده…';grid.append(n);pager.hidden=true;return;}
  if(state.failed){const n=document.createElement('div');n.className='empty span-all';n.textContent=state.failed;grid.append(n);const b=document.createElement('button');b.className='btn outline mini';b.textContent='تلاش مجدد';b.onclick=()=>{pelakInvalidateGlobalSearch();renderPublic();};pager.append(b);return;}
  window.pelakVisiblePublicRows=state.rows;
- if(!state.rows.length){const n=document.createElement('div');n.className='empty span-all';n.textContent='آگهی مطابق جست‌وجو پیدا نشد.';grid.append(n);}
+ if(!state.rows.length){const n=document.createElement('div');n.className='empty span-all';n.textContent='آگهی مطابق جست‌وجو پیدا نشد.';n.dataset.pelakSearchEmpty='1';grid.append(n);}
  state.rows.forEach(r=>grid.append(card(r)));
  const prev=document.createElement('button');prev.className='btn outline mini';prev.textContent='→ قبلی';prev.disabled=state.page===0;prev.onclick=()=>pelakLoadGlobalSearchPage(state.page-1);
  const next=document.createElement('button');next.className='btn outline mini';next.textContent='بعدی ←';next.disabled=!state.more;next.onclick=()=>pelakLoadGlobalSearchPage(state.page+1);
@@ -5480,13 +5480,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 19;</script>
-<script src="./pelak-platform-downloads.js?v=19" defer></script>
+<script>window.pelakLoadedWebBuild = 20;</script>
+<script src="./pelak-platform-downloads.js?v=20" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=2">
 <script src="./pelak-visual-polish.js?v=4" defer></script>
 <script src="./pelak-price-entry.js?v=20261128-2" defer></script>
-<script src="./pelak-discovery-entry.js?v=19" defer></script>
+<script src="./pelak-discovery-entry.js?v=20" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
