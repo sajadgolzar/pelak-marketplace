@@ -163,3 +163,12 @@ test('email domain typo suggestions preserve local part and never rewrite valid 
  assert.match(html,/yes\.addEventListener\('click',\(\)=>\{if\(input\.value\.trim\(\)\.toLowerCase\(\)!==value\)\{cleanup\(\);return;\}input\.value=suggestion/);
  assert.match(html,/pelakEmailTypoOverride\.set\(input,value\);cleanup\(\);retry\(\)/);
 });
+
+test('related search asset follows web release and public cache revalidation',()=>{
+ const release=JSON.parse(readFileSync('pelak-release.json','utf8')).web;
+ assert.ok(html.includes('pelak-discovery-entry.js?v='+release.build+'"'));
+ assert.match(html,/updateViaCache:'none'/);
+ const headers=readFileSync('_headers','utf8');
+ assert.ok(headers.includes('/pelak-discovery-entry.js\n  Cache-Control: no-cache, must-revalidate'));
+ assert.ok(headers.includes('/downloads/PELAK-Android-Latest.apk\n  Cache-Control: no-store'));
+});
