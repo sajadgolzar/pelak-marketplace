@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 30,
-    "versionName": "0.4.23-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.23-preview.apk",
+    "versionCode": 31,
+    "versionName": "0.4.24-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.24-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "رفع خطای تکراری آمار با تمدید هماهنگ نشست و تلاش مجدد خودکار پس از خطای ۴۰۱."
+    "notes": "رادار خودرو و مدیریت جدید دریافت به‌روزرسانی با بررسی نسخه، امضا و فضای حافظه."
   },
   "web": {
     "version": "2026-12-02.14",
