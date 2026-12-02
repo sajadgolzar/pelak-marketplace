@@ -4663,7 +4663,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
  function activeWorker(){
   if(!workerReadyPromise){
    const activate=(async()=>{
-    const initial=await navigator.serviceWorker.register('./pelak-sw.js',{scope:'./'});
+    const initial=await navigator.serviceWorker.register('./pelak-sw.js',{scope:'./',updateViaCache:'none'});
     if(initial.active)return initial;
     const ready=await navigator.serviceWorker.ready;
     if(!ready?.active)throw Error('سرویس اعلان گوشی هنوز آماده نشده است. دوباره تلاش کنید.');
@@ -5459,13 +5459,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 17;</script>
-<script src="./pelak-platform-downloads.js?v=17" defer></script>
+<script>window.pelakLoadedWebBuild = 18;</script>
+<script src="./pelak-platform-downloads.js?v=18" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=2">
 <script src="./pelak-visual-polish.js?v=4" defer></script>
 <script src="./pelak-price-entry.js?v=20261128-2" defer></script>
-<script src="./pelak-discovery-entry.js?v=3" defer></script>
+<script src="./pelak-discovery-entry.js?v=18" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
