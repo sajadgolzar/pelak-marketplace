@@ -114,6 +114,26 @@ async function testViewport(width, height, label) {
   if(mobile) await page.locator('#pelakPwaBottomNav button[data-route="listings"]').click();
   else {await page.locator('#pelakMenuTrigger').click(); await page.locator('#pelakMenuItems button[data-target="listings"]').first().click();}
   assert.ok(await page.locator('#pelakApprovedTools').isVisible());
+  await page.evaluate(()=>window.pelakNavigate('auth'));
+  const auth=page.locator('#authPanel');
+  await auth.waitFor({state:'visible'});
+  assert.ok(await auth.locator('#email').isVisible(),label+': email field retained');
+  assert.ok(await auth.locator('#password').isVisible(),label+': password field retained');
+  assert.ok(await auth.locator('#loginBtn').isVisible());
+  assert.ok(await auth.locator('#signupBtn').isVisible());
+  assert.ok(await auth.locator('#pelakForgotPassword').isVisible());
+  assert.ok(await auth.locator('#pelakRememberEmail').isVisible());
+  assert.equal(await auth.locator('#pelakEmailOtpPanel').isVisible(),false,label+': OTP starts hidden');
+  await auth.locator('#togglePassword').click();
+  assert.equal(await auth.locator('#password').getAttribute('type'),'text');
+  await auth.locator('#togglePassword').click();
+  assert.equal(await auth.locator('#password').getAttribute('type'),'password');
+  await auth.locator('#phoneTab').click();
+  assert.ok(await auth.locator('#phoneAuth').isVisible(),label+': phone method still accessible');
+  await auth.locator('#emailTab').click();
+  assert.ok(await auth.locator('#emailAuth').isVisible());
+  await page.screenshot({path:'ui-screenshots/'+label+'-auth.png',fullPage:true,animations:'disabled'});
+  await page.evaluate(()=>window.pelakNavigate('listings'));
   await page.screenshot({
     path: 'ui-screenshots/' + label + '-home.png',
     fullPage: true, animations: 'disabled'
