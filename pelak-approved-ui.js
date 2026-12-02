@@ -11,7 +11,25 @@ if(new URLSearchParams(location.search).get('classic')==='1')return;
 const mobile=root.classList.contains('pelak-pwa-mode');
 const account=document.createElement('button');account.type='button';account.className='pelak-header-account';account.innerHTML=icon('user');account.addEventListener('click',()=>mobile?window.pelakNavigate('account'):window.pelakNavigate('mine'));
 navin.append(trigger,account);trigger.innerHTML=icon('menu');trigger.dataset.pelakUserText='1';
-const submit=$('pelakQuickSubmit');submit.innerHTML=icon('search');submit.dataset.pelakUserText='1';const searchSymbol=quick.querySelector('.pelak-search-symbol');if(searchSymbol)searchSymbol.innerHTML=icon('search');
+const submit=$('pelakQuickSubmit');submit.innerHTML=icon('search');submit.dataset.pelakUserText='1';const searchSymbol=quick.querySelector('.pelak-search-symbol');if(searchSymbol){searchSymbol.hidden=true;searchSymbol.setAttribute('aria-hidden','true');}
+// The legacy recent-search panel is created at DOMContentLoaded, after deferred scripts may run.
+// Resolve it on each interaction instead of capturing a potentially absent node.
+function showRecent(show){
+ const recent=document.querySelector('.pelak-next-search'),details=recent?.querySelector('details');
+ if(!recent||!details)return;
+ recent.classList.toggle('pelak-recent-visible',show);
+ details.open=show;
+}
+const isSearchField=target=>target?.id==='pelakQuickQuery';
+const insideSearch=target=>!!target?.closest?.('.pelak-quick-search,.pelak-next-search');
+document.addEventListener('focusin',e=>{if(isSearchField(e.target))showRecent(true);else if(!insideSearch(e.target))showRecent(false)});
+document.addEventListener('pointerdown',e=>{if(!insideSearch(e.target))showRecent(false)},true);
+document.addEventListener('click',e=>{
+ if(isSearchField(e.target))showRecent(true);
+ else if(e.target.closest?.('#pelakQuickSubmit,[data-next-query],#pelakNextRecent button'))showRecent(false);
+},true);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'||(e.key==='Enter'&&isSearchField(e.target)))showRecent(false)},true);
+showRecent(false);
 const chips=document.createElement('div');chips.className='pelak-filter-chips';chips.dataset.pelakUserText='1';
 const items=[['filter',3],['',4],['ready',5],['in_transit',6],['abroad',7]];
 const chipButtons=items.map(([v,i])=>{const b=document.createElement('button');b.type='button';b.dataset.status=v;b.dataset.labelIndex=String(i);b.addEventListener('click',()=>{if(v==='filter'){window.pelakNavigate('search');return;}window.pelakNavigate('listings',{scroll:false});window.pelakResetPublicFilters?.();status.value=v;status.dispatchEvent(new Event('change',{bubbles:true}));$('searchBtn')?.click();paintChips()});chips.append(b);return b});intro.append(chips);
@@ -27,7 +45,7 @@ const importLink=document.createElement('a');importLink.href='/import-cost/';imp
 if(!mobile){const auth=document.querySelector('.pelak-control-auth');if(auth)menu.before(auth);}
 function updateLabels(){trigger.setAttribute('aria-label',tr(0));account.setAttribute('aria-label',tr(1));submit.setAttribute('aria-label',tr(2));chipButtons.forEach(b=>{b.innerHTML=(b.dataset.status==='filter'?icon('filter'):'')+tr(Number(b.dataset.labelIndex))});heading.textContent=tr(8);toolLinks.forEach(a=>a.querySelector('span').textContent=tr(Number(a.dataset.labelIndex)));if(languageLabel){languageLabel.textContent=tr(13);languageSelect.setAttribute('aria-label',tr(13));languageSelect.value=lang.value;}importLink.querySelector('span').textContent=tr(14);paintChips()}
 function addMenuIcons(){const map={listings:'car',sell:'plus',search:'search',mine:'user',messages:'chat',compare:'compare',support:'help',dealer:'car',apps:'plus',brands:'car',journal:'book',about:'help',admin:'user'};for(const b of menu.querySelectorAll('button[data-target]')){const k=map[b.dataset.target];if(!k||b.querySelector('.pelak-ui-menu-icon'))continue;const span=document.createElement('span');span.className='pelak-ui-menu-icon';span.setAttribute('aria-hidden','true');span.innerHTML=icon(k);b.prepend(span)}}
-function sync(){const cars=$('cars');const on=!!cars&&!cars.classList.contains('hidden');toolsBox.classList.toggle('pelak-ui-hidden',!on);intro.classList.toggle('pelak-ui-hidden',!on);paintChips()}
+function sync(){const cars=$('cars');const on=!!cars&&!cars.classList.contains('hidden');toolsBox.classList.toggle('pelak-ui-hidden',!on);intro.classList.toggle('pelak-ui-hidden',!on);if(!on)showRecent(false);paintChips()}
 const cars=$('cars');if(cars)new MutationObserver(sync).observe(cars,{attributes:true,attributeFilter:['class']});
 window.addEventListener('pelak:pwa-route',sync);window.addEventListener('pelak:language-changed',()=>{updateLabels();addMenuIcons()});window.addEventListener('pelak:public-loaded',paintChips);
 updateLabels();addMenuIcons();root.classList.add('pelak-approved-ui');sync();
