@@ -1,5 +1,19 @@
 (()=>{const label=()=>({fa:'قیمت روز و راهنمای خرید',en:'Prices and buying guides',ar:'الأسعار ودليل الشراء',ka:'ფასები და გზამკვლევები'})[document.documentElement.lang]||'قیمت روز و راهنمای خرید';
 const radarLabel=()=>({fa:'رادار خودرو (آزمایشی)',en:'Car radar (beta)',ar:'رادار السيارات (تجريبي)',ka:'ავტომობილის რადარი (ბეტა)'})[document.documentElement.lang]||'رادار خودرو (آزمایشی)';
+window.pelakRadarSearchLink=(make,model)=>{
+ const query=model.trim();
+ if(!query||query.length>80||make.length>80)return null;
+ const url=new URL('/radar.html',location.origin);
+ url.searchParams.set('src','saved-search');
+ if(make)url.searchParams.set('make',make);
+ url.searchParams.set('model',query);
+ const link=document.createElement('a');
+ link.href=url.href;
+ link.className='btn outline';
+ link.dataset.pelakUserText='1';
+ link.textContent=({fa:'ذخیرهٔ این جست‌وجو در رادار',en:'Save this search in Radar',ar:'حفظ هذا البحث في الرادار',ka:'ძიების შენახვა რადარში'})[document.documentElement.lang]||'ذخیرهٔ این جست‌وجو در رادار';
+ return link;
+};
 function addRadarLink(){
  const root=document.getElementById('pelakMenuItems');if(!root||root.querySelector('[data-radar-link]'))return;
  const a=document.createElement('a');a.href='/radar.html';a.dataset.radarLink='1';a.textContent=radarLabel();a.style.cssText='display:block;padding:12px 16px;color:inherit;text-underline-offset:4px';
@@ -68,7 +82,7 @@ function init(){showSavedModel();addRadarLink();observePwaRadar();for(const sele
   const grid=$('carsGrid');if(!grid)return;
   const empty=grid.querySelector('[data-pelak-search-empty="1"]');
   const current=$('pelakEmptyRadar');
-  if(cancelled||!radarTarget||!empty||!$('pelakLinkedSearch')){current?.remove();return;}
+  if(cancelled||!radarTarget||!empty||empty.parentElement.querySelector('a[href*="src=saved-search"]')||!$('pelakLinkedSearch')){current?.remove();return;}
   if(current&&empty.contains(current))return;
   current?.remove();
   const url=new URL('/radar.html',location.origin);

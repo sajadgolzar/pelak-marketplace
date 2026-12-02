@@ -1,3 +1,5 @@
+import {publicListingPreview} from "../pelak-listing-preview.mjs";
+
 const supabase = "https://wzhnkciopeqdbnbknwun.supabase.co";
 const publicKey = "sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d";
 const uuid = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -34,22 +36,8 @@ export async function onRequestGet({ request, next }) {
       ["og:url", "https://pelakauto.ir/?listing=" + id],
       ["og:type", "website"],
     ];
-    const path = listing.image_paths?.[0];
-    if (typeof path === "string") {
-      try {
-        const object = path.split("/").map(encodeURIComponent).join("/");
-        const photo = await fetch(supabase + "/storage/v1/object/sign/car-images/" + object, {
-          method: "POST", headers: { ...headers, "Content-Type": "application/json" },
-          body: JSON.stringify({ expiresIn: 86400 }), signal: AbortSignal.timeout(2500),
-        });
-        if (photo.ok) {
-          const { signedURL } = await photo.json();
-          if (signedURL?.startsWith("/object/sign/car-images/")) {
-            tags.push(["og:image", supabase + "/storage/v1" + signedURL]);
-          }
-        }
-      } catch { /* The listing metadata remains usable without a photo. */ }
-    }
+    const photo = await publicListingPreview(listing.image_paths, fetch);
+    if (photo) tags.push(["og:image", photo]);
     const page = await next();
     if (!page.ok || !page.headers.get("content-type")?.includes("text/html")) return page;
     // The homepage now has default Open Graph tags. Replace those on listing links.

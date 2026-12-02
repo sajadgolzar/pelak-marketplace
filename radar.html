@@ -37,7 +37,7 @@ function populate(x){for(const k of ['make','model','city','budget'])el(k).value
 // A linked search is a draft only; never save or request push permission automatically.
 function prefillLinkedSearch(){
  const params=new URLSearchParams(location.search);
- if(params.get('src')!=='empty-search')return;
+ if(!['empty-search','saved-search'].includes(params.get('src')))return;
  const model=(params.get('model')||'').trim(),make=(params.get('make')||'').trim();
  if(!model||model.length>80||make.length>80)return;
  populate({make,model,city:'',budget:''});
