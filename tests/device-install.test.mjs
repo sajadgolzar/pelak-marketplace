@@ -220,3 +220,31 @@ test('approved menu keeps public tools outside management and hides the guest he
  admin.hidden=false;events['pelak:admin-role']();assert.equal(title.hidden,false);
  admin.hidden=true;observers[1]();assert.equal(title.hidden,true);
 });
+
+test('brand histories cover every original tile and logos are same-origin',()=>{
+ const gallery=html.split('<div class="brand-gallery">')[1].split('</div><p class="hint">')[0];
+ const logos=readFileSync('pelak-brand-logos.css','utf8');
+ const marks=[...gallery.matchAll(/data-brand-logo="([^"]+)"/g)].map(m=>m[1]);
+ assert.equal(marks.length,22);assert.equal(new Set(marks).size,22);
+ assert.equal((gallery.match(/<details>/g)||[]).length,22);
+ assert.equal((gallery.match(/منبع تاریخچه/g)||[]).length,22);
+ for(const mark of marks)assert.ok(logos.includes('[data-brand-logo="'+mark+'"]'));
+ assert.doesNotMatch(gallery,/cdn\.jsdelivr\.net/);
+ assert.ok(html.includes('window.pelakOpenVipAssistant=openVIP;'));
+ assert.doesNotMatch(html,/menu\.className='pvai-menu-btn'/);
+});
+test('dealer invitations give explicit guest, empty, error and acceptance feedback',async()=>{
+ const source=html.split(' async function myInvites(){')[1].split(' async function requestPlan')[0];
+ const build=new Function('user','$','openModal','overlayBody','button','closeModal','window','rpc','overlay','document','action','refreshPro','return (async function myInvites(){'+source+')');
+ function fixture(user,mode){
+  const events=[],children=[],overlay={hidden:false};let title='',message='';
+  const body={append(x){children.push(x)},replaceChildren(){children.length=0;message=''},set textContent(v){message=v;children.length=0},get textContent(){return message}};
+  const make=()=>({children:[],textContent:'',append(x){this.children.push(x)},querySelector(){return this.children[0]}});
+  const run=build(user,id=>id==='pelakProOverlayTitle'?{textContent:title}:{click(){events.push('close menu')}},(t,m)=>{title=t;body.textContent=m;overlay.hidden=false},body,(label,click)=>({label,click}),()=>{overlay.hidden=true}, {pelakNavigate:x=>events.push(x)},async(name,args)=>{events.push([name,args]);if(name==='pelak_pro_accept_team')return true;if(mode==='error')throw Error('offline');return mode==='empty'?[]:[{business_name:'test',role:'staff',dealer_id:'test-id'}]},overlay,{createElement:make},(_b,fn)=>fn(),async()=>events.push('refresh'));
+  return {run,events,children,body};
+ }
+ const guest=fixture(null,'empty');await guest.run();assert.match(guest.body.textContent,/ابتدا وارد حساب/);guest.children[0].click();assert.ok(guest.events.includes('auth'));
+ const empty=fixture({id:'u'},'empty');await empty.run();assert.match(empty.children[0].textContent,/دعوت‌نامه همکاری فعالی/);
+ const fail=fixture({id:'u'},'error');await fail.run();assert.match(fail.body.textContent,/ناموفق/);assert.equal(fail.children[0].label,'تلاش مجدد');
+ const found=fixture({id:'u'},'found');await found.run();await found.children[1].children[0].click();assert.ok(found.events.some(e=>Array.isArray(e)&&e[0]==='pelak_pro_accept_team'&&e[1].p_dealer==='test-id'));assert.ok(found.events.includes('refresh'));
+});
