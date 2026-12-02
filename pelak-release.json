@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 31,
-    "versionName": "0.4.24-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.24-preview.apk",
+    "versionCode": 32,
+    "versionName": "0.4.25-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.25-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "رادار خودرو و مدیریت جدید دریافت به‌روزرسانی با بررسی نسخه، امضا و فضای حافظه."
+    "notes": "اصلاح دریافت عکس آگهی و بازیابی نشست کاربر؛ دریافت واقعی عکس روی سامسونگ نیازمند تأیید است."
   },
   "web": {
     "version": "2026-12-02.25",
