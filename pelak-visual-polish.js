@@ -219,6 +219,14 @@
       });
       // Existing public routes remain available through their actual anchors in the extra links.
       footer.appendChild(more);
+      // The discovery entry script can append its guide link after this script initializes.
+      function gatherExtraLinks() {
+        Array.from(footer.children).filter(function(n){return n.tagName==='A' || (n.tagName==='NAV' && n!==menu);}).forEach(function(n){
+          extra.appendChild(n);
+        });
+      }
+      gatherExtraLinks();
+      new MutationObserver(gatherExtraLinks).observe(footer,{childList:true});
     }
     function translateFooter() {
       var terms = footerText[getLang()];
