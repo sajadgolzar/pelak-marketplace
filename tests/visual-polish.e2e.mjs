@@ -82,6 +82,23 @@ async function testViewport(width, height, label) {
   assert.equal(await page.locator('#engineMinFilter').isVisible(), false,
     label + ': specialist filters can be collapsed again');
 
+  const footer = page.locator('footer.foot .pv-footer-compact');
+  assert.equal(await footer.count(),1,label+': compact footer');
+  const more=footer.locator('.pv-footer-more');
+  assert.ok(await more.locator('summary').isVisible(),label+': extra links control visible');
+  assert.equal(await more.getAttribute('open'),null,label+': extra links start collapsed');
+  assert.ok(await footer.locator('button[data-pv-view="support"]').isVisible());
+  assert.ok(await footer.locator('button[data-pv-view="about"]').isVisible());
+  assert.equal(await footer.locator('button[data-pv-view="sell"]').isVisible(),false);
+  assert.ok(await footer.locator('#pelakPlatformFooter > button').isVisible(),label+': web update access preserved');
+  const compactHeight=await footer.evaluate(el=>el.getBoundingClientRect().height);
+  assert.ok(compactHeight<=235,label+': footer height '+compactHeight);
+  await more.locator('summary').click();
+  for(const href of ['/prices/','/car-price','/ios.html','/android.html','/ads/','/import-cost/','/sell-car/','/showrooms/','/about/']){
+    assert.ok(await more.locator('a[href="'+href+'"]').first().isVisible(),label+': original link '+href);
+  }
+  await more.locator('summary').click();
+  assert.equal(await more.getAttribute('open'),null,label+': extra links close again');
   assert.equal(await page.locator('footer.foot .pv-footer-links button').count(), 4,
     label + ': quick footer navigation should have four destinations');
   assert.equal(await page.locator('footer.foot #pelakPlatformFooter .pelak-platform-choice').count(), 2,
