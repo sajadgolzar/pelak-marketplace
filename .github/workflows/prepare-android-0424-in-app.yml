@@ -1,0 +1,54 @@
+name: PELAK 0.4.24 in-app release preparation
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: write
+concurrency:
+  group: pelak-0424-release-prep
+  cancel-in-progress: false
+jobs:
+  prepare:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'release/android-0424-in-app'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: release/android-0424-in-app
+      - name: Verify exact signed candidate and retain previous APK
+        run: |
+          set -euo pipefail
+          cd downloads
+          echo '77b8890cdc413bfcfc16c83dfe37283235ccd8d4a7613bdec297e1f04e0928c7  PELAK-Native-v0.4.24-preview.apk' | sha256sum -c -
+          sha256sum -c PELAK-Native-v0.4.24-preview.apk.sha256
+          test -s PELAK-Native-v0.4.23-preview.apk
+          cp PELAK-Native-v0.4.24-preview.apk PELAK-Android-Latest.apk
+          cmp PELAK-Native-v0.4.24-preview.apk PELAK-Android-Latest.apk
+      - name: Synchronize versioned download and public update metadata
+        run: |
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('pelak-release.json')
+          d=json.loads(p.read_text(encoding='utf-8'))
+          assert d['android']['versionCode'] in (30,31)
+          d['android'].update(versionCode=31,versionName='0.4.24-native-preview',apkUrl='https://pelakauto.ir/downloads/PELAK-Native-v0.4.24-preview.apk',notes='رادار خودرو و مدیریت جدید دریافت به‌روزرسانی با بررسی نسخه، امضا و فضای حافظه.')
+          assert d['android']['minimumVersionCode']==1
+          p.write_text(json.dumps(d,ensure_ascii=False,indent=2)+'\n',encoding='utf-8')
+          p=Path('android.html')
+          s=p.read_text(encoding='utf-8')
+          assert 'PELAK-Native-v0.4.23-preview.apk' in s or 'PELAK-Native-v0.4.24-preview.apk' in s
+          s=s.replace('PELAK-Native-v0.4.23-preview.apk','PELAK-Native-v0.4.24-preview.apk').replace('۰٫۴٫۲۳','۰٫۴٫۲۴')
+          p.write_text(s,encoding='utf-8')
+          PY
+      - name: Stage release only on preparation branch
+        run: |
+          set -euo pipefail
+          git add pelak-release.json android.html downloads/PELAK-Android-Latest.apk
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Prepare optional Android 0.4.24 in-app update; keep prior version'
+          git push origin HEAD:refs/heads/release/android-0424-in-app
