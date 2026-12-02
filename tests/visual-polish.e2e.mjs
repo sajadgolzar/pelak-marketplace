@@ -28,15 +28,21 @@ async function testViewport(width, height, label) {
   await page.goto('http://127.0.0.1:8765/', {
     waitUntil: 'domcontentloaded', timeout: 60000
   });
-  await page.locator('.pelak-shortcuts > button.pv-shortcut')
-    .first().waitFor({ state: 'visible', timeout: 15000 });
+  await page.locator('html.pelak-approved-ui').waitFor({ state: 'attached', timeout: 15000 });
+  await page.locator('#pelakApprovedTools').waitFor({ state: 'visible', timeout: 15000 });
+  assert.equal(await page.locator('#pelakApprovedTools .pelak-tool-grid a').count(), 4, label + ': four approved tools');
+  for(const href of ['/radar.html','/prices/','/car-price','/comparisons/']){
+    assert.ok(await page.locator('#pelakApprovedTools a[href="'+href+'"]').isVisible(), label + ': visible '+href);
+  }
+  assert.ok(await page.locator('.pelak-header-account').isVisible(), label + ': account access');
+  assert.ok(await page.locator('#pelakQuickQuery').isVisible(), label + ': search access');
+  assert.equal(await page.locator('.pelak-sales-banner').count(), 0, label + ': removed banner');
+  const mobile = width <= 760;
+  assert.equal(await page.locator('#pelakPwaBottomNav').isVisible(), mobile, label + ': mobile navigation');
+  if(mobile) assert.equal(await page.locator('#pelakPwaBottomNav button').count(), 5);
   const shortcuts = await page.locator('.pelak-shortcuts > button.pv-shortcut').count();
-  assert.equal(shortcuts, 6, label + ': six main shortcuts must remain');
-  assert.equal(await page.locator('.pelak-sales-banner').count(), 0,
-    label + ': the removed car banner must stay removed');
-  assert.equal(await page.locator('.pelak-shortcuts > button.pv-shortcut .pv-shortcut-icon').count(), 6,
-    label + ': all six shortcuts must have vector icons');
-
+  assert.equal(shortcuts, 6, label + ': legacy shortcut handlers retained');
+  assert.equal(await page.locator('.pelak-shortcuts > button.pv-shortcut .pv-shortcut-icon').count(), 6);
   await page.locator('#pelakMenuTrigger').click();
   assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'), 'false',
     label + ': menu should open');
@@ -50,7 +56,7 @@ async function testViewport(width, height, label) {
     label + ': menu groups can expand');
   await page.locator('#pelakCloseMenu').click();
 
-  await page.locator('.pelak-shortcuts > button[data-pelak-view="search"]').click();
+  await page.locator('.pelak-filter-chips button[data-status="filter"]').click();
   const showMore = page.locator('.pv-search-expand-button');
   assert.ok(await showMore.isVisible(), label + ': specialist filters control exists');
   assert.equal(await page.locator('#engineMinFilter').isVisible(), false,
@@ -72,12 +78,15 @@ async function testViewport(width, height, label) {
   const overflow = await page.evaluate(() => document.documentElement.scrollWidth - innerWidth);
   console.log(label + ': horizontal-overflow=' + overflow + 'px, shortcuts=' + shortcuts);
   assert.ok(overflow <= 12, label + ': unexpected page-wide horizontal overflow');
-  await page.locator('.pelak-shortcuts > button[data-pelak-view="listings"]').click();
+  if(mobile) await page.locator('#pelakPwaBottomNav button[data-route="listings"]').click();
+  else {await page.locator('#pelakMenuTrigger').click(); await page.locator('#pelakMenuItems button[data-target="listings"]').first().click();}
+  assert.ok(await page.locator('#pelakApprovedTools').isVisible());
   await page.screenshot({
     path: 'ui-screenshots/' + label + '-home.png',
     fullPage: true, animations: 'disabled'
   });
-  if (errors.length) console.log(label + ': pre-existing or blocked-external page errors: ' + errors.slice(0, 4).join(' | ').slice(0, 6000));
+  assert.ok(!errors.some(x=>x.includes('NotFoundError') || x.includes("Cannot read properties of null (reading 'auth')")), label + ': initialization errors: '+errors.join(' | '));
+  if (errors.length) console.log(label + ': blocked-external page errors: ' + errors.slice(0, 4).join(' | ').slice(0, 6000));
   await context.close();
 }
 

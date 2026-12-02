@@ -3,6 +3,8 @@ on:
   push:
     branches: [fix/device-install-offer-20261128, main]
     paths: ['index.html','pelak-platform-downloads.js','pelak-release.json','tests/device-install.test.mjs','.github/workflows/device-install-qa.yml']
+  pull_request:
+    paths: ['index.html','pelak-platform-downloads.js','pelak-release.json','tests/device-install.test.mjs','.github/workflows/device-install-qa.yml']
 permissions:
   contents: read
 jobs:
