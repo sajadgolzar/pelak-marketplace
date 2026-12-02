@@ -189,8 +189,40 @@
     menu.appendChild(options);
     var downloads = footer.querySelector('#pelakPlatformFooter');
     footer.insertBefore(menu, downloads || null);
+    // Keep the original crawler-visible links and existing handlers, in a compact layout.
+    var compact = new URLSearchParams(location.search).get('classic') !== '1';
+    var more = null;
+    var moreSummary = null;
+    var moreText = {fa:'دسترسی‌های بیشتر',en:'More links',ar:'روابط إضافية',ka:'მეტი ბმული'};
+    if (compact) {
+      footer.classList.add('pv-footer-compact');
+      var brand = about.querySelector('strong');
+      var wordmark = document.querySelector('header.nav.pelak-premium-header .pelak-big-wordmark img');
+      if (brand && wordmark) {
+        var mark = wordmark.cloneNode(false);
+        mark.removeAttribute('id');
+        mark.alt = 'PELAK';
+        brand.replaceChildren(mark);
+      }
+      more = document.createElement('details');
+      more.className = 'pv-footer-more';
+      moreSummary = document.createElement('summary');
+      more.appendChild(moreSummary);
+      var extra = document.createElement('div');
+      extra.className = 'pv-footer-extra';
+      more.appendChild(extra);
+      // Move (rather than clone) all original links and transaction safety text.
+      Array.from(footer.children).filter(function(n){return n.tagName==='NAV' && n!==menu;}).forEach(function(n){extra.appendChild(n);});
+      Array.from(about.querySelectorAll('p')).forEach(function(n,index){
+        if(index===0){n.classList.add('pv-footer-old-tagline');}
+        else extra.appendChild(n);
+      });
+      // Existing public routes remain available through their actual anchors in the extra links.
+      footer.appendChild(more);
+    }
     function translateFooter() {
       var terms = footerText[getLang()];
+      if (moreSummary) moreSummary.textContent = moreText[getLang()] || moreText.fa;
       heading.textContent = terms[0];
       options.querySelectorAll('button').forEach(function (button, index) {
         button.textContent = terms[index + 1];
