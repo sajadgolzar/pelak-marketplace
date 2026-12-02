@@ -1,0 +1,66 @@
+name: PELAK transfer signed 0.4.24 device candidate
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: pelak-transfer-0424-device-candidate
+  cancel-in-progress: false
+jobs:
+  transfer:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.event.pull_request.head.ref == 'qa/publish-0424-device-candidate'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: qa/publish-0424-device-candidate
+      - name: Fetch exact successful signed QA artifact
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/"$GITHUB_REPOSITORY"/actions/runs/46776534329 --jq '.conclusion+" "+.head_sha' | grep -Fx 'success 61e83586b97080dc7fe38552db21827c5a3c477d'
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15554287896 --jq '.name+" "+(.expired|tostring)' | grep -Fx 'pelak-native-0424-signed-device-qa false'
+          gh api repos/"$GITHUB_REPOSITORY"/actions/artifacts/15554287896/zip > "$RUNNER_TEMP/pelak-signed-0424.zip"
+          echo '04863e1307cbe01ab5faaf7e13bb9ebc2f142eff38d78b22a1309df02a83ac45  '${RUNNER_TEMP}'/pelak-signed-0424.zip' | sha256sum -c -
+          mkdir -p "$RUNNER_TEMP/pelak-signed-0424"
+          cd "$RUNNER_TEMP/pelak-signed-0424"
+          unzip -p ../pelak-signed-0424.zip PELAK-Native-v0.4.24-preview.apk > PELAK-Native-v0.4.24-preview.apk
+          unzip -p ../pelak-signed-0424.zip PELAK-Native-v0.4.24-preview.apk.sha256 > PELAK-Native-v0.4.24-preview.apk.sha256
+          expected=$(awk 'NR==1 {print $1}' PELAK-Native-v0.4.24-preview.apk.sha256)
+          [[ "$expected" =~ ^[0-9a-f]{64}$ ]]
+          echo "$expected  PELAK-Native-v0.4.24-preview.apk" | sha256sum -c -
+      - name: Verify upgrade identity against currently published APK
+        run: |
+          set -euo pipefail
+          sdk="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$sdk/apksigner" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'build-tools;35.0.0'
+          fi
+          old="downloads/PELAK-Native-v0.4.23-preview.apk"
+          new="$RUNNER_TEMP/pelak-signed-0424/PELAK-Native-v0.4.24-preview.apk"
+          "$sdk/apksigner" verify --print-certs "$old" > "$RUNNER_TEMP/old-cert"
+          "$sdk/apksigner" verify --print-certs "$new" > "$RUNNER_TEMP/new-cert"
+          oldcert=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/old-cert")
+          newcert=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/new-cert")
+          test -n "$oldcert" && test "$oldcert" = "$newcert"
+          "$sdk/aapt" dump badging "$new" > "$RUNNER_TEMP/new-badging"
+          grep -F "package: name='com.pelakauto.nativepreview' versionCode='31' versionName='0.4.24-native-preview'" "$RUNNER_TEMP/new-badging"
+          if grep -q '^application-debuggable' "$RUNNER_TEMP/new-badging"; then exit 1; fi
+          "$sdk/aapt" dump badging "$old" | grep -F "package: name='com.pelakauto.nativepreview' versionCode='30'"
+      - name: Store verified candidate on QA branch only
+        run: |
+          set -euo pipefail
+          name=PELAK-Native-v0.4.24-preview.apk
+          cp "$RUNNER_TEMP/pelak-signed-0424/$name" "downloads/$name"
+          (cd downloads && sha256sum "$name" > "$name.sha256")
+          git add "downloads/$name" "downloads/$name.sha256"
+          if git diff --cached --quiet; then exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Stage verified signed Android 0.4.24 device candidate only'
+          git push origin HEAD:refs/heads/qa/publish-0424-device-candidate
