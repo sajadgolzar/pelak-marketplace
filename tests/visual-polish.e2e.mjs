@@ -82,6 +82,25 @@ async function testViewport(width, height, label) {
   assert.equal(await page.locator('#engineMinFilter').isVisible(), false,
     label + ': specialist filters can be collapsed again');
 
+  const footer = page.locator('footer.foot .pv-footer-compact');
+  assert.equal(await footer.count(),1,label+': compact footer');
+  const more=footer.locator('.pv-footer-more');
+  assert.ok(await more.locator('summary').isVisible(),label+': extra links control visible');
+  assert.equal(await more.getAttribute('open'),null,label+': extra links start collapsed');
+  assert.ok(await footer.locator('button[data-pv-view="support"]').isVisible());
+  assert.ok(await footer.locator('button[data-pv-view="about"]').isVisible());
+  assert.equal(await footer.locator('button[data-pv-view="sell"]').isVisible(),false);
+  assert.ok(await footer.locator('#pelakPlatformFooter > button').isVisible(),label+': web update access preserved');
+  const compactHeight=await footer.evaluate(el=>el.getBoundingClientRect().height);
+  console.log(label+': compact footer height '+compactHeight+'; children '+JSON.stringify(await footer.evaluate(el=>Array.from(el.children).map(n=>({tag:n.tagName,id:n.id,className:n.className,height:n.getBoundingClientRect().height,display:getComputedStyle(n).display})))));
+  assert.ok(compactHeight<=235,label+': footer height '+compactHeight);
+  assert.equal(await footer.locator(':scope > a').count(),0,label+': late-added links grouped in disclosure');
+  await more.locator('summary').click();
+  for(const href of ['/prices/','/car-price','/ios.html','/android.html','/ads/','/import-cost/','/sell-car/','/showrooms/','/about/','/car-guide/']){
+    assert.ok(await more.locator('a[href="'+href+'"]').first().isVisible(),label+': original link '+href);
+  }
+  await more.locator('summary').click();
+  assert.equal(await more.getAttribute('open'),null,label+': extra links close again');
   assert.equal(await page.locator('footer.foot .pv-footer-links button').count(), 4,
     label + ': quick footer navigation should have four destinations');
   assert.equal(await page.locator('footer.foot #pelakPlatformFooter .pelak-platform-choice').count(), 2,
@@ -95,6 +114,26 @@ async function testViewport(width, height, label) {
   if(mobile) await page.locator('#pelakPwaBottomNav button[data-route="listings"]').click();
   else {await page.locator('#pelakMenuTrigger').click(); await page.locator('#pelakMenuItems button[data-target="listings"]').first().click();}
   assert.ok(await page.locator('#pelakApprovedTools').isVisible());
+  await page.evaluate(()=>window.pelakNavigate('auth'));
+  const auth=page.locator('#authPanel');
+  await auth.waitFor({state:'visible'});
+  assert.ok(await auth.locator('#email').isVisible(),label+': email field retained');
+  assert.ok(await auth.locator('#password').isVisible(),label+': password field retained');
+  assert.ok(await auth.locator('#loginBtn').isVisible());
+  assert.ok(await auth.locator('#signupBtn').isVisible());
+  assert.ok(await auth.locator('#pelakForgotPassword').isVisible());
+  assert.ok(await auth.locator('#pelakRememberEmail').isVisible());
+  assert.equal(await auth.locator('#pelakEmailOtpPanel').isVisible(),false,label+': OTP starts hidden');
+  await auth.locator('#togglePassword').click();
+  assert.equal(await auth.locator('#password').getAttribute('type'),'text');
+  await auth.locator('#togglePassword').click();
+  assert.equal(await auth.locator('#password').getAttribute('type'),'password');
+  await auth.locator('#phoneTab').click();
+  assert.ok(await auth.locator('#phoneAuth').isVisible(),label+': phone method still accessible');
+  await auth.locator('#emailTab').click();
+  assert.ok(await auth.locator('#emailAuth').isVisible());
+  await page.screenshot({path:'ui-screenshots/'+label+'-auth.png',fullPage:true,animations:'disabled'});
+  await page.evaluate(()=>window.pelakNavigate('listings'));
   await page.screenshot({
     path: 'ui-screenshots/' + label + '-home.png',
     fullPage: true, animations: 'disabled'
