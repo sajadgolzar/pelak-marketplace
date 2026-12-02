@@ -496,7 +496,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         scope.launch {
             mineLoading = true
             try {
-                val result = api.mine(current)
+                val result = sessionRecovery.read(current.userId) { api.mine(it) }
                 if (session?.userId == current.userId) {
                     mine = result; mineHasMore = result.size == 100
                     mineError = null; mineMoreError = null
@@ -689,7 +689,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                             if (active != null && !mineMoreLoading) scope.launch {
                                 mineMoreLoading = true
                                 try {
-                                    val next = api.mine(active, mine.size)
+                                    val next = sessionRecovery.read(active.userId) { api.mine(it, mine.size) }
                                     if (session?.userId == active.userId) {
                                         mine = (mine + next).distinctBy { it.id }
                                         mineHasMore = next.size == 100
@@ -1006,7 +1006,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         if (current != null) ReportListingDialog(api, current, car, onClose = { reporting = null })
     }
     if (chatTarget != null && session != null) {
-        ChatDialog(api, session!!, chatTarget!!, onClose = { chatTarget = null })
+        ChatDialog(api, session!!, chatTarget!!, sessionRecovery, onClose = { chatTarget = null })
     }
 }
 
@@ -2057,7 +2057,7 @@ private fun ChatInbox(api: PelakApi, session: PelakSession, onThread: (ChatTarge
 }
 
 @Composable
-private fun ChatDialog(api: PelakApi, session: PelakSession, target: ChatTarget, onClose: () -> Unit) {
+private fun ChatDialog(api: PelakApi, session: PelakSession, target: ChatTarget, recovery: PelakSessionRecovery, onClose: () -> Unit) {
     var messages by remember(target.listingId, target.peerId) { mutableStateOf<List<ChatMessage>>(emptyList()) }
     var body by remember(target.listingId, target.peerId) { mutableStateOf("") }
     var working by remember { mutableStateOf(false) }
@@ -2109,7 +2109,8 @@ private fun ChatDialog(api: PelakApi, session: PelakSession, target: ChatTarget,
                 scope.launch {
                     working = true
                     try {
-                        api.sendMessage(session, target.listingId, target.peerId, body)
+                        val fresh = recovery.fresh(session.userId)
+                        api.sendMessage(fresh, target.listingId, target.peerId, body)
                         body = ""; reload++
                     } catch (_: Exception) { error = "ارسال انجام نشد؛ دسترسی یا اینترنت را بررسی کن." }
                     finally { working = false }
