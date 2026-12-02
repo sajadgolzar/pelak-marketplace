@@ -57,13 +57,20 @@ test('English Android offer is translated',()=>{
  const x=fixture('Android',{language:'en'});assert.equal(x.node('#pelakInstallDo').textContent,'Get the Android app');
 });
 
-test('compact PWA shell does not activate in ordinary browser or desktop',()=>{
+test('mobile shell is available in normal mobile browsers and installed PWA; classic and desktop remain supported',()=>{
  const source=html.split('<script id="pelak-pwa-native-shell">')[1].split('</script>')[0];
- for(const scenario of [{standalone:false,mobile:true,touch:true},{standalone:true,mobile:false,touch:true},{standalone:true,mobile:true,touch:false}]){
+ for(const scenario of [{standalone:false,mobile:true,touch:true,classic:false,active:true},{standalone:true,mobile:true,touch:true,classic:false,active:true},{standalone:false,mobile:true,touch:true,classic:true,active:false},{standalone:true,mobile:true,touch:true,classic:true,active:true},{standalone:true,mobile:false,touch:true,classic:false,active:false},{standalone:false,mobile:false,touch:false,classic:false,active:false}]){
+  let attempted=false;
   const window={matchMedia:q=>({matches:q.includes('standalone')?scenario.standalone:q.includes('max-width')?scenario.mobile:scenario.touch})};
-  vm.runInNewContext(source,{window,navigator:{standalone:false}});
+  const document={documentElement:{},getElementById(){attempted=true;return null}};
+  vm.runInNewContext(source,{window,document,navigator:{standalone:false},location:{search:scenario.classic?'?classic=1':''},URLSearchParams});
+  assert.equal(attempted,scenario.active,JSON.stringify(scenario));
  }
+ const code=readFileSync('pelak-platform-downloads.js','utf8');
+ assert.match(code,/const installed=\(\)=>Boolean\(window\.matchMedia/);
+ assert.match(code,/const mobileShell=\(\)=>document\.documentElement\.classList\.contains\('pelak-pwa-mode'\)/);
 });
+
 test('standalone compact card actions retain details, reporting and account controls',()=>{
  assert.match(html,/window\.pelakPublicDetailExtras\?\.\(r,secondary\)/);
  assert.match(html,/addShareToolbar\(section,row,\{detail:true\}\)/);
