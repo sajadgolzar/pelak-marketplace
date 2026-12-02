@@ -57,3 +57,8 @@ html.pelak-approved-ui.pelak-browser-mobile #pelakMenuItems button[data-target=d
 html.pelak-approved-ui.pelak-browser-mobile footer.foot{display:block!important}
 @media(min-width:761px){html.pelak-approved-ui:not(.pelak-pwa-mode) .pelak-control-row{max-width:1120px!important;margin:6px auto 0!important}html.pelak-approved-ui:not(.pelak-pwa-mode) .pelak-shortcuts{display:none!important}html.pelak-approved-ui:not(.pelak-pwa-mode) #pelakApprovedTools{margin-top:18px}html.pelak-approved-ui:not(.pelak-pwa-mode) #pelakApprovedTools .pelak-tool-grid a{font-size:13px}}
 @media(max-width:350px){html.pelak-approved-ui.pelak-pwa-mode #carsGrid .car-card{grid-template-columns:105px minmax(0,1fr)!important}html.pelak-approved-ui.pelak-pwa-mode #carsGrid .car-photo{width:105px!important;height:126px!important}html.pelak-approved-ui .pelak-tool-grid a{font-size:10px}}
+
+html.pelak-approved-ui:not(.pelak-pwa-mode) .pelak-control-row{display:none!important}
+html.pelak-approved-ui .pelak-drawer-inner>.pelak-control-auth{display:block!important;padding:8px 0!important;min-width:0!important}
+html.pelak-approved-ui .pelak-drawer-inner>.pelak-control-auth .actions{display:flex!important;flex-wrap:wrap!important;gap:6px!important;justify-content:space-between!important}
+html.pelak-approved-ui .pelak-drawer-inner>.pelak-control-auth #authBtn{min-height:44px!important}
