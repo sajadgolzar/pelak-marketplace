@@ -16,6 +16,8 @@
 })();
 </script>
 <style id="pelak-first-paint-style">
+#pelakMenuItems>.pelak-menu-group-title[data-pelak-menu-group="admin"][hidden]{display:none!important}
+
 html.pelak-first-paint{background:#f4f6f9}
 html.pelak-first-paint body{opacity:0!important;pointer-events:none!important}
 html.pelak-first-paint::before{content:'PELAK';position:fixed;inset:0;display:grid;place-items:center;background:#10233f;color:#fff;font:700 26px system-ui,sans-serif;letter-spacing:3px;z-index:2147483647}
@@ -2129,7 +2131,7 @@ document.querySelectorAll('a[href^="#"]').forEach(a=>a.addEventListener('click',
 // Auth click must still open a visible panel if Supabase has not loaded yet.
 $('authBtn')?.addEventListener('click',()=>{if($('authBtn').textContent.trim()!=='خروج')show('auth');},true);
 // Authorization comes from server-side role RPC. Never grant admin rights merely because a hidden element changed CSS.
-window.addEventListener('pelak:admin-role',e=>{adminAllowed=['super_admin','owner','admin','moderator','editor'].includes(e.detail?.role);const entry=$('pelakAdminMenuItem');if(entry)entry.hidden=!adminAllowed;if(!adminAllowed&&viewNow==='admin')show('listings',{noHistory:true});});
+window.addEventListener('pelak:admin-role',e=>{adminAllowed=['super_admin','owner','admin','moderator','editor'].includes(e.detail?.role);const entry=$('pelakAdminMenuItem');if(entry)entry.hidden=!adminAllowed;const adminTitle=items.querySelector('[data-pelak-menu-group="admin"]');if(adminTitle)adminTitle.hidden=!adminAllowed;if(!adminAllowed&&viewNow==='admin')show('listings',{noHistory:true});});
 show('listings',{noHistory:true,scroll:false});
 })();</script><script id="pelak-v5-search">document.addEventListener('DOMContentLoaded',function(){
  var input=document.getElementById('pelakQuickQuery');var go=document.getElementById('pelakQuickSubmit');
