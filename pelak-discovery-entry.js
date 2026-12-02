@@ -59,8 +59,28 @@ function showSavedModel(){
  } catch (_) {}
 }
 window.pelakShowSavedModel=showSavedModel;
+function resumeRadarLogin(params){
+ const returnTo=new URL('/radar.html',location.origin);
+ returnTo.searchParams.set('src','login-return');
+ for(const key of ['make','model','city','budget','newAlert','dropAlert','deviceAlert']){
+  const value=params.get(key);
+  if(value!==null&&value.length<=80)returnTo.searchParams.set(key,value);
+ }
+ window.pelakNavigate?.('auth');
+ const auth=typeof db!=='undefined'?db?.auth:null;
+ if(!auth)return;
+ let returning=false;
+ const resume=session=>{
+  if(returning||!session?.user)return;
+  returning=true;location.replace(returnTo.href);
+ };
+ // The session callback stays synchronous for Supabase; navigation runs outside it.
+ auth.onAuthStateChange((_event,session)=>{if(session?.user)setTimeout(()=>resume(session),0);});
+ auth.getSession().then(({data,error})=>{if(!error)resume(data?.session);}).catch(()=>{});
+}
 function init(){showSavedModel();addRadarLink();observePwaRadar();for(const selector of ['#pelakMenuItems','footer.foot .wrap']){const root=document.querySelector(selector);if(root&&!root.querySelector('[data-discovery-link]')){const a=document.createElement('a');a.href='/car-guide/';a.dataset.discoveryLink='1';a.textContent=label();a.style.cssText='display:block;padding:12px 16px;color:inherit;text-underline-offset:4px';root.append(a);}}
  const params=new URLSearchParams(location.search),q=(params.get('q')||'').trim();
+ if(params.get('pelakRadarLogin')==='1'){resumeRadarLogin(params);return;}
  if(!q||q.length>80||params.has('listing')||params.has('pelakView')||params.has('showroom'))return;
  const $=id=>document.getElementById(id);
  let cancelled=false,applied=false,scrolled=false,radarTarget=null,radarObserver=null;

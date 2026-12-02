@@ -37,6 +37,13 @@ function populate(x){for(const k of ['make','model','city','budget'])el(k).value
 // A linked search is a draft only; never save or request push permission automatically.
 function prefillLinkedSearch(){
  const params=new URLSearchParams(location.search);
+ if(params.get('src')==='login-return'){
+  const field=key=>(params.get(key)||'').trim().slice(0,80);
+  const budget=params.get('budget')||'';
+  populate({make:field('make'),model:field('model'),city:field('city'),budget:/^\d{1,8}$/.test(budget)?budget:''});
+  for(const id of ['newAlert','dropAlert','deviceAlert'])if(params.has(id))el(id).checked=params.get(id)==='1';
+  return;
+ }
  if(!['empty-search','saved-search'].includes(params.get('src')))return;
  const model=(params.get('model')||'').trim(),make=(params.get('make')||'').trim();
  if(!model||model.length>80||make.length>80)return;
@@ -80,6 +87,15 @@ async function mutate(fn){if(!account||busy)return;busy=true;el('save').disabled
 el('save').onclick=()=>{if(!account||!el('form').reportValidity())return;const x=read(),n=el('newAlert').checked,p=el('dropAlert').checked;if(!n&&!p){statusAccount('حداقل یک نوع اعلان انتخاب کنید.');return;}mutate(async()=>{const used=new Set(rules.map(r=>r.slot));const slot=Array.from({length:20},(_,i)=>i+1).find(i=>!used.has(i));if(!slot){statusAccount('سقف ۲۰ رادار پر شده است.');throw {code:'LIMIT'};}const {data,error}=await client.from('pelak_radar_rules').insert({slot,make:x.make,model:x.model,city:x.city,max_budget_toman:x.budget?Number(x.budget)*1000000:null,notify_new:n,notify_price_drop:p,notify_device:el('deviceAlert').checked}).select('id').single();if(error||!data)throw error||Error('save failed');});};
 el('refreshAccount').onclick=()=>refresh();
 try{if(window.supabase?.createClient){client=window.supabase.createClient(API,KEY);client.auth.onAuthStateChange((event)=>{if(event==='SIGNED_OUT'){++generation;clearAccount();statusAccount('از حساب خارج شده‌اید.');}else if(event==='SIGNED_IN'||event==='INITIAL_SESSION'){setTimeout(refresh,0);}});} }catch{}
-el('loginLink').href=location.origin+'/';
+const radarLogin=el('loginLink');
+radarLogin.href='/?pelakRadarLogin=1';
+radarLogin.addEventListener('click',()=>{
+ const draft=read(),url=new URL('/',location.origin);
+ url.searchParams.set('pelakRadarLogin','1');
+ for(const key of ['make','model','city'])if(draft[key])url.searchParams.set(key,draft[key].slice(0,80));
+ if(/^\d{1,8}$/.test(draft.budget))url.searchParams.set('budget',draft.budget);
+ for(const id of ['newAlert','dropAlert','deviceAlert'])url.searchParams.set(id,el(id).checked?'1':'0');
+ radarLogin.href=url.href;
+});
 refresh();
 </script></body></html>
