@@ -21,9 +21,19 @@
     "/prices/",
     "/comparisons/",
     "/buying-guides/",
-    "/car-guide/"
+    "/car-guide/",
+    "/prices/tiggo-7-pro/",
+    "/prices/tiggo-8-pro/",
+    "/prices/fidelity/",
+    "/prices/dignity/",
+    "/prices/jac-j4/",
+    "/prices/toyota-corolla/",
+    "/prices/toyota-camry/",
+    "/prices/mazda-3/",
+    "/prices/hyundai-tucson/",
+    "/prices/kia-sportage/"
   ],
-  "pricePages": 10,
+  "pricePages": 20,
   "comparisonPages": 5,
   "budgetPages": 3
 }
