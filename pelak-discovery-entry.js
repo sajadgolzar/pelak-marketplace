@@ -46,11 +46,56 @@ function showSavedModel(){
 }
 window.pelakShowSavedModel=showSavedModel;
 function init(){showSavedModel();addRadarLink();observePwaRadar();for(const selector of ['#pelakMenuItems','footer.foot .wrap']){const root=document.querySelector(selector);if(root&&!root.querySelector('[data-discovery-link]')){const a=document.createElement('a');a.href='/car-guide/';a.dataset.discoveryLink='1';a.textContent=label();a.style.cssText='display:block;padding:12px 16px;color:inherit;text-underline-offset:4px';root.append(a);}}
- const params=new URLSearchParams(location.search),q=params.get('q');if(!q||q.length>80||params.has('listing'))return;
- let edited=false;document.addEventListener('input',e=>{if(e.isTrusted&&e.target?.matches?.('#pelakQuickQuery,.searchbox input,.searchbox select'))edited=true;});
- function apply(){if(edited)return;const input=document.getElementById('pelakQuickQuery');if(input){window.pelakNavigate?.('listings');input.value=q;input.dispatchEvent(new Event('input',{bubbles:true}));document.getElementById('pelakQuickSubmit')?.click();}}
- // The classic site clears default filters after DOMContentLoaded and reloads the brand list.
- // Apply after that reset, and once after the first data load without overwriting user edits.
+ const params=new URLSearchParams(location.search),q=(params.get('q')||'').trim();
+ if(!q||q.length>80||params.has('listing')||params.has('pelakView')||params.has('showroom'))return;
+ const $=id=>document.getElementById(id);
+ let cancelled=false,applied=false,scrolled=false;
+ function cancel(){cancelled=true;$('pelakLinkedSearch')?.remove();}
+ document.addEventListener('input',e=>{if(e.isTrusted&&e.target?.matches?.('#pelakQuickQuery,.searchbox input,.searchbox select'))cancel();},true);
+ document.addEventListener('change',e=>{if(e.isTrusted&&e.target?.matches?.('.searchbox input,.searchbox select'))cancel();},true);
+ document.addEventListener('click',e=>{if(e.isTrusted&&e.target?.closest?.('[data-pelak-view],[data-target],.pelak-header-account,#pelakQuickSubmit,#searchBtn,[data-pelak-close],.pwa-bottom-nav button'))cancel();},true);
+ window.addEventListener('pelak:pwa-route',e=>{if(e.detail?.view!=='listings')cancel();});
+ function banner(text){
+  const grid=$('carsGrid');if(!grid)return;
+  let panel=$('pelakLinkedSearch');
+  if(!panel){panel=document.createElement('div');panel.id='pelakLinkedSearch';panel.className='panel';panel.style.cssText='display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px;margin:12px 0;padding:14px;border:1px solid #dce3ea;border-radius:12px;background:#fff';
+   const label=document.createElement('strong');label.dataset.linkedSearchLabel='1';
+   const all=document.createElement('a');all.className='btn outline';all.href='/';all.textContent=({fa:'مشاهده همه خودروها',en:'View all cars',ar:'عرض جميع السيارات',ka:'ყველა ავტომობილი'})[document.documentElement.lang]||'مشاهده همه خودروها';
+   panel.append(label,all);grid.before(panel);}
+  panel.querySelector('[data-linked-search-label]').textContent=(({fa:'آگهی‌های مرتبط با ',en:'Listings for ',ar:'إعلانات ',ka:'განცხადებები: '})[document.documentElement.lang]||'آگهی‌های مرتبط با ')+text;
+ }
+ function apply(){
+  if(cancelled)return;
+  const input=$('pelakQuickQuery'),search=$('searchText'),make=$('makeFilter'),model=$('modelFilter');
+  if(!input||!search||!make||!model||typeof window.pelakNavigate!=='function')return;
+  // Do not simulate the quick-submit click: it opens advanced search.
+  window.pelakNavigate('listings',{scroll:false,noHistory:true});
+  if(!applied)window.pelakResetPublicFilters?.();
+  const api=window.pelakVehicleTypeahead, norm=api?.normalize;
+  let exact=null;
+  if(norm&&api?.matching&&api?.selectOption){
+   const matches=api.matching(q).filter(r=>r.kind==='model'&&(norm(r.model)===norm(q)||norm(r.make+' '+r.model)===norm(q)));
+   const unique=new Map(matches.map(r=>[norm(r.make)+'|'+norm(r.model),r]));
+   if(unique.size===1)exact=[...unique.values()][0];
+  }
+  if(exact){
+   api.selectOption(make,exact.make);make.dispatchEvent(new Event('change',{bubbles:true}));
+   api.selectOption(model,exact.model);model.dispatchEvent(new Event('change',{bubbles:true}));
+   search.value='';
+  }else{
+   make.value='';model.value='';search.value=q;
+  }
+  const trim=$('trimFilter');if(trim)trim.value='';
+  input.value=q;
+  search.dispatchEvent(new Event('input',{bubbles:true}));
+  // Existing published-listings search handles paging and server-side filtering.
+  if(typeof window.renderPublic==='function')window.renderPublic();
+  else $('searchBtn')?.click();
+  banner(exact?[exact.make,exact.model].join(' '):q);
+  applied=true;
+  if(!scrolled){scrolled=true;$('cars')?.scrollIntoView({behavior:'smooth',block:'start'});}
+ }
+ // Reapply once after the initial auth/filter reset and first public load.
  window.addEventListener('pelak:public-loaded',()=>setTimeout(apply,0),{once:true});
  if(document.readyState==='complete')setTimeout(apply,0);else window.addEventListener('load',()=>setTimeout(apply,0),{once:true});
 }
