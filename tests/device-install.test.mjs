@@ -172,3 +172,17 @@ test('related search asset follows web release and public cache revalidation',()
  assert.ok(headers.includes('/pelak-discovery-entry.js\n  Cache-Control: no-cache, must-revalidate'));
  assert.ok(headers.includes('/downloads/PELAK-Android-Latest.apk\n  Cache-Control: no-store'));
 });
+
+test('mobile first-paint guard releases after layout initialization or bounded fallback',()=>{
+ const boot=html.split('<script id="pelak-first-paint-guard">')[1].split('</script>')[0];
+ function simulate(mobile,search=''){
+  const classes=new Set(),handlers={},timers=[],frames=[];
+  vm.runInNewContext(boot,{window:{matchMedia:()=>({matches:mobile})},location:{search},URLSearchParams,document:{documentElement:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}},addEventListener:(k,fn)=>handlers[k]=fn},setTimeout:(fn,delay)=>{timers.push({fn,delay});return 1},clearTimeout(){},requestAnimationFrame:fn=>frames.push(fn)});
+  return {classes,handlers,timers,frames};
+ }
+ const x=simulate(true);assert.ok(x.classes.has('pelak-first-paint'));x.handlers.DOMContentLoaded();assert.ok(x.classes.has('pelak-first-paint'));x.frames[0]();assert.ok(!x.classes.has('pelak-first-paint'));
+ const stalled=simulate(true);assert.equal(stalled.timers[0].delay,4500);stalled.timers[0].fn();assert.ok(!stalled.classes.has('pelak-first-paint'));
+ assert.equal(simulate(false).classes.size,0);assert.equal(simulate(true,'?classic=1').classes.size,0);
+ assert.ok(html.indexOf('id="pelak-first-paint-guard"')<html.indexOf('<body>'));
+ assert.ok(html.includes('rel="preload" as="style" href="/pelak-approved-ui.css?v=17"'));
+});
