@@ -242,8 +242,14 @@ internal class PelakApi {
         try {
             if (!forceRefresh) photoUrls[key]?.takeIf { it.expires > System.currentTimeMillis() }?.let { return@withContext it.url }
             photoUrls.remove(key)
-            val response = perform("/storage/v1/object/sign/car-images/" + Uri.encode(path, "/"),
-                "POST", JSONObject().put("expiresIn", 900), jwt)
+            val route = "/storage/v1/object/sign/car-images/" + Uri.encode(path, "/")
+            val payload = JSONObject().put("expiresIn", 900)
+            val response = try { perform(route, "POST", payload, jwt) }
+            catch (e: PelakHttpException) {
+                // Anonymous fallback still enforces the published-image storage policy.
+                if (jwt == null || e.status !in listOf(400, 401, 403)) throw e
+                perform(route, "POST", payload, null)
+            }
             val signed = JSONObject(response).optString("signedURL")
             val url = when {
                 signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
