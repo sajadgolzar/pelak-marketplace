@@ -7,8 +7,9 @@ const tr=i=>(words[document.documentElement.lang]||words.fa)[i];
 function init(){
 const root=document.documentElement,navin=document.querySelector('header.nav.pelak-premium-header .navin'),trigger=$('pelakMenuTrigger'),quick=document.querySelector('.pelak-quick-search'),intro=document.querySelector('.pelak-new-intro'),menu=$('pelakMenuItems'),status=$('statusFilter');
 if(!navin||!trigger||!intro||!quick||!menu||!status||typeof window.pelakNavigate!=='function')return;
+if(new URLSearchParams(location.search).get('classic')==='1')return;
 const mobile=root.classList.contains('pelak-pwa-mode');
-const account=document.createElement('button');account.type='button';account.className='pelak-header-account';account.innerHTML=icon('user');account.addEventListener('click',()=>mobile?window.pelakNavigate('account'):$('authBtn')?.click());
+const account=document.createElement('button');account.type='button';account.className='pelak-header-account';account.innerHTML=icon('user');account.addEventListener('click',()=>mobile?window.pelakNavigate('account'):window.pelakNavigate('mine'));
 navin.append(trigger,account);trigger.innerHTML=icon('menu');trigger.dataset.pelakUserText='1';
 const submit=$('pelakQuickSubmit');submit.innerHTML=icon('search');submit.dataset.pelakUserText='1';const searchSymbol=quick.querySelector('.pelak-search-symbol');if(searchSymbol)searchSymbol.innerHTML=icon('search');
 const chips=document.createElement('div');chips.className='pelak-filter-chips';chips.dataset.pelakUserText='1';
