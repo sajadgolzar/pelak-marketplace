@@ -137,3 +137,6 @@ html.pelak-approved-ui #authPanel #pelakEmailOtpCode{border-color:#ccd8e4!import
 html.pelak-approved-ui #authPanel #pelakEmailOtpVerify{background:#10233f!important;color:white!important;border-color:#10233f!important}
 html.pelak-approved-ui #authPanel #pelakEmailOtpNotice:not(.is-error):not(.is-success){color:#43546a!important}
 @media(max-width:350px){html.pelak-approved-ui #authPanel{padding:12px!important}}
+
+/* Browser-mobile shares the PWA shell, but public footer resources must remain accessible. */
+html.pelak-approved-ui.pelak-browser-mobile footer.foot .pv-footer-extra a[href="/showrooms/"]{display:inline-flex!important}
