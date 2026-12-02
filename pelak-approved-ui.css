@@ -52,7 +52,7 @@ html.pelak-approved-ui.pelak-pwa-mode #carsGrid .car-card{border:1px solid #e1e7
 html.pelak-approved-ui.pelak-pwa-mode #carsGrid .car-photo{width:126px!important;height:133px!important;border-radius:11px!important}
 html.pelak-approved-ui.pelak-pwa-mode #carsGrid .card-body h3{font-size:15px!important}
 html.pelak-approved-ui.pelak-pwa-mode #carsGrid .pelak-card-open{background:#edf2f7!important;border:0!important;border-radius:9px!important}
-html.pelak-approved-ui.pelak-browser-mobile #pelakMenuItems button[data-target=dealer]{display:flex!important}
+html.pelak-approved-ui.pelak-browser-mobile #pelakMenuItems button[data-target=dealer]:not([hidden]){display:flex!important}
 html.pelak-approved-ui.pelak-browser-mobile #pelakMenuItems button[data-target=dealer][data-pv-group-collapsed=true]{display:none!important}
 html.pelak-approved-ui.pelak-browser-mobile footer.foot{display:block!important}
 @media(min-width:761px){html.pelak-approved-ui:not(.pelak-pwa-mode) .pelak-control-row{max-width:1120px!important;margin:6px auto 0!important}html.pelak-approved-ui:not(.pelak-pwa-mode) .pelak-shortcuts{display:none!important}html.pelak-approved-ui:not(.pelak-pwa-mode) #pelakApprovedTools{margin-top:18px}html.pelak-approved-ui:not(.pelak-pwa-mode) #pelakApprovedTools .pelak-tool-grid a{font-size:13px}}
