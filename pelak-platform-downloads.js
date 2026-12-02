@@ -90,7 +90,7 @@
       ka:['PELAK-ის ახალი ვერსია ხელმისაწვდომია.','ჩემი PELAK → განახლების შემოწმება','განახლება ახლა','მოგვიანებით','ვებგანახლების შემოწმება','PELAK განახლებულია.','ვერსია ვერ შემოწმდა. შეამოწმეთ კავშირი.','განახლება ხელმისაწვდომია','შემოწმება…','ვერსიების სინქრონიზაცია მიმდინარეობს; სცადეთ ხელახლა.','გადატვირთვამ შესაძლოა წაშალოს შეუნახავი ცვლილებები. გააგრძელოთ?']
     };
     const tUpdate=()=>updateWords[document.documentElement.lang]||updateWords.fa;
-    const installed=()=>document.documentElement.classList.contains('pelak-pwa-mode');
+    const installed=()=>Boolean(window.matchMedia?.('(display-mode: standalone)').matches||navigator.standalone===true);
     const updateBar=document.createElement('div');updateBar.id='pelakWebUpdateBar';updateBar.setAttribute('role','status');
     updateBar.dataset.pelakUserText='1';
     updateBar.style.cssText='display:none;position:fixed;left:12px;right:12px;z-index:360;max-width:520px;margin:auto;background:#10233f;color:#fff;border-radius:13px;padding:12px;box-shadow:0 8px 28px #0004;text-align:center;line-height:1.6';
