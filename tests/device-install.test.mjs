@@ -225,9 +225,11 @@ test('brand histories cover every original tile and logos are same-origin',()=>{
  const gallery=html.split('<div class="brand-gallery">')[1].split('</div><p class="hint">')[0];
  const logos=readFileSync('pelak-brand-logos.css','utf8');
  const marks=[...gallery.matchAll(/data-brand-logo="([^"]+)"/g)].map(m=>m[1]);
- assert.equal(marks.length,22);assert.equal(new Set(marks).size,22);
- assert.equal((gallery.match(/<details>/g)||[]).length,22);
- assert.equal((gallery.match(/منبع تاریخچه/g)||[]).length,22);
+ assert.equal(marks.length,73);assert.equal(new Set(marks).size,73);
+ assert.equal((gallery.match(/<details>/g)||[]).length,73);
+ assert.equal((gallery.match(/منبع تاریخچه|اطلاعات مرجع برند/g)||[]).length,73);
+ assert.doesNotMatch(html,/\.brand-symbol\s*\{\s*display\s*:\s*none\s*!important/);
+ assert.match(html,/#brands \.brand-history-card \.brand-symbol\{display:flex!important/);
  for(const mark of marks)assert.ok(logos.includes('[data-brand-logo="'+mark+'"]'));
  assert.doesNotMatch(gallery,/cdn\.jsdelivr\.net/);
  assert.ok(html.includes('window.pelakOpenVipAssistant=openVIP;'));
