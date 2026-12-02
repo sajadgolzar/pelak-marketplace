@@ -64,13 +64,20 @@
       function setExpanded(next) {
         expanded = next;
         title.setAttribute('aria-expanded', String(expanded));
-        members.forEach(function (member) {
+        // Include links inserted by later feature scripts into this same group.
+        var currentMembers = [];
+        var next = title.nextElementSibling;
+        while (next && !next.classList.contains('pelak-menu-group-title')) {
+          currentMembers.push(next);
+          next = next.nextElementSibling;
+        }
+        currentMembers.forEach(function (member) {
           if (expanded) member.removeAttribute('data-pv-group-collapsed');
           else member.setAttribute('data-pv-group-collapsed', 'true');
         });
         if (!expanded) {
           var downloads = document.getElementById('pelakPlatformSubmenu');
-          if (downloads && members.indexOf(downloads) !== -1) {
+          if (downloads && currentMembers.indexOf(downloads) !== -1) {
             downloads.hidden = true;
             var downloadButton = menu.querySelector('button[data-target="apps"]');
             if (downloadButton) downloadButton.setAttribute('aria-expanded', 'false');
