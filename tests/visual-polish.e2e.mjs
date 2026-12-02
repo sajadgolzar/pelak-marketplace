@@ -92,9 +92,11 @@ async function testViewport(width, height, label) {
   assert.equal(await footer.locator('button[data-pv-view="sell"]').isVisible(),false);
   assert.ok(await footer.locator('#pelakPlatformFooter > button').isVisible(),label+': web update access preserved');
   const compactHeight=await footer.evaluate(el=>el.getBoundingClientRect().height);
+  console.log(label+': compact footer height '+compactHeight+'; children '+JSON.stringify(await footer.evaluate(el=>Array.from(el.children).map(n=>({tag:n.tagName,id:n.id,className:n.className,height:n.getBoundingClientRect().height,display:getComputedStyle(n).display})))));
   assert.ok(compactHeight<=235,label+': footer height '+compactHeight);
+  assert.equal(await footer.locator(':scope > a').count(),0,label+': late-added links grouped in disclosure');
   await more.locator('summary').click();
-  for(const href of ['/prices/','/car-price','/ios.html','/android.html','/ads/','/import-cost/','/sell-car/','/showrooms/','/about/']){
+  for(const href of ['/prices/','/car-price','/ios.html','/android.html','/ads/','/import-cost/','/sell-car/','/showrooms/','/about/','/car-guide/']){
     assert.ok(await more.locator('a[href="'+href+'"]').first().isVisible(),label+': original link '+href);
   }
   await more.locator('summary').click();
