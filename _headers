@@ -1,2 +1,15 @@
 /downloads/PELAK-Android-Latest.apk
   Cache-Control: no-store
+
+/
+  Cache-Control: no-cache, must-revalidate
+/index.html
+  Cache-Control: no-cache, must-revalidate
+/pelak-discovery-entry.js
+  Cache-Control: no-cache, must-revalidate
+/pelak-platform-downloads.js
+  Cache-Control: no-cache, must-revalidate
+/pelak-release.json
+  Cache-Control: no-cache, must-revalidate
+/pelak-sw.js
+  Cache-Control: no-cache, must-revalidate
