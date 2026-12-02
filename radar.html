@@ -12,6 +12,18 @@ let seq=0, client=null, account=null, busy=false, generation=0, rules=[];
 const node=(tag,text,cls)=>{let n=document.createElement(tag);n.textContent=text;if(cls)n.className=cls;return n};
 function read(){return {make:el('make').value.trim(),model:el('model').value.trim(),city:el('city').value.trim(),budget:el('budget').value}}
 function populate(x){for(const k of ['make','model','city','budget'])el(k).value=x[k]??''}
+// A linked search is a draft only; never save or request push permission automatically.
+function prefillLinkedSearch(){
+ const params=new URLSearchParams(location.search);
+ if(params.get('src')!=='empty-search')return;
+ const model=(params.get('model')||'').trim(),make=(params.get('make')||'').trim();
+ if(!model||model.length>80||make.length>80)return;
+ populate({make,model,city:'',budget:''});
+ el('newAlert').checked=true;el('dropAlert').checked=false;el('deviceAlert').checked=false;
+ const notice=node('p','مشخصات خودرو از جست‌وجو منتقل شد. برای ثبت اطلاع‌رسانی، وارد حساب پلاک شوید و «ذخیره در حساب پلاک» را بزنید.','muted');
+ notice.setAttribute('role','status');el('form').before(notice);
+}
+prefillLinkedSearch();
 function norm(s){return String(s??'').normalize('NFKC').replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/\s+/g,' ').trim().toLowerCase()}
 function matches(r,x){return ['make','model','city'].every(k=>!x[k]||norm(r[k]).includes(norm(x[k])))}
 el('form').onsubmit=async e=>{e.preventDefault();const x=read(),ticket=++seq,root=el('results'),status=el('status');root.replaceChildren();status.className='';status.textContent='در حال دریافت آگهی‌ها…';el('search').disabled=true;try{
