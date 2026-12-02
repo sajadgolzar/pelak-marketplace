@@ -114,7 +114,15 @@ async function testViewport(width, height, label) {
   if(mobile) await page.locator('#pelakPwaBottomNav button[data-route="listings"]').click();
   else {await page.locator('#pelakMenuTrigger').click(); await page.locator('#pelakMenuItems button[data-target="listings"]').first().click();}
   assert.ok(await page.locator('#pelakApprovedTools').isVisible());
-  await page.evaluate(()=>window.pelakNavigate('auth'));
+  const headerAccount=page.locator('.pelak-header-account');
+  if(mobile){
+    await page.locator('#pelakPwaBottomNav button[data-route="account"]').click();
+    assert.ok(await page.locator('#pelakPwaAccount').isVisible(),label+': bottom account menu preserved');
+    await page.locator('#pelakPwaBottomNav button[data-route="listings"]').click();
+  }
+  assert.ok((await headerAccount.getAttribute('aria-label')).includes('ورود'),label+': guest login label');
+  await headerAccount.click();
+  if(mobile)assert.equal(await page.locator('#pelakPwaAccount').isVisible(),false,label+': header guest bypasses account menu');
   const auth=page.locator('#authPanel');
   await auth.waitFor({state:'visible'});
   assert.ok(await auth.locator('#email').isVisible(),label+': email field retained');
