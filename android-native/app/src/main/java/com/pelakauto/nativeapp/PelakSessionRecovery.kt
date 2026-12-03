@@ -9,7 +9,7 @@ internal class PelakHttpException(val status: Int) : IllegalStateException("خط
 internal class PelakReauthRequired : IllegalStateException("اعتبار ورود پایان یافته؛ ورود دوباره لازم است.")
 internal fun invalidRefreshSession(status: Int, code: String, message: String): Boolean {
     if (status !in listOf(400, 401, 403, 422)) return false
-    return code in setOf("refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired", "user_not_found", "user_banned") ||
+    return code in setOf("refresh_token_not_found", "refresh_token_already_used", "session_not_found", "session_expired", "user_not_found") ||
         (code.isBlank() && message.startsWith("Invalid Refresh Token", ignoreCase = true))
 }
 
