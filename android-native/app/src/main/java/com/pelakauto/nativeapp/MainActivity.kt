@@ -433,6 +433,26 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         }
     }
 
+    // Refresh immediately when returning to the app after sleep, network changes or an update.
+    // The shared recovery mutex prevents a simultaneous timer refresh from rotating the token twice.
+    val sessionLifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+    DisposableEffect(sessionLifecycle, sessionRecovery) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
+                val current = session
+                if (current != null && reauthUser == null) {
+                    scope.launch {
+                        try { sessionRecovery.fresh(current.userId) }
+                        catch (_: PelakReauthRequired) { /* The same-account recovery dialog is shown. */ }
+                        catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                        catch (_: Exception) { /* Temporary failures retain the encrypted session. */ }
+                    }
+                }
+            }
+        }
+        sessionLifecycle?.addObserver(observer)
+        onDispose { sessionLifecycle?.removeObserver(observer) }
+    }
     LaunchedEffect(session?.userId, reauthUser) {
         if (reauthUser != null) return@LaunchedEffect
         while (true) {
