@@ -42,6 +42,17 @@ android {
             }
         }
     }
+    // Robolectric runs in a forked test JVM; Gradle -D flags are not automatically forwarded.
+    testOptions {
+        unitTests.all {
+            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            testLogging {
+                exceptionFormat 'full'
+                showCauses true
+                showStackTraces true
+            }
+        }
+    }
     buildFeatures { compose true; buildConfig true }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17
