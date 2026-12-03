@@ -1,0 +1,81 @@
+name: Stage verified Android 0.4.26 for in-app update
+on:
+  push:
+    branches: ['release/native-0426-in-app']
+    paths: ['.github/workflows/android-native-0426-stage.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: stage-native-0426
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Confirm exact successful signed QA build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/"$GITHUB_REPOSITORY"/actions/runs/47081693748 > "$RUNNER_TEMP/qa.json"
+          python3 -c 'import json,sys; r=json.load(open(sys.argv[1])); assert r["head_sha"]=="6fc09a53bf3a05ac84b0e55efa81eecb209ad1a3" and r["conclusion"]=="success"' "$RUNNER_TEMP/qa.json"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 47081693748
+          name: pelak-native-0426-signed-device-qa
+          path: ${{ runner.temp }}/pelak-0426
+      - name: Verify APK integrity, version and original signing certificate
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/pelak-0426"
+          name=PELAK-Native-v0.4.26-preview.apk
+          sha256sum -c "$name.sha256"
+          unzip -t "$name" >/dev/null
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$tools/apksigner" ]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'build-tools;35.0.0'; fi
+          "$tools/apksigner" verify --verbose --print-certs "$name" > "$RUNNER_TEMP/new-cert.txt"
+          "$tools/apksigner" verify --print-certs "$GITHUB_WORKSPACE/downloads/PELAK-Native-v0.4.25-preview.apk" > "$RUNNER_TEMP/old-cert.txt"
+          digest() { sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$1" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]'; }
+          actual=$(digest "$RUNNER_TEMP/new-cert.txt")
+          previous=$(digest "$RUNNER_TEMP/old-cert.txt")
+          test "$actual" = '023d6082c50c0e1da26a3853719e149ad814bee75d575af8d5e57e1c49390ef0'
+          test "$previous" = "$actual"
+          badging=$("$tools/aapt" dump badging "$name")
+          grep -F "package: name='com.pelakauto.nativepreview' versionCode='33' versionName='0.4.26-native-preview'" <<< "$badging"
+          if grep -q '^application-debuggable' <<< "$badging"; then exit 1; fi
+      - name: Stage verified APK and matching release metadata
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git merge --no-edit origin/main
+          test -s downloads/PELAK-Native-v0.4.25-preview.apk
+          name=PELAK-Native-v0.4.26-preview.apk
+          cp "$RUNNER_TEMP/pelak-0426/$name" "downloads/$name"
+          cp "downloads/$name" downloads/PELAK-Android-Latest.apk
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("pelak-release.json")
+          data=json.loads(p.read_text(encoding="utf-8"))
+          assert data["android"]["versionCode"]==32, "Public version changed"
+          data["android"].update(versionCode=33,versionName="0.4.26-native-preview",apkUrl="https://pelakauto.ir/downloads/PELAK-Native-v0.4.26-preview.apk",notes="تمدید خودکار نشست هنگام بازگشت به برنامه و حفظ ورود در اختلال موقت اینترنت؛ ورود مجدد تنها در صورت نامعتبر شدن واقعی نشست.")
+          p.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          p=Path("android.html")
+          s=p.read_text(encoding="utf-8")
+          assert s.count("PELAK-Native-v0.4.25-preview.apk")==1 and s.count("۰٫۴٫۲۵")==1
+          p.write_text(s.replace("PELAK-Native-v0.4.25-preview.apk","PELAK-Native-v0.4.26-preview.apk").replace("۰٫۴٫۲۵","۰٫۴٫۲۶"),encoding="utf-8")
+          PY
+          cmp "downloads/$name" downloads/PELAK-Android-Latest.apk
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add android.html pelak-release.json "downloads/$name" downloads/PELAK-Android-Latest.apk
+          git commit -m 'Stage verified signed Android 0.4.26 in-app update'
+          git push origin HEAD:release/native-0426-in-app
