@@ -1,0 +1,44 @@
+name: Build and verify nine PELAK price pages
+on:
+  push:
+    branches: ['feature/seo-nine-models-20261203']
+    paths: ['.github/workflows/seo-nine-models-20261203.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python scripts/add_seo_models_20261203.py
+      - run: node --test tests/discovery.test.mjs tests/car-price.test.mjs tests/import-cost.test.mjs
+      - name: Verify price mapping and rendered tables for all nine pages
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          import fs from 'node:fs';
+          import {modelRows,renderMarket,MODELS} from './pelak-market-view.mjs';
+          const data=JSON.parse(fs.readFileSync('pelak-market-snapshot.json','utf8'));
+          const now=Date.parse(data.fetchedAt)+60000;
+          for(const [slug] of MODELS.slice(-9)){
+            assert.ok(modelRows(data,slug,now).length>0,slug);
+            assert.ok(renderMarket(data,'price',slug,now).includes('<table'),slug);
+            const html=fs.readFileSync('prices/'+slug+'/index.html','utf8');
+            assert.ok(html.includes('https://pelakauto.ir/prices/'+slug+'/'));
+            assert.ok(html.includes('data-key="'+slug+'"'));
+            assert.ok(fs.readFileSync('car-guide/index.html','utf8').includes('/prices/'+slug+'/'));
+          }
+          JS
+      - name: Stage and verify reproducibility
+        run: |
+          git add scripts/build_discovery.py pelak-market-view.mjs prices car-guide sitemap.xml discovery-manifest.json
+          python scripts/build_discovery.py
+          git diff --exit-code -- car-guide prices comparisons buying-guides sitemap.xml discovery-manifest.json robots.txt
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m 'Generate nine price guides and verify exact model tables'
+          git push origin HEAD:feature/seo-nine-models-20261203
