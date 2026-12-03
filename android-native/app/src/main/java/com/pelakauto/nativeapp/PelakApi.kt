@@ -122,7 +122,15 @@ internal class PelakApi {
             val code = connection.responseCode
             val source = if (code in 200..299) connection.inputStream else connection.errorStream
             val body = source?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            if (code !in 200..299) throw PelakHttpException(code)
+            if (code !in 200..299) {
+                if (route == "/auth/v1/token?grant_type=refresh_token") {
+                    val error = runCatching { JSONObject(body) }.getOrNull()
+                    val reason = error?.optString("error_code").orEmpty().ifBlank { error?.optString("code").orEmpty() }
+                    val message = error?.optString("msg").orEmpty().ifBlank { error?.optString("message").orEmpty() }
+                    if (invalidRefreshSession(code, reason, message)) throw PelakReauthRequired()
+                }
+                throw PelakHttpException(code)
+            }
             return body
         } finally { connection.disconnect() }
     }
