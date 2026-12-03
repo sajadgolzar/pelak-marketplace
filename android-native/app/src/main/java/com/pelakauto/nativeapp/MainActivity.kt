@@ -547,7 +547,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     homeHasMore = rows.size == 100
                     loading = false
                     introPending = false
-                    if (requested == ListingFilters()) homeCache.write(rows)
+                    if (requested == ListingFilters()) {
+                        try { homeCache.write(rows) }
+                        catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                        catch (_: Exception) { /* Cache failure must never mark a successful response as failed. */ }
+                    }
                 }
             } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
             catch (_: Exception) {
@@ -717,6 +721,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         onLoadMore = {
                             if (!moreLoading && (tab != 0 || (!loading && !homeFromCache && homeDisplayedFilters == publicFilters))) {
                                 val requestedTab = tab
+                                val requestedHomeGeneration = homeRequestGeneration
                                 val requestedFilters = publicFilters
                                 val requestedSearch = if (requestedTab == 0) "" else search
                                 val start = if (requestedTab == 0) cars.size else searched.size
@@ -725,7 +730,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                     try {
                                         val next = api.published(requestedSearch, start, filters = requestedFilters)
                                         // Ignore a stale response if the user switched tabs or changed the query.
-                                        if (tab == requestedTab && publicFilters == requestedFilters && (requestedTab == 0 || search == requestedSearch)) {
+                                        if (tab == requestedTab && publicFilters == requestedFilters &&
+                                            (if (requestedTab == 0) requestedHomeGeneration == homeRequestGeneration && !homeFromCache && !loading else search == requestedSearch)) {
                                             if (requestedTab == 0) {
                                                 cars = (cars + next).distinctBy { it.id }
                                                 homeHasMore = next.size == 100
