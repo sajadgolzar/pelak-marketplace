@@ -2062,39 +2062,61 @@ private fun NativeField(
 internal fun CarPhoto(
     path: String?, title: String, jwt: String?, modifier: Modifier = Modifier,
     contentScale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Crop,
-    highResolution: Boolean = false
+    highResolution: Boolean = false,
+    thumbnail: Boolean = false,
+    cacheOnly: Boolean = false
 ) {
-    val api = remember { PelakApi() }
     val context = LocalContext.current
-    var retry by remember(path, jwt) { mutableIntStateOf(0) }
-    var failed by remember(path, jwt, retry) { mutableStateOf(false) }
-    var loaded by remember(path, jwt, retry) { mutableStateOf(false) }
-    val url by produceState<String?>(null, path, jwt, retry) {
+    val api = remember { PelakApi() }
+    val motion = remember(context) { runCatching { pelakIntroMotionAllowed(context) }.getOrDefault(false) }
+    var retry by remember(path, jwt, cacheOnly) { mutableIntStateOf(0) }
+    var cacheMiss by remember(path, jwt, retry, thumbnail, cacheOnly) { mutableStateOf(false) }
+    var failed by remember(path, jwt, retry, cacheOnly) { mutableStateOf(false) }
+    var loaded by remember(path, jwt, retry, cacheOnly) { mutableStateOf(false) }
+    // Public card thumbnails may be read from Coil's cache before requesting a fresh signed URL.
+    // Cached catalogue previews never request a new URL or download an image.
+    val probe = path != null && thumbnail && jwt == null && retry == 0 && !cacheMiss
+    val url by produceState<String?>(null, path, jwt, retry, probe, cacheOnly) {
         value = null
-        failed = false
-        loaded = false
-        value = path?.let { api.signedPhoto(it, jwt, forceRefresh = retry > 0) }
-        if (path != null && value == null) failed = true
+        if (!probe && !cacheOnly) {
+            failed = false
+            loaded = false
+            value = path?.let { api.signedPhoto(it, jwt, forceRefresh = retry > 0) }
+            if (path != null && value == null) failed = true
+        }
     }
-    val request = remember(url, path, jwt, highResolution, retry) {
-        coil.request.ImageRequest.Builder(context).data(url)
+    val data = if (probe) "https://pelakauto.ir/" else if (cacheOnly) null else url
+    val request = remember(data, path, jwt, highResolution, thumbnail, retry, probe, motion) {
+        coil.request.ImageRequest.Builder(context).data(data)
             .apply {
                 if (highResolution) size(1600)
-                if (retry > 0) {
+                else if (thumbnail) size(400)
+                if (probe) {
+                    networkCachePolicy(coil.request.CachePolicy.DISABLED)
+                    memoryCachePolicy(coil.request.CachePolicy.READ_ONLY)
+                    diskCachePolicy(coil.request.CachePolicy.READ_ONLY)
+                } else if (retry > 0) {
                     memoryCachePolicy(coil.request.CachePolicy.WRITE_ONLY)
                     diskCachePolicy(coil.request.CachePolicy.WRITE_ONLY)
                 }
+                if (thumbnail && motion && !probe) crossfade(120) else crossfade(false)
             }
-            .memoryCacheKey(path?.let { photoCacheKey(it, jwt) })
-            .diskCacheKey(path?.let { photoCacheKey(it, jwt) }).crossfade(false).build()
+            .memoryCacheKey(path?.let { photoCacheKey(it, jwt) + if (thumbnail) ":card400" else if (highResolution) ":full1600" else "" })
+            .diskCacheKey(path?.let { photoCacheKey(it, jwt) }).build()
     }
     Box(modifier.background(Pale, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-        if (url != null) AsyncImage(request, title, Modifier.fillMaxSize(),
-            contentScale = contentScale, onSuccess = { loaded = true; failed = false },
-            onError = { failed = true })
-        if (path == null) Text("🚘", fontSize = 27.sp)
-        else if (failed) TextButton(onClick = { retry++ }) { Text("دریافت دوبارهٔ عکس") }
-        else if (!loaded) CircularProgressIndicator(Modifier.size(24.dp))
+        if (data != null) androidx.compose.runtime.key(path, jwt, cacheOnly, probe, retry) {
+            AsyncImage(request, title, Modifier.fillMaxSize(), contentScale = contentScale,
+                onSuccess = { loaded = true; failed = false },
+                onError = {
+                    if (probe) { cacheMiss = true; loaded = false }
+                    else { failed = true; loaded = false }
+                })
+        }
+        if (path == null || (cacheOnly && cacheMiss)) Text("🚘", fontSize = 27.sp)
+        else if (failed && !cacheOnly) TextButton(onClick = { retry++ }) { Text("دریافت دوبارهٔ عکس") }
+        else if (!loaded && !thumbnail) CircularProgressIndicator(Modifier.size(24.dp))
+        else if (!loaded && thumbnail) Text("🚘", fontSize = 22.sp, color = ListingMuted.copy(alpha = 0.55f))
     }
 }
 
