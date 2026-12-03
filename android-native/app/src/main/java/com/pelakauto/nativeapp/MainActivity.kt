@@ -405,13 +405,23 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
             } finally { recentLoading = false }
         }
     }
+    fun saveSession(value: PelakSession) {
+        store.save(value)
+        session = value
+    }
+    var reauthUser by remember { mutableStateOf<String?>(null) }
+    val sessionRecovery = remember {
+        PelakSessionRecovery(current = { session }, refresh = { api.refreshSession(it) }, save = { saveSession(it) },
+            onReauth = { rejected -> if (session?.refreshToken == rejected.refreshToken) reauthUser = rejected.userId })
+    }
     fun refreshFavorites(current: PelakSession) {
         scope.launch {
             favoritesLoading = true
             favoritesError = null
             try {
-                val ids = api.favoriteIds(current)
-                val rows = api.favoriteCars(current)
+                val fresh = sessionRecovery.fresh(current.userId)
+                val ids = api.favoriteIds(fresh)
+                val rows = api.favoriteCars(fresh)
                 if (session?.userId == current.userId) {
                     favoriteIds = ids
                     favorites = rows
@@ -422,25 +432,21 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         }
     }
 
-    fun saveSession(value: PelakSession) {
-        store.save(value)
-        session = value
-    }
-    val sessionRecovery = remember {
-        PelakSessionRecovery(current = { session }, refresh = { api.refreshSession(it) }, save = { saveSession(it) })
-    }
-    LaunchedEffect(session?.userId) {
+    LaunchedEffect(session?.userId, reauthUser) {
+        if (reauthUser != null) return@LaunchedEffect
         while (true) {
             val current = session ?: break
             delay((current.expiresAtMs - System.currentTimeMillis() - 180000L)
                 .coerceIn(1000L, 45L * 60L * 1000L))
             try { sessionRecovery.fresh(current.userId) }
+            catch (_: PelakReauthRequired) { break }
             catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
             catch (_: Exception) { delay(30000L) }
         }
     }
     LaunchedEffect(session?.accessToken) {
         val active = session ?: return@LaunchedEffect
+        if (reauthUser != null) return@LaunchedEffect
         repeat(3) { attempt ->
             val token = kotlinx.coroutines.withTimeoutOrNull(15000L) {
                 kotlinx.coroutines.suspendCancellableCoroutine<String?> { cont ->
@@ -448,7 +454,8 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                 }
             }
             if (!token.isNullOrBlank() && session?.userId == active.userId) {
-                try { api.registerPush(active, token); return@LaunchedEffect }
+                try { val fresh = sessionRecovery.fresh(active.userId); api.registerPush(fresh, token); return@LaunchedEffect }
+                catch (_: PelakReauthRequired) { return@LaunchedEffect }
                 catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                 catch (_: Exception) { android.util.Log.w("PelakPush", "Device registration failed") }
             }
@@ -516,7 +523,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                 recentRevision++
                 val active = session
                 run {
-                    try { api.trackListingDetail(active, it.id, analyticsVisitor) }
+                    try { api.trackListingDetail(active?.let { sessionRecovery.fresh(it.userId) }, it.id, analyticsVisitor) }
                     catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                     catch (_: Exception) { /* Viewing an ad must remain available when analytics is offline. */ }
                 }
@@ -745,7 +752,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     supportMessage = supportMessage,
                     onLogout = {
                         val current = session
-                        session = null; store.clear(); mine = emptyList();
+                        reauthUser = null; session = null; store.clear(); mine = emptyList();
                         favoriteIds = emptySet(); favorites = emptyList();
                         mineHasMore = false; mineError = null; mineMoreError = null; tab = 0
                         if (current != null) scope.launch {
@@ -1007,6 +1014,23 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
     }
     if (chatTarget != null && session != null) {
         ChatDialog(api, session!!, chatTarget!!, sessionRecovery, onClose = { chatTarget = null })
+    }
+    val reauth = session?.takeIf { it.userId == reauthUser }
+    if (reauth != null) {
+        Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+            Surface(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f)) {
+                Column(Modifier.fillMaxSize().padding(10.dp)) {
+                    Text("برای ادامه، دوباره وارد همین حساب شو.", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp))
+                    Text("اطلاعات و پیش‌نویس‌های ذخیره‌شده حذف نمی‌شوند.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 8.dp))
+                    PelakAuthPanel(api) { renewed ->
+                        if (renewed.userId != reauth.userId || session?.userId != reauth.userId)
+                            throw IllegalStateException("different account")
+                        saveSession(renewed)
+                        reauthUser = null
+                    }
+                }
+            }
+        }
     }
 }
 
