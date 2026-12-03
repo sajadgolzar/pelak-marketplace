@@ -31,9 +31,18 @@
     "/prices/toyota-camry/",
     "/prices/mazda-3/",
     "/prices/hyundai-tucson/",
-    "/prices/kia-sportage/"
+    "/prices/kia-sportage/",
+    "/prices/ikco-rira/",
+    "/prices/haima-s7/",
+    "/prices/mvm-x22/",
+    "/prices/mvm-x55-pro/",
+    "/prices/lamari-eama/",
+    "/prices/kmc-j7/",
+    "/prices/toyota-rav4/",
+    "/prices/hyundai-elantra/",
+    "/prices/kia-cerato/"
   ],
-  "pricePages": 20,
+  "pricePages": 29,
   "comparisonPages": 5,
   "budgetPages": 3
 }
