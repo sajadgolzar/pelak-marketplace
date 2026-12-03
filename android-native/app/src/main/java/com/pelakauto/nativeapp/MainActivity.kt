@@ -410,9 +410,10 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         session = value
     }
     var reauthUser by remember { mutableStateOf<String?>(null) }
+    var showReauth by remember { mutableStateOf(false) }
     val sessionRecovery = remember {
         PelakSessionRecovery(current = { session }, refresh = { api.refreshSession(it) }, save = { saveSession(it) },
-            onReauth = { rejected -> if (session?.refreshToken == rejected.refreshToken) reauthUser = rejected.userId })
+            onReauth = { rejected -> if (session?.refreshToken == rejected.refreshToken) { reauthUser = rejected.userId; showReauth = true } })
     }
     fun refreshFavorites(current: PelakSession) {
         scope.launch {
@@ -537,7 +538,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         favoriteIds = emptySet()
         favorites = emptyList()
         session?.let { current ->
-            try { favoriteIds = api.favoriteIds(current) } catch (_: Exception) {}
+            try { favoriteIds = sessionRecovery.read(current.userId) { api.favoriteIds(it) } } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel } catch (_: Exception) {}
         }
     }
     LaunchedEffect(publicFilters) { refresh() }
@@ -582,6 +583,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
             ) {
                 val logoWidth = minOf(136.dp, maxWidth * 0.40f)
                 PelakWordmark(Modifier.width(logoWidth).height(34.dp))
+                if (reauthUser != null) TextButton(onClick = { showReauth = true }, modifier = Modifier.align(Alignment.CenterStart).width((maxWidth - logoWidth) / 2f)) { Text("ورود مجدد", color = Color.White, fontSize = 11.sp) }
                 NativeUpdateChecker(
                     modifier = Modifier.align(Alignment.CenterEnd).width((maxWidth - logoWidth) / 2f),
                     compactHeader = true
@@ -752,7 +754,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     supportMessage = supportMessage,
                     onLogout = {
                         val current = session
-                        reauthUser = null; session = null; store.clear(); mine = emptyList();
+                        showReauth = false; reauthUser = null; session = null; store.clear(); mine = emptyList();
                         favoriteIds = emptySet(); favorites = emptyList();
                         mineHasMore = false; mineError = null; mineMoreError = null; tab = 0
                         if (current != null) scope.launch {
@@ -1016,17 +1018,21 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         ChatDialog(api, session!!, chatTarget!!, sessionRecovery, onClose = { chatTarget = null })
     }
     val reauth = session?.takeIf { it.userId == reauthUser }
-    if (reauth != null) {
-        Dialog(onDismissRequest = {}, properties = DialogProperties(dismissOnBackPress = false, dismissOnClickOutside = false)) {
+    if (reauth != null && showReauth) {
+        Dialog(onDismissRequest = { showReauth = false }, properties = DialogProperties(dismissOnBackPress = true, dismissOnClickOutside = false)) {
             Surface(shape = RoundedCornerShape(16.dp), modifier = Modifier.fillMaxWidth().fillMaxHeight(0.82f)) {
                 Column(Modifier.fillMaxSize().padding(10.dp)) {
                     Text("برای ادامه، دوباره وارد همین حساب شو.", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(8.dp))
                     Text("اطلاعات و پیش‌نویس‌های ذخیره‌شده حذف نمی‌شوند.", style = MaterialTheme.typography.bodySmall, modifier = Modifier.padding(horizontal = 8.dp))
-                    PelakAuthPanel(api) { renewed ->
-                        if (renewed.userId != reauth.userId || session?.userId != reauth.userId)
-                            throw IllegalStateException("different account")
-                        saveSession(renewed)
-                        reauthUser = null
+                    TextButton(onClick = { showReauth = false }) { Text("فعلاً نه؛ بازگشت") }
+                    Box(Modifier.weight(1f)) {
+                        PelakAuthPanel(api, onLogin = { renewed ->
+                            if (renewed.userId != reauth.userId || session?.userId != reauth.userId)
+                                throw IllegalStateException("different account")
+                            saveSession(renewed)
+                            reauthUser = null
+                            showReauth = false
+                        }, lockedEmail = reauth.email)
                     }
                 }
             }
