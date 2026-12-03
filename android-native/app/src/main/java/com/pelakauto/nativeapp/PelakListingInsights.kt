@@ -35,13 +35,15 @@ internal fun PelakListingInsights(api: PelakApi, session: PelakSession, sessionR
             more = next.size == 50
         } catch (cancel: CancellationException) { throw cancel }
         catch (e: Exception) {
-            error = if (e is PelakHttpException && e.status == 401)
+            error = if (e is PelakReauthRequired) "اعتبار ورود پایان یافته است؛ دوباره وارد همین حساب شو."
+            else if (e is PelakHttpException && e.status == 401)
                 "اعتبار ورود بازیابی نشد؛ اتصال اینترنت را بررسی کن یا دوباره وارد حساب شو."
-            else "دریافت آمار ناموفق بود. اتصال اینترنت را بررسی کن و دوباره تلاش کن."
+            else if (e is PelakHttpException) "دریافت آمار ناموفق بود (خطای سرور ${e.status}). دوباره تلاش کن."
+            else "دریافت آمار ناموفق بود. دوباره تلاش کن."
         }
         finally { busy = false }
     }
-    LaunchedEffect(session.userId) { load(true) }
+    LaunchedEffect(session.userId, session.accessToken) { load(true) }
     LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         item {
