@@ -272,6 +272,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
 internal data class NotificationRoute(val kind: String, val sourceId: String, val event: Long)
 
 class MainActivity : ComponentActivity() {
+    private companion object { val coldStartGate = PelakColdStartGate() }
     private var notification by mutableStateOf<NotificationRoute?>(null)
     private fun readNotification(intent: Intent?) {
         val kind = intent?.getStringExtra("pelak_kind")
@@ -288,6 +289,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readNotification(intent)
+        val showStartupIntro = coldStartGate.claim(
+            restored = savedInstanceState != null,
+            notification = notification != null || intent?.action != Intent.ACTION_MAIN,
+            animationEnabled = runCatching { pelakIntroMotionAllowed(this) }.getOrDefault(false)
+        )
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(
             android.graphics.Color.WHITE, android.graphics.Color.WHITE))
         runCatching { PelakPush.initialize(applicationContext) }
@@ -306,7 +312,7 @@ class MainActivity : ComponentActivity() {
                         onPrimary = Color.White,
                         onSurface = Ink
                     )
-                ) { PelakNativeApp(notification) }
+                ) { PelakNativeApp(notification, showStartupIntro) }
             }
         }
     }
@@ -332,7 +338,7 @@ private val nav = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PelakNativeApp(notification: NotificationRoute?) {
+private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: Boolean) {
     val keyboardVisible = WindowInsets.isImeVisible
     val api = remember { PelakApi() }
     val context = LocalContext.current
@@ -349,6 +355,13 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
     var mine by remember { mutableStateOf<List<Car>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var introPending by remember { mutableStateOf(showStartupIntro) }
+    val homeCache = remember { PelakHomeCache(context.applicationContext) }
+    var homeFromCache by remember { mutableStateOf(false) }
+    var homeLiveReady by remember { mutableStateOf(false) }
+    var homeRequestGeneration by remember { mutableIntStateOf(0) }
+    var homeDisplayedFilters by remember { mutableStateOf(ListingFilters()) }
+    var homeRefreshJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var mineLoading by remember { mutableStateOf(false) }
     var mineHasMore by remember { mutableStateOf(false) }
     var mineMoreLoading by remember { mutableStateOf(false) }
@@ -512,12 +525,47 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
     }
 
     fun refresh() {
-        scope.launch {
-            loading = true
-            error = null
-            try { cars = api.published(filters = publicFilters); homeHasMore = cars.size == 100 }
-            catch (_: Exception) { error = "دریافت آگهی‌ها ممکن نشد. اینترنت را بررسی کن." }
-            finally { loading = false }
+        val requested = publicFilters
+        val generation = ++homeRequestGeneration
+        homeRefreshJob?.cancel()
+        if (homeDisplayedFilters != requested) {
+            cars = emptyList()
+            homeFromCache = false
+            homeDisplayedFilters = requested
+        }
+        loading = true
+        error = null
+        homeHasMore = false
+        homeRefreshJob = scope.launch {
+            try {
+                val rows = api.published(filters = requested)
+                if (generation == homeRequestGeneration && requested == publicFilters) {
+                    cars = rows
+                    homeDisplayedFilters = requested
+                    homeFromCache = false
+                    homeLiveReady = true
+                    homeHasMore = rows.size == 100
+                    loading = false
+                    introPending = false
+                    if (requested == ListingFilters()) {
+                        try { homeCache.write(rows) }
+                        catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                        catch (_: Exception) { /* Cache failure must never mark a successful response as failed. */ }
+                    }
+                }
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) {
+                if (generation == homeRequestGeneration && requested == publicFilters) {
+                    error = "دریافت آگهی‌ها ممکن نشد. اینترنت را بررسی کن."
+                    homeFromCache = cars.isNotEmpty()
+                    homeHasMore = false
+                }
+            } finally {
+                if (generation == homeRequestGeneration && requested == publicFilters) {
+                    loading = false
+                    introPending = false
+                }
+            }
         }
     }
     fun refreshMine(current: PelakSession) {
@@ -561,6 +609,16 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
             try { favoriteIds = sessionRecovery.read(current.userId) { api.favoriteIds(it) } } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel } catch (_: Exception) {}
         }
     }
+    LaunchedEffect(Unit) {
+        val cached = homeCache.read()
+        if (!homeLiveReady && publicFilters == ListingFilters() && homeDisplayedFilters == ListingFilters()
+            && cars.isEmpty() && !cached.isNullOrEmpty()) {
+            cars = cached
+            homeFromCache = true
+            homeHasMore = false
+            introPending = false
+        }
+    }
     LaunchedEffect(publicFilters) { refresh() }
     LaunchedEffect(tab, session?.userId) {
         if (tab == 6) session?.let { refreshFavorites(it) }
@@ -592,6 +650,12 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         tab = if (tab in listOf(3, 6, 7, 8)) 4 else 0
     }
 
+    // Keep the actual home screen composed and its original loading effects active.
+    // Never re-arm the intro on refresh, notification navigation, or return to the app.
+    LaunchedEffect(notification?.event, tab, showReauth) {
+        if (notification != null || tab != 0 || showReauth) introPending = false
+    }
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.imePadding(),
         containerColor = Pale,
@@ -632,11 +696,12 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             when (tab) {
                 0, 1 -> {
-                    val filtered = if (tab == 0) cars else searched
+                    val filtered = if (tab == 0) cars.takeIf { homeDisplayedFilters == publicFilters }.orEmpty() else searched
                     ListingsPanel(
                         cars = filtered,
-                        loading = if (tab == 0) loading else searchLoading,
+                        loading = if (tab == 0) loading || homeDisplayedFilters != publicFilters else searchLoading,
                         error = if (tab == 0) error else searchError,
+                        cachedPreview = tab == 0 && homeFromCache && homeDisplayedFilters == publicFilters,
                         search = search,
                         searching = tab == 1,
                         onResumeSearch = searchHistory.firstOrNull()?.takeIf { tab == 0 }?.let { query ->
@@ -651,11 +716,12 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                             searchPrefs.edit().remove("recent_queries").apply()
                         },
                         session = session,
-                        hasMore = if (tab == 0) homeHasMore else searchHasMore,
+                        hasMore = if (tab == 0) homeHasMore && !homeFromCache && !loading else searchHasMore && !searchLoading,
                         moreLoading = moreLoading,
                         onLoadMore = {
-                            if (!moreLoading) {
+                            if (!moreLoading && (tab != 0 || (!loading && !homeFromCache && homeDisplayedFilters == publicFilters))) {
                                 val requestedTab = tab
+                                val requestedHomeGeneration = homeRequestGeneration
                                 val requestedFilters = publicFilters
                                 val requestedSearch = if (requestedTab == 0) "" else search
                                 val start = if (requestedTab == 0) cars.size else searched.size
@@ -664,7 +730,8 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                                     try {
                                         val next = api.published(requestedSearch, start, filters = requestedFilters)
                                         // Ignore a stale response if the user switched tabs or changed the query.
-                                        if (tab == requestedTab && publicFilters == requestedFilters && (requestedTab == 0 || search == requestedSearch)) {
+                                        if (tab == requestedTab && publicFilters == requestedFilters &&
+                                            (if (requestedTab == 0) requestedHomeGeneration == homeRequestGeneration && !homeFromCache && !loading else search == requestedSearch)) {
                                             if (requestedTab == 0) {
                                                 cars = (cars + next).distinctBy { it.id }
                                                 homeHasMore = next.size == 100
@@ -792,6 +859,11 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                 else -> if (session == null) LoginRequired(onGoToLogin = { tab = 4 })
                 else ChatInbox(api, session!!, onThread = { chatTarget = it })
             }
+        }
+    }
+
+        if (pelakIntroVisible(introPending, loading, tab, notification != null, showReauth)) {
+            PelakStartupIntro(onDismiss = { introPending = false })
         }
     }
 
@@ -1139,7 +1211,8 @@ private fun ListingsPanel(
     onFiltersChanged: (ListingFilters) -> Unit = {},
     searchHistory: List<String> = emptyList(),
     onHistorySelect: (String) -> Unit = {},
-    onHistoryClear: () -> Unit = {}
+    onHistoryClear: () -> Unit = {},
+    cachedPreview: Boolean = false
 ) {
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var brandFilter by rememberSaveable { mutableStateOf("") }
@@ -1347,8 +1420,19 @@ private fun ListingsPanel(
         if (loading) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        if (error != null) {
+        if (cachedPreview && sortedCars.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().background(ListingTint).padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(if (error != null) "نسخهٔ ذخیره‌شده؛ برای قیمت و وضعیت فعلی دوباره تلاش کنید."
+                    else "آخرین آگهی‌های ذخیره‌شده؛ در انتظار اطلاعات تازه.",
+                    color = Navy, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                if (error != null) TextButton(onClick = onRefresh) { Text("تلاش مجدد") }
+            }
+        }
+        if (error != null && (!cachedPreview || sortedCars.isEmpty())) {
             EmptyPanel(error, "تلاش مجدد", onRefresh)
+        } else if (loading && sortedCars.isEmpty()) {
+            ListingSkeletons()
         } else if (!loading && sortedCars.isEmpty()) {
             EmptyPanel(
                 if (searching && search.isNotBlank())
@@ -1364,7 +1448,7 @@ private fun ListingsPanel(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 items(sortedCars, key = { it.id }) { car ->
-                    CarRow(car = car, session = session, onClick = { onSelect(car) })
+                    CarRow(car = car, session = session, cachedPreview = cachedPreview, onClick = { onSelect(car) })
                 }
                 if (hasMore) item {
                     if (moreError != null) Text(moreError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
@@ -1392,11 +1476,11 @@ private fun listingPublicationLabel(car: Car): String? {
 }
 
 @Composable
-private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
+private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = false, onClick: () -> Unit) {
     val context = LocalContext.current
     val photoCount = car.imagePaths.size
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().then(if (cachedPreview) Modifier else Modifier.clickable(onClick = onClick)),
         shape = RoundedCornerShape(15.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, ListingLine)
@@ -1405,11 +1489,12 @@ private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
             if (photoCount > 0) {
                 val pager = rememberPagerState(pageCount = { photoCount })
                 Box(Modifier.size(124.dp).clip(RoundedCornerShape(12.dp)).background(Pale)) {
-                    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+                    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
                         CarPhoto(car.imagePaths.getOrNull(page), car.title,
-                            session?.takeIf { it.userId == car.userId }?.accessToken,
-                            Modifier.fillMaxSize().clickable(onClick = onClick),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            session?.takeIf { !cachedPreview && it.userId == car.userId }?.accessToken,
+                            Modifier.fillMaxSize().then(if (cachedPreview) Modifier else Modifier.clickable(onClick = onClick)),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            thumbnail = true, cacheOnly = cachedPreview)
                     }
                     ListingPhotoCount(pager.currentPage, photoCount,
                         Modifier.align(Alignment.BottomEnd).padding(5.dp))
@@ -1443,7 +1528,7 @@ private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
                 }
                 if (car.listingStatus != "published")
                     Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                if (car.listingStatus == "published") {
+                if (car.listingStatus == "published" && !cachedPreview) {
                     TextButton(onClick = {
                         val details = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
                         val message = listOf(car.title, details, "سال ساخت: ${car.year}",
@@ -1983,39 +2068,61 @@ private fun NativeField(
 internal fun CarPhoto(
     path: String?, title: String, jwt: String?, modifier: Modifier = Modifier,
     contentScale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Crop,
-    highResolution: Boolean = false
+    highResolution: Boolean = false,
+    thumbnail: Boolean = false,
+    cacheOnly: Boolean = false
 ) {
-    val api = remember { PelakApi() }
     val context = LocalContext.current
-    var retry by remember(path, jwt) { mutableIntStateOf(0) }
-    var failed by remember(path, jwt, retry) { mutableStateOf(false) }
-    var loaded by remember(path, jwt, retry) { mutableStateOf(false) }
-    val url by produceState<String?>(null, path, jwt, retry) {
+    val api = remember { PelakApi() }
+    val motion = remember(context) { runCatching { pelakIntroMotionAllowed(context) }.getOrDefault(false) }
+    var retry by remember(path, jwt, cacheOnly) { mutableIntStateOf(0) }
+    var cacheMiss by remember(path, jwt, retry, thumbnail, cacheOnly) { mutableStateOf(false) }
+    var failed by remember(path, jwt, retry, cacheOnly) { mutableStateOf(false) }
+    var loaded by remember(path, jwt, retry, cacheOnly) { mutableStateOf(false) }
+    // Public card thumbnails may be read from Coil's cache before requesting a fresh signed URL.
+    // Cached catalogue previews never request a new URL or download an image.
+    val probe = path != null && thumbnail && jwt == null && retry == 0 && !cacheMiss
+    val url by produceState<String?>(null, path, jwt, retry, probe, cacheOnly) {
         value = null
-        failed = false
-        loaded = false
-        value = path?.let { api.signedPhoto(it, jwt, forceRefresh = retry > 0) }
-        if (path != null && value == null) failed = true
+        if (!probe && !cacheOnly) {
+            failed = false
+            loaded = false
+            value = path?.let { api.signedPhoto(it, jwt, forceRefresh = retry > 0) }
+            if (path != null && value == null) failed = true
+        }
     }
-    val request = remember(url, path, jwt, highResolution, retry) {
-        coil.request.ImageRequest.Builder(context).data(url)
+    val data = if (probe) "https://pelakauto.ir/" else if (cacheOnly) null else url
+    val request = remember(data, path, jwt, highResolution, thumbnail, retry, probe, motion) {
+        coil.request.ImageRequest.Builder(context).data(data)
             .apply {
                 if (highResolution) size(1600)
-                if (retry > 0) {
+                else if (thumbnail) size(400)
+                if (probe) {
+                    networkCachePolicy(coil.request.CachePolicy.DISABLED)
+                    memoryCachePolicy(coil.request.CachePolicy.READ_ONLY)
+                    diskCachePolicy(coil.request.CachePolicy.READ_ONLY)
+                } else if (retry > 0) {
                     memoryCachePolicy(coil.request.CachePolicy.WRITE_ONLY)
                     diskCachePolicy(coil.request.CachePolicy.WRITE_ONLY)
                 }
+                if (thumbnail && motion && !probe) crossfade(120) else crossfade(false)
             }
-            .memoryCacheKey(path?.let { photoCacheKey(it, jwt) })
-            .diskCacheKey(path?.let { photoCacheKey(it, jwt) }).crossfade(false).build()
+            .memoryCacheKey(path?.let { photoCacheKey(it, jwt) + if (thumbnail) ":card400" else if (highResolution) ":full1600" else "" })
+            .diskCacheKey(path?.let { photoCacheKey(it, jwt) }).build()
     }
     Box(modifier.background(Pale, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
-        if (url != null) AsyncImage(request, title, Modifier.fillMaxSize(),
-            contentScale = contentScale, onSuccess = { loaded = true; failed = false },
-            onError = { failed = true })
-        if (path == null) Text("🚘", fontSize = 27.sp)
-        else if (failed) TextButton(onClick = { retry++ }) { Text("دریافت دوبارهٔ عکس") }
-        else if (!loaded) CircularProgressIndicator(Modifier.size(24.dp))
+        if (data != null) androidx.compose.runtime.key(path, jwt, cacheOnly, probe, retry) {
+            AsyncImage(request, title, Modifier.fillMaxSize(), contentScale = contentScale,
+                onSuccess = { loaded = true; failed = false },
+                onError = {
+                    if (probe) { cacheMiss = true; loaded = false }
+                    else { failed = true; loaded = false }
+                })
+        }
+        if (path == null || (cacheOnly && cacheMiss)) Text("🚘", fontSize = 27.sp)
+        else if (failed && !cacheOnly) TextButton(onClick = { retry++ }) { Text("دریافت دوبارهٔ عکس") }
+        else if (!loaded && !thumbnail) CircularProgressIndicator(Modifier.size(24.dp))
+        else if (!loaded && thumbnail) Text("🚘", fontSize = 22.sp, color = ListingMuted.copy(alpha = 0.55f))
     }
 }
 
