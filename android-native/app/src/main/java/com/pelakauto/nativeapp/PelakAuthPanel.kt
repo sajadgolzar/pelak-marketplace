@@ -23,10 +23,10 @@ private enum class AuthStep(val title: String) {
 }
 
 @Composable
-internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit) {
+internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit, lockedEmail: String? = null) {
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf(AuthStep.LOGIN) }
-    var email by rememberSaveable { mutableStateOf("") }
+    var email by rememberSaveable(lockedEmail) { mutableStateOf(lockedEmail.orEmpty()) }
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -85,7 +85,7 @@ internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit) {
             Text("ورود پیامکی پلاک به‌زودی فعال می‌شود.")
         }
         if (step in listOf(AuthStep.LOGIN, AuthStep.SIGNUP, AuthStep.RECOVERY)) {
-            OutlinedTextField(email, { email = it }, enabled = !busy, label = { Text("ایمیل") },
+            OutlinedTextField(email, { email = it }, enabled = !busy && lockedEmail == null, label = { Text("ایمیل") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true, modifier = Modifier.fillMaxWidth())
         }
@@ -120,9 +120,9 @@ internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit) {
                         onLogin(api.signInWithPassword(address, password))
                     }
                 }) { Text("ورود با ایمیل") }
-                OutlinedButton(enabled = !busy, onClick = { goTo(AuthStep.SIGNUP) }) { Text("ساخت حساب") }
+                if (lockedEmail == null) OutlinedButton(enabled = !busy, onClick = { goTo(AuthStep.SIGNUP) }) { Text("ساخت حساب") }
                 TextButton(enabled = !busy, onClick = { goTo(AuthStep.RECOVERY) }) { Text("فراموشی رمز عبور") }
-                TextButton(enabled = !busy, onClick = { goTo(AuthStep.SMS) }) { Text("ورود پیامکی") }
+                if (lockedEmail == null) TextButton(enabled = !busy, onClick = { goTo(AuthStep.SMS) }) { Text("ورود پیامکی") }
             }
             AuthStep.SMS -> Unit
             AuthStep.SIGNUP -> Button(enabled = !busy && validEmail && validPassword, onClick = {
