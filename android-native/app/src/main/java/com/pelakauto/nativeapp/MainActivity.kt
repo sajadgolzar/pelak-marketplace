@@ -356,6 +356,12 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var mine by remember { mutableStateOf<List<Car>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var introPending by remember { mutableStateOf(showStartupIntro) }
+    val homeCache = remember { PelakHomeCache(context.applicationContext) }
+    var homeFromCache by remember { mutableStateOf(false) }
+    var homeLiveReady by remember { mutableStateOf(false) }
+    var homeRequestGeneration by remember { mutableIntStateOf(0) }
+    var homeDisplayedFilters by remember { mutableStateOf(ListingFilters()) }
+    var homeRefreshJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var mineLoading by remember { mutableStateOf(false) }
     var mineHasMore by remember { mutableStateOf(false) }
     var mineMoreLoading by remember { mutableStateOf(false) }
@@ -519,12 +525,43 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
 
     fun refresh() {
-        scope.launch {
-            loading = true
-            error = null
-            try { cars = api.published(filters = publicFilters); homeHasMore = cars.size == 100 }
-            catch (_: Exception) { error = "دریافت آگهی‌ها ممکن نشد. اینترنت را بررسی کن." }
-            finally { loading = false; introPending = false }
+        val requested = publicFilters
+        val generation = ++homeRequestGeneration
+        homeRefreshJob?.cancel()
+        if (homeDisplayedFilters != requested) {
+            cars = emptyList()
+            homeFromCache = false
+            homeDisplayedFilters = requested
+        }
+        loading = true
+        error = null
+        homeHasMore = false
+        homeRefreshJob = scope.launch {
+            try {
+                val rows = api.published(filters = requested)
+                if (generation == homeRequestGeneration && requested == publicFilters) {
+                    cars = rows
+                    homeDisplayedFilters = requested
+                    homeFromCache = false
+                    homeLiveReady = true
+                    homeHasMore = rows.size == 100
+                    loading = false
+                    introPending = false
+                    if (requested == ListingFilters()) homeCache.write(rows)
+                }
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) {
+                if (generation == homeRequestGeneration && requested == publicFilters) {
+                    error = "دریافت آگهی‌ها ممکن نشد. اینترنت را بررسی کن."
+                    homeFromCache = cars.isNotEmpty()
+                    homeHasMore = false
+                }
+            } finally {
+                if (generation == homeRequestGeneration && requested == publicFilters) {
+                    loading = false
+                    introPending = false
+                }
+            }
         }
     }
     fun refreshMine(current: PelakSession) {
@@ -566,6 +603,16 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         favorites = emptyList()
         session?.let { current ->
             try { favoriteIds = sessionRecovery.read(current.userId) { api.favoriteIds(it) } } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel } catch (_: Exception) {}
+        }
+    }
+    LaunchedEffect(Unit) {
+        val cached = homeCache.read()
+        if (!homeLiveReady && publicFilters == ListingFilters() && homeDisplayedFilters == ListingFilters()
+            && cars.isEmpty() && !cached.isNullOrEmpty()) {
+            cars = cached
+            homeFromCache = true
+            homeHasMore = false
+            introPending = false
         }
     }
     LaunchedEffect(publicFilters) { refresh() }
@@ -645,11 +692,12 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             when (tab) {
                 0, 1 -> {
-                    val filtered = if (tab == 0) cars else searched
+                    val filtered = if (tab == 0) cars.takeIf { homeDisplayedFilters == publicFilters }.orEmpty() else searched
                     ListingsPanel(
                         cars = filtered,
-                        loading = if (tab == 0) loading else searchLoading,
+                        loading = if (tab == 0) loading || homeDisplayedFilters != publicFilters else searchLoading,
                         error = if (tab == 0) error else searchError,
+                        cachedPreview = tab == 0 && homeFromCache && homeDisplayedFilters == publicFilters,
                         search = search,
                         searching = tab == 1,
                         onResumeSearch = searchHistory.firstOrNull()?.takeIf { tab == 0 }?.let { query ->
@@ -664,10 +712,10 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             searchPrefs.edit().remove("recent_queries").apply()
                         },
                         session = session,
-                        hasMore = if (tab == 0) homeHasMore else searchHasMore,
+                        hasMore = if (tab == 0) homeHasMore && !homeFromCache && !loading else searchHasMore && !searchLoading,
                         moreLoading = moreLoading,
                         onLoadMore = {
-                            if (!moreLoading) {
+                            if (!moreLoading && (tab != 0 || (!loading && !homeFromCache && homeDisplayedFilters == publicFilters))) {
                                 val requestedTab = tab
                                 val requestedFilters = publicFilters
                                 val requestedSearch = if (requestedTab == 0) "" else search
@@ -1157,7 +1205,8 @@ private fun ListingsPanel(
     onFiltersChanged: (ListingFilters) -> Unit = {},
     searchHistory: List<String> = emptyList(),
     onHistorySelect: (String) -> Unit = {},
-    onHistoryClear: () -> Unit = {}
+    onHistoryClear: () -> Unit = {},
+    cachedPreview: Boolean = false
 ) {
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var brandFilter by rememberSaveable { mutableStateOf("") }
@@ -1365,8 +1414,19 @@ private fun ListingsPanel(
         if (loading) {
             LinearProgressIndicator(Modifier.fillMaxWidth())
         }
-        if (error != null) {
+        if (cachedPreview && sortedCars.isNotEmpty()) {
+            Row(Modifier.fillMaxWidth().background(ListingTint).padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically) {
+                Text(if (error != null) "نسخهٔ ذخیره‌شده؛ برای قیمت و وضعیت فعلی دوباره تلاش کنید."
+                    else "آخرین آگهی‌های ذخیره‌شده؛ در انتظار اطلاعات تازه.",
+                    color = Navy, fontSize = 12.sp, modifier = Modifier.weight(1f))
+                if (error != null) TextButton(onClick = onRefresh) { Text("تلاش مجدد") }
+            }
+        }
+        if (error != null && (!cachedPreview || sortedCars.isEmpty())) {
             EmptyPanel(error, "تلاش مجدد", onRefresh)
+        } else if (loading && sortedCars.isEmpty()) {
+            ListingSkeletons()
         } else if (!loading && sortedCars.isEmpty()) {
             EmptyPanel(
                 if (searching && search.isNotBlank())
@@ -1382,7 +1442,7 @@ private fun ListingsPanel(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 items(sortedCars, key = { it.id }) { car ->
-                    CarRow(car = car, session = session, onClick = { onSelect(car) })
+                    CarRow(car = car, session = session, cachedPreview = cachedPreview, onClick = { onSelect(car) })
                 }
                 if (hasMore) item {
                     if (moreError != null) Text(moreError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
@@ -1410,11 +1470,11 @@ private fun listingPublicationLabel(car: Car): String? {
 }
 
 @Composable
-private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
+private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = false, onClick: () -> Unit) {
     val context = LocalContext.current
     val photoCount = car.imagePaths.size
     Card(
-        modifier = Modifier.fillMaxWidth().clickable(onClick = onClick),
+        modifier = Modifier.fillMaxWidth().then(if (cachedPreview) Modifier else Modifier.clickable(onClick = onClick)),
         shape = RoundedCornerShape(15.dp),
         colors = CardDefaults.cardColors(containerColor = Color.White),
         border = BorderStroke(1.dp, ListingLine)
@@ -1423,11 +1483,12 @@ private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
             if (photoCount > 0) {
                 val pager = rememberPagerState(pageCount = { photoCount })
                 Box(Modifier.size(124.dp).clip(RoundedCornerShape(12.dp)).background(Pale)) {
-                    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+                    HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
                         CarPhoto(car.imagePaths.getOrNull(page), car.title,
-                            session?.takeIf { it.userId == car.userId }?.accessToken,
-                            Modifier.fillMaxSize().clickable(onClick = onClick),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                            session?.takeIf { !cachedPreview && it.userId == car.userId }?.accessToken,
+                            Modifier.fillMaxSize().then(if (cachedPreview) Modifier else Modifier.clickable(onClick = onClick)),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                            thumbnail = true, cacheOnly = cachedPreview)
                     }
                     ListingPhotoCount(pager.currentPage, photoCount,
                         Modifier.align(Alignment.BottomEnd).padding(5.dp))
@@ -1461,7 +1522,7 @@ private fun CarRow(car: Car, session: PelakSession?, onClick: () -> Unit) {
                 }
                 if (car.listingStatus != "published")
                     Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                if (car.listingStatus == "published") {
+                if (car.listingStatus == "published" && !cachedPreview) {
                     TextButton(onClick = {
                         val details = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
                         val message = listOf(car.title, details, "سال ساخت: ${car.year}",
