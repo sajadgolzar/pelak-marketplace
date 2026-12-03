@@ -272,6 +272,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
 internal data class NotificationRoute(val kind: String, val sourceId: String, val event: Long)
 
 class MainActivity : ComponentActivity() {
+    private companion object { val coldStartGate = PelakColdStartGate() }
     private var notification by mutableStateOf<NotificationRoute?>(null)
     private fun readNotification(intent: Intent?) {
         val kind = intent?.getStringExtra("pelak_kind")
@@ -288,6 +289,11 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         readNotification(intent)
+        val showStartupIntro = coldStartGate.claim(
+            restored = savedInstanceState != null,
+            notification = notification != null || intent?.action != Intent.ACTION_MAIN,
+            animationEnabled = runCatching { pelakIntroMotionAllowed(this) }.getOrDefault(false)
+        )
         enableEdgeToEdge(statusBarStyle = SystemBarStyle.light(
             android.graphics.Color.WHITE, android.graphics.Color.WHITE))
         runCatching { PelakPush.initialize(applicationContext) }
@@ -306,7 +312,7 @@ class MainActivity : ComponentActivity() {
                         onPrimary = Color.White,
                         onSurface = Ink
                     )
-                ) { PelakNativeApp(notification) }
+                ) { PelakNativeApp(notification, showStartupIntro) }
             }
         }
     }
@@ -332,7 +338,7 @@ private val nav = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PelakNativeApp(notification: NotificationRoute?) {
+private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: Boolean) {
     val keyboardVisible = WindowInsets.isImeVisible
     val api = remember { PelakApi() }
     val context = LocalContext.current
@@ -349,6 +355,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
     var mine by remember { mutableStateOf<List<Car>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
+    var introPending by remember { mutableStateOf(showStartupIntro) }
     var mineLoading by remember { mutableStateOf(false) }
     var mineHasMore by remember { mutableStateOf(false) }
     var mineMoreLoading by remember { mutableStateOf(false) }
@@ -517,7 +524,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
             error = null
             try { cars = api.published(filters = publicFilters); homeHasMore = cars.size == 100 }
             catch (_: Exception) { error = "دریافت آگهی‌ها ممکن نشد. اینترنت را بررسی کن." }
-            finally { loading = false }
+            finally { loading = false; introPending = false }
         }
     }
     fun refreshMine(current: PelakSession) {
@@ -592,6 +599,12 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
         tab = if (tab in listOf(3, 6, 7, 8)) 4 else 0
     }
 
+    // Keep the actual home screen composed and its original loading effects active.
+    // Never re-arm the intro on refresh, notification navigation, or return to the app.
+    LaunchedEffect(notification?.event, tab, showReauth) {
+        if (notification != null || tab != 0 || showReauth) introPending = false
+    }
+    Box(Modifier.fillMaxSize()) {
     Scaffold(
         modifier = Modifier.imePadding(),
         containerColor = Pale,
@@ -792,6 +805,11 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                 else -> if (session == null) LoginRequired(onGoToLogin = { tab = 4 })
                 else ChatInbox(api, session!!, onThread = { chatTarget = it })
             }
+        }
+    }
+
+        if (pelakIntroVisible(introPending, loading, tab, notification != null, showReauth)) {
+            PelakStartupIntro(onDismiss = { introPending = false })
         }
     }
 
