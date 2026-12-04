@@ -19,7 +19,7 @@ function install(){
  form.querySelector('.pelak-step-header').after(summary,photoPart);
  photoPart.append(photoTitle,hint,photoField,grid);
  const retry=el('button','btn outline');retry.type='button';photoPart.append(retry);retry.hidden=true;
- const entries=new Map();let running=0,stage=0,invalidScheduled=false;
+ const entries=new Map();let running=0,stage=0,invalidScheduled=false,account=owner();
  const selected=()=>Array.from(input.files||[]);
  function paint(){
   const t=lang();photoTitle.textContent=t[0];hint.textContent=t[3];retry.textContent=t[12];
@@ -54,7 +54,7 @@ function install(){
   e.removed=true;
   if(!e.claimed&&!e.pending&&e.path&&e.owner===owner())void clean(e);
  }
- async function clean(e){try{if(!e.claimed&&e.owner===owner()&&e.path)await bucket().remove([e.path])}catch(_){/* Release blocked until server retention cleanup is verified. */}}
+ async function clean(e){try{if(!e.claimed&&e.owner===owner()&&e.path&&e.uploaded)await bucket().remove([e.path])}catch(_){/* Release blocked until server retention cleanup is verified. */}}
  function sync(){
   const files=selected().slice(0,8),keep=new Set(files);
   for(const [f,e] of entries)if(!keep.has(f)||e.owner!==owner()){entries.delete(f);release(e)}
@@ -72,7 +72,7 @@ function install(){
   paint();pump();
  }
  function pump(){
-  while(running<2){
+  while(running<2&&navigator.onLine!==false){
    const e=[...entries.values()].find(x=>x.state==='queued'&&!x.removed&&x.owner===owner());
    if(!e)break;running++;e.state='preparing';
    e.pending=run(e).finally(()=>{running--;e.pending=null;paint();if(e.removed&&!e.claimed)void clean(e);pump()});
@@ -83,12 +83,14 @@ function install(){
   try{
    if(e.file.size>10485760)throw Error('size');
    if(!e.safe)e.safe=await pelakPrepareDraftImage(e.file);
+   if(navigator.onLine===false){e.state='queued';return;}
    if(e.removed||e.owner!==owner())return;
    if(!e.path)e.path=e.owner+'/preupload/'+crypto.randomUUID()+'.jpg';
    e.state='uploading';paint();
    if(e.attempted&&await pelakPhotoStored(bucket(),e.path,e.safe.size)){e.uploaded=true;e.state='uploaded';return;}
    for(let i=0;i<2;i++){
     if(e.removed||e.owner!==owner())return;
+    if(navigator.onLine===false){e.state='queued';return;}
     e.attempted=true;let error;try{({error}=await bucket().upload(e.path,e.safe,{contentType:'image/jpeg',upsert:false}))}catch(x){error=x}
     if(!error){e.uploaded=true;e.state='uploaded';return}
     const transient=pelakTransientUploadError(error);
@@ -96,10 +98,15 @@ function install(){
     if(!transient||i===1)throw error;
     await new Promise(resolve=>setTimeout(resolve,700));
    }
-  }catch(_){e.state='failed'}
+  }catch(error){e.retryable=navigator.onLine===false||pelakTransientUploadError(error);e.state='failed'}
  }
  retry.addEventListener('click',()=>{for(const e of entries.values())if(e.state==='failed'&&!e.claimed)e.state='queued';pump()});
  input.addEventListener('change',sync);
+ window.addEventListener('online',()=>{for(const e of entries.values())if(e.state==='failed'&&e.retryable&&!e.claimed)e.state='queued';pump()});
+ window.addEventListener('offline',paint);
+ // Do not upload one person's selection to a different authenticated account.
+ function accountChanged(){const nextOwner=owner();if(account===nextOwner)return;if(account!==null){input.value='';for(const e of entries.values())release(e);entries.clear();}account=nextOwner;sync()}
+ if(typeof db!=='undefined'&&db?.auth)db.auth.onAuthStateChange(()=>setTimeout(accountChanged,0));
  form.addEventListener('reset',()=>setTimeout(()=>{sync();show(0)},0));
  document.getElementById('resetForm')?.addEventListener('click',()=>setTimeout(()=>{sync();show(0)},0));
  window.addEventListener('pelak:language-changed',()=>show(stage));
@@ -113,6 +120,7 @@ function install(){
    while(e.state==='queued'||e.pending){if(e.pending)await e.pending;else{pump();if(e.pending)continue;const inFlight=[...entries.values()].map(x=>x.pending).filter(Boolean);if(!inFlight.length)break;await Promise.race(inFlight)}}
   }
   if(currentOwner!==owner())throw Error('حساب کاربری تغییر کرده است.');
+  if(navigator.onLine===false)throw Error('اینترنت قطع است؛ عکس‌های ارسال‌شده محفوظ هستند. پس از اتصال دوباره ذخیره کنید.');
   for(let i=0;i<files.length;i++){
    const e=chosen[i];if(!e||e.owner!==currentOwner||!e.safe||!e.path)continue;
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await files[i].arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
