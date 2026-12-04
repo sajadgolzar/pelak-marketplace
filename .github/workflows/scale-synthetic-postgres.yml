@@ -1,0 +1,78 @@
+name: PELAK isolated PostgreSQL capacity benchmark
+on:
+  push:
+    branches: ['qa/scale-synthetic-postgres']
+permissions:
+  contents: read
+jobs:
+  benchmark:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - seed: 30000
+            writes: 1000
+            read_tx: 10000
+          - seed: 90000
+            writes: 3000
+            read_tx: 30000
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: synthetic-test-only
+          POSTGRES_DB: pelak_bench
+        options: >-
+          --health-cmd "pg_isready -U postgres -d pelak_bench"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Seed isolated fixture
+        env:
+          CID: ${{ job.services.postgres.id }}
+          SEED: ${{ matrix.seed }}
+        run: |
+          set -euo pipefail
+          docker cp qa/scale "$CID:/tmp/pelak-scale"
+          docker exec "$CID" psql -X -U postgres -d pelak_bench -v seed="$SEED" -f /tmp/pelak-scale/schema.sql
+      - name: Concurrent synthetic reads and writes
+        env:
+          CID: ${{ job.services.postgres.id }}
+          SEED: ${{ matrix.seed }}
+          WRITES: ${{ matrix.writes }}
+          READ_TX: ${{ matrix.read_tx }}
+        run: |
+          set -euo pipefail
+          mkdir -p results
+          docker exec -w /tmp/pelak-scale "$CID" pgbench -n -U postgres -d pelak_bench -c 10 -j 2 -t "$((WRITES/10))" -D serial=0 -f write.sql -l --log-prefix=write > results/write.txt 2>&1 &
+          writer=$!
+          docker exec -w /tmp/pelak-scale "$CID" pgbench -n -U postgres -d pelak_bench -c 20 -j 2 -t "$((READ_TX/20))" -D seed="$SEED" -f read.sql -l --log-prefix=read > results/read.txt 2>&1 &
+          reader=$!
+          status=0
+          wait "$writer" || status=1
+          wait "$reader" || status=1
+          cat results/write.txt results/read.txt
+          test "$status" = 0
+          docker exec "$CID" psql -X -At -U postgres -d pelak_bench -c "select count(*) from public.listings where title='synthetic benchmark' and listing_status='published' and cardinality(image_paths)=10" > results/created.txt
+          test "$(cat results/created.txt)" = "$WRITES"
+          docker exec "$CID" psql -X -At -U postgres -d pelak_bench -c "select pg_total_relation_size('public.listings')" > results/listing_bytes.txt
+          docker cp "$CID:/tmp/pelak-scale/." results/logs
+          python3 qa/scale/report.py "$SEED" "$WRITES" "$READ_TX" | tee results/report.json
+      - name: Save synthetic metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: scale-${{ matrix.seed }}
+          path: |
+            results/report.json
+            results/read.txt
+            results/write.txt
+            results/created.txt
+            results/listing_bytes.txt
+          retention-days: 7
