@@ -12,7 +12,7 @@ import {performance} from 'node:perf_hooks';
 const n=Number(process.env.PELAK_SYNTHETIC_LISTINGS||1000);
 assert(Number.isInteger(n)&&n>=1&&n<=1000);
 const html=readFileSync('index.html','utf8');
-const start=html.indexOf('let pelakUploadedPhotoKeys='),end=html.indexOf('async function saveListing(e)',start);
+const start=html.indexOf('const PELAK_MAX_LISTING_PHOTOS='),end=html.indexOf('async function saveListing(e)',start);
 assert(start>=0&&end>start);
 const code=html.slice(start,end);
 // Valid, tiny synthetic JPEG, padded with legal COM segments to match current mean photo bytes.
@@ -57,7 +57,7 @@ const server=createServer(async(req,res)=>{
    if(req.method==='PATCH'){
     const update=JSON.parse((await body(req)).toString());
     if(update.expected!==row.updated_at)return send(res,200,null);
-    assert(update.paths.length<=10&&new Set(update.paths).size===update.paths.length);
+    assert(update.paths.length<=8&&new Set(update.paths).size===update.paths.length);
     assert(update.paths.every(p=>objects.has(p)&&p.startsWith(row.user_id+'/'+id+'/')));
     row.image_paths=update.paths;row.updated_at=String(Number(row.updated_at)+1);
     if(Number(id.slice(6))%20===3&&row.image_paths.length===5){lostAttach++;req.socket.destroy();return;}
@@ -84,16 +84,16 @@ function fixture(i){
  vm.runInContext(code,ctx);
  // Prepared JPEG bytes supplied directly, not testing browser canvas.
  vm.runInContext('pelakPrepareDraftImage=async file=>file',ctx);
- const files=Array.from({length:10},(_,k)=>new File([bytes],'synthetic-'+k+'.jpg',{type:'image/jpeg'}));
+ const files=Array.from({length:8},(_,k)=>new File([bytes],'synthetic-'+k+'.jpg',{type:'image/jpeg'}));
  return {id,run:()=>ctx.uploadFiles(files,id)};
 }
 let cursor=0;const durations=[];
 const began=performance.now();
 try{
- await Promise.all(Array.from({length:10},async()=>{while(cursor<n){const i=cursor++;const f=fixture(i);const t=performance.now();const paths=await f.run();assert.equal(paths.length,10);assert.equal(new Set(paths).size,10);assert.equal((await f.run()).length,10);durations.push(performance.now()-t);}}));
- assert.equal(objects.size,n*10);assert.equal(drafts.size,n);
+ await Promise.all(Array.from({length:10},async()=>{while(cursor<n){const i=cursor++;const f=fixture(i);const t=performance.now();const paths=await f.run();assert.equal(paths.length,8);assert.equal(new Set(paths).size,8);assert.equal((await f.run()).length,8);durations.push(performance.now()-t);}}));
+ assert.equal(objects.size,n*8);assert.equal(drafts.size,n);
  const linked=new Set([...drafts.values()].flatMap(r=>r.image_paths));
- assert.equal(linked.size,n*10);
+ assert.equal(linked.size,n*8);
  for(const [path,obj] of objects){assert(linked.has(path));assert.equal(sha(await readFile(obj.filename)),expectedHash);}
  durations.sort((a,b)=>a-b);
  console.log(JSON.stringify({listings:n,unique_files:objects.size,linked_files:linked.size,verified_sha256:objects.size,bytes_received:bytesReceived,upload_requests:uploads,lost_response_after_store:lostUpload,disconnect_before_store:preFailure,lost_response_after_link:lostAttach,reconciliation_probes:probes,duplicate_objects:objects.size-linked.size,elapsed_seconds:Math.round((performance.now()-began)/1000),p95_listing_ms:Math.round(durations[Math.ceil(.95*durations.length)-1]),scope:'loopback HTTP and local disk, actual staged upload algorithm, prepared synthetic JPEG, no production or Supabase API'},null,2));
