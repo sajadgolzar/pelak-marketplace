@@ -84,3 +84,6 @@ updateLabels();addMenuIcons();organizeApprovedMenu();root.classList.add('pelak-a
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+
+/* Install-only intro, loaded independently of existing home initialization. */
+(()=>{if(!(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const s=document.createElement('script');s.src='/pelak-startup-intro.js?v=1';s.async=true;document.head.append(s)})();
