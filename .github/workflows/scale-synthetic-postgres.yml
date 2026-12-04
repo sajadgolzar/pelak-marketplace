@@ -50,7 +50,7 @@ jobs:
         run: |
           set -euo pipefail
           mkdir -p results
-          docker exec -w /tmp/pelak-scale "$CID" pgbench -n -U postgres -d pelak_bench -c 10 -j 2 -t "$((WRITES/10))" -f write.sql -l --log-prefix=write > results/write.txt 2>&1 &
+          docker exec -w /tmp/pelak-scale "$CID" pgbench -n -U postgres -d pelak_bench -c 10 -j 2 -t "$((WRITES/10))" -D serial=0 -f write.sql -l --log-prefix=write > results/write.txt 2>&1 &
           writer=$!
           docker exec -w /tmp/pelak-scale "$CID" pgbench -n -U postgres -d pelak_bench -c 20 -j 2 -t "$((READ_TX/20))" -D seed="$SEED" -f read.sql -l --log-prefix=read > results/read.txt 2>&1 &
           reader=$!
