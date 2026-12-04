@@ -546,7 +546,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     homeLiveReady = true
                     homeHasMore = rows.size == 100
                     loading = false
-                    introPending = false
                     if (requested == ListingFilters()) {
                         try { homeCache.write(rows) }
                         catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
@@ -563,7 +562,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             } finally {
                 if (generation == homeRequestGeneration && requested == publicFilters) {
                     loading = false
-                    introPending = false
                 }
             }
         }
@@ -616,7 +614,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             cars = cached
             homeFromCache = true
             homeHasMore = false
-            introPending = false
         }
     }
     LaunchedEffect(publicFilters) { refresh() }
