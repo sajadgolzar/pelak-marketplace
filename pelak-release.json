@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 33,
-    "versionName": "0.4.26-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.26-preview.apk",
+    "versionCode": 34,
+    "versionName": "0.4.27-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.27-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "تمدید خودکار نشست هنگام بازگشت به برنامه و حفظ ورود در اختلال موقت اینترنت؛ ورود مجدد تنها در صورت نامعتبر شدن واقعی نشست."
+    "notes": "شروع سبک و بی‌صدا، نمایش آگهی‌های ذخیره‌شده با اعتبار محدود، اسکلت بارگذاری و دریافت تدریجی تصاویر."
   },
   "web": {
     "version": "2026-12-02.25",
