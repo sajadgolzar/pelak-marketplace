@@ -197,9 +197,9 @@ async function openDirectory(){
 }
 function install(){
  const menu=document.getElementById('pelakMenuItems');if(!menu)return;
- // The old initializer creates the first pro menu item as the public directory.
+ // Match the existing localized directory label; never replace an unrelated menu item.
  const candidates=[...menu.querySelectorAll('button.pelak-pro-menu-item')];
- const old=candidates.find(b=>b.textContent.includes('نمایشگاه‌های آنلاین'))||candidates[0];
+ const old=candidates.find(b=>['نمایشگاه‌های آنلاین','Online showrooms','معارض السيارات عبر الإنترنت','ონლაინ ავტოსალონები'].some(label=>b.textContent.includes(label)));
  if(!old||old.dataset.pelakSocialDirectory)return;
  const b=old.cloneNode(true);b.dataset.pelakSocialDirectory='1';b.addEventListener('click',openDirectory);old.replaceWith(b);
 }
