@@ -22,16 +22,16 @@ class PelakStartupIntroTest {
         assertFalse(gate.claim(false, false, true))
     }
 
-    @Test fun onlyInitialLoadingOnHomeMayShowIntro() {
+    @Test fun introStaysVisibleWhenListingsFinishLoading() {
         assertTrue(pelakIntroVisible(true, true, 0, false, false))
-        assertFalse(pelakIntroVisible(true, false, 0, false, false))
+        assertTrue(pelakIntroVisible(true, false, 0, false, false))
         assertFalse(pelakIntroVisible(false, true, 0, false, false))
         assertFalse(pelakIntroVisible(true, true, 1, false, false))
         assertFalse(pelakIntroVisible(true, true, 0, true, false))
         assertFalse(pelakIntroVisible(true, true, 0, false, true))
     }
 
-    @Test fun animationBudgetIsAtMostTwoSeconds() {
-        assertTrue(PELAK_INTRO_MAX_MS in 1L..2000L)
+    @Test fun animationDurationIsExactly2500Milliseconds() {
+        assertEquals(2500L, PELAK_INTRO_MAX_MS)
     }
 }
