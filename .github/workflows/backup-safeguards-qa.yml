@@ -1,0 +1,15 @@
+name: PELAK backup safeguards QA
+on:
+  push:
+    branches: ['ops/encrypted-disaster-recovery']
+permissions:
+  contents: read
+jobs:
+  synthetic:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 -m unittest discover -s ops/backup -p 'test_*.py' -v
