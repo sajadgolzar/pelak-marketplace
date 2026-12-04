@@ -121,13 +121,43 @@ function install(){
   }
   if(currentOwner!==owner())throw Error('حساب کاربری تغییر کرده است.');
   if(navigator.onLine===false)throw Error('اینترنت قطع است؛ عکس‌های ارسال‌شده محفوظ هستند. پس از اتصال دوباره ذخیره کنید.');
+  // Keep the original listing folder convention for moderation and retention.
+  // Copy inside Storage; the device never transmits the JPEG again if this succeeds.
+  const finalEntries=[];
   for(let i=0;i<files.length;i++){
    const e=chosen[i];if(!e||e.owner!==currentOwner||!e.safe||!e.path)continue;
    const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await files[i].arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
    const key=currentOwner+'|'+id+'|'+i+'|'+digest;
-   if(!pelakUploadedPhotoKeys.has(key))pelakUploadedPhotoKeys.set(key,{path:e.path,safe:e.safe,uploaded:e.uploaded,attempted:e.attempted});
+   if(!pelakUploadedPhotoKeys.has(key)){
+    const destination=currentOwner+'/'+id+'/'+e.path.split('/').pop();
+    finalEntries.push({e,key,destination});
+   }
   }
-  return original.call(this,files,id,oldPaths,sourceKeys);
+  for(let i=0;i<finalEntries.length;i+=2){
+   await Promise.all(finalEntries.slice(i,i+2).map(async({e,key,destination})=>{
+    if(owner()!==currentOwner)throw Error('حساب کاربری تغییر کرده است.');
+    let copied=false;
+    if(e.uploaded){
+     try{
+      const {error}=await bucket().copy(e.path,destination);
+      copied=!error;
+     }catch(_){}
+     if(!copied)copied=await pelakPhotoStored(bucket(),destination,e.safe.size);
+    }
+    // A copy may fail or the temporary file may have expired. Keep the safe
+    // JPEG and the same final destination so the original uploader can recover.
+    if(owner()!==currentOwner)throw Error('حساب کاربری تغییر کرده است.');
+    pelakUploadedPhotoKeys.set(key,{path:destination,safe:e.safe,uploaded:copied,attempted:!copied});
+   }));
+  }
+  const result=await original.call(this,files,id,oldPaths,sourceKeys);
+  // Only release the temporary objects, never the canonical listing paths.
+  // Deletion failure is harmless; server retention will handle these later.
+  for(const e of chosen)if(e&&e.owner===currentOwner&&e.uploaded&&e.path&&owner()===currentOwner){
+   e.claimed=false;
+   void clean(e);
+  }
+  return result;
  };
  show(0);sync();
 }
