@@ -26,8 +26,11 @@ Deno.serve(async (req: Request) => {
       body:JSON.stringify({mobile:"0"+match[1],templateId:template,parameters:[{name:param,value:otp}]}),
       signal:AbortSignal.timeout(3500)
     });
-    const data=await response.json();
-    if(!response.ok||Number(data?.status)!==1)return reply({error:{http_code:502,message:"SMS provider rejected request"}},502);
+    let data: {status?:unknown}|null=null;
+    try{data=await response.json();}catch{console.warn("smsir_non_json",JSON.stringify({httpStatus:response.status}));return reply({error:{http_code:502,message:"SMS provider invalid response"}},502);}
+    const providerStatus=Number(data?.status);
+    if(!response.ok||providerStatus!==1){console.warn("smsir_rejected",JSON.stringify({httpStatus:response.status,providerStatus:Number.isSafeInteger(providerStatus)&&providerStatus>=0&&providerStatus<=9999?providerStatus:null}));return reply({error:{http_code:502,message:"SMS provider rejected request"}},502);}
+    console.info("smsir_accepted",JSON.stringify({httpStatus:response.status}));
     return reply({});
-  }catch{return reply({error:{http_code:502,message:"SMS provider unavailable"}},502)}
+  }catch(e){const name=e instanceof Error?e.name:"Unknown";console.warn("smsir_transport_failed",JSON.stringify({kind:["TimeoutError","AbortError","TypeError","SyntaxError"].includes(name)?name:"Other"}));return reply({error:{http_code:502,message:"SMS provider unavailable"}},502)}
 });
