@@ -1,0 +1,19 @@
+name: PELAK web photo recovery QA
+on:
+  push:
+    branches: ['fix/web-photo-upload-recovery-scale']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Test upload recovery and viewport photo behavior
+        run: node --test tests/web-photo-upload-recovery.test.mjs tests/web-photo-demand.test.mjs
