@@ -1921,7 +1921,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                 val removed = photos.filter { old -> updated.none { it.id == old.id } }.mapNotNull { it.path }.filter { it in earlyPaths }
                 photos = updated
                 photoErrors = photoErrors.filterKeys { id -> updated.any { photo -> photo.id == id } }
-                if (removed.isNotEmpty()) scope.launch {
+                if (draftId == null && removed.isNotEmpty()) scope.launch {
                     for (path in removed) {
                         try { api.removeUnattachedPhoto(session, path); earlyPaths = earlyPaths - path }
                         catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
