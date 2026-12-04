@@ -4,7 +4,7 @@ import vm from 'node:vm';
 import {webcrypto,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const html=readFileSync('index.html','utf8');
-const code=html.slice(html.indexOf('let pelakUploadedPhotoKeys='),html.indexOf('async function saveListing(e)'));
+const code=html.slice(html.indexOf('const PELAK_MAX_LISTING_PHOTOS='),html.indexOf('async function saveListing(e)'));
 function fixture({uploadError,attachError,concurrent=false,wrongSize=false}={}){
  let uploads=0,updates=0,probes=0,row={id:'draft',image_paths:[],updated_at:'original'};
  const objects=new Map();
@@ -33,7 +33,7 @@ function fixture({uploadError,attachError,concurrent=false,wrongSize=false}={}){
  vm.runInContext(code,ctx);
  vm.runInContext('pelakPrepareDraftImage=async file=>file',ctx);
  const file={name:'a.jpg',type:'image/jpeg',size:3,arrayBuffer:async()=>new Uint8Array([1,2,3]).buffer};
- return {run:()=>ctx.uploadFiles([file],'draft'),stats:()=>({uploads,updates,probes,paths:[...row.image_paths],objects:[...objects.keys()]})};
+ return {run:(count=1)=>ctx.uploadFiles(Array.from({length:count},()=>file),'draft'),stats:()=>({uploads,updates,probes,paths:[...row.image_paths],objects:[...objects.keys()]})};
 }
 test('lost upload response is reconciled by exact object and size',async()=>{const f=fixture({uploadError:'lost'});await f.run();assert.equal(f.stats().uploads,1);assert.equal(f.stats().paths.length,1);assert.equal(f.stats().probes,1);});
 test('lost database acknowledgement does not duplicate upload or link',async()=>{const f=fixture({attachError:'lost'});await f.run();await f.run();assert.equal(f.stats().uploads,1);assert.equal(f.stats().updates,1);assert.equal(f.stats().paths.length,1);});
@@ -41,3 +41,6 @@ test('retry after denied link reuses existing upload in same edit',async()=>{con
 test('concurrent draft update is preserved',async()=>{const f=fixture({concurrent:true});await f.run();assert.equal(f.stats().paths[0],'concurrent.jpg');assert.equal(f.stats().paths.length,2);});
 test('permission failure does not retry',async()=>{const f=fixture({uploadError:'denied'});await assert.rejects(f.run());assert.equal(f.stats().uploads,1);assert.equal(f.stats().paths.length,0);});
 test('mismatched size cannot be accepted as recovered',async()=>{const f=fixture({uploadError:'lost',wrongSize:true});await assert.rejects(f.run());assert.equal(f.stats().paths.length,0);assert.equal(f.stats().uploads,3);});
+
+test('eight photos accepted and retry does not upload again',async()=>{const f=fixture();assert.equal((await f.run(8)).length,8);assert.equal((await f.run(8)).length,8);assert.equal(f.stats().uploads,8);});
+test('nine photos rejected before any upload',async()=>{const f=fixture();await assert.rejects(f.run(9),/۸ عکس/);assert.equal(f.stats().uploads,0);assert.equal(f.stats().paths.length,0);});
