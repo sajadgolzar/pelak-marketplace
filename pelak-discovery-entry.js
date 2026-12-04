@@ -154,3 +154,26 @@ function init(){showSavedModel();addRadarLink();observePwaRadar();for(const sele
  if(document.readyState==='complete')setTimeout(apply,0);else window.addEventListener('load',()=>setTimeout(apply,0),{once:true});
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();window.addEventListener('pelak:language-changed',()=>{document.querySelectorAll('[data-discovery-link]').forEach(a=>a.textContent=label());document.querySelectorAll('[data-radar-link]').forEach(a=>a.textContent=radarLabel());});})();
+
+
+/* Discover preview: no API, no listing requests; independent of chat and navigation. */
+(()=>{'use strict';
+const words={fa:['کشف','در دست توسعه'],en:['Discover','In development'],ar:['اكتشف','قيد التطوير'],ka:['აღმოაჩინე','მუშავდება']};
+const current=()=>Object.prototype.hasOwnProperty.call(words,document.documentElement.lang)?document.documentElement.lang:'fa';
+const href=()=>'/explore.html?lang='+current();
+const compass='<svg class="pelak-ui-icon" viewBox="0 0 24 24" width="23" height="23" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="m16 8-2 6-6 2 2-6z"/></svg>';
+function update(a){const lang=current(),title=words[lang].join(' · ');if(a.dataset.exploreLang!==lang){a.dataset.exploreLang=lang;a.href=href();a.querySelector('span').textContent=title;}}
+function make(){const a=document.createElement('a');a.dataset.pelakExplorePreview='1';a.dataset.pelakUserText='1';a.innerHTML=compass+'<span></span>';update(a);return a;}
+function sync(){
+ const tools=document.querySelector('#pelakApprovedTools .pelak-tool-grid');
+ const fallback=document.getElementById('pelak-discovery-links');
+ const home=tools||fallback;
+ if(home){let a=home.querySelector('[data-pelak-explore-preview]');if(!a){a=make();a.style.cssText='grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;text-decoration:none;border:1px solid #dce3eb;border-radius:12px;padding:8px;color:#10233f;background:#f4f6f9';home.append(a)}update(a);if(tools&&fallback)fallback.querySelector('[data-pelak-explore-preview]')?.remove();}
+ const menu=document.getElementById('pelakMenuItems');
+ if(menu){let a=menu.querySelector('[data-pelak-explore-preview]');if(!a){a=make();a.style.cssText='display:flex;align-items:center;gap:8px;padding:12px 16px;color:inherit;text-decoration:none';const anchor=menu.querySelector('[data-discovery-link]')||menu.querySelector('[data-radar-link]');if(anchor){anchor.after(a);if(anchor.hasAttribute('data-pv-group-collapsed'))a.setAttribute('data-pv-group-collapsed','true');}else menu.append(a);}update(a);}
+ const account=document.querySelector('#pelakPwaAccount .pwa-account-menu');if(account){let a=account.querySelector('[data-pelak-explore-preview]');if(!a){a=make();a.className='btn outline';a.style.cssText='display:flex;align-items:center;justify-content:center;gap:8px';account.append(a);}update(a);}
+}
+function init(){sync();requestAnimationFrame(sync);const wrap=document.querySelector('#pelakPwaAccount .wrap');if(wrap)new MutationObserver(sync).observe(wrap,{childList:true});}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
+window.addEventListener('load',sync,{once:true});window.addEventListener('pelak:language-changed',sync);window.addEventListener('pelak:pwa-route',sync);
+})();
