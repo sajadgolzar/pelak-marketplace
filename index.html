@@ -1012,7 +1012,7 @@ html[dir="ltr"] body .section,html[dir="ltr"] body main,html[dir="ltr"] body .pe
 </section>
 <section class="pelak-listing-step" data-pelak-step="3" aria-label="مرحله سوم: عکس و ذخیره" hidden>
   <h4 class="pelak-step-title span-all">📷 عکس‌ها و توضیحات</h4>
-  <div class="field span-all pelak-seller-contact"><label for="pelakContactPhone">شماره تماس فروشنده * (اجباری)</label><small class="pelak-field-guide" id="guide-pelakContactPhone">راه ارتباط مستقیم خریداران با شما.</small><input type="tel" id="pelakContactPhone" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="مثلاً 09121234567 یا +971501234567" maxlength="24" required aria-describedby="guide-pelakContactPhone"/><small class="hint">برای ایران شماره ۰۹۱۲... و برای سایر کشورها شماره بین‌المللی با + وارد کنید. این شماره بعد از انتشار آگهی به‌صورت عمومی نشان داده می‌شود و خریدار می‌تواند تماس بگیرد یا پیامک بفرستد.</small></div><div class="field span-all pelak-seller-contact-checks"><label><input id="pelakWhatsapp" type="checkbox"/> امکان ارتباط در واتساپ با همین شماره وجود دارد.</label></div><div class="field"><label for="photos">انتخاب عکس از گالری (بدون نیاز به دستیار؛ مجموعاً حداکثر ۱۰ عکس، هرکدام تا ۱۰ مگابایت)</label><small class="pelak-field-guide" id="guide-photos">تصاویر واضح و واقعی، اعتماد بیشتری ایجاد می‌کنند.</small><input accept="image/*,.heic,.heif" id="photos" multiple="" type="file" aria-describedby="guide-photos"/><div aria-live="polite" class="pelak-upload-status" id="pelakPhotoStatus" role="status">هنوز عکس جدیدی انتخاب نشده است.</div><small class="hint">عکس‌ها پیش از ارسال برای موبایل کم‌حجم می‌شوند. در صورت قطع اتصال، پیش‌نویس و عکس‌های ذخیره‌شده حفظ می‌شوند؛ لازم نیست آگهی را دوباره بسازی.</small><small class="hint pelak-draft-photo-note">تصاویر پس از ثبت آگهی در پیش‌نویس خصوصی ذخیره می‌شوند و تنها پس از بازبینی و تأیید مدیر، نسخهٔ قابل انتشار آماده خواهد شد.</small></div>
+  <div class="field span-all pelak-seller-contact"><label for="pelakContactPhone">شماره تماس فروشنده * (اجباری)</label><small class="pelak-field-guide" id="guide-pelakContactPhone">راه ارتباط مستقیم خریداران با شما.</small><input type="tel" id="pelakContactPhone" dir="ltr" inputmode="tel" autocomplete="tel" placeholder="مثلاً 09121234567 یا +971501234567" maxlength="24" required aria-describedby="guide-pelakContactPhone"/><small class="hint">برای ایران شماره ۰۹۱۲... و برای سایر کشورها شماره بین‌المللی با + وارد کنید. این شماره بعد از انتشار آگهی به‌صورت عمومی نشان داده می‌شود و خریدار می‌تواند تماس بگیرد یا پیامک بفرستد.</small></div><div class="field span-all pelak-seller-contact-checks"><label><input id="pelakWhatsapp" type="checkbox"/> امکان ارتباط در واتساپ با همین شماره وجود دارد.</label></div><div class="field"><label for="photos">انتخاب عکس از گالری (بدون نیاز به دستیار؛ مجموعاً حداکثر ۸ عکس، هرکدام تا ۱۰ مگابایت)</label><small class="pelak-field-guide" id="guide-photos">تصاویر واضح و واقعی، اعتماد بیشتری ایجاد می‌کنند.</small><input accept="image/*,.heic,.heif" id="photos" multiple="" type="file" aria-describedby="guide-photos"/><div aria-live="polite" class="pelak-upload-status" id="pelakPhotoStatus" role="status">هنوز عکس جدیدی انتخاب نشده است.</div><small class="hint">عکس‌ها پیش از ارسال برای موبایل کم‌حجم می‌شوند. در صورت قطع اتصال، پیش‌نویس و عکس‌های ذخیره‌شده حفظ می‌شوند؛ لازم نیست آگهی را دوباره بسازی.</small><small class="hint pelak-draft-photo-note">تصاویر پس از ثبت آگهی در پیش‌نویس خصوصی ذخیره می‌شوند و تنها پس از بازبینی و تأیید مدیر، نسخهٔ قابل انتشار آماده خواهد شد.</small></div>
   <div class="field span-all"><label for="description">توضیحات (از جمله وضعیت رنگ و شاسی)</label><small class="pelak-field-guide" id="guide-description">از ویژگی‌ها و شرایط واقعی خودرو بنویسید.</small><textarea id="description" maxlength="5000" placeholder="وضعیت فنی، رنگ، شاسی و توضیحات دیگر" aria-describedby="guide-description"></textarea></div>
   <div class="pelak-step-summary span-all" id="pelakListingSummary" aria-live="polite"></div>
 </section>
@@ -1578,6 +1578,7 @@ async function pelakOCRBounded(promise,ms){
 // OCR loader above is ONLY invoked from the admin photo-review editor.
 // A successful per-image linkage stays saved even if the next photo fails.
 // Cache the source keys for this edit attempt to avoid duplicating successfully uploaded photos on Retry.
+const PELAK_MAX_LISTING_PHOTOS=8;
 let pelakUploadedPhotoKeys=new Map();
 function pelakReadableUploadError(error){
  const info=errText(error),offline=(typeof navigator!=='undefined'&&navigator.onLine===false);
@@ -1636,7 +1637,7 @@ async function pelakAttachDraftPhoto(id,owner,path){
  for(let attempt=0;attempt<3;attempt++){
   const row=await pelakReadDraftPhotos(id,owner);
   if(row.image_paths.includes(path))return row.image_paths;
-  if(row.image_paths.length>=10)throw Error('حداکثر ۱۰ عکس برای هر آگهی مجاز است.');
+  if(row.image_paths.length>=PELAK_MAX_LISTING_PHOTOS)throw Error('حداکثر ۸ عکس برای هر آگهی مجاز است.');
   const next=[...row.image_paths,path];
   let saved,error;
   try{
@@ -1668,7 +1669,7 @@ async function uploadFiles(files,id,oldPaths=[],sourceKeys=[]){
   entries.push({file,key});
  }
  const pending=entries.filter(({key})=>!paths.includes(pelakUploadedPhotoKeys.get(key)?.path));
- if(paths.length+pending.length>10)throw Error('حداکثر ۱۰ عکس برای هر آگهی مجاز است.');
+ if(paths.length+pending.length>PELAK_MAX_LISTING_PHOTOS)throw Error('حداکثر ۸ عکس برای هر آگهی مجاز است.');
  for(let i=0;i<entries.length;i++){
   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
   const {file,key}=entries[i];
@@ -1697,13 +1698,14 @@ async function uploadFiles(files,id,oldPaths=[],sourceKeys=[]){
   if(!item.uploaded)throw Error('ارسال عکس تأیید نشد.');
   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
   paths=await pelakAttachDraftPhoto(id,owner,item.path);
-  announce(`عکس ${i+1} از ${files.length} ذخیره شد. مجموع: ${paths.length} از ۱۰`);
+  announce(`عکس ${i+1} از ${files.length} ذخیره شد. مجموع: ${paths.length} از ۸`);
  }
  return paths;
 }
 
 async function saveListing(e){e.preventDefault();if(window.pelakSavingListing){msg('sellerMessage','در حال ذخیره درخواست قبلی هستیم؛ دوباره ثبت نکن.');return;}if(!user){msg('sellerMessage','ابتدا وارد حساب شو.','error');return;}if(window.pelakSellerValidate&&!window.pelakSellerValidate()){msg('sellerMessage','برند، مدل، تیپ و قیمت را طبق راهنمای فرم تکمیل کن.','error');return;}
-const sellerPhone=pelakNormalizeSalePhone($('pelakContactPhone').value);
+if(!$('editingId').value && smartShots.length+($('photos').files?.length||0)>PELAK_MAX_LISTING_PHOTOS){window.pelakShowListingStep?.(3);msg('sellerMessage','حداکثر ۸ عکس برای هر آگهی مجاز است؛ تعداد عکس‌های انتخابی را کاهش بده.','error');return;}
+ const sellerPhone=pelakNormalizeSalePhone($('pelakContactPhone').value);
 if(!sellerPhone){window.pelakShowListingStep?.(3);msg('sellerMessage','شماره تماس معتبر و اجباری است (مثلاً 09121234567 یا +971501234567).','error');$('pelakContactPhone').focus();return;}
 if(window.pelakContactSchemaReady===false){window.pelakShowListingStep?.(3);msg('sellerMessage','برای ذخیره شماره تماس ابتدا فایل SQL نسخه ۵.۳۲ را در Supabase اجرا کن.','error');return;}
 const btn=$('saveBtn');window.pelakSavingListing=true;btn.disabled=true;btn.textContent='در حال ذخیره، لطفاً صبر کنید…';msg('sellerMessage','ثبت آگهی و عکس‌ها در حال انجام است؛ لطفاً صبر کن.');const id=$('editingId').value;const old=myRows.find(x=>x.id===id);const payload={title:$('title').value.trim(),make:$('make').value.trim(),model:$('model').value.trim(),trim:$('trim').value.trim()||null,year:Number($('year').value),mileage_km:$('mileage').value===''?null:Number($('mileage').value),price:$('priceNegotiable').checked?null:(window.pelakPriceForStorage?window.pelakPriceForStorage():pelakPriceNumber($('price').value)),price_negotiable:$('priceNegotiable').checked,currency:$('currency').value,country:$('country').value,city:$('city').value.trim()||null,vehicle_status:$('vehicleStatus').value,description:$('description').value.trim()||null,seller_phone:sellerPhone,seller_contact_consent:true,seller_whatsapp:$('pelakWhatsapp').checked};const engineCC=window.pelakEngineCC?.()??null,engineHP=window.pelakEngineHP?.()??null;if((engineCC!==null||engineHP!==null)&&!window.pelakEngineFieldsReady){msg('sellerMessage','برای ثبت مشخصات موتور ابتدا فایل SQL نسخه 5.16 را در Supabase اجرا کن.','error');btn.disabled=false;window.pelakSavingListing=false;btn.textContent='ذخیره پیش‌نویس';return;}if(window.pelakEngineFieldsReady){payload.engine_cc=engineCC;payload.engine_power_hp=engineHP;}for(const key of ['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'])payload[key]=$('pelak_'+key).value||null;if(!payload.title||!payload.make||!payload.model||!Number.isInteger(payload.year)||(!payload.price_negotiable&&(!Number.isFinite(payload.price)||payload.price<=0))){msg('sellerMessage','اطلاعات اجباری آگهی را درست وارد کن.','error');btn.disabled=false;window.pelakSavingListing=false;btn.textContent='ذخیره پیش‌نویس';return;}let savedId=id,photoTotal=old?.image_paths?.length||0;
@@ -2795,8 +2797,9 @@ window.pelakSellerReset();
  input.addEventListener('change',()=>{
   const files=Array.from(input.files||[]),row=(typeof myRows!=='undefined'?myRows:[]).find(r=>r.id===document.getElementById('editingId')?.value);
   const previous=Array.isArray(row?.image_paths)?row.image_paths.length:0;
-  status.textContent=files.length?`${files.length} عکس جدید انتخاب شد؛ ${previous} عکس قبلی، مجموع ${files.length+previous} از ۱۰. پس از ثبت، مدیر تصاویر را بازبینی می‌کند.`:`${previous} عکس قبلی ثبت شده است. عکس جدیدی انتخاب نشده.`;
-  if(files.length+previous>10){status.textContent+=' لطفاً تعداد عکس‌ها را کاهش بده.';}
+  const camera=typeof smartShots!=='undefined'?smartShots.length:0;
+  status.textContent=files.length?`${files.length} عکس جدید انتخاب شد؛ ${previous} عکس قبلی، ${camera} عکس دوربین، مجموع انتخاب‌ها و عکس‌های قبلی ${files.length+previous+camera} از ۸. پس از ثبت، مدیر تصاویر را بازبینی می‌کند.`:`${previous} عکس قبلی ثبت شده است. عکس جدیدی انتخاب نشده.`;
+  if(files.length+previous+camera>PELAK_MAX_LISTING_PHOTOS){status.textContent+=' حداکثر ۸ عکس متفاوت مجاز است؛ اگر در حال تلاش مجدد هستی، عکس‌های ذخیره‌شده دوباره شمارش نمی‌شوند.';}
  });
 })();
 </script><script id="pelak-v524-dealers">
