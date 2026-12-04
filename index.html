@@ -1578,7 +1578,7 @@ async function pelakOCRBounded(promise,ms){
 // OCR loader above is ONLY invoked from the admin photo-review editor.
 // A successful per-image linkage stays saved even if the next photo fails.
 // Cache the source keys for this edit attempt to avoid duplicating successfully uploaded photos on Retry.
-let pelakUploadedPhotoKeys=new Set();
+let pelakUploadedPhotoKeys=new Map();
 function pelakReadableUploadError(error){
  const info=errText(error),offline=(typeof navigator!=='undefined'&&navigator.onLine===false);
  if(offline)return 'اینترنت قطع است. به شبکه وصل شو و دوباره ذخیره کن.';
@@ -1615,53 +1615,89 @@ async function pelakPrepareDraftImage(file){
  }
  return new File([blob],file.name.replace(/\.[^.]+$/,'')+'-draft.jpg',{type:'image/jpeg'});
 }
+// Reconcile only the seller's exact random object path, never overwrite a stored photo.
+async function pelakPhotoStored(bucket,path,size){
+ try{
+  const slash=path.lastIndexOf('/'),folder=path.slice(0,slash),name=path.slice(slash+1);
+  const {data,error}=await bucket.list(folder,{search:name,limit:10});
+  return !error&&Array.isArray(data)&&data.some(o=>o.name===name&&Number(o.metadata?.size)===size);
+ }catch(_e){return false;}
+}
+function pelakDuplicatePhotoError(error){
+ return Number(error?.statusCode||error?.status||0)===409||/duplicate|already.?exists/i.test(errText(error));
+}
+async function pelakReadDraftPhotos(id,owner){
+ const {data,error}=await db.from('listings').select('id,image_paths,updated_at')
+  .eq('id',id).eq('user_id',owner).eq('listing_status','draft').maybeSingle();
+ if(error||!data||!Array.isArray(data.image_paths))throw error||Error('پیش‌نویس قابل دریافت نیست.');
+ return data;
+}
+async function pelakAttachDraftPhoto(id,owner,path){
+ for(let attempt=0;attempt<3;attempt++){
+  const row=await pelakReadDraftPhotos(id,owner);
+  if(row.image_paths.includes(path))return row.image_paths;
+  if(row.image_paths.length>=10)throw Error('حداکثر ۱۰ عکس برای هر آگهی مجاز است.');
+  const next=[...row.image_paths,path];
+  let saved,error;
+  try{
+   let q=db.from('listings').update({image_paths:next,updated_at:new Date().toISOString()})
+    .eq('id',id).eq('user_id',owner).eq('listing_status','draft');
+   // Do not replace changes made by another editor since the fresh read.
+   q=row.updated_at==null?q.is('updated_at',null):q.eq('updated_at',row.updated_at);
+   ({data:saved,error}=await q.select('id,image_paths').maybeSingle());
+  }catch(e){error=e;}
+  if(!error&&saved?.image_paths?.includes(path))return saved.image_paths;
+  // A lost response can conceal a successful update; re-read before retrying.
+  const actual=await pelakReadDraftPhotos(id,owner);
+  if(actual.image_paths.includes(path))return actual.image_paths;
+  if(error&&!pelakTransientUploadError(error))throw error;
+ }
+ throw Error('اتصال عکس به پیش‌نویس تأیید نشد؛ دوباره ذخیره کن.');
+}
 async function uploadFiles(files,id,oldPaths=[],sourceKeys=[]){
- const paths=Array.isArray(oldPaths)?[...oldPaths]:[];
- const status=$('pelakPhotoStatus');
- const announce=text=>{if(status)status.textContent=text;};
- const pending=files.filter((_f,i)=>!pelakUploadedPhotoKeys.has(id+'|'+(sourceKeys[i]||i)));
- if(paths.length+pending.length>10)throw Error(`با ${paths.length} عکس قبلی، فقط ${10-paths.length} عکس دیگر می‌توانی اضافه کنی (حداکثر ۱۰ عکس).`);
- for(const file of pending){
+ const owner=user.id,bucket=db.storage.from('car-images');
+ const status=$('pelakPhotoStatus'),announce=text=>{if(status)status.textContent=text;};
+ let paths=(await pelakReadDraftPhotos(id,owner)).image_paths;
+ const entries=[];
+ for(let i=0;i<files.length;i++){
+  const file=files[i];
   if(!String(file.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name))throw Error('فقط عکس تصویری مجاز است (JPG، PNG، HEIC یا WebP).');
   if(file.size>10485760)throw Error('حجم هر عکس باید حداکثر ۱۰ مگابایت باشد.');
+  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+  const key=owner+'|'+id+'|'+i+'|'+digest;
+  entries.push({file,key});
  }
- for(let i=0;i<files.length;i++){
-  const key=id+'|'+(sourceKeys[i]||i);
-  if(pelakUploadedPhotoKeys.has(key))continue;
-  const file=files[i];
-  announce(`عکس ${i+1} از ${files.length}: در حال آماده‌سازی عکس برای پیش‌نویس خصوصی…`);
-  let safe;
-  try{safe=await pelakPrepareDraftImage(file);}catch(e){throw Error(`آماده‌سازی عکس ${i+1} از ${files.length} ناموفق شد: ${pelakReadableUploadError(e)}`);}
-  if(safe.size>10485760)throw Error(`حجم عکس پردازش‌شده شماره ${i+1} بیش از ۱۰ مگابایت است.`);
-  const path=`${user.id}/${id}/${crypto.randomUUID()}.jpg`;
-  const maxAttempts=3;
-  let uploaded=false;
-  for(let attempt=1;attempt<=maxAttempts;attempt++){
-   announce(`آپلود عکس ${i+1} از ${files.length} — تلاش ${attempt} از ${maxAttempts}… (${paths.length} عکس ذخیره‌شده)`);
-   let error=null;
-   try{({error}=await db.storage.from('car-images').upload(path,safe,{contentType:'image/jpeg',upsert:false}));}
+ const pending=entries.filter(({key})=>!paths.includes(pelakUploadedPhotoKeys.get(key)?.path));
+ if(paths.length+pending.length>10)throw Error('حداکثر ۱۰ عکس برای هر آگهی مجاز است.');
+ for(let i=0;i<entries.length;i++){
+  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
+  const {file,key}=entries[i];
+  let item=pelakUploadedPhotoKeys.get(key);
+  if(item&&paths.includes(item.path))continue;
+  if(!item){
+   announce(`عکس ${i+1} از ${files.length}: در حال آماده‌سازی…`);
+   const safe=await pelakPrepareDraftImage(file);
+   if(safe.size>10485760)throw Error('حجم عکس پردازش‌شده بیش از ۱۰ مگابایت است.');
+   item={path:`${owner}/${id}/${crypto.randomUUID()}.jpg`,safe,uploaded:false,attempted:false};
+   pelakUploadedPhotoKeys.set(key,item);
+  }
+  if(!item.uploaded&&item.attempted)item.uploaded=await pelakPhotoStored(bucket,item.path,item.safe.size);
+  for(let attempt=1;!item.uploaded&&attempt<=3;attempt++){
+   announce(`آپلود عکس ${i+1} از ${files.length} — تلاش ${attempt} از ۳…`);
+   item.attempted=true;
+   let error;
+   try{({error}=await bucket.upload(item.path,item.safe,{contentType:'image/jpeg',upsert:false}));}
    catch(e){error=e;}
-   if(!error){uploaded=true;break;}
-   // Non-transient errors (RLS/permission/type/size) should never be retried.
-   if(!pelakTransientUploadError(error)||attempt===maxAttempts)
-    throw Error(`آپلود عکس ${i+1} از ${files.length} انجام نشد: ${pelakReadableUploadError(error)}. ${paths.length} عکس قبلاً ثبت شده؛ پیش‌نویس را حذف نکن.`);
-   // Lost responses can mean that storage did receive the photo; do not overwrite.
-   // If next attempt reports already exists, verify through a signed URL below.
+   if(!error){item.uploaded=true;break;}
+   const transient=pelakTransientUploadError(error),duplicate=pelakDuplicatePhotoError(error);
+   if((transient||duplicate)&&await pelakPhotoStored(bucket,item.path,item.safe.size)){item.uploaded=true;break;}
+   if(!transient||attempt===3)throw Error(`آپلود عکس ${i+1} تأیید نشد: ${pelakReadableUploadError(error)}. پیش‌نویس را حذف نکن.`);
    await new Promise(resolve=>setTimeout(resolve,700*attempt));
   }
-  if(!uploaded)throw Error(`آپلود عکس ${i+1} کامل نشد.`);
-  const nextPaths=[...paths,path];
-  // Validate that the DB acknowledged the link. A zero-row update must not count as success.
-  let saved,error;
-  try{({data:saved,error}=await db.from('listings').update({image_paths:nextPaths,updated_at:new Date().toISOString()})
-    .eq('id',id).eq('user_id',user.id).eq('listing_status','draft').select('id,image_paths').maybeSingle());}
-  catch(e){error=e;}
-  if(error||!saved||!Array.isArray(saved.image_paths)||!saved.image_paths.includes(path)){
-   // Don't delete automatically: an ambiguous response could still mean the DB linked the file.
-   throw Error(`عکس ${i+1} به Storage ارسال شد، اما اتصال آن به پیش‌نویس تأیید نشد: ${pelakReadableUploadError(error||Error('پاسخ ذخیره دریافت نشد'))}. آگهی را در «آگهی‌های من» بررسی کن.`);
-  }
-  paths.push(path);pelakUploadedPhotoKeys.add(key);
-  announce(`عکس ${i+1} از ${files.length} با موفقیت به پیش‌نویس وصل شد. مجموع: ${paths.length} از ۱۰`);
+  if(!item.uploaded)throw Error('ارسال عکس تأیید نشد.');
+  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
+  paths=await pelakAttachDraftPhoto(id,owner,item.path);
+  announce(`عکس ${i+1} از ${files.length} ذخیره شد. مجموع: ${paths.length} از ۱۰`);
  }
  return paths;
 }
