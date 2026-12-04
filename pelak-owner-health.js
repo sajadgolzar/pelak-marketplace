@@ -27,12 +27,13 @@
   node(output,'فضای فایل',mb(m.storage?.bytes));node(output,'تعداد فایل',fmt(m.storage?.objects));
   node(output,'آگهی جدید ۲۴ ساعت',fmt(m.listings?.new_24h));node(output,'آگهی منتشرشده',fmt(m.listings?.published));
   node(output,'پیش‌نویس',fmt(m.listings?.draft));node(output,'اعلان اندروید در صف',fmt(m.push?.pending));
-  node(output,'اعلان دارای خطا',fmt(m.push?.errors));node(output,'صف انقضا',fmt(m.expiry_pending));node(output,'صف پشتیبانی',fmt(m.support_pending));
+  node(output,'اعلان دارای خطای فعال',fmt(m.push?.errors));node(output,'در انتظار ثبت دستگاه',fmt(m.push?.waiting_device));node(output,'پایان تلاش‌های ناموفق',fmt(m.push?.exhausted));node(output,'منقضی‌شده',fmt(m.push?.expired));node(output,'ارسال موفق ۷ روز',fmt(m.push?.sent_7d));node(output,'صف انقضا',fmt(m.expiry_pending));node(output,'صف پشتیبانی',fmt(m.support_pending));
   node(output,'گزارش خطای باز',fmt(m.bug_reports_open));node(output,'وظایف فعال',fmt(m.cron_active));node(output,'خطای زمان‌بندی ۲۴ ساعت',fmt(m.cron_failed_24h));
   const alert=[];
   if(Date.now()-stamp>2*3600000)alert.push('نمونه سلامت قدیمی است؛ وظیفه ثبت ساعتی را بررسی کن.');
   if(m.max_connections>0&&m.client_connections/m.max_connections>=.8)alert.push('اتصالات کلاینت به آستانه پیشنهادی ۸۰٪ نزدیک شده‌اند.');
   if(m.push?.errors>0)alert.push('اعلان اندروید دارای خطای ثبت‌شده است.');
+  if(m.push?.exhausted>0){const p=document.createElement('p');p.className='hint';p.textContent='اعلان‌های پایان‌یافته در تاریخچه حفظ شده‌اند و دوباره ارسال نمی‌شوند.';warnings.append(p);}
   if(m.cron_failed_24h>0)alert.push('وظایف زمان‌بندی‌شده ناموفق ثبت شده‌اند.');
   if(m.storage?.unknown_size>0)alert.push('حجم برخی فایل‌ها نامشخص است.');
   for(const text of alert){const p=document.createElement('p');p.className='notice error';p.textContent=text;warnings.append(p);}
