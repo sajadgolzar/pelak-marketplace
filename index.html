@@ -1099,7 +1099,7 @@ html[dir="ltr"] body .section,html[dir="ltr"] body main,html[dir="ltr"] body .pe
 </div>
 </section>
 
-<section aria-label="پنل مدیریت پلاک" class="section hidden" id="adminPanel"><div class="wrap"><div class="panel"><div class="section-head"><div><h2>پنل مدیریت پلاک</h2><p id="adminRoleLabel">دسترسی بر اساس نقش حساب شما</p></div><button class="btn outline mini" id="adminRefresh" type="button">به‌روزرسانی</button></div><div class="notice hidden" id="adminMessage" role="status"></div><div class="row" style="flex-wrap:wrap"><span class="badge" id="adminTotal">کل: —</span><span class="badge" id="adminDraft">پیش‌نویس: —</span><span class="badge" id="adminPublished">منتشرشده: —</span></div><div class="field" style="margin:14px 0"><label for="adminStatusFilter">فیلتر وضعیت</label><select id="adminStatusFilter"><option value="">همه</option><option value="draft">پیش‌نویس</option><option value="published">منتشرشده</option><option value="archived">غیرفعال / بایگانی</option></select></div><div class="cards" id="adminListings"></div><div class="hidden" id="adminOwnerTools" style="margin-top:24px;border-top:1px solid #dfe6ee;padding-top:16px"><h3>دسترسی مدیران (فقط مالک)</h3><p class="hint">شناسه UUID حساب شخص مورد اعتماد را وارد کنید. فقط مالک می‌تواند مدیر تعیین کند یا دسترسی را لغو کند.</p><div class="form-grid"><div class="field"><label for="adminUserId">شناسه کاربر (UUID)</label><input dir="ltr" id="adminUserId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></div><div class="field"><label for="adminGrantRole">نقش</label><select id="adminGrantRole"><option value="moderator">مدیر محدود</option><option value="admin">مدیر ارشد</option></select></div><div class="field" style="align-self:end"><button class="btn primary" id="adminGrant" type="button">اعطای دسترسی</button><button class="btn outline" id="adminRevoke" type="button">لغو دسترسی</button></div></div></div></div></div></section><section class="section hidden" id="pelakSupport"><div class="wrap"><h2>ارتباط با پشتیبانی پلاک</h2><div class="pelak-support-info"><p>برای مشکلات فنی از گزینه «گزارش مشکل» استفاده کنید. این بخش مخصوص ارتباط عمومی با پشتیبانی پلاک است و پیام‌رسان اختصاصی پشتیبانی هنوز راه‌اندازی نشده است.</p><p class="hint">ارسال پیام و شمارنده پیام‌های پاسخ‌داده‌نشده پس از ایجاد جداول و سیاست‌های دسترسی Supabase فعال می‌شود؛ فعلاً اطلاعاتی دریافت یا ذخیره نمی‌شود.</p></div></div></section><section class="section hidden" id="pelakBugReportSection" aria-label="گزارش مشکل"><div class="wrap"><div class="panel"><h2>🛠️ گزارش مشکل</h2><div class="pelak-support-info" id="pelakBugReportBody"></div></div></div></section><section class="section hidden" id="pelakAbout"><div class="wrap"><div class="panel"><h2>درباره پلاک</h2><p>پلاک، بازار آنلاین خودرو برای جست‌وجو و ثبت آگهی خودرو است.</p><p>خودروی بعدی تو، اینجاست.</p></div></div></section><section id="pelakV526ShowroomHome" class="wrap" aria-label="ورود اختصاصی نمایشگاه‌داران">
+<section aria-label="پنل مدیریت پلاک" class="section hidden" id="adminPanel"><div class="wrap"><div class="panel"><div class="section-head"><div><h2>پنل مدیریت پلاک</h2><p id="adminRoleLabel">دسترسی بر اساس نقش حساب شما</p></div><button class="btn outline mini" id="adminRefresh" type="button">به‌روزرسانی</button></div><div class="notice hidden" id="adminMessage" role="status"></div><div class="row" style="flex-wrap:wrap"><span class="badge" id="adminTotal">کل: —</span><span class="badge" id="adminDraft">پیش‌نویس: —</span><span class="badge" id="adminPublished">منتشرشده: —</span></div><div class="field" style="margin:14px 0"><label for="adminStatusFilter">فیلتر وضعیت</label><select id="adminStatusFilter"><option value="">همه</option><option value="draft">پیش‌نویس</option><option value="published">منتشرشده</option><option value="archived">غیرفعال / بایگانی</option><option value="sold">فروخته‌شده</option></select><label for="adminRiskFilter" style="margin-top:10px">اولویت بررسی</label><select id="adminRiskFilter"><option value="all">همه آگهی‌ها</option><option value="high">اولویت بالا</option><option value="attention">نیازمند توجه</option><option value="ordinary">بدون نشانه پرخطر در بررسی اولیه</option><option value="unscored">هنوز امتیازدهی نشده</option></select><p class="hint">نشانه‌های ریسک صرفاً برای اولویت‌بندی هستند؛ تصمیم انتشار با مدیر است.</p><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn outline mini" id="adminPagePrev" disabled>قبلی</button><span id="adminPageInfo" role="status">—</span><button type="button" class="btn outline mini" id="adminPageNext" disabled>بعدی</button></div></div><div class="cards" id="adminListings"></div><div class="hidden" id="adminOwnerTools" style="margin-top:24px;border-top:1px solid #dfe6ee;padding-top:16px"><h3>دسترسی مدیران (فقط مالک)</h3><p class="hint">شناسه UUID حساب شخص مورد اعتماد را وارد کنید. فقط مالک می‌تواند مدیر تعیین کند یا دسترسی را لغو کند.</p><div class="form-grid"><div class="field"><label for="adminUserId">شناسه کاربر (UUID)</label><input dir="ltr" id="adminUserId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></div><div class="field"><label for="adminGrantRole">نقش</label><select id="adminGrantRole"><option value="moderator">مدیر محدود</option><option value="admin">مدیر ارشد</option></select></div><div class="field" style="align-self:end"><button class="btn primary" id="adminGrant" type="button">اعطای دسترسی</button><button class="btn outline" id="adminRevoke" type="button">لغو دسترسی</button></div></div></div></div></div></section><section class="section hidden" id="pelakSupport"><div class="wrap"><h2>ارتباط با پشتیبانی پلاک</h2><div class="pelak-support-info"><p>برای مشکلات فنی از گزینه «گزارش مشکل» استفاده کنید. این بخش مخصوص ارتباط عمومی با پشتیبانی پلاک است و پیام‌رسان اختصاصی پشتیبانی هنوز راه‌اندازی نشده است.</p><p class="hint">ارسال پیام و شمارنده پیام‌های پاسخ‌داده‌نشده پس از ایجاد جداول و سیاست‌های دسترسی Supabase فعال می‌شود؛ فعلاً اطلاعاتی دریافت یا ذخیره نمی‌شود.</p></div></div></section><section class="section hidden" id="pelakBugReportSection" aria-label="گزارش مشکل"><div class="wrap"><div class="panel"><h2>🛠️ گزارش مشکل</h2><div class="pelak-support-info" id="pelakBugReportBody"></div></div></div></section><section class="section hidden" id="pelakAbout"><div class="wrap"><div class="panel"><h2>درباره پلاک</h2><p>پلاک، بازار آنلاین خودرو برای جست‌وجو و ثبت آگهی خودرو است.</p><p>خودروی بعدی تو، اینجاست.</p></div></div></section><section id="pelakV526ShowroomHome" class="wrap" aria-label="ورود اختصاصی نمایشگاه‌داران">
   <div class="p526-home-copy"><span class="p526-kicker">✦ خدمات ویژه نمایشگاه‌داران · PELAK BUSINESS</span>
    <h2>نمایشگاه خودت، با جایگاهی درخور اعتبارت</h2>
    <p>عضویت و پروفایل نمایشگاه رایگان است؛ تنها فعال‌سازی دستیار هوش مصنوعی هزینه دارد.</p>
@@ -1842,6 +1842,7 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
 (function(){
  const get=id=>document.getElementById(id);
  let role=null, adminRows=[], roleUserId=null, retryTimer=null, retryCount=0, roleRequest=0;
+ let reviewOffset=0,reviewMatching=0,reviewRequest=0,adminPhotoObserver=null;const reviewPageSize=30;
  const escapeHTML=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function notice(s,error=false){const n=get('adminMessage');n.textContent=s;n.className='notice '+(error?'error':'success');}
  async function rpc(name,args={}){const {data,error}=await db.rpc(name,args);if(error)throw error;return data;}
@@ -1849,8 +1850,8 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
   if(retryTimer){clearTimeout(retryTimer);retryTimer=null;}
   const request=++roleRequest;
   const uid=(typeof user!=='undefined'&&user?.id)||null;
-  if(!db||!uid){role=null;roleUserId=null;retryCount=0;window.dispatchEvent(new CustomEvent('pelak:admin-role',{detail:{role:null}}));return;}
-  if(roleUserId!==uid){role=null;roleUserId=uid;retryCount=0;window.dispatchEvent(new CustomEvent('pelak:admin-role',{detail:{role:null}}));}
+  if(!db||!uid){role=null;roleUserId=null;retryCount=0;clearAdminReview();window.dispatchEvent(new CustomEvent('pelak:admin-role',{detail:{role:null}}));return;}
+  if(roleUserId!==uid){role=null;roleUserId=uid;retryCount=0;clearAdminReview();window.dispatchEvent(new CustomEvent('pelak:admin-role',{detail:{role:null}}));}
   try{
    const next=await rpc('pelak_my_admin_role');
    if(request!==roleRequest||uid!==user?.id)return;
@@ -1858,7 +1859,7 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
    role=allowed.includes(next)?next:null;retryCount=0;
    window.dispatchEvent(new CustomEvent('pelak:admin-role',{detail:{role}}));
    get('adminOwnerTools').classList.toggle('hidden',role!=='super_admin');
-   if(!role)return;
+   if(!role){clearAdminReview();return;}
    get('adminRoleLabel').textContent=({super_admin:'مدیر اصلی — مجوز حذف دائمی',owner:'مدیر',admin:'مدیر',moderator:'مدیر محدود',editor:'ویرایشگر'})[role];
    await refreshAdmin();
   }catch(e){
@@ -1874,37 +1875,81 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
  window.pelakCheckAdminAgain=checkAdmin;
  window.addEventListener('online',()=>{if(user)checkAdmin();});
  get('pelakMenuTrigger')?.addEventListener('click',()=>{if(user&&!role)checkAdmin();});
- async function refreshAdmin(){if(!role)return;try{
-  const result=await rpc('pelak_admin_list_listings');adminRows=Array.isArray(result)?result:[];
-  get('adminMessage').classList.add('hidden');
-  if(adminRows.length){
-   // Full details are read ONLY through the authenticated Supabase RLS policies.
-   const {data:details,error:detailsError}=await db.from('listings').select('*').in('id',adminRows.map(x=>x.id));
-   if(detailsError)notice('اطلاعات کامل برای بررسی در دسترس نیست: '+detailsError.message,true);
-   else {
-    const byId=new Map((details||[]).map(r=>[r.id,r]));
-    adminRows=adminRows.map(r=>({...r,...(byId.get(r.id)||{}),_fullReviewAllowed:byId.has(r.id)}));
-    if(adminRows.some(r=>!r._fullReviewAllowed))notice('برخی آگهی‌ها برای بررسی کامل در دسترس نیستند. سیاست خواندن مدیران (RLS) را بررسی کنید.',true);
-    await Promise.all(adminRows.map(async r=>{
-     if(!r._fullReviewAllowed || !Array.isArray(r.image_paths)||!r.image_paths.length)return;
-     const {data:img,error:imgError}=await db.storage.from('car-images').createSignedUrl(r.image_paths[0],600);
-     if(img?.signedUrl)r._url=img.signedUrl;
-     else r._imageError=imgError?.message||'دسترسی به عکس ممکن نیست';
-    }));
+ function clearAdminReview(){
+  reviewRequest++;reviewOffset=0;reviewMatching=0;adminRows=[];window.pelakAdminRows=[];
+  adminPhotoObserver?.disconnect();adminPhotoObserver=null;
+  get('adminListings')?.replaceChildren();
+  for(const [id,label] of [['adminTotal','کل: —'],['adminDraft','پیش‌نویس: —'],['adminPublished','منتشرشده: —'],['adminPageInfo','—']])if(get(id))get(id).textContent=label;
+  for(const id of ['adminPagePrev','adminPageNext'])if(get(id))get(id).disabled=true;
+ }
+ function reviewControls(busy=false){
+  get('adminPagePrev').disabled=busy||reviewOffset===0;
+  get('adminPageNext').disabled=busy||reviewOffset+reviewPageSize>=reviewMatching;
+  get('adminPageInfo').textContent=busy?'در حال دریافت…':reviewMatching?((reviewOffset+1).toLocaleString('fa-IR')+' تا '+Math.min(reviewOffset+reviewPageSize,reviewMatching).toLocaleString('fa-IR')+' از '+reviewMatching.toLocaleString('fa-IR')):'۰ آگهی';
+ }
+ function adminRiskLabel(r){
+  if(r.listing_status!=='draft')return '';
+  if(r.risk_score==null)return 'هنوز امتیازدهی نشده';
+  return r.risk_score>=70?'اولویت بررسی بالا':r.risk_score>=25?'نیازمند توجه':'بدون نشانه پرخطر در بررسی اولیه';
+ }
+ function adminRiskReasons(r){
+  const reasons=[];
+  if(r.similar_listing)reasons.push('مشخصات مشابه');
+  if(r.shared_photo_path||r.repeated_photo_path)reasons.push('مسیر عکس تکراری');
+  if(Number(r.recent_submissions)>=5)reasons.push('چند ارسال در یک ساعت');
+  if(r.photo_limit_mismatch)reasons.push('تعداد عکس نیازمند بررسی');
+  return reasons.join(' · ');
+ }
+ async function refreshAdmin(){if(!role||!user)return;
+  const uid=user.id,request=++reviewRequest,active=()=>request===reviewRequest&&uid===user?.id&&!!role;
+  adminPhotoObserver?.disconnect();adminPhotoObserver=null;adminRows=[];window.pelakAdminRows=[];get('adminListings').replaceChildren();reviewControls(true);
+  try{
+   const result=await rpc('pelak_admin_review_page_v1',{p_status:get('adminStatusFilter').value,p_risk:get('adminRiskFilter').value,p_offset:reviewOffset,p_limit:reviewPageSize});
+   if(!active())return;
+   if(!result||!Array.isArray(result.rows)||result.rows.length>reviewPageSize||!Number.isSafeInteger(Number(result.matching)))throw Error('پاسخ صفحه مدیریت معتبر نیست.');
+   reviewMatching=Number(result.matching);
+   if(reviewOffset>0&&reviewOffset>=reviewMatching){reviewOffset=reviewMatching?Math.floor((reviewMatching-1)/reviewPageSize)*reviewPageSize:0;return refreshAdmin();}
+   let rows=result.rows;
+   get('adminMessage').classList.add('hidden');
+   if(rows.length){
+    const {data:details,error:detailsError}=await db.from('listings').select('*').in('id',rows.map(x=>x.id));
+    if(!active())return;
+    if(detailsError)notice('اطلاعات کامل برای بررسی در دسترس نیست: '+detailsError.message,true);
+    else{
+     const byId=new Map((details||[]).map(r=>[r.id,r]));
+     rows=rows.map(r=>({...r,...(byId.get(r.id)||{}),_fullReviewAllowed:byId.has(r.id)}));
+     if(rows.some(r=>!r._fullReviewAllowed))notice('برخی آگهی‌ها برای بررسی کامل در دسترس نیستند.',true);
+    }
    }
-  }
-  window.pelakAdminRows=adminRows;
-  get('adminTotal').textContent='کل: '+adminRows.length;
-  get('adminDraft').textContent='پیش‌نویس: '+adminRows.filter(x=>x.listing_status==='draft').length;
-  get('adminPublished').textContent='منتشرشده: '+adminRows.filter(x=>x.listing_status==='published').length;
-  renderAdmin();
- }catch(e){notice('خطا در دریافت فهرست مدیریت: '+e.message,true);}}
- function renderAdmin(){const target=get('adminListings');target.replaceChildren();const filter=get('adminStatusFilter').value;
-  const rows=adminRows.filter(x=>!filter||x.listing_status===filter);
+   adminRows=rows;window.pelakAdminRows=rows;
+   get('adminTotal').textContent='کل: '+Number(result.counts?.total||0).toLocaleString('fa-IR');
+   get('adminDraft').textContent='پیش‌نویس: '+Number(result.counts?.draft||0).toLocaleString('fa-IR');
+   get('adminPublished').textContent='منتشرشده: '+Number(result.counts?.published||0).toLocaleString('fa-IR');
+   renderAdmin();reviewControls();
+  }catch(e){if(active()){reviewMatching=0;reviewControls();notice('خطا در دریافت فهرست مدیریت: '+e.message,true);}}
+ }
+ function adminPhotoOnDemand(el,item,request,uid){
+  if(!item._fullReviewAllowed||!Array.isArray(item.image_paths)||!item.image_paths.length)return;
+  const run=async()=>{
+   try{
+    if(request!==reviewRequest||uid!==user?.id||!role||!el.isConnected)return;
+    const {data,error}=await db.storage.from('car-images').createSignedUrl(item.image_paths[0],600);
+    if(request!==reviewRequest||uid!==user?.id||!role||!el.isConnected)return;
+    if(error||!data?.signedUrl){el.textContent='تصویر قابل نمایش نیست';return;}
+    const img=document.createElement('img');img.className='pelak-admin-thumb';img.alt='تصویر خودرو';img.loading='lazy';img.src=data.signedUrl;el.replaceWith(img);
+   }catch(_){if(el.isConnected&&request===reviewRequest&&uid===user?.id)el.textContent='تصویر قابل نمایش نیست';}
+  };
+  if(adminPhotoObserver){el._pelakLoadAdminPhoto=run;adminPhotoObserver.observe(el);}
+  else run();
+ }
+ function renderAdmin(){const target=get('adminListings');target.replaceChildren();adminPhotoObserver?.disconnect();adminPhotoObserver=null;
+  if(typeof IntersectionObserver==='function')adminPhotoObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){adminPhotoObserver?.unobserve(entry.target);entry.target._pelakLoadAdminPhoto?.();}},{rootMargin:'160px'});
+  const rows=adminRows,request=reviewRequest,uid=user?.id;
   if(!rows.length){target.innerHTML='<div class="empty">آگهی‌ای برای نمایش وجود ندارد.</div>';return;}
   for(const item of rows){const el=document.createElement('article');el.className='car-card';
    el.innerHTML=(item._url?'<img class="pelak-admin-thumb" src="'+escapeHTML(item._url)+'" alt="تصویر خودرو">': '<div class="pelak-admin-no-photo">'+(item._imageError?'تصویر قابل نمایش نیست':'تصویر آگهی موجود نیست')+'</div>')+'<h3>'+escapeHTML(item.title)+'</h3><div class="meta">'+escapeHTML([item.make,item.model,item.trim,item.year].filter(Boolean).join(' · '))+'</div><p class="meta">وضعیت: '+escapeHTML(({draft:'پیش‌نویس',published:'منتشرشده',archived:'غیرفعال / بایگانی',sold:'فروخته‌شده'})[item.listing_status]||item.listing_status)+' | شناسه: <span dir="ltr">'+escapeHTML(item.id)+'</span></p>';
-   const review=document.createElement('button');review.type='button';review.className='btn primary mini';review.textContent='مشاهده و بررسی کامل آگهی';
+   if(item.listing_status==='draft'){const risk=document.createElement('p');risk.className='meta';risk.textContent=adminRiskLabel(item)+(adminRiskReasons(item)?' — '+adminRiskReasons(item):'');el.append(risk);}
+   const review=document.createElement('button');review.type='button';review.className='btn primary mini';review.textContent='مشاهده و بررسی کامل آگهی';review.disabled=!item._fullReviewAllowed;
    review.onclick=()=>{if(typeof window.pelakOpenDetails==='function')window.pelakOpenDetails(item,{admin:true,role,afterChange:refreshAdmin});};
    el.append(review);
    const bar=document.createElement('div');bar.className='card-actions';
@@ -1947,10 +1992,14 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
     };
     bar.append(del);
    }
-   el.append(bar);target.append(el);
+   el.append(bar);target.append(el);const photo=el.querySelector('.pelak-admin-no-photo');if(photo)adminPhotoOnDemand(photo,item,request,uid);
   }
  }
- get('adminRefresh').onclick=refreshAdmin;get('adminStatusFilter').onchange=renderAdmin;
+ get('adminRefresh').onclick=refreshAdmin;
+ get('adminStatusFilter').onchange=()=>{reviewOffset=0;get('adminRiskFilter').value='all';refreshAdmin();};
+ get('adminRiskFilter').onchange=()=>{reviewOffset=0;if(get('adminRiskFilter').value!=='all')get('adminStatusFilter').value='draft';refreshAdmin();};
+ get('adminPagePrev').onclick=()=>{reviewOffset=Math.max(0,reviewOffset-reviewPageSize);refreshAdmin();};
+ get('adminPageNext').onclick=()=>{if(reviewOffset+reviewPageSize<reviewMatching){reviewOffset+=reviewPageSize;refreshAdmin();}};
  get('adminGrant').onclick=async()=>{const id=get('adminUserId').value.trim(),r=get('adminGrantRole').value;if(!confirm('این دسترسی مدیریتی اعطا شود؟'))return;try{await rpc('pelak_owner_set_admin',{p_user_id:id,p_role:r});notice('دسترسی مدیریتی ثبت شد.');}catch(e){notice(e.message,true);}};
  get('adminRevoke').onclick=async()=>{const id=get('adminUserId').value.trim();if(!confirm('دسترسی این مدیر لغو شود؟'))return;try{await rpc('pelak_owner_set_admin',{p_user_id:id,p_role:null});notice('دسترسی لغو شد.');}catch(e){notice(e.message,true);}};
  // Observe login changes without replacing existing authentication logic.
