@@ -110,7 +110,7 @@ function install(){
   for(const e of chosen)if(e&&e.owner===currentOwner)e.claimed=true;
   // A queued job may start after an earlier job completes; wait only for selected jobs.
   for(const e of chosen){if(!e||e.owner!==currentOwner)continue;
-   while(e.state==='queued'||e.pending){if(e.pending)await e.pending;else{pump();if(!e.pending)break}}
+   while(e.state==='queued'||e.pending){if(e.pending)await e.pending;else{pump();if(e.pending)continue;const inFlight=[...entries.values()].map(x=>x.pending).filter(Boolean);if(!inFlight.length)break;await Promise.race(inFlight)}}
   }
   if(currentOwner!==owner())throw Error('حساب کاربری تغییر کرده است.');
   for(let i=0;i<files.length;i++){
