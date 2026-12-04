@@ -1,0 +1,15 @@
+name: PELAK infrastructure dashboard QA
+on:
+  push:
+    branches: ['feature/owner-infrastructure-health']
+permissions:
+  contents: read
+jobs:
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test tests/owner-health.test.mjs
