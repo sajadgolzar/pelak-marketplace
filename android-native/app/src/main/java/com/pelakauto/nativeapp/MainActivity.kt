@@ -1702,12 +1702,55 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
     }
     var photoErrors by remember(editing?.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var draftId by rememberSaveable(editing?.id) { mutableStateOf(editing?.id) }
-    var step by rememberSaveable(editing?.id) { mutableIntStateOf(if (restoredPhotos != null) 2 else 0) }
+    var step by rememberSaveable(editing?.id) { mutableIntStateOf(0) }
     var working by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(if (restoredPhotos != null) "صف عکس‌های ذخیره‌شده روی این گوشی بازیابی شد؛ برای ادامه، ذخیره را بزن." else "") }
     var uploadProgress by remember { mutableStateOf("") }
     var processedPhotos by remember { mutableIntStateOf(0) }
     var totalUploadPhotos by remember { mutableIntStateOf(0) }
+    // Start uploading as soon as the user selects photos. The objects remain private
+    // and are attached to a valid draft only by the existing final-save transaction.
+    var earlyJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var earlyActive by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var earlyAttempted by remember { mutableStateOf<Set<String>>(emptySet()) }
+    var earlyPaths by remember { mutableStateOf<Set<String>>(emptySet()) }
+    fun beginEarlyUploads() {
+        if (working || earlyJob?.isActive == true) return
+        earlyJob = scope.launch {
+            try {
+                while (!working) {
+                    val batch = photos.filter { it.path == null && it.uri != null && it.id !in earlyAttempted }.take(2)
+                    if (batch.isEmpty()) break
+                    earlyAttempted = earlyAttempted + batch.map { it.id }
+                    earlyActive = batch.map { it.id }.toSet()
+                    kotlinx.coroutines.coroutineScope {
+                        batch.map { photo -> async {
+                            try {
+                                val path = api.uploadPhoto(session, context.contentResolver, photo.uri!!, photo.id, photo.rotation)
+                                earlyPaths = earlyPaths + path
+                                if (photos.any { it.id == photo.id }) {
+                                    photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
+                                    photoErrors = photoErrors - photo.id
+                                    // Save confirmed early paths for edits with an existing server draft.
+                                    draftId?.let { id ->
+                                        if (!working) runCatching { photoCheckpoint.save(id, photos, editing?.imagePaths.orEmpty()) }
+                                    }
+                                } else {
+                                    try { api.removeUnattachedPhoto(session, path); earlyPaths = earlyPaths - path }
+                                    catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                    catch (_: Exception) { /* Unreferenced object; retention cleanup required. */ }
+                                }
+                            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                            catch (_: Exception) {
+                                if (photos.any { it.id == photo.id }) photoErrors = photoErrors + (photo.id to "ارسال ناموفق؛ تلاش مجدد در ذخیره نهایی")
+                            } finally { earlyActive = earlyActive - photo.id }
+                        } }.forEach { it.await() }
+                    }
+                }
+            } finally { earlyActive = emptySet() }
+        }
+    }
+    LaunchedEffect(Unit) { beginEarlyUploads() }
     fun saveListing(send: Boolean) {
         if (working) return
         val reviewAction = listingFormReviewAction(editing?.listingStatus, editing?.review?.state,
@@ -1719,7 +1762,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                     } else if (send && photos.isEmpty()) {
                         info = "برای ارسال آگهی دست‌کم یک عکس خودرو اضافه کن."
                     } else if (!validVehicleNumbers(engineCc, powerHp)) {
-                        info = "حجم و قدرت موتور را بررسی کن."; step = 0
+                        info = "حجم و قدرت موتور را بررسی کن."; step = 1
                     } else if (!negotiable && listingPriceExceedsStorage(p)) {
                         info = ListingPriceLimitMessage
                     } else if (title.isBlank() || make.isBlank() || model.isBlank() ||
@@ -1733,6 +1776,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                         uploadProgress = "در حال ذخیره اطلاعات آگهی…"
                         scope.launch {
                             try {
+                                // Never start a second upload for a photo already in flight.
+                                earlyJob?.join()
                                 val rials = if (negotiable) null else
                                     p!!.multiply(BigDecimal.TEN).toPlainString()
                                 val savedId = draftId
@@ -1863,13 +1908,39 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
             Text("مرحله \u2066${step + 1}\u2069 از \u20663\u2069", fontWeight = FontWeight.Bold, color = Navy)
             LinearProgressIndicator(progress = { (step + 1) / 3f }, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("مشخصات", "قیمت و موقعیت", "عکس و ثبت").forEachIndexed { index, label ->
+                listOf("عکس خودرو", "مشخصات", "قیمت و ثبت").forEachIndexed { index, label ->
                     Text(label, fontSize = 11.sp,
                         color = if (index == step) Navy else Color.Gray)
                 }
             }
         }
-        if (step == 0) {
+        if (step == 0) item {
+            Text("عکس‌ها خصوصی هستند و از همین مرحله ارسال می‌شوند؛ می‌توانی هم‌زمان مشخصات را تکمیل کنی.", fontSize = 12.sp, color = Color.Gray)
+            ListingGuideText(R.string.listing_guide_photos)
+            DraftPhotoEditor(photos, photoErrors, session.accessToken, !working, earlyActive) { updated ->
+                val removed = photos.filter { old -> updated.none { it.id == old.id } }.mapNotNull { it.path }.filter { it in earlyPaths }
+                photos = updated
+                photoErrors = photoErrors.filterKeys { id -> updated.any { photo -> photo.id == id } }
+                if (draftId == null && removed.isNotEmpty()) scope.launch {
+                    for (path in removed) {
+                        try { api.removeUnattachedPhoto(session, path); earlyPaths = earlyPaths - path }
+                        catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                        catch (_: Exception) { /* Retention cleanup required. */ }
+                    }
+                }
+                beginEarlyUploads()
+            }
+        }
+        if (photos.isNotEmpty() && !working) item {
+            Text("عکس‌های ارسال‌شده: ${photos.count { it.path != null }} از ${photos.size}", fontSize = 12.sp, color = Navy)
+            if (earlyActive.isNotEmpty()) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            if (photoErrors.isNotEmpty() && earlyActive.isEmpty()) TextButton(onClick = {
+                earlyAttempted = earlyAttempted - photoErrors.keys
+                photoErrors = emptyMap()
+                beginEarlyUploads()
+            }) { Text("تلاش مجدد عکس‌های ناموفق") }
+        }
+        if (step == 1) {
         item { ListingGuide(R.string.listing_guide_title) { NativeField("عنوان آگهی", title) { title = it } } }
         item { ListingGuide(R.string.listing_guide_make) { VehicleBrandField(make, "برند خودرو") { if (it != make) { model = ""; trim = "" }; make = it } } }
         item { ListingGuide(R.string.listing_guide_model) { VehicleDetailField(model, make, null, "مدل خودرو") { if (it != model) trim = ""; model = it } } }
@@ -1887,7 +1958,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
         item { VehicleConditionPicker("بیمه بدنه", comprehensive, InsuranceConditions) { comprehensive = it } }
         item { VehicleConditionPicker("بیمه شخص ثالث", thirdParty, InsuranceConditions) { thirdParty = it } }
         }
-        if (step == 1) {
+        if (step == 2) {
         item {
             ListingGuide(R.string.listing_guide_country) { NativeField("کشور", country) { country = it } }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1948,13 +2019,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                 minLines = 3, maxLines = 6)
             ListingGuideText(R.string.listing_guide_description)
         }
-        item {
-            ListingGuideText(R.string.listing_guide_photos)
-            DraftPhotoEditor(photos, photoErrors, session.accessToken, !working) {
-                photos = it
-                photoErrors = photoErrors.filterKeys { id -> it.any { photo -> photo.id == id } }
-            }
-        }
+
         }
         item {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -1965,12 +2030,12 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                     val y = year.toIntOrNull()
                     val p = price.toBigDecimalOrNull()
                     info = when {
-                        step == 0 && (title.isBlank() || make.isBlank() || model.isBlank() ||
+                        step == 1 && (title.isBlank() || make.isBlank() || model.isBlank() ||
                             y == null || y !in 1950..2100 || (mileage.isNotBlank() && mileage.toIntOrNull() == null)) ->
                             "عنوان، برند، مدل و سال ساخت معتبر را وارد کن."
-                        step == 0 && !validVehicleNumbers(engineCc, powerHp) -> "حجم و قدرت موتور را به صورت عدد معتبر وارد کن."
-                        step == 1 && !negotiable && listingPriceExceedsStorage(p) -> ListingPriceLimitMessage
-                        step == 1 && (country.isBlank() || city.isBlank() || normalizedPhone == null ||
+                        step == 1 && !validVehicleNumbers(engineCc, powerHp) -> "حجم و قدرت موتور را به صورت عدد معتبر وارد کن."
+                        step == 2 && !negotiable && listingPriceExceedsStorage(p) -> ListingPriceLimitMessage
+                        step == 2 && (country.isBlank() || city.isBlank() || normalizedPhone == null ||
                             (!negotiable && (p == null || p <= BigDecimal.ZERO))) ->
                             "کشور، شهر، شماره تماس معتبر و قیمت را وارد کن."
                         else -> ""

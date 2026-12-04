@@ -20,6 +20,7 @@ import coil.compose.AsyncImage
 @Composable
 internal fun DraftPhotoEditor(
     photos: List<DraftPhoto>, errors: Map<String, String>, jwt: String, enabled: Boolean,
+    uploading: Set<String> = emptySet(),
     onChange: (List<DraftPhoto>) -> Unit
 ) {
     val context = LocalContext.current
@@ -69,7 +70,7 @@ internal fun DraftPhotoEditor(
                         } else CarPhoto(photo.path, "عکس ذخیره‌شده", jwt, Modifier.fillMaxSize())
                     }
                     Text(errors[photo.id] ?: if (photo.path != null) "بارگذاری‌شده"
-                        else if (previewFailed) "عکس نیاز به بررسی یا جایگزینی دارد" else "آمادهٔ بارگذاری",
+                        else if (photo.id in uploading) "در حال ارسال…" else if (previewFailed) "عکس نیاز به بررسی یا جایگزینی دارد" else "در صف ارسال",
                         style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton(enabled = enabled, onClick = { onChange(photos.filterNot { it.id == photo.id }) }) { Text("× حذف") }
@@ -78,8 +79,8 @@ internal fun DraftPhotoEditor(
                             replace.launch(arrayOf("image/*"))
                         }) { Text("جایگزینی") }
                     }
-                    if (photo.uri != null && photo.path == null) TextButton(enabled = enabled, onClick = {
-                        onChange(photos.map { if (it.id == photo.id) it.copy(rotation = (it.rotation + 90) % 360) else it })
+                    if (photo.uri != null && photo.path == null) TextButton(enabled = enabled && photo.id !in uploading, onClick = {
+                        onChange(photos.map { if (it.id == photo.id) DraftPhoto(uri = it.uri, rotation = (it.rotation + 90) % 360) else it })
                     }) { Text("چرخش ۹۰ درجه") }
                 }
                 } }
@@ -99,6 +100,6 @@ internal fun DraftPhotoEditor(
                 }
             }
         }
-        Text("تغییرات عکس‌ها هنگام ذخیره یا ارسال آگهی ثبت می‌شوند.", style = MaterialTheme.typography.bodySmall)
+        Text("ارسال عکس‌ها از زمان انتخاب آغاز می‌شود؛ اتصال نهایی به آگهی هنگام ذخیره انجام می‌شود.", style = MaterialTheme.typography.bodySmall)
     }
 }
