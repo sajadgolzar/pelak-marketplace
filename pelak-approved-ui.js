@@ -133,3 +133,38 @@ function install(){
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 })();
+
+/* Upgrade the public showroom link reached from an existing listing; keep existing profile and contact UI. */
+(()=>{'use strict';
+let scriptPromise=null,seq=0,current=null;
+const dispose=()=>{current?.dispose();current=null};
+function load(){if(window.PelakShowroomInventory)return Promise.resolve(window.PelakShowroomInventory);
+ if(scriptPromise)return scriptPromise;
+ scriptPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/pelak-showroom-inventory.js?v=1';s.async=true;s.onload=()=>window.PelakShowroomInventory?resolve(window.PelakShowroomInventory):reject(Error('missing'));s.onerror=()=>{s.remove();reject(Error('load'))};document.head.append(s)}).catch(e=>{scriptPromise=null;throw e});return scriptPromise}
+function install(){
+ const previous=window.pelakShowFreeShowroom,overlay=document.getElementById('pelakProOverlay'),host=document.getElementById('pelakProOverlayBody');
+ if(typeof previous!=='function'||previous.pelakInventoryWrapped||!overlay||!host)return;
+ async function upgrade(slug,token,intro){
+  if(token!==seq||!intro?.isConnected||overlay.hidden||typeof db==='undefined'||!db)return;
+  try{const api=await load();if(token!==seq||!intro.isConnected||overlay.hidden)return;
+   const instance=await api.mount({db,slug,host,intro,onOpen:row=>{if(token!==seq||overlay.hidden||!intro.isConnected)return;document.getElementById('pelakProOverlayClose')?.click();window.pelakOpenDetails?.(row)}});
+   if(token!==seq||overlay.hidden||!intro.isConnected){instance?.dispose();return}current=instance;
+  }catch(_){/* Existing showroom remains available if the optional upgrade fails. */}
+ }
+ async function wrapped(slug){
+  const token=++seq;dispose();await previous.call(this,slug);
+  const intro=host.querySelector(':scope > .pelak-pro-showroom');
+  await upgrade(slug,token,intro);
+ }
+ wrapped.pelakInventoryWrapped=true;window.pelakShowFreeShowroom=wrapped;
+ new MutationObserver(()=>{if(overlay.hidden){seq++;dispose()}else if(current&&!host.querySelector('.psr-inventory')){seq++;dispose()}}).observe(overlay,{attributes:true,attributeFilter:['hidden']});
+ // Existing direct URL is handled by the legacy initializer; upgrade after its profile renders.
+ const linked=new URLSearchParams(location.search).get('showroom');
+ if(linked&&/^[a-z0-9-]{4,100}$/i.test(linked)){
+  const observer=new MutationObserver(()=>{const intro=host.querySelector(':scope > .pelak-pro-showroom');if(!intro||overlay.hidden)return;observer.disconnect();const token=++seq;dispose();void upgrade(linked,token,intro)});
+  observer.observe(host,{childList:true});
+  setTimeout(()=>observer.disconnect(),15000);
+ }
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+})();
