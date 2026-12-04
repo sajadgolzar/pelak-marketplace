@@ -1,0 +1,33 @@
+name: PELAK integrated web release QA
+on:
+  push:
+    branches: ['release/scale-integrated-web-qa']
+permissions:
+  contents: read
+jobs:
+  integration:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check standalone and inline JavaScript syntax
+        run: |
+          node --check pelak-owner-health.js
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import vm from "node:vm"; const s=readFileSync("index.html","utf8");let n=0; for(const m of s.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){if(/\bsrc\s*=|type\s*=\s*["\x27](?:application\/ld\+json|application\/json|module)/i.test(m[1]))continue;new vm.Script(m[2],{filename:"inline-"+(++n)+".js"});}console.log("Checked",n,"inline scripts");'
+      - name: Regression tests
+        run: node --test tests/web-photo-upload-recovery.test.mjs tests/admin-review-page.test.mjs tests/owner-health.test.mjs tests/web-photo-demand.test.mjs
+      - name: Integrated photo transfer test
+        run: |
+          set -o pipefail
+          node tests/photo-transfer-scale.mjs | tee photo-transfer-report.json
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: integrated-photo-transfer-metrics
+          path: photo-transfer-report.json
+          retention-days: 7
