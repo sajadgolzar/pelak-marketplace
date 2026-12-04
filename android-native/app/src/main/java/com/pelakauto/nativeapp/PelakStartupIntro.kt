@@ -29,7 +29,7 @@ import androidx.core.graphics.PathParser
 import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal const val PELAK_INTRO_MAX_MS = 1800L
+internal const val PELAK_INTRO_MAX_MS = 2500L
 
 /** Only the first activity creation in a process may show the optional intro. */
 internal class PelakColdStartGate {
@@ -51,7 +51,7 @@ internal fun pelakIntroMotionAllowed(context: Context): Boolean {
 
 internal fun pelakIntroVisible(pending: Boolean, loading: Boolean, tab: Int,
     notification: Boolean, reauth: Boolean): Boolean =
-    pending && loading && tab == 0 && !notification && !reauth
+    pending && tab == 0 && !notification && !reauth
 
 /** Decorative only: no media decoder, network request, audio, or navigation dependency. */
 @Composable
@@ -60,7 +60,7 @@ internal fun PelakStartupIntro(onDismiss: () -> Unit) {
     val motion = remember { Animatable(0f) }
     val interaction = remember { MutableInteractionSource() }
     BackHandler { onDismiss() }
-    LaunchedEffect(Unit) { motion.animateTo(1f, tween(1500, easing = LinearEasing)) }
+    LaunchedEffect(Unit) { motion.animateTo(1f, tween(PELAK_INTRO_MAX_MS.toInt(), easing = LinearEasing)) }
     LaunchedEffect(Unit) { delay(PELAK_INTRO_MAX_MS); onDismiss() }
     Canvas(Modifier.fillMaxSize().clickable(
         interactionSource = interaction, indication = null,
