@@ -208,3 +208,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 /* Install-only intro, loaded independently of existing home initialization. */
 (()=>{if(!(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const s=document.createElement('script');s.src='/pelak-startup-intro.js?v=1';s.async=true;document.head.append(s)})();
+
+/* Load photo-first only when the listing form exists. Existing form remains the fallback. */
+(()=>{'use strict';function install(){if(!document.getElementById('listingForm')||document.getElementById('pelak-photo-first-script'))return;const s=document.createElement('script');s.id='pelak-photo-first-script';s.src='/pelak-photo-first.js?v=1';s.async=true;document.head.append(s)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install()})();
