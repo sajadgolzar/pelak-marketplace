@@ -1,0 +1,27 @@
+name: PELAK isolated photo transfer recovery
+on:
+  push:
+    branches: ['qa/photo-transfer-recovery-scale']
+permissions:
+  contents: read
+jobs:
+  transfer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Transfer 10000 synthetic JPEG files with disconnects
+        run: |
+          set -o pipefail
+          node tests/photo-transfer-scale.mjs | tee photo-transfer-report.json
+      - uses: actions/upload-artifact@v4
+        if: success()
+        with:
+          name: synthetic-photo-transfer-metrics
+          path: photo-transfer-report.json
+          retention-days: 7
