@@ -84,3 +84,52 @@ updateLabels();addMenuIcons();organizeApprovedMenu();root.classList.add('pelak-a
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+
+/* Social listing integration: only for public details; leaves old chat available until coordinated cutover. */
+(()=>{'use strict';
+let loadPromise=null, active=null;
+function load(){
+ if(window.PelakListingSocial)return Promise.resolve(window.PelakListingSocial);
+ if(loadPromise)return loadPromise;
+ loadPromise=new Promise((resolve,reject)=>{
+  const s=document.createElement('script');s.src='/pelak-listing-social.js?v=1';s.async=true;
+  s.onload=()=>window.PelakListingSocial?resolve(window.PelakListingSocial):reject(Error('social_missing'));
+  s.onerror=()=>{s.remove();reject(Error('social_load_failed'))};document.head.append(s);
+ }).catch(e=>{loadPromise=null;throw e});
+ return loadPromise;
+}
+function clear(){
+ const old=active;active=null;if(!old)return;
+ old.observer?.disconnect();old.instance?.dispose();old.slot.remove();
+}
+function install(){
+ const previous=window.pelakPublicDetailExtras;
+ if(typeof previous!=='function'||previous.pelakSocialWrapped)return;
+ function wrapped(listing,host){
+  clear();
+  previous.call(this,listing,host);
+  if(listing?.listing_status!=='published'||!host?.isConnected||typeof db==='undefined'||!db)return;
+  const overlay=host.closest('.pelak-detail-backdrop');
+  if(!overlay||overlay.hidden)return;
+  const slot=document.createElement('section');slot.dataset.pelakUserText='1';slot.className='pelak-social-slot';host.prepend(slot);
+  const state={slot,instance:null,observer:null};active=state;
+  state.observer=new MutationObserver(()=>{if(active===state&&(overlay.hidden||!slot.isConnected))clear()});
+  state.observer.observe(overlay,{attributes:true,attributeFilter:['hidden']});
+  state.observer.observe(host,{childList:true});
+  load().then(api=>{
+   if(active!==state||overlay.hidden||!slot.isConnected)return null;
+   return api.mount({db,listing,host:slot,onLogin:()=>{
+    if(active!==state)return;
+    overlay.querySelector('.pelak-detail-close')?.click();
+    window.pelakNavigate?.('auth');
+   }});
+  }).then(instance=>{
+   if(active!==state){instance?.dispose();return;}
+   state.instance=instance;
+   if(!instance)clear();
+  }).catch(()=>{if(active===state)clear()});
+ }
+ wrapped.pelakSocialWrapped=true;window.pelakPublicDetailExtras=wrapped;
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+})();
