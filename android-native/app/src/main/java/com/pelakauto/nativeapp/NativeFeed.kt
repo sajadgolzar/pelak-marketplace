@@ -17,6 +17,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -48,22 +52,6 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
                 ListingPhotoCount(pager.currentPage,count,Modifier.align(Alignment.BottomEnd).padding(8.dp))
             } else CarPhoto(null,car.title,null,Modifier.fillMaxSize())
         }
-        if (!cached) {
-            if (social != null) NativeSocialBar(social,car,session,onLogin,onComments)
-            Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp),horizontalArrangement = Arrangement.SpaceBetween,verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onClick = {
-                    try {
-                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                            type = "text/plain"
-                            putExtra(Intent.EXTRA_TEXT,car.title + "\nhttps://pelakauto.ir/?listing=" + Uri.encode(car.id) + "&src=share")
-                        },"اشتراک‌گذاری آگهی"))
-                    } catch (_: android.content.ActivityNotFoundException) {
-                        Toast.makeText(context,"برنامه اشتراک‌گذاری پیدا نشد.",Toast.LENGTH_SHORT).show()
-                    }
-                }) { Text("↗ اشتراک‌گذاری") }
-                if (onFavorite != null) TextButton(onClick = onFavorite,enabled = !favoriteBusy) { Text(if (saved) "★ نشان‌شده" else "☆ نشان") }
-            }
-        }
         HorizontalDivider()
         Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement = Arrangement.spacedBy(5.dp)) {
             if ((car.priceNegotiable || listingHasValue(car.price)) && listingHasValue(car.priceLabel())) {
@@ -76,6 +64,27 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
             if (status.isNotBlank()) Text(status,fontSize = 12.sp,color = muted)
             listingPublicationLabel(car)?.let { Text(it,fontSize = 11.sp,color = muted) }
             if (!cached) OutlinedButton(onClick = onOpen,modifier = Modifier.fillMaxWidth()) { Text("مشاهده آگهی کامل") }
+        }
+        if (!cached) {
+            HorizontalDivider(color = Color(0xFFE0E7EF), modifier = Modifier.padding(horizontal = 10.dp))
+            val share: () -> Unit = {
+                try {
+                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                        type = "text/plain"
+                        putExtra(Intent.EXTRA_TEXT, car.title + "\nhttps://pelakauto.ir/?listing=" + Uri.encode(car.id) + "&src=share")
+                    }, "اشتراک‌گذاری آگهی"))
+                } catch (_: android.content.ActivityNotFoundException) {
+                    Toast.makeText(context, "برنامه اشتراک‌گذاری پیدا نشد.", Toast.LENGTH_SHORT).show()
+                }
+            }
+            if (social != null) NativeSocialBar(social, car, session, onLogin, onComments, share, onFavorite, saved, favoriteBusy)
+            else androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                    PelakFeedAction("share", "اشتراک‌گذاری", onClick = share)
+                    Spacer(Modifier.weight(1f))
+                    if (onFavorite != null) PelakFeedAction("bookmark", "نشان", selected = saved, enabled = !favoriteBusy, onClick = onFavorite)
+                }
+            }
         }
     }
 }
@@ -99,7 +108,8 @@ internal fun NativeDiscoverPanel(api: PelakApi, session: PelakSession?, social: 
     val visible = remember(cars,mode) {
         when(mode) { 1 -> cars.filter { it.imagePaths.isNotEmpty() }; 2 -> cars.filter { it.vehicleStatus == "ready" }; else -> cars }
     }
-    Column(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(10.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        item(key = "discover-controls") { Column {
         Text("کشف پلاک",style = MaterialTheme.typography.headlineSmall,fontWeight = FontWeight.Bold,modifier = Modifier.padding(12.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("تازه‌ها","عکس‌دار","آماده تحویل").forEachIndexed { index,label ->
@@ -112,10 +122,37 @@ internal fun NativeDiscoverPanel(api: PelakApi, session: PelakSession?, social: 
             TextButton(onClick = { revision++ }) { Text("تلاش مجدد") }
         }
         if (!loading && !error && visible.isEmpty()) Text("آگهی مطابق این بخش پیدا نشد.",Modifier.padding(16.dp))
-        LazyColumn(Modifier.fillMaxSize(),contentPadding = PaddingValues(10.dp),verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        } }
             items(visible,key = { it.id }) { car ->
                 NativeFeedCard(car,session,false,car.id in favoriteIds,favoriteBusy,{ onFavorite(car) },social,onLogin,{ onComments(car) },{ onOpen(car) })
             }
+    }
+}
+
+private val feedGlyphs = mapOf(
+    "like" to "M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1.1-1.1a5.5 5.5 0 0 0-7.8 7.8L12 21l8.8-8.6a5.5 5.5 0 0 0 0-7.8Z",
+    "dislike" to "M7 3v12m0-12H3v12h4m0-12h11a2 2 0 0 1 2 2l-1 8a2 2 0 0 1-2 2h-4l1 5a2 2 0 0 1-3 1l-4-6",
+    "comments" to "M21 11.5a9 9 0 0 1-9 9c-1.8 0-3.5-.5-5-1.5l-4 1 1-4a9 9 0 1 1 17-4.5Z",
+    "share" to "M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10",
+    "bookmark" to "M6 3h12v18l-6-4-6 4z"
+)
+
+@Composable
+internal fun PelakFeedAction(kind: String, label: String, count: String? = null, selected: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
+    val navy = Color(0xFF10233F)
+    val color = when { selected && kind == "like" -> Color(0xFFD52F50); selected && kind == "bookmark" -> Color(0xFFA77820); selected -> navy; !enabled -> navy.copy(alpha = 0.45f); else -> navy }
+    val path = remember(kind) { androidx.compose.ui.graphics.vector.PathParser().parsePathString(requireNotNull(feedGlyphs[kind])).toPath() }
+    Row(Modifier.heightIn(min = 48.dp).widthIn(min = 44.dp)
+        .semantics { contentDescription = label; this.selected = selected }
+        .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
+        .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+        androidx.compose.foundation.Canvas(Modifier.size(25.dp)) {
+            scale(size.width / 24f, size.height / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+                if (selected && kind in listOf("like","bookmark")) drawPath(path, if (kind == "bookmark") Color(0xFFD6A74C) else color)
+                drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8f,
+                    cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+            }
         }
+        if (count != null) Text(count, fontSize = 12.sp, color = color, maxLines = 1)
     }
 }
