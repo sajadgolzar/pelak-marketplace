@@ -145,6 +145,60 @@ internal class PelakApi {
         result
     }
 
+    suspend fun socialProfile(action: String, data: JSONObject = JSONObject(), session: PelakSession): Any = withContext(Dispatchers.IO) {
+        require(action in setOf("avatar", "inbox", "mark_read"))
+        val raw = perform("/rest/v1/rpc/pelak_social_profile_v1", "POST",
+            JSONObject().put("p_action", action).put("p_data", data), session.accessToken)
+        val result = org.json.JSONTokener(raw).nextValue()
+        if (result is JSONObject && result.has("ok")) check(result.optBoolean("ok"))
+        result
+    }
+
+    private fun checkedAvatarPath(path: String): String {
+        require(path.matches(Regex("[0-9a-fA-F-]{36}/avatar\\.jpg")))
+        return path
+    }
+
+    fun socialAvatarUrl(path: String, version: String): String? =
+        runCatching { PelakConfig.API_ROOT + "/storage/v1/object/public/pelak-social-avatars/" +
+            Uri.encode(checkedAvatarPath(path), "/") + "?v=" + Uri.encode(version) }.getOrNull()
+
+    suspend fun uploadSocialAvatar(session: PelakSession, resolver: ContentResolver, image: Uri): Unit = withContext(Dispatchers.IO) {
+        val profile = socialProfile("avatar", session = session) as JSONObject
+        val path = checkedAvatarPath(profile.optString("upload_path"))
+        val prepared = preparePhotoBounded(resolver, image, 0, 512 * 1024)
+        val original = BitmapFactory.decodeByteArray(prepared, 0, prepared.size) ?: error("Invalid image")
+        val square = try {
+            val side = minOf(original.width, original.height)
+            val crop = Bitmap.createBitmap(original, (original.width-side)/2, (original.height-side)/2, side, side)
+            try { Bitmap.createScaledBitmap(crop, 256, 256, true) }
+            finally { if (crop !== original && (crop.width != 256 || crop.height != 256)) crop.recycle() }
+        } finally { if (original.width != 256 || original.height != 256) original.recycle() }
+        val bytes = try {
+            ByteArrayOutputStream().use { out -> check(square.compress(Bitmap.CompressFormat.JPEG, 83, out)); out.toByteArray() }
+        } finally { square.recycle() }
+        require(bytes.size in 1..262144)
+        val request = okhttp3.Request.Builder()
+            .url(PelakConfig.API_ROOT + "/storage/v1/object/pelak-social-avatars/" + Uri.encode(path, "/"))
+            .header("apikey", PelakConfig.PUBLIC_KEY)
+            .header("Authorization", "Bearer " + session.accessToken)
+            .header("x-upsert", "true")
+            .header("Cache-Control", "60")
+            .post(bytes.toRequestBody("image/jpeg".toMediaType())).build()
+        photoUploadClient.newCall(request).execute().use { check(it.isSuccessful) }
+        Unit
+    }
+
+    suspend fun deleteSocialAvatar(session: PelakSession): Unit = withContext(Dispatchers.IO) {
+        val profile = socialProfile("avatar", session = session) as JSONObject
+        val path = profile.optString("avatar_path")
+        if (path.isNotBlank() && path != "null") {
+            perform("/storage/v1/object/pelak-social-avatars", "DELETE",
+                JSONObject().put("prefixes", JSONArray().put(checkedAvatarPath(path))), session.accessToken)
+        }
+        Unit
+    }
+
     private val carFields = "id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,image_paths,seller_phone,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,published_at"
     private fun parseCars(response: String): List<Car> {
         val list = JSONArray(response)
