@@ -84,3 +84,130 @@ updateLabels();addMenuIcons();organizeApprovedMenu();root.classList.add('pelak-a
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
+
+/* Social listing integration: only for public details; leaves old chat available until coordinated cutover. */
+(()=>{'use strict';
+let loadPromise=null, active=null;
+function load(){
+ if(window.PelakListingSocial)return Promise.resolve(window.PelakListingSocial);
+ if(loadPromise)return loadPromise;
+ loadPromise=new Promise((resolve,reject)=>{
+  const s=document.createElement('script');s.src='/pelak-listing-social.js?v=1';s.async=true;
+  s.onload=()=>window.PelakListingSocial?resolve(window.PelakListingSocial):reject(Error('social_missing'));
+  s.onerror=()=>{s.remove();reject(Error('social_load_failed'))};document.head.append(s);
+ }).catch(e=>{loadPromise=null;throw e});
+ return loadPromise;
+}
+function clear(){
+ const old=active;active=null;if(!old)return;
+ old.observer?.disconnect();old.instance?.dispose();old.slot.remove();
+}
+function install(){
+ const previous=window.pelakPublicDetailExtras;
+ if(typeof previous!=='function'||previous.pelakSocialWrapped)return;
+ function wrapped(listing,host){
+  clear();
+  previous.call(this,listing,host);
+  if(listing?.listing_status!=='published'||!host?.isConnected||typeof db==='undefined'||!db)return;
+  const overlay=host.closest('.pelak-detail-backdrop');
+  if(!overlay||overlay.hidden)return;
+  const slot=document.createElement('section');slot.dataset.pelakUserText='1';slot.className='pelak-social-slot';host.prepend(slot);
+  const state={slot,instance:null,observer:null};active=state;
+  state.observer=new MutationObserver(()=>{if(active===state&&(overlay.hidden||!slot.isConnected))clear()});
+  state.observer.observe(overlay,{attributes:true,attributeFilter:['hidden']});
+  state.observer.observe(host,{childList:true});
+  load().then(api=>{
+   if(active!==state||overlay.hidden||!slot.isConnected)return null;
+   return api.mount({db,listing,host:slot,onLogin:()=>{
+    if(active!==state)return;
+    overlay.querySelector('.pelak-detail-close')?.click();
+    window.pelakNavigate?.('auth');
+   }});
+  }).then(instance=>{
+   if(active!==state){instance?.dispose();return;}
+   state.instance=instance;
+   if(!instance)clear();
+  }).catch(()=>{if(active===state)clear()});
+ }
+ wrapped.pelakSocialWrapped=true;window.pelakPublicDetailExtras=wrapped;
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+})();
+
+/* Upgrade the public showroom link reached from an existing listing; keep existing profile and contact UI. */
+(()=>{'use strict';
+let scriptPromise=null,seq=0,current=null;
+const dispose=()=>{current?.dispose();current=null};
+function load(){if(window.PelakShowroomInventory)return Promise.resolve(window.PelakShowroomInventory);
+ if(scriptPromise)return scriptPromise;
+ scriptPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/pelak-showroom-inventory.js?v=1';s.async=true;s.onload=()=>window.PelakShowroomInventory?resolve(window.PelakShowroomInventory):reject(Error('missing'));s.onerror=()=>{s.remove();reject(Error('load'))};document.head.append(s)}).catch(e=>{scriptPromise=null;throw e});return scriptPromise}
+function install(){
+ const previous=window.pelakShowFreeShowroom,overlay=document.getElementById('pelakProOverlay'),host=document.getElementById('pelakProOverlayBody');
+ if(typeof previous!=='function'||previous.pelakInventoryWrapped||!overlay||!host)return;
+ async function upgrade(slug,token,intro){
+  if(token!==seq||!intro?.isConnected||overlay.hidden||typeof db==='undefined'||!db)return;
+  try{const api=await load();if(token!==seq||!intro.isConnected||overlay.hidden)return;
+   const instance=await api.mount({db,slug,host,intro,onOpen:row=>{if(token!==seq||overlay.hidden||!intro.isConnected)return;document.getElementById('pelakProOverlayClose')?.click();window.pelakOpenDetails?.(row)}});
+   if(token!==seq||overlay.hidden||!intro.isConnected){instance?.dispose();return}current=instance;
+  }catch(_){/* Existing showroom remains available if the optional upgrade fails. */}
+ }
+ async function wrapped(slug){
+  const token=++seq;dispose();await previous.call(this,slug);
+  const intro=host.querySelector(':scope > .pelak-pro-showroom');
+  await upgrade(slug,token,intro);
+ }
+ wrapped.pelakInventoryWrapped=true;window.pelakShowFreeShowroom=wrapped;
+ new MutationObserver(()=>{if(overlay.hidden){seq++;dispose()}else if(current&&!host.querySelector('.psr-inventory')){seq++;dispose()}}).observe(overlay,{attributes:true,attributeFilter:['hidden']});
+ // Existing direct URL is handled by the legacy initializer; upgrade after its profile renders.
+ const linked=new URLSearchParams(location.search).get('showroom');
+ if(linked&&/^[a-z0-9-]{4,100}$/i.test(linked)){
+  const observer=new MutationObserver(()=>{const intro=host.querySelector(':scope > .pelak-pro-showroom');if(!intro||overlay.hidden)return;observer.disconnect();const token=++seq;dispose();void upgrade(linked,token,intro)});
+  observer.observe(host,{childList:true});
+  setTimeout(()=>observer.disconnect(),15000);
+ }
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+})();
+
+/* Directory uses the shared paginated showroom entry instead of its old closure. */
+(()=>{'use strict';
+const labels={fa:['نمایشگاه‌های آنلاین پلاک','مشاهده نمایشگاه','آگهی فعال','نمایشگاه تأییدشده','هنوز نمایشگاه عمومی ثبت نشده است.','دریافت نمایشگاه‌ها ناموفق بود.','در حال دریافت…'],en:['PELAK showrooms','View showroom','active listings','Verified showroom','No public showrooms yet.','Could not load showrooms.','Loading…'],ar:['معارض بلاك','عرض المعرض','إعلانات نشطة','معرض موثق','لا توجد معارض عامة بعد.','تعذر تحميل المعارض.','جارٍ التحميل…'],ka:['PELAK-ის ავტოსალონები','ავტოსალონის ნახვა','აქტიური განცხადება','დადასტურებული ავტოსალონი','საჯარო ავტოსალონები ჯერ არ არის.','ჩატვირთვა ვერ მოხერხდა.','იტვირთება…']};
+let request=0;
+const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
+async function openDirectory(){
+ const overlay=document.getElementById('pelakProOverlay'),host=document.getElementById('pelakProOverlayBody'),title=document.getElementById('pelakProOverlayTitle');
+ if(!overlay||!host||!title||typeof db==='undefined'||!db)return;
+ const t=labels[document.documentElement.lang]||labels.en,token=++request;
+ const container=el('section','pelak-social-showroom-directory');container.dataset.pelakUserText='1';
+ title.textContent=t[0];host.replaceChildren(container);container.append(el('p','hint',t[6]));overlay.hidden=false;document.body.classList.add('pelak-pro-modal-open');document.getElementById('pelakDrawer')?.classList.remove('open');
+ const live=()=>token===request&&container.isConnected&&!overlay.hidden;
+ try{
+  const {data,error}=await db.rpc('pelak_public_showroom_directory');if(error)throw error;if(!live())return;container.replaceChildren();
+  const rows=Array.isArray(data)?data:[];if(!rows.length){container.append(el('p','hint',t[4]));return}
+  for(const row of rows){
+   if(!/^[a-z0-9-]{4,100}$/i.test(row.slug||''))continue;
+   const card=el('article','pelak-pro-item'),head=el('div','row'),name=el('strong','',row.name||t[0]);
+   const path=row.avatar_path?db.storage.from('pelak-showrooms').getPublicUrl(row.avatar_path).data.publicUrl:row.logo;
+   if(typeof path==='string'&&/^https:\/\//i.test(path)){const im=el('img');im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.style.cssText='width:54px;height:54px;object-fit:cover;border-radius:12px';im.src=path;head.append(im)}
+   head.append(name);card.append(head,el('small','', [row.city,Number(row.cars||0).toLocaleString(document.documentElement.lang||'fa')+' '+t[2]].filter(Boolean).join(' · ')));
+   if(row.verified===true)card.append(el('span','badge',t[3]));
+   const b=el('button','btn outline',t[1]);b.type='button';b.addEventListener('click',()=>{if(live())window.pelakShowFreeShowroom?.(row.slug)});card.append(b);container.append(card);
+  }
+ }catch(_){if(live())container.replaceChildren(el('p','hint',t[5]))}
+}
+function install(){
+ const menu=document.getElementById('pelakMenuItems');if(!menu)return;
+ // Match the existing localized directory label; never replace an unrelated menu item.
+ const candidates=[...menu.querySelectorAll('button.pelak-pro-menu-item')];
+ const old=candidates.find(b=>['نمایشگاه‌های آنلاین','Online showrooms','معارض السيارات عبر الإنترنت','ონლაინ ავტოსალონები'].some(label=>b.textContent.includes(label)));
+ if(!old||old.dataset.pelakSocialDirectory)return;
+ const b=old.cloneNode(true);b.dataset.pelakSocialDirectory='1';b.addEventListener('click',openDirectory);old.replaceWith(b);
+}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+})();
+
+/* Install-only intro, loaded independently of existing home initialization. */
+(()=>{if(!(matchMedia('(display-mode: standalone)').matches||navigator.standalone===true)||matchMedia('(prefers-reduced-motion: reduce)').matches)return;const s=document.createElement('script');s.src='/pelak-startup-intro.js?v=1';s.async=true;document.head.append(s)})();
+
+/* Load photo-first only when the listing form exists. Existing form remains the fallback. */
+(()=>{'use strict';function install(){if(!document.getElementById('listingForm')||document.getElementById('pelak-photo-first-script'))return;const s=document.createElement('script');s.id='pelak-photo-first-script';s.src='/pelak-photo-first.js?v=1';s.async=true;document.head.append(s)}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install()})();
