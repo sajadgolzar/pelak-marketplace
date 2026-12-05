@@ -1,6 +1,12 @@
 package com.pelakauto.nativeapp
 
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.platform.LocalContext
+import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -136,7 +142,11 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
                     if (loaded && rows.isEmpty()) item { Text("هنوز دیدگاهی ثبت نشده.") }
                     items(rows, key = { it.optString("id") }) { c ->
                         Column {
-                            Text(c.optString("display_name", "کاربر پلاک") + if (c.optBoolean("is_seller")) " · فروشنده" else "", fontWeight = FontWeight.Bold)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                val avatar = state.api.socialAvatarUrl(c.optString("avatar_path"),c.optString("avatar_version"))
+                                if (avatar != null) AsyncImage(avatar,"عکس پروفایل",Modifier.size(32.dp).clip(CircleShape),contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                                Text(c.optString("display_name", "کاربر پلاک") + if (c.optBoolean("is_seller")) " · فروشنده" else "", fontWeight = FontWeight.Bold)
+                            }
                             Text(c.optString("body"))
                             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                                 TextButton(enabled = !busy, onClick = { request("like", JSONObject().put("comment_id", c.optString("id")).put("liked", !c.optBoolean("liked")), true) }) { Text((if (c.optBoolean("liked")) "♥ " else "♡ ") + c.optInt("likes")) }
@@ -190,13 +200,50 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
 }
 
 @Composable
-internal fun NativeSocialProfile(api: PelakApi, session: PelakSession) {
+internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing: (Car) -> Unit) {
+    val context = LocalContext.current
     var name by remember(session.userId) { mutableStateOf("") }
     var blocks by remember(session.userId) { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var avatar by remember(session.userId) { mutableStateOf<String?>(null) }
+    var canUpload by remember(session.userId) { mutableStateOf(false) }
+    var activities by remember(session.userId) { mutableStateOf<List<JSONObject>>(emptyList()) }
+    var activityReady by remember(session.userId) { mutableStateOf(false) }
+    var activityMore by remember(session.userId) { mutableStateOf(false) }
+    var removeConfirm by remember { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     val scope = rememberCoroutineScope()
+    suspend fun refreshAvatar() {
+        val p = api.socialProfile("avatar",session = session) as JSONObject
+        canUpload = p.optString("upload_path").let { it.isNotBlank() && it != "null" }
+        avatar = api.socialAvatarUrl(p.optString("avatar_path"),p.optString("version"))
+    }
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
+        if (uri != null && !busy) {
+            busy = true
+            scope.launch {
+                try { api.uploadSocialAvatar(session,context.contentResolver,uri); refreshAvatar(); message = "عکس پروفایل ذخیره شد." }
+                catch (c: CancellationException) { throw c }
+                catch (_: Exception) { message = "بارگذاری عکس ناموفق بود." }
+                finally { busy = false }
+            }
+        }
+    }
+    fun loadActivity(append: Boolean = false) {
+        if (busy) return
+        busy = true
+        scope.launch {
+            try {
+                val data = JSONObject().put("before",if (append) activities.lastOrNull()?.optString("notification_id") ?: JSONObject.NULL else JSONObject.NULL)
+                val page = (api.socialProfile("inbox",data,session) as JSONArray).objects()
+                activities = if (append) (activities + page).distinctBy { it.optString("notification_id") } else page
+                activityMore = page.size == 20; activityReady = true; message = ""
+            } catch (c: CancellationException) { throw c }
+            catch (_: Exception) { message = "دریافت فعالیت‌ها ناموفق بود." }
+            finally { busy = false }
+        }
+    }
     fun load() {
         if (busy) return
         busy = true
@@ -205,6 +252,7 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession) {
                 name = (api.social("my_profile",session = session) as? JSONObject)?.optString("display_name").orEmpty()
                 blocks = (api.social("my_blocks",session = session) as JSONArray).objects()
                 ready = true; message = ""
+                refreshAvatar()
             } catch (c: CancellationException) { throw c }
             catch (_: Exception) { message = "دریافت پروفایل ناموفق بود." }
             finally { busy = false }
@@ -218,7 +266,7 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession) {
         Button(enabled = ready && !busy && name.isNotBlank(), onClick = {
             busy = true
             scope.launch {
-                try { api.social("save_profile",JSONObject().put("display_name",name.trim()),session); message = "نام نمایشی ذخیره شد." }
+                try { api.social("save_profile",JSONObject().put("display_name",name.trim()),session); refreshAvatar(); message = "نام نمایشی ذخیره شد." }
                 catch (c: CancellationException) { throw c }
                 catch (_: Exception) { message = "ذخیره نام ناموفق بود." }
                 finally { busy = false }
@@ -226,6 +274,37 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession) {
         }) { Text("ذخیره") }
         if (message.isNotBlank()) Text(message)
         if (!ready) TextButton(enabled = !busy,onClick = { load() }) { Text("تلاش مجدد") }
+        HorizontalDivider()
+        Text("عکس پروفایل",fontWeight = FontWeight.Bold)
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            avatar?.let { AsyncImage(it,"عکس پروفایل",Modifier.size(64.dp).clip(CircleShape),contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
+            TextButton(enabled = canUpload && !busy,onClick = { picker.launch("image/*") }) { Text("انتخاب عکس") }
+            if (avatar != null) TextButton(enabled = !busy,onClick = { removeConfirm = true }) { Text("حذف عکس") }
+        }
+        if (!canUpload) Text("ابتدا نام نمایشی را ذخیره کن.",fontSize = 12.sp)
+        HorizontalDivider()
+        Text("فعالیت‌های اجتماعی",fontWeight = FontWeight.Bold)
+        OutlinedButton(enabled = !busy,onClick = { loadActivity() }) { Text("بررسی فعالیت‌ها") }
+        if (activityReady && activities.isEmpty()) Text("فعالیتی ثبت نشده است.")
+        activities.forEach { row ->
+            val kind = when(row.optString("kind")) { "comment" -> "دیدگاه ثبت کرد"; "reply" -> "پاسخ داد"; "like" -> "دیدگاه را پسندید"; else -> "فعالیت جدید" }
+            Text(row.optString("actor_name","کاربر پلاک") + " · " + kind,fontWeight = if (row.isNull("read_at")) FontWeight.Bold else FontWeight.Normal)
+            TextButton(enabled = !busy,onClick = {
+                busy = true
+                scope.launch {
+                    try {
+                        val car = api.radarListing(row.optString("listing_id")) ?: error("Unavailable")
+                        api.socialProfile("mark_read",JSONObject().put("notification_id",row.optString("notification_id")),session)
+                        row.put("read_at","read"); activities = activities.toList()
+                        onListing(car)
+                    } catch (c: CancellationException) { throw c }
+                    catch (_: Exception) { message = "آگهی یا فعالیت در دسترس نیست." }
+                    finally { busy = false }
+                }
+            }) { Text(row.optString("listing_title","مشاهده آگهی")) }
+            HorizontalDivider()
+        }
+        if (activityMore) TextButton(enabled = !busy,onClick = { loadActivity(true) }) { Text("فعالیت‌های بیشتر") }
         Text("کاربران مسدودشده", fontWeight = FontWeight.Bold)
         if (ready && blocks.isEmpty()) Text("کاربری مسدود نشده است.")
         blocks.forEach { row ->
@@ -245,4 +324,15 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession) {
             }
         }
     }
+    if (removeConfirm) AlertDialog(onDismissRequest = { removeConfirm = false },title = { Text("حذف عکس پروفایل") },
+        text = { Text("عکس عمومی پروفایل حذف شود؟") },confirmButton = { TextButton(onClick = {
+            removeConfirm = false
+            if (!busy) { busy = true; scope.launch {
+                try { api.deleteSocialAvatar(session); refreshAvatar(); message = "عکس حذف شد." }
+                catch (c: CancellationException) { throw c }
+                catch (_: Exception) { message = "حذف عکس ناموفق بود." }
+                finally { busy = false }
+            } }
+        }) { Text("حذف") } },dismissButton = { TextButton(onClick = { removeConfirm = false }) { Text("لغو") } })
+
 }
