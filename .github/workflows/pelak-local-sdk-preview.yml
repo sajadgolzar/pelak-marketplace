@@ -1,0 +1,48 @@
+name: Prepare local Supabase SDK (Iran access)
+on:
+  push:
+    branches: [fix/iran-access-local-sdk]
+    paths: ['.github/workflows/pelak-local-sdk-preview.yml']
+permissions:
+  contents: write
+jobs:
+  vendor:
+    if: github.ref == 'refs/heads/fix/iran-access-local-sdk'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Fetch official npm bundle and prepare same-origin test
+        shell: bash
+        run: |
+          set -euo pipefail
+          tmp="$(mktemp -d)"
+          cd "$tmp"
+          npm pack '@supabase/supabase-js@2' --ignore-scripts --json > pack.json
+          archive="$(node -p "require('./pack.json')[0].filename")"
+          tar -xzf "$archive"
+          version="$(node -p "require('./package/package.json').version")"
+          test -s package/dist/umd/supabase.js
+          node --check package/dist/umd/supabase.js
+          cd "$GITHUB_WORKSPACE"
+          mkdir -p vendor
+          cp "$tmp/package/dist/umd/supabase.js" vendor/supabase.js
+          cp "$tmp/package/LICENSE" vendor/supabase-LICENSE.txt
+          node -e 'const p=require(process.argv[1])[0]; console.log(JSON.stringify({package:p.name,version:p.version,integrity:p.integrity},null,2))' "$tmp/pack.json" > vendor/supabase-version.json
+          python3 - <<'PY'
+          from pathlib import Path
+          import json
+          p=Path('index.html')
+          s=p.read_text(encoding='utf-8')
+          old='https://unpkg.com/@supabase/supabase-js@2/dist/umd/supabase.js'
+          version=json.loads(Path('vendor/supabase-version.json').read_text())['version']
+          assert s.count(old)==1, 'Expected exactly one SDK script'
+          p.write_text(s.replace(old,'./vendor/supabase.js?v='+version),encoding='utf-8')
+          PY
+          git diff --check
+          git add vendor/supabase.js vendor/supabase-LICENSE.txt vendor/supabase-version.json index.html
+          git diff --cached --check
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Vendor official Supabase browser SDK for same-origin preview"
+          git push origin HEAD:refs/heads/fix/iran-access-local-sdk
