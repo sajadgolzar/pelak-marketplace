@@ -99,13 +99,28 @@ test('web updater detects only newer valid builds, avoids false update loops',()
  assert.match(code,/safeToOffer\(\)/);
 });
 
-test('public bookmark shares the bottom row and full detail uses the same favorite state',()=>{
- assert.match(html,/target=card\.querySelector\('\.pelak-card-bottom'\)/);
+test('public bookmark uses social row when available, falls back to bottom row, and retains the same button',()=>{
+ const source=html.split(' function addHeart(card){')[1].split(' window.pelakMountDetailBookmark=')[0];
+ const add=vm.runInNewContext('(function(card,idOk,makeBookmark,paintHearts,document){'+source+'})');
+ function scenario(withSocial){
+  let button=null,created=0,painted=0;
+  const makeTarget=()=>({append(b){if(b.dataset){button=b;b.parentNode=this;}}});
+  const photo=makeTarget();photo.style={};
+  let bottom=null,social=withSocial?makeTarget():null;
+  const card={dataset:{listingId:'listing'},closest:()=>true,querySelector(q){return q==='.car-photo'?photo:q==='.pelak-feed-social'?social:q==='.pelak-card-bottom'?bottom:q==='button.pelak-heart'?button:null;},append(x){bottom=x;}};
+  const makeBookmark=(id,compact)=>{created++;assert.equal(id,'listing');assert.equal(compact,true);return {dataset:{id},classList:{add(){}}};};
+  const run=()=>add(card,()=>true,makeBookmark,()=>painted++,{createElement:()=>makeTarget()});
+  run();assert.equal(button.parentNode,withSocial?social:bottom);
+  const original=button;social=makeTarget();run();
+  assert.equal(button,original);assert.equal(button.parentNode,social);assert.equal(created,1);assert.equal(painted,2);
+ }
+ scenario(true);scenario(false);
  assert.match(html,/row\.prepend\(btn\)/);
  assert.match(html,/window\.pelakMountDetailBookmark\?\.\(r,bookmarkSlot\)/);
  assert.match(html,/makeBookmark\(row\.id,true\)/);
  assert.match(html,/querySelectorAll\('button\.pelak-heart'\)/);
  assert.match(html,/pelak-card-bottom \.pelak-bookmark\{grid-column:2;grid-row:1/);
+ assert.match(html,/pelak-feed-social \.pelak-bookmark\{margin-inline-start:auto/);
  assert.doesNotMatch(html,/if\(bookmark\)card\.append\(bookmark\)/);
 });
 
@@ -173,16 +188,21 @@ test('related search asset follows web release and public cache revalidation',()
  assert.ok(headers.includes('/downloads/PELAK-Android-Latest.apk\n  Cache-Control: no-store'));
 });
 
-test('mobile first-paint guard releases after layout initialization or bounded fallback',()=>{
+test('first paint stays visible and a slow listing request gets bounded feedback after DOM readiness',()=>{
  const boot=html.split('<script id="pelak-first-paint-guard">')[1].split('</script>')[0];
- function simulate(mobile,search=''){
-  const classes=new Set(),handlers={},timers=[],frames=[];
-  vm.runInNewContext(boot,{window:{matchMedia:()=>({matches:mobile})},location:{search},URLSearchParams,document:{documentElement:{classList:{add:k=>classes.add(k),remove:k=>classes.delete(k)}},addEventListener:(k,fn)=>handlers[k]=fn},setTimeout:(fn,delay)=>{timers.push({fn,delay});return 1},clearTimeout(){},requestAnimationFrame:fn=>frames.push(fn)});
-  return {classes,handlers,timers,frames};
+ function simulate({loading=true,error=false,ready='loading',missing=false}={}){
+  const handlers={},timers=[];
+  const message={className:error?'notice error':'notice',textContent:'original',classList:{contains:k=>k==='error'&&error}};
+  const grid={querySelector:q=>q==='.loading'&&loading?{}:null};
+  const document={readyState:ready,getElementById:id=>missing?null:id==='carsGrid'?grid:message,addEventListener:(k,fn)=>handlers[k]=fn};
+  vm.runInNewContext(boot,{document,setTimeout:(fn,delay)=>timers.push({fn,delay})});
+  if(ready==='loading'){assert.equal(timers.length,0);handlers.DOMContentLoaded();}
+  assert.equal(timers.length,1);assert.equal(timers[0].delay,12000);timers[0].fn();return message;
  }
- const x=simulate(true);assert.ok(x.classes.has('pelak-first-paint'));x.handlers.DOMContentLoaded();assert.ok(x.classes.has('pelak-first-paint'));x.frames[0]();assert.ok(!x.classes.has('pelak-first-paint'));
- const stalled=simulate(true);assert.equal(stalled.timers[0].delay,4500);stalled.timers[0].fn();assert.ok(!stalled.classes.has('pelak-first-paint'));
- assert.equal(simulate(false).classes.size,0);assert.equal(simulate(true,'?classic=1').classes.size,0);
+ const stalled=simulate();assert.equal(stalled.className,'notice error');assert.match(stalled.textContent,/تلاش مجدد/);
+ for(const args of [{loading:false},{error:true},{missing:true}])assert.equal(simulate(args).textContent,'original');
+ assert.match(simulate({ready:'complete'}).textContent,/تلاش مجدد/);
+ assert.doesNotMatch(boot,/classList\.add\(|visibility\s*[:=]|display\s*[:=]/);
  assert.ok(html.indexOf('id="pelak-first-paint-guard"')<html.indexOf('<body>'));
  const styleHref=html.match(/<link rel="stylesheet" href="(\/pelak-approved-ui\.css\?v=\d+)">/)?.[1];assert.ok(styleHref);assert.ok(html.includes('rel="preload" as="style" href="'+styleHref+'"'));
 });
