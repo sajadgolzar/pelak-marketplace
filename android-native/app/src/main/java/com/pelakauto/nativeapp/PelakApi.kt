@@ -135,6 +135,16 @@ internal class PelakApi {
         } finally { connection.disconnect() }
     }
 
+    suspend fun social(action: String, data: JSONObject = JSONObject(), session: PelakSession? = null): Any = withContext(Dispatchers.IO) {
+        require(action in setOf("status","stats","vote","comments","post","like","report","delete_own","owner_hide","owner_block","my_profile","save_profile","my_blocks","unblock"))
+        if (action !in setOf("status","stats","comments")) requireNotNull(session)
+        val raw = perform("/rest/v1/rpc/pelak_social_api_v1", "POST",
+            JSONObject().put("p_action", action).put("p_data", data), session?.accessToken)
+        val result = org.json.JSONTokener(raw).nextValue()
+        if (result is JSONObject && result.has("ok")) check(result.optBoolean("ok"))
+        result
+    }
+
     private val carFields = "id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,image_paths,seller_phone,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,published_at"
     private fun parseCars(response: String): List<Car> {
         val list = JSONArray(response)
