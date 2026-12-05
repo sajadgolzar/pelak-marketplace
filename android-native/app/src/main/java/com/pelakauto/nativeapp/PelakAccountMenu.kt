@@ -36,7 +36,8 @@ internal fun PelakAccountMenu(
     sessionRecovery: PelakSessionRecovery,
     onNavigate: (Int) -> Unit,
     onLogout: () -> Unit,
-    supportMessage: String? = null
+    supportMessage: String? = null,
+    onListing: (Car) -> Unit = {}
 ) {
     val context = LocalContext.current
     val email = session.email
@@ -105,7 +106,7 @@ internal fun PelakAccountMenu(
             HorizontalDivider()
             Box(Modifier.weight(1f)) {
                 when (currentPage) {
-                    "social" -> NativeSocialProfile(api, session)
+                    "social" -> NativeSocialProfile(api, session, onListing)
                     "dealer" -> PelakShowroomPage(api, session)
                     "insights" -> PelakListingInsights(api, session, sessionRecovery)
                     "help" -> PelakSupportPage(api, session, supportMessage)
