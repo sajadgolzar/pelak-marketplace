@@ -1320,7 +1320,8 @@ private fun ListingsPanel(
             else -> filteredCars
         }
     }
-    Column(Modifier.fillMaxSize()) {
+    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+        item(key = "listing-controls") { Column(Modifier.fillMaxWidth()) {
         if (!searching && title == "جدیدترین آگهی‌های خودرو") {
             OutlinedButton(onClick = onOpenSearch,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -1466,38 +1467,36 @@ private fun ListingsPanel(
                 if (error != null) TextButton(onClick = onRefresh) { Text("تلاش مجدد") }
             }
         }
+        } }
         if (error != null && (!cachedPreview || sortedCars.isEmpty())) {
-            EmptyPanel(error, "تلاش مجدد", onRefresh)
+            item(key = "listing-error") { EmptyPanel(error, "تلاش مجدد", onRefresh) }
         } else if (loading && sortedCars.isEmpty()) {
-            ListingSkeletons()
+            item(key = "listing-loading") { ListingSkeletons() }
         } else if (!loading && sortedCars.isEmpty()) {
-            EmptyPanel(
+            item(key = "listing-empty") { EmptyPanel(
                 if (searching && search.isNotBlank())
                     "آگهی مطابق جست‌وجو پیدا نشد."
                 else "فعلاً آگهی منتشرشده‌ای وجود ندارد.",
                 "ثبت آگهی",
                 onPost
-            )
+            ) }
         } else {
-            LazyColumn(
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(12.dp),
-                verticalArrangement = Arrangement.spacedBy(9.dp)
-            ) {
+
                 items(sortedCars, key = { it.id }) { car ->
+                    Box(Modifier.padding(horizontal = 10.dp)) {
                     if (fullWidth) NativeFeedCard(car, session, cachedPreview, car.id in favoriteIds, favoriteBusy,
                         onFavorite?.let { action -> { action(car) } }, social, onSocialLogin, { onComments(car) }, { onSelect(car) })
                     else CarRow(car = car, session = session, cachedPreview = cachedPreview, saved = car.id in favoriteIds,
                         favoriteBusy = favoriteBusy, onFavorite = onFavorite?.let { action -> { action(car) } }, onClick = { onSelect(car) })
+                    }
                 }
-                if (hasMore) item {
+                if (hasMore) item(key = "listing-more") {
                     if (moreError != null) Text(moreError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
                     Button(onClick = onLoadMore, enabled = !moreLoading,
                         modifier = Modifier.fillMaxWidth()) {
                         Text(if (moreLoading) "در حال دریافت…" else "نمایش آگهی‌های بیشتر")
                     }
                 }
-            }
         }
     }
 }
