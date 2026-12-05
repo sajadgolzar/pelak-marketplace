@@ -80,9 +80,9 @@
     }
     render();
     // Keep this release number, the HTML marker and pelak-release.json in sync.
-    const bundledWebBuild = 26;
+    const bundledWebBuild = 28;
     // The executing HTML, not a separately cached JS file, determines the installed build.
-    const loadedWebBuild = Number.isInteger(window.pelakLoadedWebBuild) ? window.pelakLoadedWebBuild : 2;
+    const loadedWebBuild = Number.isInteger(window.pelakLoadedWebBuild) ? window.pelakLoadedWebBuild : null;
     const updateWords = {
       fa:['نسخه جدید پلاک آماده است.','مسیر: پلاک من ← بررسی به‌روزرسانی','به‌روزرسانی اکنون','بعداً','بررسی به‌روزرسانی سایت','نسخه پلاک به‌روز است.','بررسی نسخه ممکن نشد. اینترنت را بررسی کنید.','نسخه جدید موجود است','در حال بررسی…','انتشار نسخه‌ها هنوز هماهنگ نشده؛ دوباره بررسی کنید.','با بارگذاری نسخه جدید ممکن است تغییرات ذخیره‌نشده از بین بروند. ادامه می‌دهید؟'],
       en:['A new PELAK version is available.','My PELAK → Check for updates','Update now','Later','Check for web updates','PELAK is up to date.','Could not check the version. Check your connection.','Update available','Checking…','Release synchronization is pending; check again.','Reloading may discard unsaved changes. Continue?'],
@@ -94,13 +94,28 @@
     const mobileShell=()=>document.documentElement.classList.contains('pelak-pwa-mode');
     const updateBar=document.createElement('div');updateBar.id='pelakWebUpdateBar';updateBar.setAttribute('role','status');
     updateBar.dataset.pelakUserText='1';
-    updateBar.style.cssText='display:none;position:fixed;left:12px;right:12px;z-index:360;max-width:520px;margin:auto;background:#10233f;color:#fff;border-radius:13px;padding:12px;box-shadow:0 8px 28px #0004;text-align:center;line-height:1.6';
+    updateBar.style.cssText='display:none;position:relative;width:100%;box-sizing:border-box;max-width:520px;margin:12px auto;background:#10233f;color:#fff;border-radius:13px;padding:10px;text-align:center;line-height:1.6';
     updateBar.innerHTML='<strong id="pelakWebUpdateText" style="display:block"></strong><small id="pelakWebUpdatePath" style="display:block;margin:4px 0 8px"></small><button type="button" id="pelakWebReload" style="background:#c9a158;color:#10233f;border:0;border-radius:8px;padding:7px 12px;min-height:44px;font:inherit;font-weight:bold;cursor:pointer"></button> <button type="button" id="pelakWebDismiss" style="background:none;color:#fff;border:1px solid #ffffff80;border-radius:8px;min-height:44px;padding:6px 12px;font:inherit;cursor:pointer"></button>';
-    document.body.append(updateBar);
+    footerBox.append(updateBar);
     const updateButton=document.createElement('button');updateButton.type='button';
     updateButton.style.cssText='margin:12px auto;display:block;border:1px solid #b69153;border-radius:10px;padding:9px 14px;background:transparent;color:inherit;font:inherit;cursor:pointer';
     footerBox.append(updateButton);
-    let latest=null,busy=false,pending=null,dismissedBuild=0,dismissedUntil=0,manualVisible=false;
+    let latest=null,busy=false,pending=null,dismissedBuild=0,dismissedUntil=0,manualVisible=false,reloading=false;
+    const attemptKey='pelak.web.update.attempt.v2';
+    let attempt=null;try{attempt=JSON.parse(sessionStorage.getItem(attemptKey)||'null');}catch(_){}
+    const requestedBuild=Number(new URL(location.href).searchParams.get('pelakUpdate'));
+    if(requestedBuild>loadedWebBuild&&!attempt){attempt={build:requestedBuild,time:Date.now()};try{sessionStorage.setItem(attemptKey,JSON.stringify(attempt));}catch(_){}}
+    if(attempt&&loadedWebBuild>=attempt.build){attempt=null;try{sessionStorage.removeItem(attemptKey);}catch(_){}}
+    const cooling=build=>attempt?.build===build&&Date.now()-attempt.time<5*60*1000;
+    let verifiedBuild=0,verifiedAt=0;
+    async function verifyHtml(build){
+      if(verifiedBuild===build&&Date.now()-verifiedAt<60000)return true;
+      const u=new URL('./',location.href);u.searchParams.set('_pelakVerify',String(Date.now()));
+      const res=await fetch(u.href,{cache:'no-store'});if(!res.ok)return false;
+      const marker=(await res.text()).match(/window\.pelakLoadedWebBuild\s*=\s*(\d+)\s*;/);
+      if(Number(marker?.[1])!==build)return false;
+      verifiedBuild=build;verifiedAt=Date.now();return true;
+    }
     function webUpdateRelation(loaded,remote){
       if(!Number.isInteger(loaded)||!Number.isInteger(remote)||loaded<1||remote<1)return 'invalid';
       return remote>loaded?'new':remote===loaded?'current':'lagging';
@@ -114,24 +129,28 @@
     }
     function renderState(target){
       const el=target||document.getElementById('pelakPwaUpdateState');if(!el)return;
-      el.textContent=busy?tUpdate()[8]:latest&&webUpdateRelation(loadedWebBuild,latest.build)==='new'?tUpdate()[7]:'';
+      el.textContent=busy?tUpdate()[8]:latest&&webUpdateRelation(loadedWebBuild,latest.build)==='new'&&!cooling(latest.build)?tUpdate()[7]:'';
     }
     window.pelakRenderWebUpdateState=renderState;
     function paintUpdate(){
       const t=tUpdate();updateButton.textContent=t[4];updateBar.querySelector('#pelakWebUpdateText').textContent=t[0];
       updateBar.querySelector('#pelakWebUpdatePath').textContent=mobileShell()?t[1]:'';
       updateBar.querySelector('#pelakWebReload').textContent=t[2];updateBar.querySelector('#pelakWebDismiss').textContent=t[3];
-      updateBar.style.bottom=mobileShell()?'calc(78px + env(safe-area-inset-bottom))':'16px';
+      const accountMenu=document.querySelector('#pelakPwaAccount .pwa-account-menu');
+      const inAccount=mobileShell()&&document.body.dataset.pelakPwaView==='account';
+      const parent=inAccount&&accountMenu?accountMenu:footerBox;
+      if(updateBar.parentElement!==parent)parent.append(updateBar);
       const available=latest&&webUpdateRelation(loadedWebBuild,latest.build)==='new';
       const snoozed=available&&dismissedBuild===latest.build&&Date.now()<dismissedUntil;
-      updateBar.style.display=available&&(manualVisible||(!snoozed&&safeToOffer()))?'block':'none';
+      updateBar.style.display=available&&!cooling(latest.build)&&!reloading&&(manualVisible||(!snoozed&&inAccount&&safeToOffer()))?'block':'none';
       renderState();
     }
     updateBar.querySelector('#pelakWebDismiss').addEventListener('click',()=>{dismissedBuild=latest?.build||0;dismissedUntil=Date.now()+30*60*1000;manualVisible=false;paintUpdate();});
     updateBar.querySelector('#pelakWebReload').addEventListener('click',()=>{
-      if(!latest||webUpdateRelation(loadedWebBuild,latest.build)!=='new')return;
+      if(reloading||!latest||webUpdateRelation(loadedWebBuild,latest.build)!=='new'||cooling(latest.build))return;
       if(!safeToOffer()&&!window.confirm(tUpdate()[10]))return;
       // User-initiated, cache-busted navigation. Never reload automatically or clear auth/storage.
+      reloading=true;attempt={build:latest.build,time:Date.now()};try{sessionStorage.setItem(attemptKey,JSON.stringify(attempt));}catch(_){}paintUpdate();
       const url=new URL(location.href);url.searchParams.set('pelakUpdate',String(latest.build));url.searchParams.set('_v',String(Date.now()));location.replace(url.href);
     });
     async function checkWebUpdate(manual=false){
@@ -145,9 +164,10 @@
           const info=(await response.json()).web;
           const relation=webUpdateRelation(loadedWebBuild,info?.build);
           if(relation==='invalid')throw Error('version');
+          if(relation==='new'&&(cooling(info.build)||!await verifyHtml(info.build))){latest=null;manualVisible=false;if(manual)alert(tUpdate()[9]);return;}
           latest=info;
           if(relation!=='new'){manualVisible=false;if(manual)alert(relation==='current'?tUpdate()[5]:tUpdate()[9]);}
-        }catch(_){if(manual){manualVisible=false;alert(tUpdate()[6]);}}
+        }catch(_){latest=null;if(manual){manualVisible=false;alert(tUpdate()[6]);}}
         finally{busy=false;paintUpdate();}
       })();
       try{await pending;}finally{pending=null;}
