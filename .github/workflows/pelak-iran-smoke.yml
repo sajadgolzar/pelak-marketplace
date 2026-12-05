@@ -15,6 +15,7 @@ jobs:
         run: |
           set -euo pipefail
           node --check vendor/supabase.js
+          for file in pelak-approved-ui.js pelak-listing-social.js pelak-photo-first.js pelak-showroom-inventory.js pelak-startup-intro.js; do node --check "$file"; done
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/pelak-http.log 2>&1 &
           tmp="$(mktemp -d)"
           cd "$tmp"
@@ -45,6 +46,33 @@ jobs:
               assert.equal(await page.locator('#pelakDetailSecondary .pelak-share-actions').count(),0);
               assert.equal(await more.locator('.pelak-owner-remove-admin').count(),0);
               console.log('PASS: offline shell, local SDK, collapsed contact, header share menu, guest admin control absent');
+              await page.waitForFunction(()=>document.querySelector('#listingForm')?.dataset.pelakPhotoFirst==='1');
+              assert.equal(await page.locator('[data-pelak-photo-first-section]').count(),1);
+              await page.locator('.pelak-detail-close').click();
+              await page.addScriptTag({url:'http://127.0.0.1:8765/pelak-listing-social.js'});
+              await page.evaluate(async()=>{
+                const listing={id:'00000000-0000-4000-8000-000000000001',listing_status:'published'};
+                const host=document.createElement('section');host.id='smoke-social';document.body.append(host);
+                window.smokeVote=0;
+                const fake={auth:{getSession:async()=>({data:{session:{user:{id:'guest-test'}}}})},rpc:async(_,args)=>{
+                  const action=args.p_action;
+                  if(action==='status')return {data:{enabled:true}};
+                  if(action==='stats')return {data:{likes:window.smokeVote===1?1:0,dislikes:window.smokeVote===-1?1:0,comments:1,my_vote:window.smokeVote,is_owner:false}};
+                  if(action==='vote'){window.smokeVote=args.p_data.vote;return {data:{vote:window.smokeVote}};}
+                  if(action==='comments')return {data:[{id:'00000000-0000-4000-8000-000000000002',body:'Smoke comment',display_name:'Smoke user',created_at:'2026-01-01T00:00:00Z',replies:0,likes:0}]};
+                  return {data:{}};
+                }};
+                window.smokeSocial=await window.PelakListingSocial.mount({db:fake,listing,host,onLogin:()=>{}});
+              });
+              const bar=page.locator('#smoke-social .ps-bar');
+              await bar.locator('button').first().click();
+              await page.waitForFunction(()=>window.smokeVote===1);
+              await bar.locator('button').nth(2).click();
+              await page.locator('.ps-sheet .ps-body').filter({hasText:'Smoke comment'}).waitFor();
+              assert.equal(await page.locator('.ps-sheet').isVisible(),true);
+              await page.evaluate(()=>window.smokeSocial.dispose());
+              console.log('PASS: photo-first initialized, social mock vote and comment sheet');
+
             } finally { await browser.close(); }
           })().catch(e=>{console.error(e);process.exit(1);});
           JS
