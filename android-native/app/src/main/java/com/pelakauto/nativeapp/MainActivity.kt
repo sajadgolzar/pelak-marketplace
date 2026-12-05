@@ -670,7 +670,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
 
     BackHandler(enabled = tab != 0 && selected == null && expandedPhoto == null && chatTarget == null) {
-        tab = if (tab in listOf(3, 6, 7, 8)) 4 else 0
+        tab = if (tab in listOf(3, 5, 6, 7, 8)) 4 else 0
     }
 
     // Keep the actual home screen composed and its original loading effects active.
@@ -704,7 +704,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         selected = tab == item.third ||
                             (tab == 1 && item.third == 0) ||
                             (tab == 3 && item.third == 4) ||
-                            (tab in listOf(7, 8) && item.third == 4),
+                            (tab in listOf(5, 7, 8) && item.third == 4),
                         onClick = {
                             if (item.third == 2 && tab != 2) editing = null
                             tab = item.third
@@ -905,7 +905,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         }
     }
 
-    commentsCar?.let { car -> NativeCommentsDialog(social, car, session, { selected = null; tab = 4 }, { commentsCar = null }) }
     selected?.let { car ->
         var contactExpanded by remember(car.id) { mutableStateOf(false) }
         val context = LocalContext.current
@@ -1083,6 +1082,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             }
         }
     }
+    commentsCar?.let { car -> NativeCommentsDialog(social, car, session, { selected = null; tab = 4 }, { commentsCar = null }) }
     expandedPhoto?.let { (photoCar, photoIndex) ->
         ListingPhotoViewer(photoCar, photoIndex,
             if (photoCar.userId == session?.userId) session?.accessToken else null) { expandedPhoto = null }
