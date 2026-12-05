@@ -88,6 +88,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 /* Social listing integration: only for public details; leaves old chat available until coordinated cutover. */
 (()=>{'use strict';
 let loadPromise=null, active=null;
+function socialBarStyle(){if(document.getElementById('pelak-detail-social-parity'))return;const style=document.createElement('style');style.id='pelak-detail-social-parity';style.textContent="#pelakDetailSecondary .pelak-detail-socialbar{display:flex;direction:ltr;align-items:center;gap:1px;min-height:48px;padding:2px 6px;border-top:1px solid #e8edf3;grid-column:1/-1;order:99;background:#fff;color:#10233f}\n#pelakDetailSecondary .pelak-feed-social-slot{min-width:0;flex:0 1 auto}\n#pelakDetailSecondary .pelak-detail-socialbar .ps-feed-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:0!important}\n#pelakDetailSecondary .pelak-detail-socialbar button,#pelakDetailSecondary .pelak-detail-socialbar .pelak-bookmark{display:inline-flex!important;position:static!important;align-items:center;justify-content:center;gap:3px;min-height:44px!important;min-width:38px!important;width:auto!important;margin:0!important;padding:4px 5px!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:7px!important;color:#10233f!important;transform:none!important;line-height:1!important;backdrop-filter:none!important}\n#pelakDetailSecondary .pelak-detail-socialbar button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}\n#pelakDetailSecondary .pelak-detail-socialbar .ps-action-count{font-size:clamp(10px,2.7vw,13px);font-weight:700;font-variant-numeric:tabular-nums}\n#pelakDetailSecondary .pelak-detail-socialbar .ps-feed-bar button[aria-pressed=true]:first-child{color:#e33c54!important}\n#pelakDetailSecondary .pelak-detail-socialbar .ps-feed-bar button[aria-pressed=true]:first-child svg{fill:currentColor}\n#pelakDetailSecondary .pelak-detail-socialbar .ps-feed-bar button[aria-pressed=true]:nth-child(2){color:#64748b!important}\n#pelakDetailSecondary .pelak-detail-socialbar .ps-note:empty{display:none!important}\n#pelakDetailSecondary .pelak-detail-socialbar .ps-note:not(:empty){font-size:10px;max-width:65px;line-height:1.2}\n#pelakDetailSecondary .pelak-detail-socialbar .pelak-bookmark{margin-inline-start:auto!important;font-size:0!important;min-width:44px!important}\n#pelakDetailSecondary .pelak-detail-socialbar button:focus-visible{outline:2px solid #173451;outline-offset:-2px}\n#pelakDetailSecondary .pelak-detail-socialbar{flex-wrap:wrap;margin:0;padding:2px 6px;min-width:0}#pelakDetailSecondary .pelak-detail-socialbar .pelak-feed-social-slot{min-width:0;flex:0 1 auto}#pelakDetailSecondary .pelak-detail-socialbar .ps-note:not(:empty){max-width:none;flex-basis:100%}#pelakDetailSecondary .pelak-detail-socialbar .ps-feed-bar{flex-wrap:wrap}#pelakDetailSecondary .pelak-detail-socialbar .pelak-bookmark{inset:auto!important;-webkit-backdrop-filter:none!important}";document.head.append(style);}
 function load(){
  if(window.PelakListingSocial)return Promise.resolve(window.PelakListingSocial);
  if(loadPromise)return loadPromise;
@@ -100,7 +101,7 @@ function load(){
 }
 function clear(){
  const old=active;active=null;if(!old)return;
- old.observer?.disconnect();old.instance?.dispose();old.slot.remove();
+ old.observer?.disconnect();old.instance?.dispose();old.row.remove();
 }
 function install(){
  const previous=window.pelakPublicDetailExtras;
@@ -111,14 +112,21 @@ function install(){
   if(listing?.listing_status!=='published'||!host?.isConnected||typeof db==='undefined'||!db)return;
   const overlay=host.closest('.pelak-detail-backdrop');
   if(!overlay||overlay.hidden)return;
-  const slot=document.createElement('section');slot.dataset.pelakUserText='1';slot.className='pelak-social-slot';host.prepend(slot);
-  const state={slot,instance:null,observer:null};active=state;
+  socialBarStyle();
+  const row=document.createElement('div');row.className='pelak-detail-socialbar';row.dataset.pelakUserText='1';
+  const slot=document.createElement('div');slot.className='pelak-feed-social-slot';row.append(slot);
+  const shareAction=host.querySelector('.pelak-share-actions button');
+  if(shareAction){const share=document.createElement('button');share.type='button';share.className='pelak-feed-share';share.setAttribute('aria-label',({fa:'اشتراک‌گذاری',en:'Share',ar:'مشاركة',ka:'გაზიარება'})[document.documentElement.lang]||'Share');share.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10"/></svg>';share.addEventListener('click',()=>shareAction.click());row.append(share);}
+  const bookmarkSlot=overlay.querySelector('#pelakDetailBookmarkSlot');const bookmark=bookmarkSlot?.querySelector('button.pelak-bookmark');
+  if(bookmark){bookmark.classList.remove('pelak-detail-bookmark');row.append(bookmark);bookmarkSlot.hidden=true;}
+  host.prepend(row);
+  const state={row,slot,instance:null,observer:null};active=state;
   state.observer=new MutationObserver(()=>{if(active===state&&(overlay.hidden||!slot.isConnected))clear()});
   state.observer.observe(overlay,{attributes:true,attributeFilter:['hidden']});
   state.observer.observe(host,{childList:true});
   load().then(api=>{
    if(active!==state||overlay.hidden||!slot.isConnected)return null;
-   return api.mount({db,listing,host:slot,onLogin:()=>{
+   return api.mount({db,listing,host:slot,compact:true,onLogin:()=>{
     if(active!==state)return;
     overlay.querySelector('.pelak-detail-close')?.click();
     window.pelakNavigate?.('auth');
@@ -126,8 +134,8 @@ function install(){
   }).then(instance=>{
    if(active!==state){instance?.dispose();return;}
    state.instance=instance;
-   if(!instance)clear();
-  }).catch(()=>{if(active===state)clear()});
+   if(!instance)slot.hidden=true;
+  }).catch(()=>{if(active===state)slot.hidden=true});
  }
  wrapped.pelakSocialWrapped=true;window.pelakPublicDetailExtras=wrapped;
 }
