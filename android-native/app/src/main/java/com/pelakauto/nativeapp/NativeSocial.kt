@@ -134,14 +134,14 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
         }
     }
     LaunchedEffect(car.id, parent?.optString("id")) { rows = emptyList(); loaded = false; load() }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val navy = Color(0xFF10233F)
     val muted = Color(0xFF52647A)
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheetState,
         containerColor = Color.White, contentColor = navy,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         dragHandle = { BottomSheetDefaults.DragHandle() }) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(horizontal = 16.dp).imePadding()) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.86f).padding(horizontal = 16.dp).imePadding()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("دیدگاه‌ها", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = navy)
                 TextButton(onClick = onClose) { Text("بستن", color = navy) }
