@@ -101,7 +101,7 @@ test('web updater detects only newer valid builds, avoids false update loops',()
 
 test('public bookmark uses social row when available, falls back to bottom row, and retains the same button',()=>{
  const source=html.split(' function addHeart(card){')[1].split(' window.pelakMountDetailBookmark=')[0];
- const add=vm.runInNewContext('(function(card,idOk,makeBookmark,paintHearts,document){'+source+'})');
+ const add=vm.runInNewContext('(function(card,idOk,makeBookmark,paintHearts,document){'+source+')');
  function scenario(withSocial){
   let button=null,created=0,painted=0;
   const makeTarget=()=>({append(b){if(b.dataset){button=b;b.parentNode=this;}}});
