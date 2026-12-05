@@ -2,12 +2,16 @@
 
 <html dir="rtl" lang="fa"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><meta content="#10233f" name="theme-color"/>
 <script id="pelak-first-paint-guard">
-(function(){setTimeout(function(){const grid=document.getElementById('carsGrid'),n=document.getElementById('publicMessage');if(grid&&grid.querySelector('.loading')&&n&&!n.classList.contains('error')){n.className='notice error';n.textContent='ارتباط با سرویس آگهی‌ها طول کشیده است. برای تلاش مجدد صفحه را تازه‌سازی کنید.';}},12000);})();
+(function(){
+// Never hide the app shell while waiting for the listing service.
+function warnIfLoading(){const grid=document.getElementById('carsGrid'),n=document.getElementById('publicMessage');if(!grid?.querySelector('.loading')||!n||n.classList.contains('error'))return;n.className='notice error';n.textContent='ارتباط با سرویس آگهی‌ها طول کشیده است. برای تلاش مجدد صفحه را تازه‌سازی کنید.';}
+function start(){setTimeout(warnIfLoading,12000);}
+if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',start,{once:true});else start();
+})();
 </script>
 <style id="pelak-first-paint-style">
 #pelakMenuItems>.pelak-menu-group-title[data-pelak-menu-group="admin"][hidden]{display:none!important}
 
-html.pelak-first-paint{background:#f4f6f9}
 /* Keep site visible during network startup. */
 
 </style>
@@ -5624,13 +5628,13 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 28;</script>
-<script src="./pelak-platform-downloads.js?v=28" defer></script>
+<script>window.pelakLoadedWebBuild = 29;</script>
+<script src="./pelak-platform-downloads.js?v=29" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=2">
 <script src="./pelak-visual-polish.js?v=4" defer></script>
 <script src="./pelak-price-entry.js?v=20261128-2" defer></script>
-<script src="./pelak-discovery-entry.js?v=26" defer></script>
+<script src="./pelak-discovery-entry.js?v=29" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
