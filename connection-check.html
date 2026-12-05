@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="robots" content="noindex,follow"><title>بررسی اتصال | پلاک</title>
+<style>body{margin:0;background:#f4f6f9;color:#10233f;font:16px/1.9 Tahoma,Arial,sans-serif}main{max-width:560px;margin:36px auto;padding:24px}section{background:white;border:1px solid #dfe6ee;border-radius:16px;padding:20px}a,button{color:#10233f}button{font:inherit;background:#10233f;color:#fff;padding:9px 16px;border:0;border-radius:8px}li{margin:8px 0}p{margin:12px 0}</style>
+<main><section><h1>پلاک | بررسی اتصال</h1><p>اگر این نوشته را می‌بینید، این صفحه سبک از دامنه پلاک دریافت شده است. این آزمون به اطلاعات ورود یا شماره تماس نیاز ندارد.</p><p id="domain"></p><button id="run" type="button">بررسی فایل‌های سایت</button><ul id="results" aria-live="polite"></ul><noscript>جاوااسکریپت مرورگر غیرفعال است؛ آزمون خودکار اجرا نمی‌شود.</noscript><p>برای مقایسه مسیر اتصال:</p><p><a href="https://pelakauto.ir/connection-check.html">دامنه ایران (.ir)</a> · <a href="https://pelakauto.com/connection-check.html">دامنه بین‌المللی (.com)</a></p><p><a href="/">بازگشت به سایت پلاک</a></p><small>نتیجه آزمون فقط در همین مرورگر نمایش داده می‌شود و به سرور ارسال نمی‌شود. در صورت بروز خطا، تصویر نتیجه را به پشتیبانی بدهید.</small></section></main>
+<script>
+(function(){
+const results=document.getElementById('results'),button=document.getElementById('run');
+document.getElementById('domain').textContent='دامنه فعلی: '+location.hostname;
+async function probe(label,path,verify){
+ const li=document.createElement('li');li.textContent=label+': در حال بررسی…';results.append(li);
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),8000);
+ try{
+  const response=await fetch(path,{cache:'no-store',signal:controller.signal});
+  if(!response.ok)throw Error('HTTP '+response.status);
+  if(!await verify(response))throw Error('پاسخ نامعتبر');
+  li.textContent=label+': دریافت موفق';
+ }catch(e){li.textContent=label+': '+(e.name==='AbortError'?'پایان مهلت اتصال':e.message==='Failed to fetch'?'خطای شبکه':e.message);}
+ finally{clearTimeout(timer);}
+}
+button.onclick=async()=>{if(button.disabled)return;button.disabled=true;results.replaceChildren();try{await Promise.all([
+ probe('اطلاعات نسخه','/pelak-release.json',async r=>Number.isInteger((await r.json()).web?.build)),
+ probe('کتابخانه ورود و آگهی','/vendor/supabase.js?v=2.120.0',async r=>{const t=await r.text();return t.length>10000&&!/^\s*<!doctype html/i.test(t)}),
+ probe('فایل ظاهر سایت','/pelak-approved-ui.css?v=21',async r=>{const t=await r.text();return t.length>100&&!/^\s*<!doctype html/i.test(t)})
+]);}finally{button.disabled=false;}};
+})();
+</script></html>
