@@ -1471,7 +1471,18 @@ private fun ListingsPanel(
         if (error != null && (!cachedPreview || sortedCars.isEmpty())) {
             item(key = "listing-error") { EmptyPanel(error, "تلاش مجدد", onRefresh) }
         } else if (loading && sortedCars.isEmpty()) {
-            item(key = "listing-loading") { ListingSkeletons() }
+            // The lazy feed owns vertical scrolling, including cold-start placeholders.
+            // Never mount another vertical scrolling container inside a lazy item.
+            items(3, key = { index -> "listing-loading-$index" }) {
+                Column(Modifier.fillMaxWidth().padding(horizontal = 10.dp).clip(RoundedCornerShape(14.dp)).background(Color.White)) {
+                    Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(ListingTint))
+                    Spacer(Modifier.height(12.dp))
+                    Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth(0.65f).height(18.dp).clip(RoundedCornerShape(5.dp)).background(ListingTint))
+                    Spacer(Modifier.height(10.dp))
+                    Box(Modifier.padding(horizontal = 12.dp).fillMaxWidth(0.4f).height(14.dp).clip(RoundedCornerShape(5.dp)).background(ListingTint))
+                    Spacer(Modifier.height(14.dp))
+                }
+            }
         } else if (!loading && sortedCars.isEmpty()) {
             item(key = "listing-empty") { EmptyPanel(
                 if (searching && search.isNotBlank())
@@ -1482,7 +1493,7 @@ private fun ListingsPanel(
             ) }
         } else {
 
-                items(sortedCars, key = { it.id }) { car ->
+                items(sortedCars.distinctBy { it.id }, key = { it.id }) { car ->
                     Box(Modifier.padding(horizontal = 10.dp)) {
                     if (fullWidth) NativeFeedCard(car, session, cachedPreview, car.id in favoriteIds, favoriteBusy,
                         onFavorite?.let { action -> { action(car) } }, social, onSocialLogin, { onComments(car) }, { onSelect(car) })
