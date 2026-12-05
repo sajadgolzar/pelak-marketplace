@@ -1,0 +1,43 @@
+name: PELAK live delivery and browser diagnostics
+on:
+  push:
+    branches: ['qa/live-browser-network-20261206']
+permissions:
+  contents: read
+jobs:
+  probe:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Compare live HTML and assets with repository
+        run: |
+          for domain in pelakauto.ir pelakauto.com; do
+            for file in / /index.html /pelak-release.json /pelak-sw.js /pelak-approved-ui.css?v=21 /pelak-approved-ui.js?v=25 /pelak-platform-downloads.js?v=31 /pelak-visual-polish.css?v=2; do
+              echo "=== $domain$file ==="
+              tmp=$(mktemp)
+              curl -sS -L --max-time 20 -D - -o "$tmp" -w 'http=%{http_code} bytes=%{size_download} time=%{time_total} final=%{url_effective}\n' "https://$domain$file" | grep -Ei '^(HTTP/|content-type:|content-length:|cache-control:|age:|cf-cache-status:|etag:|location:|http=)' || true
+              sha256sum "$tmp"
+              if [ "$file" = "/" ] || [ "$file" = "/index.html" ]; then
+                grep -oE 'pelakLoadedWebBuild = [0-9]+|id="pelak-early-menu"|id="pelak-cross-browser-footer-v31"|</body></html>' "$tmp" | head -10 || true
+              fi
+              if [ "$file" = "/pelak-release.json" ]; then
+                node -e 'try{let x=JSON.parse(require("fs").readFileSync(process.argv[1]));console.log(JSON.stringify({web:x.web,androidVersion:x.android?.versionName}))}catch{}' "$tmp"
+              fi
+              rm -f "$tmp"
+            done
+          done
+          sha256sum index.html pelak-release.json pelak-sw.js pelak-approved-ui.css pelak-approved-ui.js pelak-platform-downloads.js pelak-visual-polish.css
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium firefox
+      - name: Inspect actual public site in Firefox and Chromium
+        run: node scripts/qa-live-delivery.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: live-browser-diagnostics
+          path: live-diagnostics/
+          if-no-files-found: ignore
