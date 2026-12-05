@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 37,
-    "versionName": "0.4.30-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.30-preview.apk",
+    "versionCode": 38,
+    "versionName": "0.4.31-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.31-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "اسکرول یکپارچه جست‌وجو و آگهی‌ها، نوار اکشن خطی در انتهای کارت و پنل دیدگاه‌ها از پایین صفحه."
+    "notes": "اصلاح مسیر بارگذاری اولیه و جلوگیری از چیدمان اسکرولی تو‌در‌تو، با آزمون اجرای اندروید."
   },
   "web": {
     "version": "2026-12-05.30",
