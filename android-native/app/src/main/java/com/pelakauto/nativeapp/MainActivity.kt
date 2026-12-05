@@ -170,7 +170,7 @@ private fun ListingClose(onClose: () -> Unit, light: Boolean = false) {
 }
 
 @Composable
-private fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modifier) {
+internal fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modifier) {
     if (count > 0) Box(modifier.background(Color(0xD910233F), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
         Text("\u2066${index + 1}/$count\u2069", color = Color.White, fontSize = 12.sp)
     }
@@ -330,9 +330,9 @@ private data class ChatTarget(val listingId: String, val peerId: String, val tit
 // Visible navigation is five tabs; internal routes 1, 3 and 7 remain accessible.
 private val nav = listOf(
     Triple("آگهی‌ها", "🚘", 0),
-    Triple("نشان‌ها", "☆", 6),
+    Triple("کشف", "◎", 9),
     Triple("ثبت آگهی", "＋", 2),
-    Triple("چت", "✉", 5),
+    Triple("نشان‌ها", "☆", 6),
     Triple("پلاک من", "♙", 4)
 )
 
@@ -386,6 +386,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var expandedPhoto by remember { mutableStateOf<Pair<Car, Int>?>(null) }
     var reporting by remember { mutableStateOf<Car?>(null) }
     var session by remember { mutableStateOf<PelakSession?>(store.load()) }
+    val social = remember(session?.userId) { NativeSocialState(api) }
+    var commentsCar by remember(session?.userId) { mutableStateOf<Car?>(null) }
+    LaunchedEffect(social) { try { social.activate() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {} }
     var editing by remember { mutableStateOf<Car?>(null) }
     var chatTarget by remember { mutableStateOf<ChatTarget?>(null) }
     var searched by remember { mutableStateOf<List<Car>>(emptyList()) }
@@ -719,6 +722,10 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     val filtered = if (tab == 0) cars.takeIf { homeDisplayedFilters == publicFilters }.orEmpty() else searched
                     ListingsPanel(
                         cars = filtered,
+                        social = social,
+                        onSocialLogin = { selected = null; tab = 4 },
+                        onComments = { commentsCar = it },
+                        fullWidth = true,
                         favoriteIds = favoriteIds,
                         favoriteBusy = favoriteBusy,
                         onFavorite = ::toggleListingFavorite,
@@ -843,6 +850,10 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
                     else ListingsPanel(
                         cars = favorites,
+                        social = social,
+                        onSocialLogin = { selected = null; tab = 4 },
+                        onComments = { commentsCar = it },
+                        fullWidth = true,
                         favoriteIds = favoriteIds,
                         favoriteBusy = favoriteBusy,
                         onFavorite = ::toggleListingFavorite,
@@ -877,6 +888,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         }
                     }
                 )
+                9 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
                 8 -> {
                     val current = session
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
@@ -893,6 +905,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         }
     }
 
+    commentsCar?.let { car -> NativeCommentsDialog(social, car, session, { selected = null; tab = 4 }, { commentsCar = null }) }
     selected?.let { car ->
         var contactExpanded by remember(car.id) { mutableStateOf(false) }
         val context = LocalContext.current
@@ -929,6 +942,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         Text(location, color = Ink, fontSize = 15.sp)
                     }
                     if (car.listingStatus == "published") {
+                        NativeSocialBar(social, car, session, { selected = null; tab = 4 }, { commentsCar = car })
                         TextButton(enabled = !favoriteBusy, onClick = { toggleListingFavorite(car) }) {
                             Text(if (car.id in favoriteIds) "★ حذف از نشان‌ها" else "☆ افزودن به نشان‌ها")
                         }
@@ -1230,7 +1244,11 @@ private fun ListingsPanel(
     cachedPreview: Boolean = false,
     favoriteIds: Set<String> = emptySet(),
     favoriteBusy: Boolean = false,
-    onFavorite: ((Car) -> Unit)? = null
+    onFavorite: ((Car) -> Unit)? = null,
+    social: NativeSocialState? = null,
+    onSocialLogin: () -> Unit = {},
+    onComments: (Car) -> Unit = {},
+    fullWidth: Boolean = false
 ) {
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var brandFilter by rememberSaveable { mutableStateOf("") }
@@ -1466,7 +1484,9 @@ private fun ListingsPanel(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 items(sortedCars, key = { it.id }) { car ->
-                    CarRow(car = car, session = session, cachedPreview = cachedPreview, saved = car.id in favoriteIds,
+                    if (fullWidth) NativeFeedCard(car, session, cachedPreview, car.id in favoriteIds, favoriteBusy,
+                        onFavorite?.let { action -> { action(car) } }, social, onSocialLogin, { onComments(car) }, { onSelect(car) })
+                    else CarRow(car = car, session = session, cachedPreview = cachedPreview, saved = car.id in favoriteIds,
                         favoriteBusy = favoriteBusy, onFavorite = onFavorite?.let { action -> { action(car) } }, onClick = { onSelect(car) })
                 }
                 if (hasMore) item {
@@ -1486,7 +1506,7 @@ internal fun listingPublishedDate(raw: String?): java.util.Date? {
     return runCatching { java.util.Date.from(java.time.OffsetDateTime.parse(raw).toInstant()) }.getOrNull()
 }
 
-private fun listingPublicationLabel(car: Car): String? {
+internal fun listingPublicationLabel(car: Car): String? {
     if (car.listingStatus != "published") return null
     val date = listingPublishedDate(car.publishedAt) ?: return null
     val format = android.icu.text.SimpleDateFormat("d MMMM y، HH:mm", android.icu.util.ULocale("fa_IR@calendar=persian"))
