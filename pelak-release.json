@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 36,
-    "versionName": "0.4.29-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.29-preview.apk",
+    "versionCode": 37,
+    "versionName": "0.4.30-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.30-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "کارت تمام‌عرض، کشف، نشان آگهی، واکنش‌ها، دیدگاه‌ها، پروفایل و عکس عمومی، صندوق فعالیت‌های اجتماعی و بهبود بارگذاری و به‌روزرسانی."
+    "notes": "اسکرول یکپارچه جست‌وجو و آگهی‌ها، نوار اکشن خطی در انتهای کارت و پنل دیدگاه‌ها از پایین صفحه."
   },
   "web": {
     "version": "2026-12-05.30",
