@@ -3978,7 +3978,7 @@ window.pelakAdminEditPlate=async function({listingId,photoPath},afterSave){
   const host=document.createElement('div');host.className='pelak-feed-social';host.dataset.pelakUserText='1';
   const slot=document.createElement('div');slot.className='pelak-feed-social-slot';
   const share=document.createElement('button');share.type='button';share.className='pelak-feed-share';share.setAttribute('aria-label',({fa:'اشتراک‌گذاری',en:'Share',ar:'مشاركة',ka:'გაზიარება'})[document.documentElement.lang]||'Share');share.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10"/></svg>';share.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void nativeShare(row)});
-  host.append(slot,share);photo.after(host);const state={host,slot,row,started:false,instance:null};feedStates.set(host,state);if(feedObserver)feedObserver.observe(host);else enqueueFeed(state);
+  host.append(slot,share);card.append(host);const state={host,slot,row,started:false,instance:null};feedStates.set(host,state);if(feedObserver)feedObserver.observe(host);else enqueueFeed(state);
   const old=card.querySelector('button.pelak-heart');if(old)host.append(old);
  }
  function enhanceCard(card){if(card.dataset.pelakV538==='1')return;const row=lookupRow(card);if(!row)return;
@@ -5871,10 +5871,7 @@ html.pelak-pwa-mode #carsGrid .pelak-card-bottom{padding:5px 0 0!important;gap:6
 .pelak-detail-more-panel .pelak-share-actions button{width:100%;min-height:44px;justify-content:flex-start;text-align:start}
 </style>
 <style id="pelak-feed-social-v1">
-#carsGrid .car-card:has(.pelak-feed-social){display:flex!important;flex-direction:column!important;padding:0!important;align-items:stretch!important;gap:0!important}
-#carsGrid .car-card:has(.pelak-feed-social) .car-photo{width:100%!important;height:auto!important;min-height:0!important;max-height:300px!important;aspect-ratio:16/10!important;border-radius:0!important;margin:0!important;touch-action:pan-y}
-#carsGrid .car-card:has(.pelak-feed-social) .card-body{padding:7px 12px!important}
-#carsGrid .pelak-feed-social{display:flex;direction:ltr;align-items:center;gap:1px;min-height:48px;padding:2px 6px;background:#fff;color:#10233f}
+#carsGrid .pelak-feed-social{display:flex;direction:ltr;align-items:center;gap:1px;min-height:48px;padding:2px 6px;border-top:1px solid #e8edf3;grid-column:1/-1;order:99;background:#fff;color:#10233f}
 #carsGrid .pelak-feed-social-slot{min-width:0;flex:0 1 auto}
 #carsGrid .pelak-feed-social .ps-feed-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:0!important}
 #carsGrid .pelak-feed-social button,#carsGrid .pelak-feed-social .pelak-bookmark{display:inline-flex!important;position:static!important;align-items:center;justify-content:center;gap:3px;min-height:44px!important;min-width:38px!important;width:auto!important;margin:0!important;padding:4px 5px!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:7px!important;color:#10233f!important;transform:none!important;line-height:1!important;backdrop-filter:none!important}
