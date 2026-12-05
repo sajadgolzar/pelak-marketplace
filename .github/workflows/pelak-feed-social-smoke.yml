@@ -89,7 +89,9 @@ jobs:
               assert.equal(await feed.locator('.ps-feed-bar button svg').count(),3);
               assert.equal(await feed.locator('.pelak-feed-social .pelak-bookmark').count(),1);
               assert.equal(await feed.locator('.pelak-card-bottom .pelak-bookmark').count(),0);
-              assert.equal(await feed.locator('.car-photo + .pelak-feed-social').count(),1);
+              assert.equal(await feed.locator(':scope > .pelak-feed-social').count(),1);
+              assert.equal(await feed.evaluate(c=>getComputedStyle(c.querySelector('.pelak-feed-social')).order),'99');
+              assert.equal(await feed.evaluate(c=>c.querySelector('.pelak-feed-social').getBoundingClientRect().top>=c.querySelector('.pelak-card-bottom').getBoundingClientRect().bottom-1),true);
               await feed.locator('.ps-feed-bar button').nth(2).click();
               await page.locator('.ps-sheet .ps-body').filter({hasText:'Feed comment'}).waitFor();
               assert.equal(await page.locator('.pelak-detail-backdrop').isVisible(),false);
