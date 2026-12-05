@@ -48,20 +48,28 @@ internal fun NativeUpdateChecker(modifier: Modifier = Modifier, compactHeader: B
     var checking by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf<String?>(null) }
     var update by remember { mutableStateOf<UpdateInfo?>(null) }
+    var availableUpdate by remember { mutableStateOf<UpdateInfo?>(null) }
     var checked by remember { mutableStateOf(false) }
     var downloading by remember { mutableStateOf(false) }
     var progress by remember { mutableStateOf<Int?>(null) }
 
     fun check(manual: Boolean) {
         if (checking || downloading) return
+        checking = true
         scope.launch {
-            checking = true
             try {
                 val latest = fetchUpdateInfo()
-                update = if (latest.code > BuildConfig.VERSION_CODE) latest else null
-                if (manual && update == null) message = "نسخه پلاک به‌روز است (نسخه ${BuildConfig.VERSION_NAME})."
+                require(latest.code > 0) { "Invalid Android release" }
+                availableUpdate = latest.takeIf { it.code > BuildConfig.VERSION_CODE }
+                // Startup checks never interrupt browsing, forms or image selection.
+                update = if (manual) availableUpdate else null
+                if (manual && availableUpdate == null) message = if (latest.code == BuildConfig.VERSION_CODE)
+                    "نسخه پلاک به‌روز است (نسخه ${BuildConfig.VERSION_NAME})."
+                else "فایل انتشار هنوز هماهنگ نشده است؛ دوباره بررسی کنید."
             } catch (cancel: CancellationException) { throw cancel }
             catch (_: Exception) {
+                availableUpdate = null
+                update = null
                 if (manual) message = "بررسی نسخه ممکن نشد. اتصال اینترنت را بررسی کن."
             } finally { checking = false }
         }
@@ -73,12 +81,12 @@ internal fun NativeUpdateChecker(modifier: Modifier = Modifier, compactHeader: B
         contentPadding = if (compactHeader) PaddingValues(horizontal = 2.dp, vertical = 4.dp)
             else ButtonDefaults.TextButtonContentPadding) {
         if (compactHeader) Text(
-            if (checking) "در حال بررسی…" else "بررسی\nبه‌روزرسانی",
+            if (checking) "در حال بررسی…" else if (availableUpdate != null) "نسخه جدید\nآماده است" else "بررسی\nبه‌روزرسانی",
             fontSize = 11.sp,
             color = androidx.compose.ui.graphics.Color.White,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 2
-        ) else Text(if (checking) "در حال بررسی…" else "بررسی به‌روزرسانی")
+        ) else Text(if (checking) "در حال بررسی…" else if (availableUpdate != null) "نسخه جدید آماده است" else "بررسی به‌روزرسانی")
     }
 
     update?.let { available ->
@@ -100,7 +108,7 @@ internal fun NativeUpdateChecker(modifier: Modifier = Modifier, compactHeader: B
                             try {
                                 val apk = PelakUpdateFiles.download(context, available.code, available.apkUrl) { progress = it }
                                 if (PelakUpdateFiles.install(context, apk)) {
-                                    if (!available.required) update = null
+                                    update = null
                                 } else message = "اجازه نصب از پلاک را در تنظیمات اندروید فعال کن، سپس دوباره دریافت به‌روزرسانی را بزن. فایل سالم دوباره دانلود نمی‌شود."
                             } catch (cancel: CancellationException) { throw cancel }
                             catch (_: ActivityNotFoundException) { message = "نصب‌کننده اندروید در دسترس نیست." }
