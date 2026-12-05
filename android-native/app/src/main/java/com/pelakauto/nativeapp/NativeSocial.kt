@@ -45,13 +45,14 @@ internal class NativeSocialState(val api: PelakApi) {
 }
 
 @Composable
-internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakSession?, onLogin: () -> Unit, onComments: () -> Unit) {
-    if (!state.enabled || car.listingStatus != "published") return
+internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakSession?, onLogin: () -> Unit, onComments: () -> Unit, onShare: (() -> Unit)? = null, onFavorite: (() -> Unit)? = null, saved: Boolean = false, favoriteBusy: Boolean = false) {
+    if (car.listingStatus != "published") return
     val scope = rememberCoroutineScope()
     var busy by remember(car.id) { mutableStateOf(false) }
     var error by remember(car.id) { mutableStateOf(false) }
     val stats = state.stats[car.id]
-    LaunchedEffect(state, car.id, session?.userId) {
+    LaunchedEffect(state, state.enabled, car.id, session?.userId) {
+        if (!state.enabled) return@LaunchedEffect
         try { state.refresh(car.id, session); error = false }
         catch (c: CancellationException) { throw c }
         catch (_: Exception) { error = true }
@@ -69,16 +70,17 @@ internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakS
             finally { busy = false }
         }
     }
-    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceEvenly, verticalAlignment = Alignment.CenterVertically) {
-        TextButton(onClick = { vote(1) }, enabled = !busy && stats != null && !stats.optBoolean("is_owner")) {
-            Text("♥ " + (stats?.optInt("likes")?.toString() ?: "–"), color = if (stats?.optInt("my_vote") == 1) Color(0xFFD52F50) else MaterialTheme.colorScheme.onSurface)
+    androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            PelakFeedAction("like", "لایک", stats?.optInt("likes")?.toString() ?: "–", stats?.optInt("my_vote") == 1, state.enabled && !busy && stats != null && !stats.optBoolean("is_owner")) { vote(1) }
+            PelakFeedAction("dislike", "دیسلایک", stats?.optInt("dislikes")?.toString() ?: "–", stats?.optInt("my_vote") == -1, state.enabled && !busy && stats != null && !stats.optBoolean("is_owner")) { vote(-1) }
+            PelakFeedAction("comments", "دیدگاه‌ها", stats?.optInt("comments")?.toString() ?: "–", false, state.enabled, onComments)
+            if (onShare != null) PelakFeedAction("share", "اشتراک‌گذاری", onClick = onShare)
+            Spacer(Modifier.weight(1f))
+            if (onFavorite != null) PelakFeedAction("bookmark", if (saved) "حذف نشان" else "نشان", selected = saved, enabled = !favoriteBusy, onClick = onFavorite)
         }
-        TextButton(onClick = { vote(-1) }, enabled = !busy && stats != null && !stats.optBoolean("is_owner")) {
-            Text("👎 " + (stats?.optInt("dislikes")?.toString() ?: "–"), color = if (stats?.optInt("my_vote") == -1) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface)
-        }
-        TextButton(onClick = onComments) { Text("💬 " + (stats?.optInt("comments")?.toString() ?: "–")) }
-        if (error) TextButton(onClick = { scope.launch { try { state.refresh(car.id, session); error = false } catch (c: CancellationException) { throw c } catch (_: Exception) {} } }) { Text("↻") }
     }
+    if (error) TextButton(onClick = { scope.launch { try { state.refresh(car.id, session); error = false } catch (c: CancellationException) { throw c } catch (_: Exception) {} } }) { Text("تلاش مجدد") }
 }
 
 private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
