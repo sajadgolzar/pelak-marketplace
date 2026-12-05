@@ -196,8 +196,8 @@ test('first paint stays visible and a slow listing request gets bounded feedback
   const grid={querySelector:q=>q==='.loading'&&loading?{}:null};
   const document={readyState:ready,getElementById:id=>missing?null:id==='carsGrid'?grid:message,addEventListener:(k,fn)=>handlers[k]=fn};
   vm.runInNewContext(boot,{document,setTimeout:(fn,delay)=>timers.push({fn,delay})});
-  if(ready==='loading'){assert.equal(timers.length,0);handlers.DOMContentLoaded();}
-  assert.equal(timers.length,1);assert.equal(timers[0].delay,12000);timers[0].fn();return message;
+  if(ready==='loading'){assert.equal(timers.length,1);assert.equal(timers[0].delay,12000);timers[0].fn();document.readyState='interactive';handlers.DOMContentLoaded();}
+  assert.equal(timers.length,2);assert.equal(timers[1].delay,12000);timers[1].fn();return message;
  }
  const stalled=simulate();assert.equal(stalled.className,'notice error');assert.match(stalled.textContent,/تلاش مجدد/);
  for(const args of [{loading:false},{error:true},{missing:true}])assert.equal(simulate(args).textContent,'original');
@@ -269,4 +269,19 @@ test('dealer invitations give explicit guest, empty, error and acceptance feedba
  const empty=fixture({id:'u'},'empty');await empty.run();assert.match(empty.children[0].textContent,/دعوت‌نامه همکاری فعالی/);
  const fail=fixture({id:'u'},'error');await fail.run();assert.match(fail.body.textContent,/ناموفق/);assert.equal(fail.children[0].label,'تلاش مجدد');
  const found=fixture({id:'u'},'found');await found.run();await found.children[1].children[0].click();assert.ok(found.events.some(e=>Array.isArray(e)&&e[0]==='pelak_pro_accept_team'&&e[1].p_dealer==='test-id'));assert.ok(found.events.includes('refresh'));
+});
+
+
+test('critical HTML is independent of blocking SDK and optional CSS and has a standalone recovery page',()=>{
+ assert.doesNotMatch(html,/<script\s+src="\.\/vendor\/supabase\.js[^"]*"\s*>/);
+ assert.match(html,/SDK timeout/);
+ assert.match(html,/pelak:db-ready/);
+ for(const asset of ['pelak-font.css','pelak-brand-logos.css'])assert.ok(html.includes('href="/'+asset+'?v='+ (asset==='pelak-font.css'?1:2)+'" media="print"'));
+ assert.match(html,/href="\/connection-check\.html"/);
+ const page=readFileSync('connection-check.html','utf8');
+ assert.ok(page.length<10000);
+ assert.doesNotMatch(page,/<script[^>]+src=|<link[^>]+stylesheet/i);
+ assert.match(page,/AbortController/);
+ assert.match(page,/pelak-release\.json/);
+ assert.match(page,/vendor\/supabase\.js/);
 });
