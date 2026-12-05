@@ -76,6 +76,8 @@ internal fun PelakAccountMenu(
         ActivityResultContracts.RequestPermission()
     ) { granted -> notificationAllowed = granted; if (granted) registerDevice() }
     val entries = listOf(
+        AccountEntry("پروفایل اجتماعی", Icons.Outlined.Person, "social"),
+        AccountEntry("پیام‌ها و چت", Icons.Outlined.Email, "chat"),
         AccountEntry("آگهی‌های من", Icons.Outlined.ListAlt, "mine"),
         AccountEntry("رادار خودرو (آزمایشی)", Icons.Outlined.Search, "radar"),
         AccountEntry("آمار آگهی‌های من", Icons.Outlined.BarChart, "insights"),
@@ -103,6 +105,7 @@ internal fun PelakAccountMenu(
             HorizontalDivider()
             Box(Modifier.weight(1f)) {
                 when (currentPage) {
+                    "social" -> NativeSocialProfile(api, session)
                     "dealer" -> PelakShowroomPage(api, session)
                     "insights" -> PelakListingInsights(api, session, sessionRecovery)
                     "help" -> PelakSupportPage(api, session, supportMessage)
@@ -155,6 +158,7 @@ internal fun PelakAccountMenu(
             Row(
                 Modifier.fillMaxWidth().clickable {
                     when (entry.action) {
+                        "chat" -> onNavigate(5)
                         "mine" -> onNavigate(3)
                         "radar" -> onNavigate(8)
                         "favorites" -> onNavigate(6)
@@ -167,7 +171,7 @@ internal fun PelakAccountMenu(
                             }, "اشتراک‌گذاری پلاک"))
                         }
                         "settings" -> showSettings = true
-                        "help", "news", "safety", "dealer", "insights" -> page = entry.action
+                        "help", "news", "safety", "dealer", "insights", "social" -> page = entry.action
                         "about" -> dialog = entry.action
                     }
                 }.padding(horizontal = 18.dp, vertical = 18.dp),
