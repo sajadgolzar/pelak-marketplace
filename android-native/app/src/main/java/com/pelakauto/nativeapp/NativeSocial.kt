@@ -3,6 +3,8 @@ package com.pelakauto.nativeapp
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
@@ -85,6 +87,7 @@ internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakS
 
 private fun JSONArray.objects(): List<JSONObject> = (0 until length()).mapNotNull { optJSONObject(it) }
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: PelakSession?, onLogin: () -> Unit, onClose: () -> Unit) {
     val scope = rememberCoroutineScope()
@@ -131,55 +134,77 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
         }
     }
     LaunchedEffect(car.id, parent?.optString("id")) { rows = emptyList(); loaded = false; load() }
-    Dialog(onDismissRequest = onClose) {
-        Surface(shape = MaterialTheme.shapes.large) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 620.dp).padding(14.dp)) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("دیدگاه‌ها", Modifier.weight(1f), fontWeight = FontWeight.Bold)
-                    TextButton(onClick = onClose) { Text("بستن") }
-                }
-                if (parent != null) TextButton(enabled = !busy, onClick = { parent = null; reply = null }) { Text("بازگشت به دیدگاه‌ها") }
-                if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-                LazyColumn(Modifier.weight(1f, fill = false).heightIn(min = 100.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (loaded && rows.isEmpty()) item { Text("هنوز دیدگاهی ثبت نشده.") }
-                    items(rows, key = { it.optString("id") }) { c ->
-                        Column {
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val navy = Color(0xFF10233F)
+    val muted = Color(0xFF52647A)
+    ModalBottomSheet(onDismissRequest = onClose, sheetState = sheetState,
+        containerColor = Color.White, contentColor = navy,
+        shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
+        dragHandle = { BottomSheetDefaults.DragHandle() }) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.94f).padding(horizontal = 16.dp).imePadding()) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                Text("دیدگاه‌ها", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = navy)
+                TextButton(onClick = onClose) { Text("بستن", color = navy) }
+            }
+            HorizontalDivider(color = Color(0xFFE0E7EF))
+            if (parent != null) TextButton(enabled = !busy, onClick = { parent = null; reply = null }) { Text("بازگشت به دیدگاه‌ها") }
+            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                if (loaded && rows.isEmpty()) item { Text("هنوز دیدگاهی ثبت نشده.", color = muted) }
+                items(rows, key = { it.optString("id") }) { c ->
+                    var menu by remember(c.optString("id")) { mutableStateOf(false) }
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.Top, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                        val avatar = state.api.socialAvatarUrl(c.optString("avatar_path"),c.optString("avatar_version"))
+                        val name = c.optString("display_name", "کاربر پلاک")
+                        Box(Modifier.size(38.dp).clip(CircleShape).background(Color(0xFFE8EEF5)), contentAlignment = Alignment.Center) {
+                            Text(name.take(1), fontWeight = FontWeight.Bold, color = navy)
+                            if (avatar != null) AsyncImage(avatar,"عکس پروفایل",Modifier.fillMaxSize(),contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                        }
+                        Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            Text(name + if (c.optBoolean("is_seller")) " · فروشنده" else "", fontWeight = FontWeight.Bold, color = navy, fontSize = 13.sp)
+                            Text(c.optString("body"),color = navy,fontSize = 14.sp)
+                            val date = c.optString("created_at").take(10)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                val avatar = state.api.socialAvatarUrl(c.optString("avatar_path"),c.optString("avatar_version"))
-                                if (avatar != null) AsyncImage(avatar,"عکس پروفایل",Modifier.size(32.dp).clip(CircleShape),contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                                Text(c.optString("display_name", "کاربر پلاک") + if (c.optBoolean("is_seller")) " · فروشنده" else "", fontWeight = FontWeight.Bold)
+                                if (date.isNotBlank()) Text(date,fontSize = 10.sp,color = muted)
+                                if (parent == null) TextButton(enabled = !busy, onClick = { reply = c },contentPadding = PaddingValues(0.dp)) { Text("پاسخ",fontSize = 12.sp,color = muted) }
+                                if (parent == null && c.optInt("replies") > 0) TextButton(enabled = !busy, onClick = { parent = c; reply = c },contentPadding = PaddingValues(0.dp)) { Text("پاسخ‌ها " + c.optInt("replies"),fontSize = 12.sp,color = muted) }
                             }
-                            Text(c.optString("body"))
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                                TextButton(enabled = !busy, onClick = { request("like", JSONObject().put("comment_id", c.optString("id")).put("liked", !c.optBoolean("liked")), true) }) { Text((if (c.optBoolean("liked")) "♥ " else "♡ ") + c.optInt("likes")) }
-                                if (parent == null) TextButton(enabled = !busy, onClick = { reply = c }) { Text("پاسخ") }
-                                if (parent == null && c.optInt("replies") > 0) TextButton(enabled = !busy, onClick = { parent = c; reply = c }) { Text("پاسخ‌ها " + c.optInt("replies")) }
+                        }
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            PelakFeedAction("like","پسندیدن دیدگاه",c.optInt("likes").toString(),c.optBoolean("liked"),!busy) {
+                                request("like", JSONObject().put("comment_id", c.optString("id")).put("liked", !c.optBoolean("liked")), true)
                             }
-                            Row {
-                                TextButton(enabled = !busy, onClick = { moderation = c to if (c.optBoolean("is_mine")) "delete_own" else "report" }) { Text(if (c.optBoolean("is_mine")) "حذف" else "گزارش") }
-                                if (state.stats[car.id]?.optBoolean("is_owner") == true && !c.optBoolean("is_mine")) {
-                                    TextButton(enabled = !busy, onClick = { moderation = c to "owner_hide" }) { Text("پنهان‌کردن") }
-                                    TextButton(enabled = !busy, onClick = { moderation = c to "owner_block" }) { Text("مسدود") }
+                            Box {
+                                IconButton(onClick = { menu = true },enabled = !busy,modifier = Modifier.size(36.dp)) {
+                                    Icon(androidx.compose.material.icons.Icons.Filled.MoreVert,contentDescription = "گزینه‌های دیدگاه",tint = muted)
+                                }
+                                DropdownMenu(expanded = menu,onDismissRequest = { menu = false }) {
+                                    DropdownMenuItem(text = { Text(if (c.optBoolean("is_mine")) "حذف" else "گزارش") },onClick = { menu = false; moderation = c to if (c.optBoolean("is_mine")) "delete_own" else "report" })
+                                    if (state.stats[car.id]?.optBoolean("is_owner") == true && !c.optBoolean("is_mine")) {
+                                        DropdownMenuItem(text = { Text("پنهان‌کردن") },onClick = { menu = false; moderation = c to "owner_hide" })
+                                        DropdownMenuItem(text = { Text("مسدودکردن") },onClick = { menu = false; moderation = c to "owner_block" })
+                                    }
                                 }
                             }
-                            HorizontalDivider()
                         }
                     }
-                    if (more) item { TextButton(enabled = !busy, onClick = { load(true) }) { Text("دیدگاه‌های بیشتر") } }
                 }
-                if (message.isNotBlank()) { Text(message, fontSize = 12.sp); TextButton(enabled = !busy, onClick = { load() }) { Text("تلاش مجدد") } }
-                if (reply != null) Row(verticalAlignment = Alignment.CenterVertically) {
-                    Text("پاسخ به " + reply?.optString("display_name"), Modifier.weight(1f), fontSize = 12.sp)
-                    if (parent == null) TextButton(onClick = { reply = null }) { Text("لغو") }
-                }
-                if (session == null) Button(onClick = { onClose(); onLogin() }) { Text("ورود برای ثبت دیدگاه") }
-                else {
-                    OutlinedTextField(body, { body = it.take(500) }, Modifier.fillMaxWidth(), label = { Text("دیدگاه عمومی") }, maxLines = 3)
-                    Button(enabled = !busy && body.isNotBlank(), onClick = {
-                        request("post", JSONObject().put("listing_id",car.id).put("body",body.trim())
-                            .put("reply_to_id",(reply ?: parent)?.optString("id") ?: JSONObject.NULL).put("public_confirmed",true),true)
-                    }) { Text("ارسال عمومی") }
-                }
+                if (more) item { TextButton(enabled = !busy, onClick = { load(true) }) { Text("دیدگاه‌های بیشتر") } }
+            }
+            if (message.isNotBlank()) { Text(message, fontSize = 12.sp,color = muted); TextButton(enabled = !busy, onClick = { load() }) { Text("تلاش مجدد") } }
+            HorizontalDivider(color = Color(0xFFE0E7EF))
+            if (reply != null) Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("پاسخ به " + reply?.optString("display_name"), Modifier.weight(1f), fontSize = 12.sp)
+                if (parent == null) TextButton(onClick = { reply = null }) { Text("لغو") }
+            }
+            if (session == null) Button(onClick = { onClose(); onLogin() },modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Text("ورود برای ثبت دیدگاه") }
+            else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),verticalAlignment = Alignment.CenterVertically) {
+                OutlinedTextField(body, { body = it.take(500) }, Modifier.weight(1f), placeholder = { Text("دیدگاه خود را بنویس…",fontSize = 13.sp) }, maxLines = 3,
+                    shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
+                TextButton(enabled = !busy && body.isNotBlank(), onClick = {
+                    request("post", JSONObject().put("listing_id",car.id).put("body",body.trim())
+                        .put("reply_to_id",(reply ?: parent)?.optString("id") ?: JSONObject.NULL).put("public_confirmed",true),true)
+                }) { Text("ارسال",fontWeight = FontWeight.Bold,color = navy) }
             }
         }
     }
