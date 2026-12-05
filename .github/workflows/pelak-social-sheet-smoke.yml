@@ -1,0 +1,123 @@
+name: Mobile comments and separate profile smoke test
+on:
+  push:
+    branches: [fix/social-sheet-mobile-fit]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - name: Validate JS and browser behavior with external network disabled
+        shell: bash
+        run: |
+          set -euo pipefail
+          node --check vendor/supabase.js
+          for file in pelak-approved-ui.js pelak-listing-social.js pelak-photo-first.js pelak-showroom-inventory.js pelak-startup-intro.js; do node --check "$file"; done
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/pelak-http.log 2>&1 &
+          tmp="$(mktemp -d)"
+          cd "$tmp"
+          npm install --no-audit --no-fund playwright@1.56.1
+          npx playwright install --with-deps chromium
+          cat > smoke.cjs <<'JS'
+          const { chromium } = require('playwright');
+          const assert = require('node:assert/strict');
+          (async () => {
+            const browser = await chromium.launch({headless:true});
+            try {
+              const page = await browser.newPage({viewport:{width:390,height:844},serviceWorkers:'block'});
+              await page.route('**/*',r=>new URL(r.request().url()).hostname==='127.0.0.1'?r.continue():r.abort());
+              await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded',timeout:45000});
+              await page.waitForFunction(()=>typeof window.pelakOpenDetails==='function');
+              assert.equal(await page.evaluate(()=>getComputedStyle(document.body).opacity),'1');
+              assert.equal(await page.evaluate(()=>typeof window.supabase?.createClient),'function');
+              await page.evaluate(()=>window.pelakOpenDetails({id:'00000000-0000-4000-8000-000000000001',title:'Smoke test',make:'ایران خودرو',model:'رانا',year:2022,mileage_km:2000,price_negotiable:true,currency:'IRR',country:'ایران',city:'تهران',listing_status:'published',vehicle_status:'ready',seller_phone:'+989120000000',image_paths:[],created_at:'2026-01-01T00:00:00Z'}));
+              const contact=page.locator('.pelak-detail-contact-group');
+              const more=page.locator('.pelak-detail-more');
+              assert.equal(await contact.getAttribute('open'),null);
+              assert.equal(await contact.locator('.pelak-detail-contact-choices').isVisible(),false);
+              await contact.locator('summary').click();
+              assert.equal(await contact.locator('.pelak-detail-contact-choices > *').count(),3);
+              assert.equal(await contact.locator('.pelak-detail-contact-choices').isVisible(),true);
+              await more.locator('summary').click();
+              assert.equal(await more.locator('.pelak-share-actions').isVisible(),true);
+              assert.equal(await page.locator('#pelakDetailSecondary .pelak-share-actions').count(),0);
+              assert.equal(await more.locator('.pelak-owner-remove-admin').count(),0);
+              console.log('PASS: offline shell, local SDK, collapsed contact, header share menu, guest admin control absent');
+              await page.waitForFunction(()=>document.querySelector('#listingForm')?.dataset.pelakPhotoFirst==='1');
+              assert.equal(await page.locator('[data-pelak-photo-first-section]').count(),1);
+              await page.locator('.pelak-detail-close').click();
+              await page.addScriptTag({url:'http://127.0.0.1:8765/pelak-listing-social.js'});
+              await page.evaluate(async()=>{
+                const listing={id:'00000000-0000-4000-8000-000000000001',listing_status:'published'};
+                const host=document.createElement('section');host.id='smoke-social';document.body.append(host);
+                window.smokeVote=0;
+                const fake={auth:{getSession:async()=>({data:{session:{user:{id:'guest-test'}}}})},rpc:async(_,args)=>{
+                  const action=args.p_action;
+                  if(action==='status')return {data:{enabled:true}};
+                  if(action==='stats')return {data:{likes:window.smokeVote===1?1:0,dislikes:window.smokeVote===-1?1:0,comments:1,my_vote:window.smokeVote,is_owner:false}};
+                  if(action==='vote'){window.smokeVote=args.p_data.vote;return {data:{vote:window.smokeVote}};}
+                  if(action==='comments')return {data:[{id:'00000000-0000-4000-8000-000000000002',body:'Smoke comment',display_name:'Smoke user',created_at:'2026-01-01T00:00:00Z',replies:0,likes:0}]};
+                  return {data:{}};
+                }};
+                window.smokeSocial=await window.PelakListingSocial.mount({db:fake,listing,host,onLogin:()=>{}});
+              });
+              const bar=page.locator('#smoke-social .ps-bar');
+              await bar.locator('button').first().click();
+              await page.waitForFunction(()=>window.smokeVote===1);
+              await bar.locator('button').nth(2).click();
+              await page.locator('.ps-sheet .ps-body').filter({hasText:'Smoke comment'}).waitFor();
+              assert.equal(await page.locator('.ps-sheet').isVisible(),true);
+              await page.evaluate(()=>window.smokeSocial.dispose());
+              console.log('PASS: photo-first initialized, social mock vote and comment sheet');
+              await page.evaluate(()=>{
+                const row={id:'00000000-0000-4000-8000-000000000003',title:'Feed card test',make:'ایران خودرو',model:'رانا',year:2022,mileage_km:2000,price_negotiable:true,currency:'IRR',country:'ایران',city:'تهران',listing_status:'published',vehicle_status:'ready',seller_phone:'+989120000000',image_paths:[],created_at:'2026-01-01T00:00:00Z'};
+                db.rpc=async(name,args)=>{if(name==='pelak_social_api_v1'){
+                   if(args.p_action==='status')return {data:{enabled:true}};
+                   if(args.p_action==='stats')return {data:{likes:12,dislikes:2,comments:8,my_vote:0,is_owner:false}};
+                   if(args.p_action==='comments')return {data:[{id:'00000000-0000-4000-8000-000000000004',body:'Feed comment',display_name:'Test',created_at:'2026-01-01T00:00:00Z',replies:0,likes:0}]};
+                }return {data:[]}};
+                window.pelakVisiblePublicRows=[row];
+                document.getElementById('carsGrid').replaceChildren(card(row,false));
+                window.pelakNavigate('listings',{scroll:false});
+              });
+              const feed=page.locator('#carsGrid .car-card');
+              await feed.scrollIntoViewIfNeeded();
+              await feed.locator('.ps-feed-bar button svg').first().waitFor();
+              assert.equal(await feed.locator('.ps-feed-bar button svg').count(),3);
+              assert.equal(await feed.locator('.pelak-feed-social .pelak-bookmark').count(),1);
+              assert.equal(await feed.locator('.pelak-card-bottom .pelak-bookmark').count(),0);
+              assert.equal(await feed.locator(':scope > .pelak-feed-social').count(),1);
+              assert.equal(await feed.evaluate(c=>getComputedStyle(c.querySelector('.pelak-feed-social')).order),'99');
+              assert.equal(await feed.evaluate(c=>c.querySelector('.pelak-feed-social').getBoundingClientRect().top>=c.querySelector('.pelak-card-bottom').getBoundingClientRect().bottom-1),true);
+              await feed.locator('.ps-feed-bar button').nth(2).click();
+              await page.locator('.ps-sheet .ps-body').filter({hasText:'Feed comment'}).waitFor();
+              assert.equal(await page.locator('.pelak-detail-backdrop').isVisible(),false);
+              console.log('PASS: feed action icons, bookmark, inline counts and comment sheet without detail navigation');
+              const sheet=page.locator('dialog.ps-sheet[open]');
+              assert.equal(await sheet.locator('.ps-profile-panel').count(),0);
+              assert.equal(await sheet.locator('.ps-head button').count(),1);
+              assert.equal(await sheet.locator('.ps-compose .ps-note').count(),0);
+              for(const width of [390,320]){
+                await page.setViewportSize({width,height:700});
+                assert.equal(await sheet.evaluate(d=>{const b=d.getBoundingClientRect(),c=d.querySelector('.ps-compose').getBoundingClientRect();return b.left>=-1&&b.right<=innerWidth+1&&c.bottom<=innerHeight+1&&c.top>=b.top}),true);
+              }
+              await sheet.locator('.ps-close').click();
+              await page.evaluate(async()=>{
+                const fake={auth:{getSession:async()=>({data:{session:{user:{id:'profile-test'}}}})},rpc:async(_,args)=>({data:args.p_action==='my_profile'?{display_name:'Test profile'}:args.p_action==='my_blocks'?[]:{}})};
+                await window.PelakListingSocial.openProfile({db:fake,onLogin:()=>{}});
+              });
+              const profile=page.locator('dialog.ps-profile-sheet[open]');
+              assert.equal(await profile.locator('input[autocomplete=nickname]').inputValue(),'Test profile');
+              assert.equal(await profile.locator('.ps-feed').count(),0);
+              await profile.locator('.ps-close').click();
+              console.log('PASS: comments only, no public notice, no clipped composer at 320px, separate profile');
+
+
+
+            } finally { await browser.close(); }
+          })().catch(e=>{console.error(e);process.exit(1);});
+          JS
+          node smoke.cjs
