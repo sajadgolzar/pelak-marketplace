@@ -92,7 +92,7 @@ function load(){
  if(window.PelakListingSocial)return Promise.resolve(window.PelakListingSocial);
  if(loadPromise)return loadPromise;
  loadPromise=new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='/pelak-listing-social.js?v=1';s.async=true;
+  const s=document.createElement('script');s.src='/pelak-listing-social.js?v=2';s.async=true;
   s.onload=()=>window.PelakListingSocial?resolve(window.PelakListingSocial):reject(Error('social_missing'));
   s.onerror=()=>{s.remove();reject(Error('social_load_failed'))};document.head.append(s);
  }).catch(e=>{loadPromise=null;throw e});
