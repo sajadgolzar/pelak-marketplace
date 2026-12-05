@@ -446,6 +446,26 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         }
     }
 
+    fun toggleListingFavorite(car: Car) {
+        if (favoriteBusy || car.listingStatus != "published") return
+        val current = session ?: run { selected = null; tab = 4; return }
+        val saved = car.id in favoriteIds
+        favoriteBusy = true
+        scope.launch {
+            try {
+                val fresh = sessionRecovery.fresh(current.userId)
+                api.setFavorite(fresh, car.id, !saved)
+                if (session?.userId == current.userId) {
+                    favoriteIds = if (saved) favoriteIds - car.id else favoriteIds + car.id
+                    if (tab == 6) refreshFavorites(fresh)
+                }
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) {
+                Toast.makeText(context, "ذخیره نشان ناموفق بود؛ دوباره تلاش کن.", Toast.LENGTH_SHORT).show()
+            } finally { favoriteBusy = false }
+        }
+    }
+
     // Refresh immediately when returning to the app after sleep, network changes or an update.
     // The shared recovery mutex prevents a simultaneous timer refresh from rotating the token twice.
     val sessionLifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
@@ -699,6 +719,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     val filtered = if (tab == 0) cars.takeIf { homeDisplayedFilters == publicFilters }.orEmpty() else searched
                     ListingsPanel(
                         cars = filtered,
+                        favoriteIds = favoriteIds,
+                        favoriteBusy = favoriteBusy,
+                        onFavorite = ::toggleListingFavorite,
                         loading = if (tab == 0) loading || homeDisplayedFilters != publicFilters else searchLoading,
                         error = if (tab == 0) error else searchError,
                         cachedPreview = tab == 0 && homeFromCache && homeDisplayedFilters == publicFilters,
@@ -820,6 +843,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
                     else ListingsPanel(
                         cars = favorites,
+                        favoriteIds = favoriteIds,
+                        favoriteBusy = favoriteBusy,
+                        onFavorite = ::toggleListingFavorite,
                         loading = favoritesLoading,
                         error = favoritesError,
                         search = "",
@@ -868,6 +894,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
 
     selected?.let { car ->
+        var contactExpanded by remember(car.id) { mutableStateOf(false) }
         val context = LocalContext.current
         Dialog(onDismissRequest = { selected = null },
             properties = DialogProperties(usePlatformDefaultWidth = false)) {
@@ -901,26 +928,10 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         Text("موقعیت خودرو", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(location, color = Ink, fontSize = 15.sp)
                     }
-                    if (session != null && car.listingStatus == "published") {
-                        TextButton(
-                            enabled = !favoriteBusy,
-                            onClick = {
-                                val active = session ?: return@TextButton
-                                val saved = car.id in favoriteIds
-                                scope.launch {
-                                    favoriteBusy = true
-                                    try {
-                                        api.setFavorite(active, car.id, !saved)
-                                        if (session?.userId == active.userId) {
-                                            favoriteIds = if (saved) favoriteIds - car.id else favoriteIds + car.id
-                                            if (tab == 6) refreshFavorites(active)
-                                        }
-                                    } catch (_: Exception) {
-                                        Toast.makeText(context, "ذخیره نشان ناموفق بود؛ دوباره تلاش کن.", Toast.LENGTH_SHORT).show()
-                                    } finally { favoriteBusy = false }
-                                }
-                            }
-                        ) { Text(if (car.id in favoriteIds) "★ حذف از نشان‌ها" else "☆ افزودن به نشان‌ها") }
+                    if (car.listingStatus == "published") {
+                        TextButton(enabled = !favoriteBusy, onClick = { toggleListingFavorite(car) }) {
+                            Text(if (car.id in favoriteIds) "★ حذف از نشان‌ها" else "☆ افزودن به نشان‌ها")
+                        }
                     }
                     if (car.description.isNotBlank()) {
                         HorizontalDivider(color = Color(0xFFE2E8F0))
@@ -996,7 +1007,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     if (car.listingStatus == "published") {
                         HorizontalDivider(color = ListingLine)
                         Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            if (car.sellerPhone.isNotBlank()) {
+                            val canContact = car.sellerPhone.isNotBlank() || (session != null && car.userId != session?.userId)
+                            if (canContact) Button(onClick = { contactExpanded = !contactExpanded }, modifier = Modifier.fillMaxWidth()) {
+                                Text(if (contactExpanded) "بستن راه‌های تماس" else "تماس با فروشنده")
+                            }
+                            if (contactExpanded && car.sellerPhone.isNotBlank()) {
                                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                     ListingAction(Modifier.weight(1f), "تماس", Icons.Filled.Phone, primary = true, onClick = {
                                         try {
@@ -1017,7 +1032,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                     })
                                 }
                             }
-                            if (session != null && car.userId != session?.userId) {
+                            if (contactExpanded && session != null && car.userId != session?.userId) {
                                 ListingAction(Modifier.fillMaxWidth(), "چت پلاک", Icons.Filled.Chat, primary = car.sellerPhone.isBlank(), onClick = {
                                     chatTarget = ChatTarget(car.id, car.userId, car.title)
                                     selected = null
@@ -1212,7 +1227,10 @@ private fun ListingsPanel(
     searchHistory: List<String> = emptyList(),
     onHistorySelect: (String) -> Unit = {},
     onHistoryClear: () -> Unit = {},
-    cachedPreview: Boolean = false
+    cachedPreview: Boolean = false,
+    favoriteIds: Set<String> = emptySet(),
+    favoriteBusy: Boolean = false,
+    onFavorite: ((Car) -> Unit)? = null
 ) {
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var brandFilter by rememberSaveable { mutableStateOf("") }
@@ -1448,7 +1466,8 @@ private fun ListingsPanel(
                 verticalArrangement = Arrangement.spacedBy(9.dp)
             ) {
                 items(sortedCars, key = { it.id }) { car ->
-                    CarRow(car = car, session = session, cachedPreview = cachedPreview, onClick = { onSelect(car) })
+                    CarRow(car = car, session = session, cachedPreview = cachedPreview, saved = car.id in favoriteIds,
+                        favoriteBusy = favoriteBusy, onFavorite = onFavorite?.let { action -> { action(car) } }, onClick = { onSelect(car) })
                 }
                 if (hasMore) item {
                     if (moreError != null) Text(moreError, color = MaterialTheme.colorScheme.error, fontSize = 12.sp)
@@ -1476,7 +1495,8 @@ private fun listingPublicationLabel(car: Car): String? {
 }
 
 @Composable
-private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = false, onClick: () -> Unit) {
+private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = false, saved: Boolean = false,
+    favoriteBusy: Boolean = false, onFavorite: (() -> Unit)? = null, onClick: () -> Unit) {
     val context = LocalContext.current
     val photoCount = car.imagePaths.size
     Card(
@@ -1528,7 +1548,13 @@ private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = fa
                 }
                 if (car.listingStatus != "published")
                     Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
-                if (car.listingStatus == "published" && !cachedPreview) {
+
+            }
+        }
+        if (car.listingStatus == "published" && !cachedPreview) {
+            HorizontalDivider(color = ListingLine)
+            Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
                         val details = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
                         val message = listOf(car.title, details, "سال ساخت: ${car.year}",
@@ -1545,6 +1571,8 @@ private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = fa
                             Toast.makeText(context, "برنامه اشتراک‌گذاری پیدا نشد.", Toast.LENGTH_SHORT).show()
                         }
                     }, contentPadding = PaddingValues(0.dp)) { Text("↗ اشتراک‌گذاری", fontSize = 12.sp) }
+                if (onFavorite != null) TextButton(onClick = onFavorite, enabled = !favoriteBusy) {
+                    Text(if (saved) "★ نشان‌شده" else "☆ نشان", color = Navy, fontSize = 12.sp)
                 }
             }
         }
@@ -2122,7 +2150,7 @@ internal fun CarPhoto(
         if (path == null || (cacheOnly && cacheMiss)) Text("🚘", fontSize = 27.sp)
         else if (failed && !cacheOnly) TextButton(onClick = { retry++ }) { Text("دریافت دوبارهٔ عکس") }
         else if (!loaded && !thumbnail) CircularProgressIndicator(Modifier.size(24.dp))
-        else if (!loaded && thumbnail) Text("🚘", fontSize = 22.sp, color = ListingMuted.copy(alpha = 0.55f))
+        else if (!loaded && thumbnail) Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(ListingLine))
     }
 }
 
