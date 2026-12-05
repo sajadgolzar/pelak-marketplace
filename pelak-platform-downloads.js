@@ -80,7 +80,7 @@
     }
     render();
     // Keep this release number, the HTML marker and pelak-release.json in sync.
-    const bundledWebBuild = 29;
+    const bundledWebBuild = 30;
     // The executing HTML, not a separately cached JS file, determines the installed build.
     const loadedWebBuild = Number.isInteger(window.pelakLoadedWebBuild) ? window.pelakLoadedWebBuild : null;
     const updateWords = {
