@@ -876,6 +876,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     sessionRecovery = sessionRecovery,
                     onNavigate = { tab = it },
                     supportMessage = supportMessage,
+                    onListing = { selected = it },
                     onLogout = {
                         val current = session
                         showReauth = false; reauthUser = null; session = null; store.clear(); mine = emptyList();
@@ -1633,10 +1634,11 @@ private fun AccountPanel(
     onLogin: (PelakSession) -> Unit,
     onLogout: () -> Unit,
     onNavigate: (Int) -> Unit,
-    supportMessage: String? = null
+    supportMessage: String? = null,
+    onListing: (Car) -> Unit = {}
 ) {
     if (session != null) {
-        PelakAccountMenu(api, session, sessionRecovery, onNavigate, onLogout, supportMessage)
+        PelakAccountMenu(api, session, sessionRecovery, onNavigate, onLogout, supportMessage, onListing)
     } else {
         PelakAuthPanel(api, onLogin)
     }
