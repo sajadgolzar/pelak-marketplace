@@ -17,6 +17,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.compose.ui.text.font.FontWeight
@@ -29,15 +31,17 @@ import kotlinx.coroutines.sync.withPermit
 import org.json.JSONObject
 import org.json.JSONArray
 
-internal class NativeSocialState(val api: PelakApi) {
+internal class NativeSocialState(val api: PelakApi,
+    private val transport: suspend (String, JSONObject, PelakSession?) -> Any = { action, data, session -> api.social(action,data,session) }) {
+    suspend fun call(action: String, data: JSONObject = JSONObject(), session: PelakSession? = null): Any = transport(action,data,session)
     var enabled by mutableStateOf(false)
     val stats = mutableStateMapOf<String, JSONObject>()
     private val slots = Semaphore(3)
-    suspend fun activate() { enabled = (api.social("status") as JSONObject).optBoolean("enabled") }
+    suspend fun activate() { enabled = (call("status") as JSONObject).optBoolean("enabled") }
     suspend fun refresh(id: String, session: PelakSession?) {
         if (!enabled) return
         slots.withPermit {
-            val result = api.social("stats", JSONObject().put("listing_id", id), session) as JSONObject
+            val result = call("stats", JSONObject().put("listing_id", id), session) as JSONObject
             if (result.has("likes")) {
                 if (stats.size >= 100 && !stats.containsKey(id)) stats.keys.firstOrNull()?.let { stats.remove(it) }
                 stats[id] = result
@@ -65,7 +69,7 @@ internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakS
         busy = true
         scope.launch {
             try {
-                state.api.social("vote", JSONObject().put("listing_id", car.id).put("vote", if (stats.optInt("my_vote") == n) 0 else n), session)
+                state.call("vote", JSONObject().put("listing_id", car.id).put("vote", if (stats.optInt("my_vote") == n) 0 else n), session)
                 state.refresh(car.id, session); error = false
             } catch (c: CancellationException) { throw c }
             catch (_: Exception) { error = true }
@@ -73,12 +77,12 @@ internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakS
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
-        Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-            PelakFeedAction("like", "لایک", stats?.optInt("likes")?.toString() ?: "–", stats?.optInt("my_vote") == 1, state.enabled && !busy && stats != null && !stats.optBoolean("is_owner")) { vote(1) }
-            PelakFeedAction("dislike", "دیسلایک", stats?.optInt("dislikes")?.toString() ?: "–", stats?.optInt("my_vote") == -1, state.enabled && !busy && stats != null && !stats.optBoolean("is_owner")) { vote(-1) }
-            PelakFeedAction("comments", "دیدگاه‌ها", stats?.optInt("comments")?.toString() ?: "–", false, state.enabled, onComments)
+        Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+            PelakFeedAction("like", "لایک", stats?.optInt("likes")?.let(::nativeSocialCount) ?: "–", stats?.optInt("my_vote") == 1, state.enabled && !busy && (session == null || (stats != null && !stats.optBoolean("is_owner"))), modifier = Modifier.weight(1f)) { vote(1) }
+            PelakFeedAction("dislike", "دیسلایک", stats?.optInt("dislikes")?.let(::nativeSocialCount) ?: "–", stats?.optInt("my_vote") == -1, state.enabled && !busy && (session == null || (stats != null && !stats.optBoolean("is_owner"))), modifier = Modifier.weight(1f)) { vote(-1) }
+            PelakFeedAction("comments", "دیدگاه‌ها", stats?.optInt("comments")?.let(::nativeSocialCount) ?: "–", modifier = Modifier.weight(1f), onClick = onComments)
             if (onShare != null) PelakFeedAction("share", "اشتراک‌گذاری", onClick = onShare)
-            Spacer(Modifier.weight(1f))
+            Spacer(Modifier.weight(0.3f))
             if (onFavorite != null) PelakFeedAction("bookmark", if (saved) "حذف نشان" else "نشان", selected = saved, enabled = !favoriteBusy, onClick = onFavorite)
         }
     }
@@ -97,59 +101,76 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
     var body by remember(car.id) { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
+    var retry by remember(car.id) { mutableIntStateOf(0) }
+    var loading by remember(car.id) { mutableStateOf(true) }
+    var mutationMessage by remember(car.id) { mutableStateOf("") }
     var more by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var moderation by remember { mutableStateOf<Pair<JSONObject,String>?>(null) }
+    suspend fun readPage(append: Boolean = false) {
+        val data = JSONObject().put("listing_id",car.id).put("parent_id",parent?.optString("id") ?: JSONObject.NULL)
+        if (append) rows.lastOrNull()?.let { data.put("before",it.optString("created_at")).put("before_id",it.optString("id")) }
+        val list = (state.call("comments",data,session) as JSONArray).objects().filter { it.optString("id").isNotBlank() }
+        rows = (if (append) rows + list else list).distinctBy { it.optString("id") }
+        more = list.size == 20
+        loaded = true
+        message = ""
+    }
     fun request(action: String, payload: JSONObject = JSONObject(), authenticated: Boolean = false) {
         if (authenticated && session == null) { onClose(); onLogin(); return }
-        if (busy) return
+        if (busy || loading || !state.enabled) return
         busy = true
+        mutationMessage = ""
         scope.launch {
             try {
-                state.api.social(action, payload, session)
+                state.call(action, payload, session)
                 if (action == "post") { body = ""; reply = null }
-                val data = JSONObject().put("listing_id", car.id).put("parent_id", parent?.optString("id") ?: JSONObject.NULL)
-                val list = (state.api.social("comments", data, session) as JSONArray).objects()
-                rows = list; more = list.size == 20; loaded = true
-                state.refresh(car.id, session)
-                message = if (action == "report") "گزارش ثبت شد." else ""
+                mutationMessage = if (action == "report") "گزارش ثبت شد." else ""
+                try { readPage(); state.refresh(car.id, session) }
+                catch (c: CancellationException) { throw c }
+                catch (_: Exception) { message = "عملیات ثبت شد؛ تازه‌سازی دیدگاه‌ها ناموفق بود." }
             } catch (c: CancellationException) { throw c }
-            catch (_: Exception) { message = "عملیات ناموفق بود. اتصال یا نام نمایشی پروفایل را بررسی کن." }
+            catch (_: Exception) { mutationMessage = "عملیات ناموفق بود. اتصال یا نام نمایشی پروفایل را بررسی کن." }
             finally { busy = false }
         }
     }
-    fun load(append: Boolean = false) {
-        if (busy) return
+    fun loadMore() {
+        if (busy || loading) return
         busy = true
         scope.launch {
-            try {
-                val data = JSONObject().put("listing_id",car.id).put("parent_id",parent?.optString("id") ?: JSONObject.NULL)
-                if (append) rows.lastOrNull()?.let { data.put("before",it.optString("created_at")).put("before_id",it.optString("id")) }
-                val list = (state.api.social("comments",data,session) as JSONArray).objects()
-                rows = if (append) (rows + list).distinctBy { it.optString("id") } else list
-                more = list.size == 20; loaded = true; message = ""
-            } catch (c: CancellationException) { throw c }
-            catch (_: Exception) { message = "دریافت دیدگاه‌ها ناموفق بود." }
+            try { readPage(true) }
+            catch (c: CancellationException) { throw c }
+            catch (_: Exception) { message = "دریافت دیدگاه‌های بیشتر ناموفق بود." }
             finally { busy = false }
         }
     }
-    LaunchedEffect(car.id, parent?.optString("id")) { rows = emptyList(); loaded = false; load() }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    LaunchedEffect(car.id, parent?.optString("id"), retry) {
+        loading = true
+        rows = emptyList(); loaded = false; more = false; message = ""
+        try {
+            if (!state.enabled) state.activate()
+            if (!state.enabled) { message = "دیدگاه‌ها فعلاً در دسترس نیستند."; return@LaunchedEffect }
+            readPage()
+        } catch (c: CancellationException) { throw c }
+        catch (_: Exception) { message = "دریافت دیدگاه‌ها ناموفق بود." }
+        finally { loading = false }
+    }
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
     val navy = Color(0xFF10233F)
     val muted = Color(0xFF52647A)
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheetState,
         containerColor = Color.White, contentColor = navy,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         dragHandle = { BottomSheetDefaults.DragHandle() }) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.86f).padding(horizontal = 16.dp).imePadding()) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 12.dp).imePadding()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("دیدگاه‌ها", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = navy)
-                TextButton(onClick = onClose) { Text("بستن", color = navy) }
+                IconButton(onClick = onClose) { Text("×", color = navy, fontSize = 25.sp, modifier = Modifier.semantics { contentDescription = "بستن دیدگاه‌ها" }) }
             }
             HorizontalDivider(color = Color(0xFFE0E7EF))
-            if (parent != null) TextButton(enabled = !busy, onClick = { parent = null; reply = null }) { Text("بازگشت به دیدگاه‌ها") }
-            if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(14.dp)) {
+            if (parent != null) TextButton(enabled = !busy && !loading, onClick = { parent = null; reply = null }) { Text("بازگشت به دیدگاه‌ها") }
+            if (busy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (loaded && rows.isEmpty()) item { Text("هنوز دیدگاهی ثبت نشده.", color = muted) }
                 items(rows, key = { it.optString("id") }) { c ->
                     var menu by remember(c.optString("id")) { mutableStateOf(false) }
@@ -166,12 +187,12 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
                             val date = c.optString("created_at").take(10)
                             Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 if (date.isNotBlank()) Text(date,fontSize = 10.sp,color = muted)
-                                if (parent == null) TextButton(enabled = !busy, onClick = { reply = c },contentPadding = PaddingValues(0.dp)) { Text("پاسخ",fontSize = 12.sp,color = muted) }
-                                if (parent == null && c.optInt("replies") > 0) TextButton(enabled = !busy, onClick = { parent = c; reply = c },contentPadding = PaddingValues(0.dp)) { Text("پاسخ‌ها " + c.optInt("replies"),fontSize = 12.sp,color = muted) }
+                                if (parent == null) TextButton(enabled = !busy && !loading, onClick = { reply = c },contentPadding = PaddingValues(0.dp)) { Text("پاسخ",fontSize = 12.sp,color = muted) }
+                                if (parent == null && c.optInt("replies") > 0) TextButton(enabled = !busy && !loading, onClick = { parent = c; reply = c },contentPadding = PaddingValues(0.dp)) { Text("پاسخ‌ها " + nativeSocialCount(c.optInt("replies")),fontSize = 12.sp,color = muted) }
                             }
                         }
                         Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                            PelakFeedAction("like","پسندیدن دیدگاه",c.optInt("likes").toString(),c.optBoolean("liked"),!busy) {
+                            PelakFeedAction("like","پسندیدن دیدگاه",nativeSocialCount(c.optInt("likes")),c.optBoolean("liked"),!busy && !loading) {
                                 request("like", JSONObject().put("comment_id", c.optString("id")).put("liked", !c.optBoolean("liked")), true)
                             }
                             Box {
@@ -189,9 +210,10 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
                         }
                     }
                 }
-                if (more) item { TextButton(enabled = !busy, onClick = { load(true) }) { Text("دیدگاه‌های بیشتر") } }
+                if (more) item { TextButton(enabled = !busy && !loading, onClick = { loadMore() }) { Text("دیدگاه‌های بیشتر") } }
             }
-            if (message.isNotBlank()) { Text(message, fontSize = 12.sp,color = muted); TextButton(enabled = !busy, onClick = { load() }) { Text("تلاش مجدد") } }
+            if (message.isNotBlank()) { Text(message, fontSize = 12.sp,color = muted); TextButton(enabled = !busy && !loading, onClick = { retry++ }) { Text("تلاش مجدد") } }
+            if (mutationMessage.isNotBlank()) Text(mutationMessage,fontSize = 12.sp,color = muted)
             HorizontalDivider(color = Color(0xFFE0E7EF))
             if (reply != null) Row(verticalAlignment = Alignment.CenterVertically) {
                 Text("پاسخ به " + reply?.optString("display_name"), Modifier.weight(1f), fontSize = 12.sp)
@@ -201,7 +223,7 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
             else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(body, { body = it.take(500) }, Modifier.weight(1f), placeholder = { Text("دیدگاه خود را بنویس…",fontSize = 13.sp) }, maxLines = 3,
                     shape = androidx.compose.foundation.shape.RoundedCornerShape(22.dp))
-                TextButton(enabled = !busy && body.isNotBlank(), onClick = {
+                TextButton(enabled = !busy && !loading && state.enabled && body.isNotBlank(), onClick = {
                     request("post", JSONObject().put("listing_id",car.id).put("body",body.trim())
                         .put("reply_to_id",(reply ?: parent)?.optString("id") ?: JSONObject.NULL).put("public_confirmed",true),true)
                 }) { Text("ارسال",fontWeight = FontWeight.Bold,color = navy) }
