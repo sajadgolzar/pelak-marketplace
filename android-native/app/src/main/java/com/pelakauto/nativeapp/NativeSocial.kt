@@ -155,14 +155,14 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
         catch (_: Exception) { message = "دریافت دیدگاه‌ها ناموفق بود." }
         finally { loading = false }
     }
-    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = false)
+    val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
     val navy = Color(0xFF10233F)
     val muted = Color(0xFF52647A)
     ModalBottomSheet(onDismissRequest = onClose, sheetState = sheetState,
         containerColor = Color.White, contentColor = navy,
         shape = androidx.compose.foundation.shape.RoundedCornerShape(topStart = 22.dp, topEnd = 22.dp),
         dragHandle = { BottomSheetDefaults.DragHandle() }) {
-        Column(Modifier.fillMaxWidth().fillMaxHeight(0.92f).padding(horizontal = 12.dp).imePadding()) {
+        Column(Modifier.fillMaxWidth().fillMaxHeight(0.88f).padding(horizontal = 12.dp).imePadding()) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                 Text("دیدگاه‌ها", Modifier.weight(1f), fontWeight = FontWeight.Bold, fontSize = 17.sp, color = navy)
                 IconButton(onClick = onClose) { Text("×", color = navy, fontSize = 25.sp, modifier = Modifier.semantics { contentDescription = "بستن دیدگاه‌ها" }) }
@@ -185,8 +185,8 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
                             Text(name + if (c.optBoolean("is_seller")) " · فروشنده" else "", fontWeight = FontWeight.Bold, color = navy, fontSize = 13.sp)
                             Text(c.optString("body"),color = navy,fontSize = 14.sp)
                             val date = c.optString("created_at").take(10)
-                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                if (date.isNotBlank()) Text(date,fontSize = 10.sp,color = muted)
+                            if (date.isNotBlank()) Text(date,fontSize = 10.sp,color = muted)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                                 if (parent == null) TextButton(enabled = !busy && !loading, onClick = { reply = c },contentPadding = PaddingValues(0.dp)) { Text("پاسخ",fontSize = 12.sp,color = muted) }
                                 if (parent == null && c.optInt("replies") > 0) TextButton(enabled = !busy && !loading, onClick = { parent = c; reply = c },contentPadding = PaddingValues(0.dp)) { Text("پاسخ‌ها " + nativeSocialCount(c.optInt("replies")),fontSize = 12.sp,color = muted) }
                             }
@@ -196,7 +196,7 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
                                 request("like", JSONObject().put("comment_id", c.optString("id")).put("liked", !c.optBoolean("liked")), true)
                             }
                             Box {
-                                IconButton(onClick = { menu = true },enabled = !busy,modifier = Modifier.size(36.dp)) {
+                                IconButton(onClick = { menu = true },enabled = !busy && !loading,modifier = Modifier.size(40.dp)) {
                                     Icon(androidx.compose.material.icons.Icons.Filled.MoreVert,contentDescription = "گزینه‌های دیدگاه",tint = muted)
                                 }
                                 DropdownMenu(expanded = menu,onDismissRequest = { menu = false }) {
