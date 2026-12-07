@@ -1,0 +1,96 @@
+package com.pelakauto.nativeapp
+
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalLayoutDirection
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.test.*
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.unit.LayoutDirection
+import androidx.compose.ui.unit.dp
+import org.json.JSONArray
+import org.json.JSONObject
+import org.junit.Rule
+import org.junit.Test
+
+class NativeUiRegressionTest {
+    @get:Rule val compose = createComposeRule()
+    private fun car(i: Int = 0) = Car("fixture-$i","seller","آگهی نمونه $i","Toyota","Camry","",2020,45000,"18500000000",false,"IRR","ایران","رشت","نمونه آزمایشی","ready","published",emptyList(),"")
+    private val session = PelakSession("fixture-token","fixture-user","fixture@example.invalid","fixture-refresh",Long.MAX_VALUE)
+    private fun comment(id: String, body: String, replies: Int = 0) = JSONObject().put("id",id).put("body",body)
+        .put("display_name","کاربر نمونه").put("created_at","2026-12-05T12:00:00Z").put("likes",0).put("replies",replies)
+    @Test fun feedScrollAndActionLayoutOnNarrowScreen() {
+        var opened by mutableStateOf(false)
+        var saved by mutableStateOf(false)
+        val state = NativeSocialState(PelakApi()) { action,_,_ ->
+            when(action) {
+                "status" -> JSONObject().put("enabled",true)
+                "stats" -> JSONObject().put("likes",0).put("dislikes",0).put("comments",1)
+                else -> error("unexpected "+action)
+            }
+        }.apply { enabled = true }
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MaterialTheme {
+                    Box(Modifier.width(320.dp).fillMaxHeight()) {
+                        LazyColumn(Modifier.fillMaxSize().testTag("feed-list")) {
+                            item { androidx.compose.material3.Text("فیلترهای آگهی") }
+                            items((0..5).map(::car),key={it.id}) { c ->
+                                NativeFeedCard(c,null,false,saved,false,{saved = !saved},state,{}, {},{opened=true})
+                            }
+                        }
+                    }
+                }
+            }
+        }
+        compose.onNodeWithTag("feed-list").performScrollToNode(hasTestTag("open-listing-fixture-0"))
+        compose.onNodeWithTag("open-listing-fixture-0").performClick()
+        compose.runOnIdle { check(opened) }
+        compose.onNodeWithTag("feed-list").performScrollToNode(hasContentDescription("نشان"))
+        compose.onNodeWithContentDescription("نشان").performClick()
+        compose.onNodeWithContentDescription("حذف نشان").assertExists()
+        compose.onNodeWithTag("feed-list").performScrollToIndex(6)
+        compose.onNodeWithTag("feed-card-fixture-5").assertIsDisplayed()
+    }
+    @Test fun commentsRetryReplyPostAndClose() {
+        var shown by mutableStateOf(true)
+        var failOnce = true
+        val rows = mutableListOf(comment("parent","دیدگاه نمونه",1))
+        val state = NativeSocialState(PelakApi()) { action,data,_ ->
+            when(action) {
+                "status" -> JSONObject().put("enabled",true)
+                "comments" -> {
+                    if(failOnce) { failOnce=false; error("fixture connection interruption") }
+                    if(data.optString("parent_id")=="parent") JSONArray().put(comment("child","پاسخ نمونه"))
+                    else JSONArray().also { a -> rows.forEach { a.put(it) } }
+                }
+                "stats" -> JSONObject().put("likes",0).put("dislikes",0).put("comments",rows.size)
+                "post" -> { rows.add(comment("new",data.optString("body"))); JSONObject() }
+                else -> error("unexpected "+action)
+            }
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MaterialTheme { if(shown) NativeCommentsDialog(state,car(),session,{}, {shown=false}) }
+            }
+        }
+        fun awaitText(value:String) { compose.waitUntil(15000) { compose.onAllNodesWithText(value).fetchSemanticsNodes().isNotEmpty() } }
+        awaitText("تلاش مجدد")
+        compose.onNodeWithText("تلاش مجدد").performClick()
+        awaitText("دیدگاه نمونه")
+        compose.onNodeWithText("پاسخ‌ها ۱").performClick()
+        awaitText("پاسخ نمونه")
+        compose.onNodeWithText("بازگشت به دیدگاه‌ها").performClick()
+        awaitText("دیدگاه نمونه")
+        compose.onNode(hasSetTextAction()).performTextInput("دیدگاه تازه")
+        compose.onNodeWithText("ارسال").performClick()
+        awaitText("دیدگاه تازه")
+        compose.onNodeWithText("دیدگاه تازه").assertIsDisplayed()
+        compose.onNodeWithContentDescription("بستن دیدگاه‌ها").performClick()
+        compose.runOnIdle { check(!shown) }
+    }
+}
