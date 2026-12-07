@@ -329,11 +329,11 @@ private data class ChatTarget(val listingId: String, val peerId: String, val tit
 
 // Visible navigation is five tabs; internal routes 1, 3 and 7 remain accessible.
 private val nav = listOf(
-    Triple("آگهی‌ها", "🚘", 0),
-    Triple("کشف", "◎", 9),
-    Triple("ثبت آگهی", "＋", 2),
-    Triple("نشان‌ها", "☆", 6),
-    Triple("پلاک من", "♙", 4)
+    Triple("آگهی‌ها", "listings", 0),
+    Triple("کشف", "discover", 9),
+    Triple("ثبت آگهی", "post", 2),
+    Triple("نشان‌ها", "bookmark", 6),
+    Triple("پلاک من", "account", 4)
 )
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -709,8 +709,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             if (item.third == 2 && tab != 2) editing = null
                             tab = item.third
                         },
-                        icon = { Text(item.second, fontSize = 21.sp) },
-                        label = { Text(item.first, fontSize = 9.sp, maxLines = 1) }
+                        icon = { PelakGlyph(item.second, Navy, Modifier.size(24.dp)) },
+                        label = { Text(item.first, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
+                        colors = NavigationBarItemDefaults.colors(indicatorColor = ListingTint, selectedTextColor = Navy, unselectedTextColor = ListingMuted)
                     )
                 }
             }
@@ -942,10 +943,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         Text(location, color = Ink, fontSize = 15.sp)
                     }
                     if (car.listingStatus == "published") {
-                        NativeSocialBar(social, car, session, { selected = null; tab = 4 }, { commentsCar = car })
-                        TextButton(enabled = !favoriteBusy, onClick = { toggleListingFavorite(car) }) {
-                            Text(if (car.id in favoriteIds) "★ حذف از نشان‌ها" else "☆ افزودن به نشان‌ها")
-                        }
+                        NativeSocialBar(social, car, session, { selected = null; tab = 4 }, { commentsCar = car },
+                            onFavorite = { toggleListingFavorite(car) }, saved = car.id in favoriteIds, favoriteBusy = favoriteBusy)
                     }
                     if (car.description.isNotBlank()) {
                         HorizontalDivider(color = Color(0xFFE2E8F0))
@@ -1020,7 +1019,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     }
                     if (car.listingStatus == "published") {
                         HorizontalDivider(color = ListingLine)
-                        Column(Modifier.fillMaxWidth().background(Color.White).padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             val canContact = car.sellerPhone.isNotBlank() || (session != null && car.userId != session?.userId)
                             if (canContact) Button(onClick = { contactExpanded = !contactExpanded }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (contactExpanded) "بستن راه‌های تماس" else "تماس با فروشنده")
@@ -1372,7 +1371,7 @@ private fun ListingsPanel(
             Text(if (filterOpen) "بستن فیلترها" else "⚙ فیلترهای پیشرفته")
         }
         if (filterOpen) {
-            Column(Modifier.fillMaxWidth().heightIn(max = 340.dp).verticalScroll(rememberScrollState()).padding(horizontal = 14.dp),
+            Column(Modifier.fillMaxWidth().padding(horizontal = 14.dp),
                 verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 VehicleBrandField(brandFilter, "برند، مدل یا تیپ") { brandFilter = it }
                 OutlinedTextField(cityFilter, { cityFilter = it }, label = { Text("شهر یا کشور") },
