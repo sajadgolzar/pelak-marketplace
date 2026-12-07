@@ -25,7 +25,7 @@ class NativeUiRegressionTest {
         .put("display_name","کاربر نمونه").put("created_at","2026-12-05T12:00:00Z").put("likes",0).put("replies",replies)
     @Test fun feedScrollAndActionLayoutOnNarrowScreen() {
         var opened by mutableStateOf(false)
-        var saved by mutableStateOf(false)
+        val savedIds = mutableStateListOf<String>()
         val state = NativeSocialState(PelakApi()) { action,_,_ ->
             when(action) {
                 "status" -> JSONObject().put("enabled",true)
@@ -40,7 +40,7 @@ class NativeUiRegressionTest {
                         LazyColumn(Modifier.fillMaxSize().testTag("feed-list")) {
                             item { androidx.compose.material3.Text("فیلترهای آگهی") }
                             items((0..5).map(::car),key={it.id}) { c ->
-                                NativeFeedCard(c,null,false,saved,false,{saved = !saved},state,{}, {},{opened=true})
+                                NativeFeedCard(c,null,false,c.id in savedIds,false,{if(c.id in savedIds) savedIds.remove(c.id) else savedIds.add(c.id)},state,{}, {},{opened=true})
                             }
                         }
                     }
@@ -50,9 +50,12 @@ class NativeUiRegressionTest {
         compose.onNodeWithTag("feed-list").performScrollToNode(hasTestTag("open-listing-fixture-0"))
         compose.onNodeWithTag("open-listing-fixture-0").performClick()
         compose.runOnIdle { check(opened) }
-        compose.onNodeWithTag("feed-list").performScrollToNode(hasContentDescription("نشان"))
-        compose.onNodeWithContentDescription("نشان").performClick()
-        compose.onNodeWithContentDescription("حذف نشان").assertExists()
+        val firstCard = hasAnyAncestor(hasTestTag("feed-card-fixture-0"))
+        val firstBookmark = hasContentDescription("نشان") and firstCard
+        compose.onNodeWithTag("feed-list").performScrollToNode(firstBookmark)
+        compose.onNode(firstBookmark).assertIsDisplayed().performClick()
+        compose.onNode(hasContentDescription("حذف نشان") and firstCard).assertExists()
+        compose.runOnIdle { check(savedIds.toList() == listOf("fixture-0")) }
         compose.onNodeWithTag("feed-list").performScrollToIndex(6)
         compose.onNodeWithTag("feed-card-fixture-5").assertIsDisplayed()
     }
