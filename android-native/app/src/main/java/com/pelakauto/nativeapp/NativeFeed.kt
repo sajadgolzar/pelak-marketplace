@@ -21,6 +21,9 @@ import androidx.compose.ui.graphics.drawscope.scale
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -34,14 +37,14 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
     val context = LocalContext.current
     val navy = Color(0xFF10233F)
     val muted = Color(0xFF52647A)
-    Card(Modifier.fillMaxWidth(), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White)) {
-        Column(Modifier.fillMaxWidth().padding(12.dp)) {
+    Card(Modifier.fillMaxWidth().testTag("feed-card-"+car.id), shape = RoundedCornerShape(14.dp), colors = CardDefaults.cardColors(containerColor = Color.White), border = BorderStroke(1.dp, Color(0xFFE0E7EF))) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 9.dp), verticalArrangement = Arrangement.spacedBy(2.dp)) {
             Text(car.title, fontWeight = FontWeight.Bold, color = navy, fontSize = 17.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
             val model = listOf(car.make,car.model,car.trim).filter(::listingHasValue).joinToString(" · ")
-            if (model.isNotBlank()) Text(model,color = muted,fontSize = 12.sp)
+            if (model.isNotBlank() && model != car.title) Text(model,color = muted,fontSize = 12.sp,maxLines = 1,overflow = TextOverflow.Ellipsis)
         }
         val count = car.imagePaths.size
-        Box(Modifier.fillMaxWidth().aspectRatio(4f / 3f).background(Color(0xFFEDF1F5))) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (count > 0) 4f / 3f else 2f).background(Color(0xFFEDF1F5))) {
             if (count > 0) {
                 val pager = rememberPagerState(pageCount = { count })
                 HorizontalPager(state = pager,modifier = Modifier.fillMaxSize(),beyondViewportPageCount = 0) { i ->
@@ -53,17 +56,20 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
             } else CarPhoto(null,car.title,null,Modifier.fillMaxSize())
         }
         HorizontalDivider()
-        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 8.dp),verticalArrangement = Arrangement.spacedBy(3.dp)) {
             if ((car.priceNegotiable || listingHasValue(car.price)) && listingHasValue(car.priceLabel())) {
                 Text(listingDisplayNumber(car.priceLabel()),fontWeight = FontWeight.Bold,color = navy,fontSize = 19.sp)
             }
             val location = listOf(car.city,car.country).filter(::listingHasValue).joinToString("، ")
             val meta = listOfNotNull(car.year.takeIf { it in 1950..2100 }?.toString(),car.mileageKm?.let { listingMileageLabel(it) },location.takeIf { it.isNotBlank() }).joinToString(" · ")
-            if (meta.isNotBlank()) Text(meta,fontSize = 12.sp,color = muted)
+            if (meta.isNotBlank()) Text(meta,fontSize = 12.sp,color = muted,maxLines = 2,overflow = TextOverflow.Ellipsis)
             val status = when(car.vehicleStatus) { "abroad" -> "خارج از کشور"; "in_transit" -> "در مسیر"; "customs" -> "گمرک"; "ready" -> "آماده تحویل"; else -> "" }
-            if (status.isNotBlank()) Text(status,fontSize = 12.sp,color = muted)
-            listingPublicationLabel(car)?.let { Text(it,fontSize = 11.sp,color = muted) }
-            if (!cached) OutlinedButton(onClick = onOpen,modifier = Modifier.fillMaxWidth()) { Text("مشاهده آگهی کامل") }
+            Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                if (status.isNotBlank()) Text(status,fontSize = 11.sp,color = navy,modifier = Modifier.background(Color(0xFFE8EEF5),RoundedCornerShape(6.dp)).padding(horizontal = 7.dp,vertical = 3.dp))
+                Spacer(Modifier.weight(1f))
+                listingPublicationLabel(car)?.let { Text(it,fontSize = 11.sp,color = muted,maxLines = 1,overflow = TextOverflow.Ellipsis) }
+            }
+            if (!cached) TextButton(onClick = onOpen,modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("open-listing-"+car.id),shape = RoundedCornerShape(9.dp),colors = ButtonDefaults.textButtonColors(containerColor = Color(0xFFEDF2F7),contentColor = navy)) { Text("مشاهده آگهی کامل",fontSize = 13.sp,fontWeight = FontWeight.SemiBold) }
         }
         if (!cached) {
             HorizontalDivider(color = Color(0xFFE0E7EF), modifier = Modifier.padding(horizontal = 10.dp))
@@ -113,7 +119,7 @@ internal fun NativeDiscoverPanel(api: PelakApi, session: PelakSession?, social: 
         Text("کشف پلاک",style = MaterialTheme.typography.headlineSmall,fontWeight = FontWeight.Bold,modifier = Modifier.padding(12.dp))
         Row(Modifier.fillMaxWidth().padding(horizontal = 8.dp),horizontalArrangement = Arrangement.spacedBy(6.dp)) {
             listOf("تازه‌ها","عکس‌دار","آماده تحویل").forEachIndexed { index,label ->
-                FilterChip(selected = mode == index,onClick = { mode = index },label = { Text(label,fontSize = 11.sp) })
+                FilterChip(selected = mode == index,onClick = { mode = index },modifier = Modifier.weight(1f),label = { Text(label,fontSize = 10.sp,maxLines = 1,overflow = TextOverflow.Ellipsis) })
             }
         }
         if (loading) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -123,7 +129,7 @@ internal fun NativeDiscoverPanel(api: PelakApi, session: PelakSession?, social: 
         }
         if (!loading && !error && visible.isEmpty()) Text("آگهی مطابق این بخش پیدا نشد.",Modifier.padding(16.dp))
         } }
-            items(visible,key = { it.id }) { car ->
+            items(visible.distinctBy { it.id },key = { it.id }) { car ->
                 NativeFeedCard(car,session,false,car.id in favoriteIds,favoriteBusy,{ onFavorite(car) },social,onLogin,{ onComments(car) },{ onOpen(car) })
             }
     }
@@ -134,25 +140,39 @@ private val feedGlyphs = mapOf(
     "dislike" to "M7 3v12m0-12H3v12h4m0-12h11a2 2 0 0 1 2 2l-1 8a2 2 0 0 1-2 2h-4l1 5a2 2 0 0 1-3 1l-4-6",
     "comments" to "M21 11.5a9 9 0 0 1-9 9c-1.8 0-3.5-.5-5-1.5l-4 1 1-4a9 9 0 1 1 17-4.5Z",
     "share" to "M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10",
-    "bookmark" to "M6 3h12v18l-6-4-6 4z"
+    "bookmark" to "M6 3h12v18l-6-4-6 4z",
+    "listings" to "M3 16v-4l2-5h14l2 5v4M3 12h18M5 16v3m14-3v3M7 14h.01M17 14h.01",
+    "discover" to "M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0ZM16 8l-2 6-6 2 2-6Z",
+    "post" to "M12 5v14M5 12h14M22 12a10 10 0 1 1-20 0 10 10 0 0 1 20 0Z",
+    "account" to "M15.5 8a3.5 3.5 0 1 1-7 0 3.5 3.5 0 0 1 7 0ZM5 21v-2a7 7 0 0 1 14 0v2"
 )
 
+internal fun nativeSocialCount(count: Int): String = count.coerceAtLeast(0).toString().map { '۰' + (it - '0') }.joinToString("")
+
 @Composable
-internal fun PelakFeedAction(kind: String, label: String, count: String? = null, selected: Boolean = false, enabled: Boolean = true, onClick: () -> Unit) {
-    val navy = Color(0xFF10233F)
-    val color = when { selected && kind == "like" -> Color(0xFFD52F50); selected && kind == "bookmark" -> Color(0xFFA77820); selected -> navy; !enabled -> navy.copy(alpha = 0.45f); else -> navy }
+internal fun PelakGlyph(kind: String, color: Color, modifier: Modifier = Modifier.size(24.dp), selected: Boolean = false) {
     val path = remember(kind) { androidx.compose.ui.graphics.vector.PathParser().parsePathString(requireNotNull(feedGlyphs[kind])).toPath() }
-    Row(Modifier.heightIn(min = 48.dp).widthIn(min = 44.dp)
+    androidx.compose.foundation.Canvas(modifier) {
+        scale(size.width / 24f, size.height / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
+            if (selected && (kind == "like" || kind == "bookmark")) drawPath(path, if (kind == "bookmark") Color(0xFFD6A74C) else color)
+            drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8f,
+                cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
+        }
+    }
+}
+
+@Composable
+internal fun PelakFeedAction(kind: String, label: String, count: String? = null, selected: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val navy = Color(0xFF10233F)
+    val color = when { !enabled -> navy.copy(alpha = 0.45f); selected && kind == "like" -> Color(0xFFD52F50); selected && kind == "bookmark" -> Color(0xFFA77820); else -> navy }
+    Row(modifier.heightIn(min = 48.dp).widthIn(min = 44.dp)
         .semantics { contentDescription = label; this.selected = selected }
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
-        .padding(horizontal = 5.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-        androidx.compose.foundation.Canvas(Modifier.size(25.dp)) {
-            scale(size.width / 24f, size.height / 24f, pivot = androidx.compose.ui.geometry.Offset.Zero) {
-                if (selected && kind in listOf("like","bookmark")) drawPath(path, if (kind == "bookmark") Color(0xFFD6A74C) else color)
-                drawPath(path, color, style = androidx.compose.ui.graphics.drawscope.Stroke(width = 1.8f,
-                    cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
-            }
+        .padding(horizontal = 3.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.Center) {
+        PelakGlyph(kind,color,Modifier.size(23.dp),selected)
+        if (count != null) {
+            Spacer(Modifier.width(3.dp))
+            Text(count,fontSize = 11.sp,color = color,maxLines = 1,softWrap = false,overflow = TextOverflow.Ellipsis)
         }
-        if (count != null) Text(count, fontSize = 12.sp, color = color, maxLines = 1)
     }
 }
