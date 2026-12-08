@@ -1,12 +1,19 @@
 import assert from 'node:assert/strict';
-import { mkdir } from 'node:fs/promises';
-import { chromium, firefox } from 'playwright';
+import { mkdir, readFile } from 'node:fs/promises';
+import { chromium, firefox, webkit } from 'playwright';
+
+// Keep the embedded Firefox fallback byte-identical to the release stylesheets.
+const html=await readFile('index.html','utf8');
+for(const filename of ['pelak-approved-ui.css','pelak-visual-polish.css']){
+  const css=await readFile(filename,'utf8');
+  assert.ok(html.includes('\n'+css+'\n'),'Firefox fallback matches '+filename);
+}
 
 const browser = await chromium.launch({ headless: true });
 await mkdir('ui-screenshots', { recursive: true });
 
-async function testViewport(width, height, label) {
-  const context = await browser.newContext({
+async function testViewport(width, height, label, engine=browser) {
+  const context = await engine.newContext({
     viewport: { width, height },
     deviceScaleFactor: 1,
     isMobile: width < 600,
@@ -208,7 +215,7 @@ async function testMissingUiAssets() {
   } finally {await context.close();}
 }
 
-async function testFirefoxMobile(blockUi) {
+async function testFirefoxMobile(blockUi,classic=false,cssOnly=false) {
   const engine=await firefox.launch({headless:true});
   try {
     const context=await engine.newContext({viewport:{width:360,height:740},locale:'fa-IR',serviceWorkers:'block',hasTouch:true});
@@ -216,12 +223,18 @@ async function testFirefoxMobile(blockUi) {
     await page.route('**/*',route=>{
       const url=new URL(route.request().url());
       if(url.hostname!=='127.0.0.1'&&url.hostname!=='localhost')return route.abort();
-      if(blockUi&&/pelak-(approved-ui|visual-polish)\.(js|css)$/.test(url.pathname))return route.abort();
+      if(blockUi&&/pelak-(approved-ui|visual-polish)\.(js|css)$/.test(url.pathname)&&(!cssOnly||url.pathname.endsWith('.css')))return route.abort();
       return route.continue();
     });
-    await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded',timeout:60000});
-    const label='Firefox mobile viewport '+(blockUi?'missing UI files':'normal');
-    if(!blockUi)await page.locator('html.pelak-approved-ui').waitFor({state:'attached',timeout:15000});
+    await page.goto('http://127.0.0.1:8765/'+(classic?'?classic=1':''),{waitUntil:'domcontentloaded',timeout:60000});
+    const label='Firefox mobile viewport '+(classic?'classic':cssOnly?'CSS blocked':blockUi?'missing UI files':'normal');
+    if(!classic&&(!blockUi||cssOnly))await page.locator('html.pelak-approved-ui').waitFor({state:'attached',timeout:15000});
+    const tools=page.locator('#pelakApprovedTools');
+    await tools.waitFor({state:'visible',timeout:20000});
+    const geom=await page.evaluate(()=>({viewport:innerWidth,scrollWidth:document.documentElement.scrollWidth,tools:document.querySelector('#pelakApprovedTools').getBoundingClientRect().width,icons:[...document.querySelectorAll('#pelakApprovedTools svg')].map(e=>({w:e.getBoundingClientRect().width,h:e.getBoundingClientRect().height}))}));
+    assert.ok(geom.tools>=geom.viewport*0.8,label+': tools span the viewport '+JSON.stringify(geom));
+    assert.ok(geom.icons.length>=4&&geom.icons.every(i=>i.w>0&&i.w<=36&&i.h>0&&i.h<=36),label+': SVG icons bounded '+JSON.stringify(geom));
+    assert.ok(geom.scrollWidth<=geom.viewport+4,label+': no horizontal overflow '+JSON.stringify(geom));
     const trigger=page.locator('#pelakMenuTrigger'),drawer=page.locator('#pelakDrawer');
     await trigger.click({timeout:20000});
     assert.equal(await drawer.getAttribute('aria-hidden'),'false',label+': opens');
@@ -233,7 +246,7 @@ async function testFirefoxMobile(blockUi) {
     assert.ok(await footer.isVisible(),label+': footer visible');
     const tail=await page.evaluate(()=>Math.max(0,document.documentElement.scrollHeight-(document.querySelector('footer.foot').getBoundingClientRect().bottom+scrollY)));
     assert.ok(tail<=20,label+': trailing blank area '+tail);
-    if(!blockUi){
+    if(!classic&&(!blockUi||cssOnly)){
       const summary=footer.locator('.pv-footer-more summary');
       await summary.click();
       assert.equal(await footer.locator('.pv-footer-more').getAttribute('open'),'',label+': footer accessible');
@@ -247,6 +260,10 @@ async function testFirefoxMobile(blockUi) {
 try {
   await testFirefoxMobile(false);
   await testFirefoxMobile(true);
+  await testFirefoxMobile(true,false,true);
+  await testFirefoxMobile(false,true);
+  const safari=await webkit.launch({headless:true});
+  try {await testViewport(390,844,'webkit-mobile',safari);} finally {await safari.close();}
   await testMissingUiAssets();
   await testSlowSdk();
   await testViewport(390, 844, 'mobile');
