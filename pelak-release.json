@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 38,
-    "versionName": "0.4.31-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.31-preview.apk",
+    "versionCode": 39,
+    "versionName": "0.4.32-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.32-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "اصلاح مسیر بارگذاری اولیه و جلوگیری از چیدمان اسکرولی تو‌در‌تو، با آزمون اجرای اندروید."
+    "notes": "انیمیشن جاده حداقل ۲٫۵ ثانیه همراه بارگذاری موازی، یکپارچگی رابط کاربری و اصلاحات آزموده‌شده اندروید."
   },
   "web": {
     "version": "2026-12-08.34",
