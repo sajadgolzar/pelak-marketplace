@@ -32,8 +32,8 @@ jobs:
       - name: Install browser test runner
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
-          npx playwright install --with-deps chromium firefox
-      - name: Run Chromium and Firefox responsive checks
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Run Chromium Firefox and WebKit responsive checks
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/pelak-visual-server.log 2>&1 &
           sleep 2
