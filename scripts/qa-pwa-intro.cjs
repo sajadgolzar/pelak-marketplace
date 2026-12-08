@@ -7,10 +7,14 @@ const extracted=html.match(/<script id="pelak-early-startup-intro">([\s\S]*?)<\/
 assert.equal(extracted,src);
 assert.ok(html.includes('html.pelak-startup-pending body> :not(#pelak-startup-intro)'));
 assert.ok(!src.includes('pelak-intro-shown'));
+assert.ok(html.indexOf('pelak-pwa-startup-cover')<html.indexOf('<header class="nav'));
+assert.ok(fs.readFileSync('pelak-approved-ui.js','utf8').includes("window.dispatchEvent(new Event('pelak:ui-ready'))"));
 assert.ok(html.indexOf('pelak-early-startup-intro')<html.indexOf('<header class="nav'));
 assert.ok(!fs.readFileSync('pelak-approved-ui.js','utf8').includes('/pelak-startup-intro.js?v='));
 assert.ok(html.includes("window.dispatchEvent(new Event('pelak:public-loaded'))"));
-const fixture='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"></head><body><script>'+src+'</script><main id="shell">PELAK</main><script>window.shellInitialized=true;window.introWasPresent=!!document.getElementById("pelak-startup-intro")</script></body></html>';
+const gate=html.match(/<script id="pelak-pwa-startup-gate">([\s\S]*?)<\/script>/)[1];
+const css=html.match(/<style id="pelak-pwa-startup-cover">([\s\S]*?)<\/style>/)[1];
+const fixture='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><script>'+gate+'</script><style>'+css+'</style></head><body><script>'+src+'</script><main id="shell">PELAK</main><script>window.shellInitialized=true;window.introWasPresent=!!document.getElementById("pelak-startup-intro")</script></body></html>';
 (async()=>{
 for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
  const browser=await engine.launch();
@@ -31,10 +35,16 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
     assert.equal(await p.evaluate(()=>window.introWasPresent),eligible,label);
     if(eligible){
      assert.equal(await overlay.count(),1,label);
+     assert.equal(await p.locator('#shell').evaluate(e=>getComputedStyle(e).opacity),'0','legacy shell must not paint');
      if(mode==='fast'){
       await p.evaluate(()=>window.dispatchEvent(new Event('pelak:public-loaded')));
+      await p.waitForTimeout(1700);
+      assert.equal(await overlay.count(),1,'data alone cannot reveal an unfinished UI');
+      await p.evaluate(()=>window.dispatchEvent(new Event('pelak:ui-ready')));
       await overlay.waitFor({state:'detached',timeout:3500});
+      assert.equal(await p.locator('#shell').evaluate(e=>getComputedStyle(e).opacity),'1');
      }else{
+      await p.evaluate(()=>window.dispatchEvent(new Event('pelak:ui-ready')));
       await p.waitForTimeout(3000);
       assert.equal(await overlay.count(),1,'slow data must keep intro covering the shell');
       await p.evaluate(()=>window.dispatchEvent(new Event('pelak:public-loaded')));

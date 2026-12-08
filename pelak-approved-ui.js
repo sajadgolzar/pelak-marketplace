@@ -81,6 +81,9 @@ function sync(){const cars=$('cars');const on=!!cars&&!cars.classList.contains('
 const cars=$('cars');if(cars)new MutationObserver(sync).observe(cars,{attributes:true,attributeFilter:['class']});
 window.addEventListener('pelak:pwa-route',sync);window.addEventListener('pelak:language-changed',()=>{updateLabels();addMenuIcons()});window.addEventListener('pelak:public-loaded',paintChips);
 updateLabels();addMenuIcons();organizeApprovedMenu();root.classList.add('pelak-approved-ui');sync();
+root.classList.remove('pelak-initial-layout','pelak-initial-mobile');
+// Signal only after the actual approved shell and its mobile navigation are mounted.
+if(!matchMedia('(max-width: 760px)').matches||document.getElementById('pelakPwaBottomNav')){window.pelakStartupUiReady=true;window.dispatchEvent(new Event('pelak:ui-ready'));}
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
