@@ -7,9 +7,9 @@ permissions:
 jobs:
   public-probes:
     runs-on: ubuntu-latest
-    timeout-minutes: 8
+    timeout-minutes: 12
     steps:
-      - name: Sequential HTTPS checks in Iran to avoid probe API rate limit
+      - name: Complete pending Iran probes and test public backend connectivity
         run: |
           python3 - <<'PY'
           import json, urllib.request, urllib.parse, urllib.error, time
@@ -17,33 +17,43 @@ jobs:
           def get(url):
               req=urllib.request.Request(url,headers={'Accept':'application/json','User-Agent':'PELAK-connectivity-diagnostics/1.0'})
               with urllib.request.urlopen(req,timeout=20) as r: return json.load(r)
-          for domain in ['pelakauto.ir','pelakauto.com']:
-              params=[('host','https://'+domain+'/')]+[('node',n+'.node.check-host.net') for n in nodes]
+          for label,rid in [('IR home','5dd9ab9dk9d3'),('COM home','5dd9bbcfkb59')]:
+              try: print('FINAL PREVIOUS',label,json.dumps(get('https://check-host.net/check-result/'+rid)),flush=True)
+              except Exception as e: print('PREVIOUS ERROR',label,str(e),flush=True)
+          # Only public GETs, no credentials or user information.
+          targets=[
+            ('Supabase public REST gateway','https://wzhnkciopeqdbnbknwun.supabase.co/rest/v1/'),
+            ('IR local SDK','https://pelakauto.ir/vendor/supabase.js?v=2.120.0'),
+            ('IR small diagnostic page','https://pelakauto.ir/connection-check.html'),
+            ('COM small diagnostic page','https://pelakauto.com/connection-check.html')]
+          for label,url in targets:
+              params=[('host',url)]+[('node',n+'.node.check-host.net') for n in nodes]
+              r={}
               for attempt in range(3):
                   try:
                       r=get('https://check-host.net/check-http?'+urllib.parse.urlencode(params))
-                      print('START',domain,json.dumps(r),flush=True)
-                      break
+                      print('START',label,json.dumps(r),flush=True);break
                   except urllib.error.HTTPError as e:
-                      print('PROBE API ERROR',domain,e.code,flush=True)
-                      if e.code!=429 or attempt==2: r={};break
+                      print('PROBE API ERROR',label,e.code,flush=True)
+                      if e.code!=429 or attempt==2:break
                       time.sleep(45)
                   except Exception as e:
-                      print('PROBE API ERROR',domain,str(e),flush=True);r={};break
+                      print('PROBE API ERROR',label,str(e),flush=True);break
               if r.get('request_id'):
-                  time.sleep(25)
-                  try: print('HTTPS RESULT',domain,json.dumps(get('https://check-host.net/check-result/'+r['request_id'])),flush=True)
-                  except Exception as e: print('RESULT ERROR',domain,str(e),flush=True)
-              time.sleep(35)
+                  time.sleep(35)
+                  try: print('HTTPS RESULT',label,json.dumps(get('https://check-host.net/check-result/'+r['request_id'])),flush=True)
+                  except Exception as e: print('RESULT ERROR',label,str(e),flush=True)
+              time.sleep(30)
           PY
-      - name: Compare both origins and critical assets with Android and Firefox user agents
+      - name: Verify the public release metadata and both IP families from runner
         if: always()
         run: |
-          for domain in pelakauto.ir pelakauto.com; do
-            for ua in 'Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' 'Mozilla/5.0 (Android 14; Mobile; rv:131.0) Gecko/131.0 Firefox/131.0'; do
-              for path in / /pelak-release.json '/pelak-approved-ui.js?v=34' '/pelak-approved-ui.css?v=34' /pelak-sw.js; do
-                echo "$domain $path $ua"
-                curl -sS -L --max-time 12 --compressed -A "$ua" -o /dev/null -w 'status=%{http_code} ip=%{remote_ip} type=%{content_type} bytes=%{size_download} time=%{time_total}\n' "https://$domain$path" || true
-              done
+          for domain in pelakauto.ir pelakauto.com wzhnkciopeqdbnbknwun.supabase.co; do
+            echo "DNS $domain"; getent ahosts "$domain" || true
+            for family in -4 -6; do
+              curl "$family" -sS -L --max-time 12 --compressed -o /dev/null -w "family=$family status=%{http_code} ip=%{remote_ip} tls=%{ssl_verify_result} connect=%{time_connect} total=%{time_total}\n" "https://$domain/" || true
             done
+          done
+          for domain in pelakauto.ir pelakauto.com; do
+            echo "RELEASE $domain"; curl -fsSL --max-time 12 "https://$domain/pelak-release.json?diagnostic=20261208" || true; echo
           done
