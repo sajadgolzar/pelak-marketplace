@@ -356,6 +356,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var mine by remember { mutableStateOf<List<Car>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
     var introPending by remember { mutableStateOf(showStartupIntro) }
+    var introMinimumElapsed by remember { mutableStateOf(false) }
     val homeCache = remember { PelakHomeCache(context.applicationContext) }
     var homeFromCache by remember { mutableStateOf(false) }
     var homeLiveReady by remember { mutableStateOf(false) }
@@ -569,7 +570,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     homeLiveReady = true
                     homeHasMore = rows.size == 100
                     loading = false
-                    introPending = false
                     if (requested == ListingFilters()) {
                         try { homeCache.write(rows) }
                         catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
@@ -586,7 +586,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             } finally {
                 if (generation == homeRequestGeneration && requested == publicFilters) {
                     loading = false
-                    introPending = false
                 }
             }
         }
@@ -639,7 +638,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             cars = cached
             homeFromCache = true
             homeHasMore = false
-            introPending = false
         }
     }
     LaunchedEffect(publicFilters) { refresh() }
@@ -677,6 +675,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     // Never re-arm the intro on refresh, notification navigation, or return to the app.
     LaunchedEffect(notification?.event, tab, showReauth) {
         if (notification != null || tab != 0 || showReauth) introPending = false
+    }
+    LaunchedEffect(introMinimumElapsed, loading) {
+        if (introMinimumElapsed && !loading) introPending = false
     }
     Box(Modifier.fillMaxSize()) {
     Scaffold(
@@ -902,8 +903,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         }
     }
 
-        if (pelakIntroVisible(introPending, loading, tab, notification != null, showReauth)) {
-            PelakStartupIntro(onDismiss = { introPending = false })
+        if (pelakIntroVisible(introPending, loading, introMinimumElapsed, tab, notification != null, showReauth)) {
+            PelakStartupIntro(onMinimumElapsed = { introMinimumElapsed = true })
         }
     }
 

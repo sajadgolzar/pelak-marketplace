@@ -29,7 +29,7 @@ import androidx.core.graphics.PathParser
 import kotlinx.coroutines.delay
 import java.util.concurrent.atomic.AtomicBoolean
 
-internal const val PELAK_INTRO_MAX_MS = 1800L
+internal const val PELAK_INTRO_MIN_MS = 2500L
 
 /** Only the first activity creation in a process may show the optional intro. */
 internal class PelakColdStartGate {
@@ -49,22 +49,25 @@ internal fun pelakIntroMotionAllowed(context: Context): Boolean {
             android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
 }
 
-internal fun pelakIntroVisible(pending: Boolean, loading: Boolean, tab: Int,
+internal fun pelakIntroVisible(pending: Boolean, loading: Boolean, minimumElapsed: Boolean, tab: Int,
     notification: Boolean, reauth: Boolean): Boolean =
-    pending && loading && tab == 0 && !notification && !reauth
+    pending && (!minimumElapsed || loading) && tab == 0 && !notification && !reauth
 
 /** Decorative only: no media decoder, network request, audio, or navigation dependency. */
 @Composable
-internal fun PelakStartupIntro(onDismiss: () -> Unit) {
+internal fun PelakStartupIntro(onMinimumElapsed: () -> Unit) {
     val renderer = remember { NostalgicRoad() }
     val motion = remember { Animatable(0f) }
     val interaction = remember { MutableInteractionSource() }
-    BackHandler { onDismiss() }
-    LaunchedEffect(Unit) { motion.animateTo(1f, tween(1500, easing = LinearEasing)) }
-    LaunchedEffect(Unit) { delay(PELAK_INTRO_MAX_MS); onDismiss() }
+    BackHandler { /* Keep the cold-start scene until the minimum and loading result. */ }
+    LaunchedEffect(Unit) { motion.animateTo(1f, tween(PELAK_INTRO_MIN_MS.toInt(), easing = LinearEasing)) }
+    LaunchedEffect(Unit) {
+        androidx.compose.runtime.withFrameNanos { }
+        delay(PELAK_INTRO_MIN_MS)
+        onMinimumElapsed()
+    }
     Canvas(Modifier.fillMaxSize().clickable(
-        interactionSource = interaction, indication = null,
-        onClickLabel = "رد کردن معرفی پلاک", onClick = onDismiss
+        interactionSource = interaction, indication = null, onClick = {}
     )) {
         renderer.draw(drawContext.canvas.nativeCanvas, size.width, size.height, motion.value)
     }
