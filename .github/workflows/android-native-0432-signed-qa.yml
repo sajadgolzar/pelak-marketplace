@@ -104,7 +104,15 @@ jobs:
           emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
           script: |
             (cd android-native && gradle :app:connectedDebugAndroidTest --no-daemon)
-            adb uninstall com.pelakauto.nativepreview
+            # Gradle may already uninstall its debug target after instrumentation.
+            # Only uninstall when a package remains; verify absence before signed install.
+            if adb shell pm path com.pelakauto.nativepreview | grep -q '^package:'; then
+              adb uninstall com.pelakauto.nativepreview || true
+            fi
+            if adb shell pm path com.pelakauto.nativepreview | grep -q '^package:'; then
+              echo "::error::Debug package still installed; cannot safely install signed candidate"
+              exit 1
+            fi
             bash android-native/ci/smoke-startup-0431.sh "$RUNNER_TEMP/pelak-qa-apk/PELAK-Native-v0.4.32-preview.apk"
       - name: Preserve runtime diagnostics
         if: always()
