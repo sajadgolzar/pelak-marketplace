@@ -65,8 +65,9 @@ const server=http.createServer(async(req,res)=>{
       assert.deepEqual(await p.evaluate(()=>window.__legacyFrames),[],name+' '+mode.name+' rendered legacy frames');
       assert.ok(await p.locator('.pelak-header-account').isVisible(),name+' '+mode.name+' new account icon');
       assert.ok(await p.locator('#pelakQuickSubmit svg').isVisible(),name+' '+mode.name+' new search icon');
-      assert.equal(await p.locator('.pelak-header-tagline').isVisible(),false);
-      assert.equal(await p.locator('.pelak-search-symbol').isVisible(),false);
+      for(const obsolete of ['.pelak-header-tagline','.pelak-header-brand-stack>.brand','.pelak-search-symbol','#pelakResumeSearch','#pelakNextOpen','#pelak-discovery-links','header.nav nav.links'])assert.equal(await p.locator(obsolete).count(),0,name+' '+mode.name+' obsolete node must be absent: '+obsolete);
+      assert.equal(await p.locator('#pelakApprovedTools').count(),1);
+      assert.equal(await p.locator('#pelakApprovedTools .pelak-tool-grid a[data-label-index]').count(),4);
       if(mode.width<760)assert.ok(await p.locator('#pelakPwaBottomNav').isVisible());
       console.log(name,mode.name,'actual homepage passed');
      }finally{await context.close()}

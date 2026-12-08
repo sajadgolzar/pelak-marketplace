@@ -15,7 +15,7 @@ function paintAccountLabel(){const label=signedIn()?tr(1):(loginLabels[root.lang
 account.addEventListener('click',()=>window.pelakNavigate(!signedIn()?'auth':root.classList.contains('pelak-pwa-mode')?'account':'mine'));
 const authIdentity=$('who');if(authIdentity)new MutationObserver(paintAccountLabel).observe(authIdentity,{childList:true,characterData:true,subtree:true});
 navin.append(trigger,account);trigger.innerHTML=icon('menu');trigger.dataset.pelakUserText='1';
-const submit=$('pelakQuickSubmit');submit.innerHTML=icon('search');submit.dataset.pelakUserText='1';const searchSymbol=quick.querySelector('.pelak-search-symbol');if(searchSymbol){searchSymbol.hidden=true;searchSymbol.setAttribute('aria-hidden','true');}
+const submit=$('pelakQuickSubmit');submit.innerHTML=icon('search');submit.dataset.pelakUserText='1';
 // The legacy recent-search panel is created at DOMContentLoaded, after deferred scripts may run.
 // Resolve it on each interaction instead of capturing a potentially absent node.
 function showRecent(show){
@@ -39,10 +39,8 @@ const items=[['filter',3],['',4],['ready',5],['in_transit',6],['abroad',7]];
 const chipButtons=items.map(([v,i])=>{const b=document.createElement('button');b.type='button';b.dataset.status=v;b.dataset.labelIndex=String(i);b.addEventListener('click',()=>{if(v==='filter'){window.pelakNavigate('search');return;}window.pelakNavigate('listings',{scroll:false});window.pelakResetPublicFilters?.();status.value=v;status.dispatchEvent(new Event('change',{bubbles:true}));$('searchBtn')?.click();paintChips()});chips.append(b);return b});intro.append(chips);
 function paintChips(){chipButtons.forEach(b=>{if(b.dataset.status!=='filter')b.setAttribute('aria-pressed',String(status.value===b.dataset.status))})}
 status.addEventListener('change',paintChips);
-const toolsBox=document.createElement('section');toolsBox.id='pelakApprovedTools';toolsBox.dataset.pelakUserText='1';const heading=document.createElement('h2');const grid=document.createElement('div');grid.className='pelak-tool-grid';toolsBox.append(heading,grid);
-const toolData=[['/radar.html','radar',9],['/prices/','chart',10],['/car-price','calc',11],['/comparisons/','compare',12]];
-const toolLinks=toolData.map(([href,k,i])=>{const a=document.createElement('a');a.href=href;a.innerHTML=icon(k)+'<span></span>';a.dataset.labelIndex=String(i);grid.append(a);return a});
-const oldTools=$('pelak-discovery-links');if(oldTools)oldTools.after(toolsBox);else intro.after(toolsBox);
+const toolsBox=$('pelakApprovedTools');const heading=toolsBox.querySelector('h2');const grid=toolsBox.querySelector('.pelak-tool-grid');
+const toolLinks=[...grid.querySelectorAll('a[data-label-index]')];
 const lang=$('pelakSiteLang');let languageLabel=null,languageSelect=null;
 if(lang){const holder=document.createElement('label');holder.className='pelak-ui-lang';holder.dataset.pelakUserText='1';languageLabel=document.createElement('span');languageSelect=document.createElement('select');for(const opt of lang.options)languageSelect.append(new Option(opt.textContent,opt.value));languageSelect.value=lang.value;languageSelect.addEventListener('change',()=>{lang.value=languageSelect.value;lang.dispatchEvent(new Event('change',{bubbles:true}))});holder.append(languageLabel,languageSelect);menu.before(holder)}
 const importLink=document.createElement('a');importLink.href='/import-cost/';importLink.dataset.pelakUserText='1';importLink.innerHTML=icon('calc')+'<span></span>';const compareEntry=menu.querySelector('button[data-target="compare"]');if(compareEntry){compareEntry.after(importLink);if(compareEntry.hasAttribute('data-pv-group-collapsed'))importLink.setAttribute('data-pv-group-collapsed','true');}else menu.append(importLink);
