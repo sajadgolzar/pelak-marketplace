@@ -36,9 +36,7 @@
         return node.nodeType === Node.TEXT_NODE && node.textContent.trim();
       });
       if (!firstText) return;
-      var original = firstText.textContent.trim();
-      var cleaned = original.replace(/^[\s\uFE0F]*(?:🚘|🔎|👤|💬|❤️|♡|＋|\+)[\s\uFE0F]*/u, '').trim();
-      if (cleaned) firstText.textContent = cleaned + ' ';
+      // New shortcuts are built with their final icons at the source.
       button.insertBefore(icon(type), button.firstChild);
       button.classList.add('pv-shortcut');
     });
@@ -213,10 +211,7 @@
       more.appendChild(extra);
       // Move (rather than clone) all original links and transaction safety text.
       Array.from(footer.children).filter(function(n){return n.tagName==='NAV' && n!==menu;}).forEach(function(n){extra.appendChild(n);});
-      Array.from(about.querySelectorAll('p')).forEach(function(n,index){
-        if(index===0){n.classList.add('pv-footer-old-tagline');}
-        else extra.appendChild(n);
-      });
+      Array.from(about.querySelectorAll('p')).forEach(function(n){extra.appendChild(n);});
       // Existing public routes remain available through their actual anchors in the extra links.
       footer.appendChild(more);
       // The discovery entry script can append its guide link after this script initializes.

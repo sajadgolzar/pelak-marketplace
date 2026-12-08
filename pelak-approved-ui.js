@@ -9,13 +9,13 @@ const root=document.documentElement,navin=document.querySelector('header.nav.pel
 if(!navin||!trigger||!intro||!quick||!menu||!status||typeof window.pelakNavigate!=='function')return;
 if(new URLSearchParams(location.search).get('classic')==='1')return;
 const mobile=root.classList.contains('pelak-pwa-mode');
-const account=document.createElement('button');account.type='button';account.className='pelak-header-account';account.innerHTML=icon('user');const signedIn=()=>typeof user!=='undefined'&&!!user;
+const account=navin.querySelector('.pelak-header-account');if(!account)return;const signedIn=()=>typeof user!=='undefined'&&!!user;
 const loginLabels={fa:'ورود / ثبت‌نام',en:'Sign in / Sign up',ar:'تسجيل الدخول / إنشاء حساب',ka:'შესვლა / რეგისტრაცია'};
 function paintAccountLabel(){const label=signedIn()?tr(1):(loginLabels[root.lang]||loginLabels.fa);account.setAttribute('aria-label',label);account.title=label;}
 account.addEventListener('click',()=>window.pelakNavigate(!signedIn()?'auth':root.classList.contains('pelak-pwa-mode')?'account':'mine'));
 const authIdentity=$('who');if(authIdentity)new MutationObserver(paintAccountLabel).observe(authIdentity,{childList:true,characterData:true,subtree:true});
-navin.append(trigger,account);trigger.innerHTML=icon('menu');trigger.dataset.pelakUserText='1';
-const submit=$('pelakQuickSubmit');submit.innerHTML=icon('search');submit.dataset.pelakUserText='1';
+navin.append(trigger,account);trigger.dataset.pelakUserText='1';
+const submit=$('pelakQuickSubmit');submit.dataset.pelakUserText='1';
 // The legacy recent-search panel is created at DOMContentLoaded, after deferred scripts may run.
 // Resolve it on each interaction instead of capturing a potentially absent node.
 function showRecent(show){

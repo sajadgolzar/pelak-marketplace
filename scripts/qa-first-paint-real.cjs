@@ -67,6 +67,11 @@ const server=http.createServer(async(req,res)=>{
       assert.ok(await p.locator('#pelakQuickSubmit svg').isVisible(),name+' '+mode.name+' new search icon');
       for(const obsolete of ['.pelak-header-tagline','.pelak-header-brand-stack>.brand','.pelak-search-symbol','#pelakResumeSearch','#pelakNextOpen','#pelak-discovery-links','header.nav nav.links'])assert.equal(await p.locator(obsolete).count(),0,name+' '+mode.name+' obsolete node must be absent: '+obsolete);
       assert.equal(await p.locator('#pelakApprovedTools').count(),1);
+      assert.equal(await p.locator('.pelak-header-account').count(),1);
+      assert.equal(await p.locator('.pelak-shortcuts > button .pv-shortcut-icon').count(),6);
+      assert.doesNotMatch(await p.locator('.pelak-shortcuts').textContent(),/🚘|🔎|👤|💬|❤️|♡/u);
+      assert.equal(await p.locator('.pv-footer-old-tagline').count(),0);
+      assert.doesNotMatch(await p.locator('footer.foot').textContent(),/نسخهٔ آزمایشی متصل به Supabase/);
       assert.equal(await p.locator('#pelakApprovedTools .pelak-tool-grid a[data-label-index]').count(),4);
       if(mode.width<760)assert.ok(await p.locator('#pelakPwaBottomNav').isVisible());
       console.log(name,mode.name,'actual homepage passed');
