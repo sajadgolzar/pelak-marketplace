@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { mkdir } from 'node:fs/promises';
-import { chromium } from 'playwright';
+import { chromium, firefox } from 'playwright';
 
 const browser = await chromium.launch({ headless: true });
 await mkdir('ui-screenshots', { recursive: true });
@@ -208,7 +208,45 @@ async function testMissingUiAssets() {
   } finally {await context.close();}
 }
 
+async function testFirefoxMobile(blockUi) {
+  const engine=await firefox.launch({headless:true});
+  try {
+    const context=await engine.newContext({viewport:{width:360,height:740},locale:'fa-IR',serviceWorkers:'block',hasTouch:true});
+    const page=await context.newPage();
+    await page.route('**/*',route=>{
+      const url=new URL(route.request().url());
+      if(url.hostname!=='127.0.0.1'&&url.hostname!=='localhost')return route.abort();
+      if(blockUi&&/pelak-(approved-ui|visual-polish)\.(js|css)$/.test(url.pathname))return route.abort();
+      return route.continue();
+    });
+    await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded',timeout:60000});
+    const label='Firefox mobile viewport '+(blockUi?'missing UI files':'normal');
+    if(!blockUi)await page.locator('html.pelak-approved-ui').waitFor({state:'attached',timeout:15000});
+    const trigger=page.locator('#pelakMenuTrigger'),drawer=page.locator('#pelakDrawer');
+    await trigger.click({timeout:20000});
+    assert.equal(await drawer.getAttribute('aria-hidden'),'false',label+': opens');
+    assert.ok(await drawer.isVisible(),label+': visible drawer');
+    await page.locator('#pelakCloseMenu').click();
+    assert.equal(await drawer.getAttribute('aria-hidden'),'true',label+': closes');
+    const footer=page.locator('footer.foot');
+    await footer.scrollIntoViewIfNeeded();
+    assert.ok(await footer.isVisible(),label+': footer visible');
+    const tail=await page.evaluate(()=>Math.max(0,document.documentElement.scrollHeight-(document.querySelector('footer.foot').getBoundingClientRect().bottom+scrollY)));
+    assert.ok(tail<=20,label+': trailing blank area '+tail);
+    if(!blockUi){
+      const summary=footer.locator('.pv-footer-more summary');
+      await summary.click();
+      assert.equal(await footer.locator('.pv-footer-more').getAttribute('open'),'',label+': footer accessible');
+      await summary.click();
+    }
+    console.log(label+': passed');
+    await context.close();
+  } finally {await engine.close();}
+}
+
 try {
+  await testFirefoxMobile(false);
+  await testFirefoxMobile(true);
   await testMissingUiAssets();
   await testSlowSdk();
   await testViewport(390, 844, 'mobile');
