@@ -30,7 +30,10 @@ async function testViewport(width, height, label) {
   });
   await page.locator('html.pelak-approved-ui').waitFor({ state: 'attached', timeout: 15000 });
   await page.locator('#pelakApprovedTools').waitFor({ state: 'visible', timeout: 15000 });
-  assert.equal(await page.locator('#pelakApprovedTools .pelak-tool-grid a').count(), 4, label + ': four approved tools');
+  assert.equal(await page.locator('#pelakApprovedTools .pelak-tool-grid a:not([data-pelak-explore-preview])').count(), 4, label + ': four approved tools');
+  const explore = page.locator('#pelakApprovedTools .pelak-tool-grid a[data-pelak-explore-preview]');
+  assert.equal(await explore.count(), 1, label + ': one independent Discover preview');
+  assert.ok(await explore.isVisible(), label + ': Discover preview visible');
   for(const href of ['/radar.html','/prices/','/car-price','/comparisons/']){
     assert.ok(await page.locator('#pelakApprovedTools a[href="'+href+'"]').isVisible(), label + ': visible '+href);
   }
@@ -151,7 +154,34 @@ async function testViewport(width, height, label) {
   await context.close();
 }
 
+async function testSlowSdk() {
+  const context = await browser.newContext({ viewport: {width:390,height:844}, isMobile:true, hasTouch:true, locale:'fa-IR' });
+  const page = await context.newPage();
+  let requests = 0;
+  try {
+    await page.route('**/*', async route => {
+      const url = new URL(route.request().url());
+      if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') return route.abort();
+      if (url.pathname === '/vendor/supabase.js') {
+        requests++;
+        // Previously the SDK was removed after 8 seconds, even if it was still downloading.
+        await new Promise(resolve => setTimeout(resolve, 9500));
+      }
+      return route.continue();
+    });
+    await page.goto('http://127.0.0.1:8765/', {waitUntil:'domcontentloaded',timeout:60000});
+    await page.locator('#pelakMenuTrigger').click({timeout:15000});
+    assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'),'false','slow SDK: menu opens independently');
+    await page.locator('#pelakCloseMenu').click();
+    assert.equal(await page.getByText('فعلاً آگهی منتشرشده‌ای برای نمایش وجود ندارد.',{exact:false}).count(),0,'slow SDK: never claim an empty database before a successful fetch');
+    await page.waitForFunction(()=>typeof window.supabase?.createClient==='function',{},{timeout:25000});
+    assert.equal(requests,1,'slow SDK: first download allowed to complete');
+    console.log('Slow SDK: menu independent and delayed SDK loaded');
+  } finally { await context.close(); }
+}
+
 try {
+  await testSlowSdk();
   await testViewport(390, 844, 'mobile');
   await testViewport(1365, 900, 'desktop');
   console.log('PELAK visual UI tests passed.');
