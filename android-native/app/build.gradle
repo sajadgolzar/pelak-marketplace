@@ -46,7 +46,12 @@ android {
     // Robolectric runs in a forked test JVM; Gradle -D flags are not automatically forwarded.
     testOptions {
         unitTests.all {
-            systemProperty 'robolectric.dependency.repo.url', 'https://repo.maven.apache.org/maven2'
+            systemProperty 'robolectric.dependency.repo.url', System.getenv('PELAK_ROBOLECTRIC_REPO') ?: 'https://maven-central.storage-download.googleapis.com/maven2'
+            def sdkCache = System.getenv('PELAK_ROBOLECTRIC_SDK_DIR')
+            if (sdkCache) {
+                systemProperty 'robolectric.dependency.dir', sdkCache
+                systemProperty 'robolectric.offline', 'true'
+            }
             testLogging {
                 exceptionFormat 'full'
                 showCauses true
