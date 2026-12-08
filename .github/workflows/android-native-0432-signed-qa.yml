@@ -65,7 +65,7 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/pelak-robolectric-4.14.1
-          key: pelak-robolectric-4.14.1-sdk28-sdk34-v1
+          key: pelak-robolectric-4.14.1-sdk28-sdk34-sdk35-v2
       - name: Download and verify test SDKs before Gradle
         run: |
           bash android-native/ci/prefetch-robolectric.sh "$HOME/.cache/pelak-robolectric-4.14.1"

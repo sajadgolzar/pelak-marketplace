@@ -2,9 +2,9 @@
 set -euo pipefail
 dest="${1:?SDK cache directory required}"
 mkdir -p "$dest"
-# Pinned Robolectric 4.14.1 runtime artifacts requested by @Config(sdk=28/34).
+# Pinned Robolectric 4.14.1 runtime artifacts requested by @Config(sdk=28/34), plus SDK35 compile-time resources.
 mirrors=(https://maven-central.storage-download.googleapis.com/maven2 https://repo.maven.apache.org/maven2 https://repo1.maven.org/maven2)
-for version in 9-robolectric-4913185-2-i7 14-robolectric-10818077-i7; do
+for version in 9-robolectric-4913185-2-i7 14-robolectric-10818077-i7 15-robolectric-12650502-i7; do
   name="android-all-instrumented-$version.jar"
   relative="org/robolectric/android-all-instrumented/$version/$name"
   valid() {
