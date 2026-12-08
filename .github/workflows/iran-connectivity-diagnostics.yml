@@ -7,43 +7,43 @@ permissions:
 jobs:
   public-probes:
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 8
     steps:
-      - name: Test public pages, DNS and HTTPS from external and Iranian probes
+      - name: Sequential HTTPS checks in Iran to avoid probe API rate limit
         run: |
           python3 - <<'PY'
-          import json, urllib.request, urllib.parse, time, concurrent.futures
-          domains=['pelakauto.ir','pelakauto.com']
+          import json, urllib.request, urllib.parse, urllib.error, time
+          nodes=['ir1','ir2','ir3','ir5','ir6','de1','tr1']
           def get(url):
               req=urllib.request.Request(url,headers={'Accept':'application/json','User-Agent':'PELAK-connectivity-diagnostics/1.0'})
               with urllib.request.urlopen(req,timeout=20) as r: return json.load(r)
-          nodes=['ir1','ir2','ir3','ir5','ir6','de1','tr1']
-          def start(item):
-              domain,kind=item
-              host='https://'+domain+'/' if kind=='http' else domain
-              params=[('host',host)]+[('node',n+'.node.check-host.net') for n in nodes]
-              try:
-                  r=get('https://check-host.net/check-'+kind+'?'+urllib.parse.urlencode(params))
-                  print('START',domain,kind,json.dumps(r),flush=True)
-                  return domain,kind,r.get('request_id')
-              except Exception as e:
-                  print('ERROR',domain,kind,str(e),flush=True)
-                  return domain,kind,None
-          with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
-              jobs=list(pool.map(start,[(d,k) for d in domains for k in ['http','dns']]))
-          for delay in [10,15,20]:
-              time.sleep(delay)
-              for d,k,i in jobs:
-                  if i:
-                      try: print('RESULT',d,k,i,json.dumps(get('https://check-host.net/check-result/'+i)),flush=True)
-                      except Exception as e: print('RESULT ERROR',d,k,str(e),flush=True)
+          for domain in ['pelakauto.ir','pelakauto.com']:
+              params=[('host','https://'+domain+'/')]+[('node',n+'.node.check-host.net') for n in nodes]
+              for attempt in range(3):
+                  try:
+                      r=get('https://check-host.net/check-http?'+urllib.parse.urlencode(params))
+                      print('START',domain,json.dumps(r),flush=True)
+                      break
+                  except urllib.error.HTTPError as e:
+                      print('PROBE API ERROR',domain,e.code,flush=True)
+                      if e.code!=429 or attempt==2: r={};break
+                      time.sleep(45)
+                  except Exception as e:
+                      print('PROBE API ERROR',domain,str(e),flush=True);r={};break
+              if r.get('request_id'):
+                  time.sleep(25)
+                  try: print('HTTPS RESULT',domain,json.dumps(get('https://check-host.net/check-result/'+r['request_id'])),flush=True)
+                  except Exception as e: print('RESULT ERROR',domain,str(e),flush=True)
+              time.sleep(35)
           PY
-      - name: Compare ordinary and mobile user agent at both origins
+      - name: Compare both origins and critical assets with Android and Firefox user agents
         if: always()
         run: |
           for domain in pelakauto.ir pelakauto.com; do
-            for path in / /pelak-release.json '/pelak-approved-ui.js?v=33'; do
-              echo "$domain $path"
-              curl -sS -L --max-time 15 -A 'Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' -o /dev/null -w 'status=%{http_code} ip=%{remote_ip} type=%{content_type} bytes=%{size_download} time=%{time_total}\n' "https://$domain$path" || true
+            for ua in 'Mozilla/5.0 (Linux; Android 14; SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Mobile Safari/537.36' 'Mozilla/5.0 (Android 14; Mobile; rv:131.0) Gecko/131.0 Firefox/131.0'; do
+              for path in / /pelak-release.json '/pelak-approved-ui.js?v=34' '/pelak-approved-ui.css?v=34' /pelak-sw.js; do
+                echo "$domain $path $ua"
+                curl -sS -L --max-time 12 --compressed -A "$ua" -o /dev/null -w 'status=%{http_code} ip=%{remote_ip} type=%{content_type} bytes=%{size_download} time=%{time_total}\n' "https://$domain$path" || true
+              done
             done
           done
