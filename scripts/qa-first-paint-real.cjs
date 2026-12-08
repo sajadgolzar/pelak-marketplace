@@ -74,8 +74,32 @@ const server=http.createServer(async(req,res)=>{
       assert.doesNotMatch(await p.locator('footer.foot').textContent(),/نسخهٔ آزمایشی متصل به Supabase/);
       assert.equal(await p.locator('#pelakApprovedTools .pelak-tool-grid a[data-label-index]').count(),4);
       if(mode.width<760)assert.ok(await p.locator('#pelakPwaBottomNav').isVisible());
+      await p.locator('#pelakMenuTrigger').click();
+      assert.equal(await p.locator('#pelakDrawer').getAttribute('aria-hidden'),'false');
+      assert.ok(await p.locator('#pelakMenuItems button[data-target="listings"]').first().isVisible());
+      await p.locator('#pelakCloseMenu').click();
+      assert.equal(await p.locator('#pelakDrawer').getAttribute('aria-hidden'),'true');
+      if(!mode.installed&&mode.width<760){
+       assert.equal(await p.evaluate(()=>getComputedStyle(document.body).paddingBottom),'0px');
+       await p.evaluate(()=>window.scrollTo(0,document.documentElement.scrollHeight));
+       const gap=await p.evaluate(()=>document.documentElement.scrollHeight-(document.querySelector('footer.foot').getBoundingClientRect().bottom+scrollY));
+       assert.ok(gap<=4,name+' white gap below footer: '+gap);
+      }
       console.log(name,mode.name,'actual homepage passed');
      }finally{await context.close()}
+    }
+    if(name!=='webkit'){
+     const ctx=await browser.newContext({viewport:{width:390,height:844},serviceWorkers:'block'});
+     try{
+      await ctx.route('**/*',r=>new URL(r.request().url()).origin!==origin||new URL(r.request().url()).pathname==='/pelak-approved-ui.js'?r.abort():r.continue());
+      const p=await ctx.newPage();await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+      await p.locator('#pelak-site-startup').waitFor({state:'detached',timeout:15000});
+      assert.ok(await p.locator('header.nav').isVisible());
+      await p.locator('#pelakMenuTrigger').click();
+      assert.equal(await p.locator('#pelakDrawer').getAttribute('aria-hidden'),'false');
+      assert.ok(await p.locator('#pelakMenuItems button[data-target="listings"]').first().isVisible());
+      console.log(name,'blocked approved script: fallback navigation passed');
+     }finally{await ctx.close()}
     }
    }finally{await browser.close()}
   }

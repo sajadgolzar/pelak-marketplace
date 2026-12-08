@@ -2,7 +2,7 @@
 self.addEventListener('install', () => self.skipWaiting());
 
 // Only cache public site assets. Never cache Supabase API, private photos or auth.
-const PELAK_CACHE = 'pelak-public-shell-v12';
+const PELAK_CACHE = 'pelak-public-shell-v13';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
@@ -38,7 +38,12 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const key = isHome ? new URL('/', self.registration.scope).href : request;
     try {
-      const response = await fetch(request, isHome || /\.(?:css|js|mjs)$/.test(url.pathname) ? { cache: 'no-store' } : undefined);
+      const controller = new AbortController();
+      const timeout = setTimeout(() => controller.abort(), 9000);
+      let response;
+      try { response = await fetch(request, {signal: controller.signal, ...(isHome || /\.(?:css|js|mjs)$/.test(url.pathname) ? {cache:'no-store'} : {})}); }
+      finally { clearTimeout(timeout); }
+      if (!response.ok && response.status >= 500) throw new Error('Public origin unavailable');
       if (response.ok && response.type === 'basic') {
         // Cache only public HTML/assets, never cookies or personalized API responses.
         try {
@@ -53,6 +58,7 @@ self.addEventListener('fetch', event => {
         const cached = await cache.match(key);
         if (cached) return cached;
       } catch (_) { /* Fall through to the offline page if cache access fails. */ }
+      if (!isHome) return new Response('', {status:503,headers:{'cache-control':'no-store','content-type':'text/plain'}});
       return new Response('<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>پلاک | بدون اینترنت</title><main style="font-family:sans-serif;max-width:430px;margin:20vh auto;padding:24px;text-align:center"><h1>پلاک</h1><p>اتصال اینترنت برقرار نیست. دوباره امتحان کن.</p><a href="/" style="display:inline-block;padding:14px;background:#10233f;color:white;border-radius:12px">تلاش مجدد</a></main></html>', {
         status: 503, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' }
       });
