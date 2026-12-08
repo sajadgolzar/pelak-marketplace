@@ -218,7 +218,7 @@ async function testMissingUiAssets() {
 async function testFirefoxMobile(blockUi,classic=false,cssOnly=false) {
   const engine=await firefox.launch({headless:true});
   try {
-    const context=await engine.newContext({viewport:{width:360,height:740},locale:'fa-IR',serviceWorkers:'block',hasTouch:true});
+    const context=await engine.newContext({viewport:{width:360,height:740},locale:'fa-IR',serviceWorkers:'block',hasTouch:true,userAgent:'Mozilla/5.0 (Android 13; Mobile; rv:133.0) Gecko/133.0 Firefox/133.0'});
     const page=await context.newPage();
     await page.route('**/*',route=>{
       const url=new URL(route.request().url());
@@ -236,7 +236,8 @@ async function testFirefoxMobile(blockUi,classic=false,cssOnly=false) {
     assert.ok(geom.icons.length>=4&&geom.icons.every(i=>i.w>0&&i.w<=36&&i.h>0&&i.h<=36),label+': SVG icons bounded '+JSON.stringify(geom));
     assert.ok(geom.scrollWidth<=geom.viewport+4,label+': no horizontal overflow '+JSON.stringify(geom));
     const trigger=page.locator('#pelakMenuTrigger'),drawer=page.locator('#pelakDrawer');
-    await trigger.click({timeout:20000});
+    assert.equal(await page.locator('#pelak-site-startup').count(),0,label+': no blocking cover');
+    await trigger.tap({timeout:5000});
     assert.equal(await drawer.getAttribute('aria-hidden'),'false',label+': opens');
     assert.ok(await drawer.isVisible(),label+': visible drawer');
     await page.locator('#pelakCloseMenu').click();
@@ -248,9 +249,12 @@ async function testFirefoxMobile(blockUi,classic=false,cssOnly=false) {
     assert.ok(tail<=20,label+': trailing blank area '+tail);
     if(!classic&&(!blockUi||cssOnly)){
       const summary=footer.locator('.pv-footer-more summary');
-      await summary.click();
+      const extra=footer.locator('.pv-footer-more .pv-footer-extra');
+      assert.equal(await extra.evaluate(el=>getComputedStyle(el).display),'none',label+': closed footer links do not contribute layout');
+      await summary.tap();
       assert.equal(await footer.locator('.pv-footer-more').getAttribute('open'),'',label+': footer accessible');
-      await summary.click();
+      assert.ok(await extra.isVisible(),label+': open footer links remain visible');
+      await summary.tap();
     }
     console.log(label+': passed');
     await context.close();

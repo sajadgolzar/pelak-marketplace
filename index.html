@@ -5,8 +5,16 @@
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const p=new URLSearchParams(location.search);
 const approved=p.get('classic')!=='1'&&p.get('simple')!=='1';
-if(approved){document.documentElement.classList.add('pelak-initial-layout');if(matchMedia('(max-width: 760px)').matches)document.documentElement.classList.add('pelak-initial-mobile');}
 const root=document.documentElement;
+const mobile=matchMedia('(max-width: 760px)').matches;
+const firefoxAndroidBrowser=!standalone&&mobile&&/Android/i.test(navigator.userAgent)&&/(Firefox|Fennec|Focus|Klar)\//i.test(navigator.userAgent);
+if(firefoxAndroidBrowser){
+  // The inline shell and menu work without the late UI bundle. Don't let a
+  // stale or blocked bundle keep the full-screen cover over the tap targets.
+  root.classList.add('pelak-firefox-android');
+  return;
+}
+if(approved){root.classList.add('pelak-initial-layout');if(mobile)root.classList.add('pelak-initial-mobile');}
 if(standalone&&(location.pathname==='/'||location.pathname==='/index.html')&&!['listing','pelakView','showroom','notification','q','classic','simple'].some(k=>p.has(k))&&!location.hash)root.classList.add('pelak-startup-pending');
 else if(approved)root.classList.add('pelak-site-layout-pending');
 })();</script>
@@ -6529,5 +6537,10 @@ html.pelak-browser-mobile footer.foot :is(a,button,summary){scroll-margin-bottom
 html.pelak-browser-mobile #pelakPwaBottomNav{bottom:0!important}
 #pelakDrawer .pelak-drawer-inner{height:100%;max-height:100%;overflow-y:auto;box-sizing:border-box;padding-bottom:calc(16px + env(safe-area-inset-bottom,0px))!important;touch-action:pan-y;overscroll-behavior:contain}
 body > [hidden]{display:none!important}
+/* Older Android Gecko can include closed <details> descendants in scroll
+   geometry. Explicitly remove the closed panel while preserving its toggle. */
+html.pelak-firefox-android footer.foot{overflow:hidden!important;margin-bottom:0!important}
+html.pelak-firefox-android footer.foot details:not([open]) > :not(summary){display:none!important}
+html.pelak-firefox-android #pelakMenuTrigger{touch-action:manipulation;pointer-events:auto!important}
 </style>
 </body></html>
