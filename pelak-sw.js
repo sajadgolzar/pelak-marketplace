@@ -6,7 +6,7 @@ const PELAK_CACHE = 'pelak-public-shell-v12';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
-  '/pelak-approved-ui.css', '/pelak-approved-ui.js', '/pelak-visual-polish.css', '/pelak-visual-polish.js', '/pelak-startup-intro.js', '/pelak-discovery-entry.js', '/pelak-platform-downloads.js',
+  '/pelak-approved-ui.css', '/pelak-approved-ui.js', '/pelak-visual-polish.css', '/pelak-visual-polish.js', '/pelak-startup-intro.js', '/pelak-listing-social.js', '/pelak-discovery-entry.js', '/pelak-platform-downloads.js',
   '/pelak-logo.jpg', '/pelak-sclass-hero.webp',
   '/pelak-icon-192.png', '/pelak-icon-512.png',
   '/pelak-app-icon-v6-192.png', '/pelak-app-icon-v6-512.png',
