@@ -41,14 +41,15 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
      assert.equal(await p.locator('#shell').evaluate(e=>getComputedStyle(e).opacity),'0','legacy shell must not paint');
      if(mode==='fast'){
       await p.evaluate(()=>window.dispatchEvent(new Event('pelak:public-loaded')));
-      await p.waitForTimeout(1700);
-      assert.equal(await overlay.count(),1,'data alone cannot reveal an unfinished UI');
       await p.evaluate(()=>window.dispatchEvent(new Event('pelak:ui-ready')));
-      await overlay.waitFor({state:'detached',timeout:3500});
+      await p.waitForTimeout(1000);
+      assert.equal(await overlay.count(),1,'ready data and UI must still respect the 2.5s minimum');
+      await overlay.waitFor({state:'detached',timeout:4000});
+      assert.ok(await p.evaluate(()=>performance.now())>=2500,'minimum startup duration');
       assert.equal(await p.locator('#shell').evaluate(e=>getComputedStyle(e).opacity),'1');
      }else{
       await p.evaluate(()=>window.dispatchEvent(new Event('pelak:ui-ready')));
-      await p.waitForTimeout(3000);
+      await p.waitForTimeout(3200);
       assert.equal(await overlay.count(),1,'slow data must keep intro covering the shell');
       await p.evaluate(()=>window.dispatchEvent(new Event('pelak:public-loaded')));
       await overlay.waitFor({state:'detached',timeout:2500});
