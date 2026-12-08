@@ -180,7 +180,36 @@ async function testSlowSdk() {
   } finally { await context.close(); }
 }
 
+async function testMissingUiAssets() {
+  const context = await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true,locale:'fa-IR',serviceWorkers:'block'});
+  const page = await context.newPage();
+  try {
+    await page.route('**/*', route => {
+      const url = new URL(route.request().url());
+      if (url.hostname !== '127.0.0.1' && url.hostname !== 'localhost') return route.abort();
+      if (/pelak-(approved-ui|visual-polish)\.(js|css)$/.test(url.pathname)) return route.abort();
+      return route.continue();
+    });
+    await page.goto('http://127.0.0.1:8765/',{waitUntil:'domcontentloaded',timeout:60000});
+    const trigger=page.locator('#pelakMenuTrigger'),drawer=page.locator('#pelakDrawer');
+    await trigger.tap({timeout:20000});
+    assert.equal(await drawer.getAttribute('aria-hidden'),'false','missing UI assets: touch opens menu');
+    assert.ok(await drawer.isVisible(),'missing UI assets: drawer is visible');
+    await page.locator('#pelakCloseMenu').tap();
+    assert.equal(await drawer.getAttribute('aria-hidden'),'true','missing UI assets: touch closes menu');
+    await page.locator('footer.foot').scrollIntoViewIfNeeded();
+    const geometry=await page.evaluate(()=>{
+      const footer=document.querySelector('footer.foot'),r=footer.getBoundingClientRect();
+      return {display:getComputedStyle(footer).display,tail:Math.max(0,document.documentElement.scrollHeight-(r.bottom+scrollY))};
+    });
+    assert.notEqual(geometry.display,'none','missing UI assets: mobile browser footer visible');
+    assert.ok(geometry.tail<=20,'missing UI assets: unexpected trailing page space '+geometry.tail);
+    console.log('Missing UI assets: touch menu and footer checks passed');
+  } finally {await context.close();}
+}
+
 try {
+  await testMissingUiAssets();
   await testSlowSdk();
   await testViewport(390, 844, 'mobile');
   await testViewport(1365, 900, 'desktop');
