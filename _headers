@@ -16,3 +16,14 @@
 
 /pelak-owner-health.js
   Cache-Control: no-cache, must-revalidate
+
+/pelak-approved-ui.css
+  Cache-Control: no-cache, must-revalidate
+/pelak-approved-ui.js
+  Cache-Control: no-cache, must-revalidate
+/pelak-visual-polish.css
+  Cache-Control: no-cache, must-revalidate
+/pelak-visual-polish.js
+  Cache-Control: no-cache, must-revalidate
+/pelak-startup-intro.js
+  Cache-Control: no-cache, must-revalidate

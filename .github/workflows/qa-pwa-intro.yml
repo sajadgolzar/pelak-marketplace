@@ -1,7 +1,7 @@
 name: PELAK PWA startup intro QA
 on:
   push:
-    branches: ['fix/pwa-intro-parallel-20261208']
+    branches: ['fix/pwa-intro-parallel-20261208', 'fix/pwa-startup-ready-20261208']
 permissions:
   contents: read
 jobs:

@@ -5,6 +5,8 @@ const html=fs.readFileSync('index.html','utf8');
 const src=fs.readFileSync('pelak-startup-intro.js','utf8').trim();
 const extracted=html.match(/<script id="pelak-early-startup-intro">([\s\S]*?)<\/script>/)?.[1]?.trim();
 assert.equal(extracted,src);
+assert.ok(html.includes('html.pelak-startup-pending body> :not(#pelak-startup-intro)'));
+assert.ok(!src.includes('pelak-intro-shown'));
 assert.ok(html.indexOf('pelak-early-startup-intro')<html.indexOf('<header class="nav'));
 assert.ok(!fs.readFileSync('pelak-approved-ui.js','utf8').includes('/pelak-startup-intro.js?v='));
 assert.ok(html.includes("window.dispatchEvent(new Event('pelak:public-loaded'))"));
@@ -25,19 +27,21 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
     await p.goto('https://pelak.test/'+query,{waitUntil:'domcontentloaded'});
     assert.equal(await p.evaluate(()=>window.shellInitialized),true);
     const overlay=p.locator('#pelak-startup-intro');
-    const eligible=installed&&!reduced&&!query&&!delay;
+    const eligible=installed&&!query;
     assert.equal(await p.evaluate(()=>window.introWasPresent),eligible,label);
     if(eligible){
      assert.equal(await overlay.count(),1,label);
      if(mode==='fast'){
       await p.evaluate(()=>window.dispatchEvent(new Event('pelak:public-loaded')));
-      assert.equal(await overlay.count(),0,'ready must immediately close intro');
+      await overlay.waitFor({state:'detached',timeout:3500});
      }else{
-      await overlay.waitFor({state:'detached',timeout:2200});
-      assert.ok(await p.evaluate(()=>performance.now())<2400,'slow data must not block shell');
+      await p.waitForTimeout(3000);
+      assert.equal(await overlay.count(),1,'slow data must keep intro covering the shell');
+      await p.evaluate(()=>window.dispatchEvent(new Event('pelak:public-loaded')));
+      await overlay.waitFor({state:'detached',timeout:2500});
      }
      await p.reload({waitUntil:'domcontentloaded'});
-     assert.equal(await overlay.count(),0,'reload must not replay intro');
+     assert.equal(await overlay.count(),1,'reload must show intro until ready');
     }else{
      assert.equal(await overlay.count(),0,label);
     }
@@ -50,6 +54,7 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
   await scenario('reduced motion',{reduced:true});
   await scenario('deep link',{query:'?listing=sample'});
   await scenario('slow HTML',{delay:850});
+  await scenario('slow HTML and data',{delay:850,mode:'slow'});
  }finally{await browser.close()}
 }
 })().catch(e=>{console.error(e);process.exit(1)});

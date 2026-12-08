@@ -2,10 +2,11 @@
 self.addEventListener('install', () => self.skipWaiting());
 
 // Only cache public site assets. Never cache Supabase API, private photos or auth.
-const PELAK_CACHE = 'pelak-public-shell-v11';
+const PELAK_CACHE = 'pelak-public-shell-v12';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
+  '/pelak-approved-ui.css', '/pelak-approved-ui.js', '/pelak-visual-polish.css', '/pelak-visual-polish.js', '/pelak-startup-intro.js', '/pelak-discovery-entry.js', '/pelak-platform-downloads.js',
   '/pelak-logo.jpg', '/pelak-sclass-hero.webp',
   '/pelak-icon-192.png', '/pelak-icon-512.png',
   '/pelak-app-icon-v6-192.png', '/pelak-app-icon-v6-512.png',
@@ -37,7 +38,7 @@ self.addEventListener('fetch', event => {
   event.respondWith((async () => {
     const key = isHome ? new URL('/', self.registration.scope).href : request;
     try {
-      const response = await fetch(request, isHome ? { cache: 'no-store' } : undefined);
+      const response = await fetch(request, isHome || /\.(?:css|js|mjs)$/.test(url.pathname) ? { cache: 'no-store' } : undefined);
       if (response.ok && response.type === 'basic') {
         // Cache only public HTML/assets, never cookies or personalized API responses.
         try {
