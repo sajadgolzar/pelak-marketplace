@@ -4731,6 +4731,11 @@ Object.assign(LANG.fa,{conversations:'۱. انتخاب گفتگو',conversationD
 Object.assign(LANG.en,{conversations:'1. Select a conversation',conversationDetail:'2. Messages and reply',manageThread:'Conversation actions (close, archive, delete)',answerCustomer:'Reply to customer'});
 Object.assign(LANG.ar,{conversations:'١. اختيار المحادثة',conversationDetail:'٢. الرسائل والرد',manageThread:'إدارة المحادثة (إغلاق، أرشفة، حذف)',answerCustomer:'الرد على المستخدم'});
 Object.assign(LANG.ka,{conversations:'1. საუბრის არჩევა',conversationDetail:'2. შეტყობინებები და პასუხი',manageThread:'საუბრის მართვა (დახურვა, არქივი, წაშლა)',answerCustomer:'მომხმარებლისთვის პასუხი'});
+Object.assign(LANG.fa,{tracking:'شماره پیگیری',copyTracking:'کپی شماره',copied:'کپی شد',findTracking:'جست‌وجوی شماره پیگیری',clearTracking:'نمایش همه',invalidTracking:'شماره پیگیری کامل را وارد کنید.',complaint:'ثبت درخواست یا شکایت جدید',noMatch:'درخواست در این صندوق یافت نشد؛ صندوق بایگانی یا حذف‌شده‌ها را هم بررسی کنید.'});
+Object.assign(LANG.en,{tracking:'Tracking number',copyTracking:'Copy number',copied:'Copied',findTracking:'Find by tracking number',clearTracking:'Show all',invalidTracking:'Enter the full tracking number.',complaint:'New support request or complaint',noMatch:'Not found in this inbox; check archived or removed conversations.'});
+Object.assign(LANG.ar,{tracking:'رقم المتابعة',copyTracking:'نسخ الرقم',copied:'تم النسخ',findTracking:'البحث برقم المتابعة',clearTracking:'عرض الكل',invalidTracking:'أدخل رقم المتابعة كاملاً.',complaint:'طلب دعم أو شكوى جديدة',noMatch:'لم يتم العثور على الطلب في هذا الصندوق؛ تحقق من الأرشيف.'});
+Object.assign(LANG.ka,{tracking:'მიმართვის ნომერი',copyTracking:'ნომრის კოპირება',copied:'დაკოპირდა',findTracking:'ნომრით ძებნა',clearTracking:'ყველას ჩვენება',invalidTracking:'შეიყვანეთ სრული ნომერი.',complaint:'ახალი მოთხოვნა ან საჩივარი',noMatch:'მიმართვა ვერ მოიძებნა; შეამოწმეთ არქივი.'});
+let personalTracking='',adminTracking='';
 let lang='fa',isStaff=false,isOwnerAdmin=false,showUserHidden=false,showStaffArchived=false,personal=[],adminRows=[],selectedPersonal=null,selectedAdmin=null,personalMessages=[],adminMessages=[];
 const client=()=>typeof db==='undefined'?null:db;
 const account=()=>typeof user==='undefined'?null:user;
@@ -4741,6 +4746,15 @@ const fmt=x=>{try{return new Date(x).toLocaleString(lang==='fa'?'fa-IR':lang==='
 // PELAK 5.49.4: email is fetched by restricted server RPC for support staff only.
 const adminOwnerLabel=t=>t?.user_email||((t?.user_id||'').slice(0,8)+'…');
 const stateText=s=>tr(s||'open');
+const trackingCode=id=>'PELAK-'+String(id||'').toUpperCase();
+function trackingId(value){const id=String(value||'').trim().replace(/^PELAK-/i,'').toLowerCase();return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)?id:null;}
+function trackingDetails(thread){const box=n('div','s47-stack');box.style.cssText='padding:10px;border:1px solid #dce5ef;border-radius:10px;background:#f8fafc';
+ const code=n('code','',trackingCode(thread.id));code.dir='ltr';code.style.cssText='overflow-wrap:anywhere;user-select:all;display:block;font-size:12px';
+ const label=n('strong','',tr('tracking'));const copy=btn(tr('copyTracking'),async()=>{try{await navigator.clipboard.writeText(code.textContent);copy.textContent=tr('copied');}catch{const selection=window.getSelection();if(selection){const range=document.createRange();range.selectNodeContents(code);selection.removeAllRanges();selection.addRange(range);}}});
+ box.append(label,code,copy);return box;}
+function trackingSearch(staff){const form=n('form','s47-stack');const label=n('label','',tr('findTracking'));const input=n('input');input.type='search';input.dir='ltr';input.autocomplete='off';input.id=staff?'s47AdminTracking':'s47PersonalTracking';input.placeholder='PELAK-…';label.htmlFor=input.id;input.value=(staff?adminTracking:personalTracking)?trackingCode(staff?adminTracking:personalTracking):'';
+ const actions=n('div','s47-row');const go=n('button','btn outline',tr('findTracking'));go.type='submit';const clear=btn(tr('clearTracking'),()=>{input.value='';if(staff){adminTracking='';selectedAdmin=null;adminMessages=[];refreshAdmin();}else{personalTracking='';selectedPersonal=null;personalMessages=[];refreshPersonal();}});actions.append(go,clear);form.append(label,input,actions);
+ form.onsubmit=e=>{e.preventDefault();const id=trackingId(input.value);if(!id){input.setCustomValidity(tr('invalidTracking'));input.reportValidity();return;}input.setCustomValidity('');if(staff){adminTracking=id;selectedAdmin=null;adminMessages=[];refreshAdmin();}else{personalTracking=id;selectedPersonal=null;personalMessages=[];refreshPersonal();}};input.addEventListener('input',()=>input.setCustomValidity(''));return form;}
 const msg=(id,text,error=false)=>{const e=$(id);if(!e)return;e.textContent=text||'';e.classList.toggle('s47-error',error);};
 const isMissing=e=>/42P01|PGRST205|relation .* does not exist|Could not find the table/i.test((e?.code||'')+' '+(e?.message||''));
 const explain=e=>isMissing(e)?tr('sql'):tr('error')+(e?.message||String(e));
@@ -4751,12 +4765,12 @@ function build(){
  const intro=n('p','s47-muted',tr('intro'));existing.append(intro);
  const guest=n('div','s47-panel');guest.id='s47Guest';guest.append(n('p','',tr('needLogin')),btn(tr('login'),()=>window.pelakNavigate?.('auth'),'primary'));
  const workspace=n('div','s47-stack');workspace.id='s47Workspace';
- const create=n('div','s47-panel');create.append(n('h3','',tr('newTitle')));
+ const create=n('div','s47-panel');create.append(n('h3','',tr('complaint')));
  const form=n('form','s47-stack');form.id='s47NewForm';
  const fieldSubject=n('div');fieldSubject.append(n('label','',tr('subject')));const subject=n('input');subject.id='s47Subject';subject.maxLength=120;subject.minLength=3;subject.required=true;subject.placeholder=tr('subjectPh');fieldSubject.append(subject);
  const fieldBody=n('div');fieldBody.append(n('label','',tr('body')));const body=n('textarea');body.id='s47Body';body.maxLength=3000;body.required=true;body.placeholder=tr('bodyPh');fieldBody.append(body);
  const submit=n('button','btn primary',tr('send'));submit.type='submit';const sendNote=n('p','s47-notice');sendNote.id='s47SendNote';form.append(fieldSubject,fieldBody,screenshotField('s47NewScreenshot'),submit,sendNote);form.addEventListener('submit',sendNew);create.append(form);
- const history=n('div','s47-panel');const header=n('div','s47-row');header.append(n('h3','',tr('myThreads')),btn(tr('refresh'),refreshPersonal),btn(showUserHidden?tr('showVisible'):tr('showHidden'),ev=>{showUserHidden=!showUserHidden;ev.currentTarget.textContent=showUserHidden?tr('showVisible'):tr('showHidden');selectedPersonal=null;personalMessages=[];refreshPersonal();}));history.append(header);
+ const history=n('div','s47-panel');const header=n('div','s47-row');header.append(n('h3','',tr('myThreads')),btn(tr('refresh'),refreshPersonal),btn(showUserHidden?tr('showVisible'):tr('showHidden'),ev=>{showUserHidden=!showUserHidden;ev.currentTarget.textContent=showUserHidden?tr('showVisible'):tr('showHidden');selectedPersonal=null;personalMessages=[];refreshPersonal();}));history.append(header,trackingSearch(false));
  const two=n('div','s47-two');const list=n('div','s47-list');list.id='s47MyList';const details=n('div','s47-stack');details.id='s47MyDetails';two.append(list,details);history.append(two);workspace.append(create,history);
  existing.append(guest,workspace);$('s47Guest').hidden=!!account();$('s47Workspace').hidden=!account();
  const adminPanel=$('adminPanel');if(adminPanel&&!$('s47AdminBox')){
@@ -4768,7 +4782,7 @@ function build(){
   const inboxColumn=n('div','s47-admin-column');inboxColumn.append(n('h4','s47-section-title',tr('conversations')),inbox);
   const replyColumn=n('div','s47-admin-column');replyColumn.append(n('h4','s47-section-title',tr('conversationDetail')),reply);
   panes.append(inboxColumn,replyColumn);
-  panel.append(top,intro,panes);
+  panel.append(top,intro,trackingSearch(true),panes);
   const anchor=$('adminOwnerTools');if(anchor?.parentNode)anchor.parentNode.insertBefore(panel,anchor);else adminPanel.querySelector('.panel')?.append(panel);
  }
  renderPersonal();renderAdmin();
@@ -4812,10 +4826,10 @@ function bubbleList(el,arr,ownerId,staffView=false){
  el.append(wrap);
 }
 function renderPersonal(){const list=$('s47MyList'),d=$('s47MyDetails');if(!list||!d)return;list.replaceChildren();d.replaceChildren();
- if(!personal.length)list.append(n('p','s47-muted',tr('empty')));
+ if(!personal.length)list.append(n('p','s47-muted',tr(personalTracking?'noMatch':'empty')));
  personal.forEach(t=>{const e=n('button','s47-item');e.type='button';e.setAttribute('aria-current',String(selectedPersonal===t.id));e.append(n('strong','',t.subject),n('div','s47-muted',stateText(t.status)+' · '+fmt(t.last_message_at)));e.onclick=()=>selectPersonal(t.id);list.append(e);});
  const active=personal.find(x=>x.id===selectedPersonal);if(!active){d.append(n('p','s47-muted',tr('pick')));return;}
- const head=n('strong','',active.subject+' · '+stateText(active.status));d.append(head);bubbleList(d,personalMessages,active.user_id);
+ const head=n('strong','',active.subject+' · '+stateText(active.status));d.append(head,trackingDetails(active));bubbleList(d,personalMessages,active.user_id);
  const actions=n('div','s47-row');const hide=btn(showUserHidden?tr('restoreMine'):tr('hideMine'),async()=>{
   if(!showUserHidden&&!window.confirm(tr('hideWarn')))return;
   hide.disabled=true;
@@ -4838,12 +4852,14 @@ async function sendNew(ev){ev.preventDefault();const c=client(),u=account();if(!
   const {data,error}=await c.from('pelak_support_threads').insert({user_id:u.id,subject}).select('id').single();if(error)throw error;
   const id=crypto.randomUUID();const attachment_paths=await uploadScreenshot(file,data.id,id);
   const {error:merr}=await c.from('pelak_support_messages').insert({id,thread_id:data.id,sender_id:u.id,body,attachment_paths});if(merr)throw merr;
-  selectedPersonal=data.id;form.reset();msg('s47SendNote',tr('success'));await refreshPersonal();
+  selectedPersonal=data.id;personalTracking='';const trackingInput=$('s47PersonalTracking');if(trackingInput)trackingInput.value='';form.reset();msg('s47SendNote',tr('success')+' '+tr('tracking')+': '+trackingCode(data.id));await refreshPersonal();
  }catch(e){msg('s47SendNote',explain(e),true);}finally{send.disabled=false;}
 }
 async function selectPersonal(id){if(!client()||!account())return;selectedPersonal=id;const {data,error}=await client().from('pelak_support_messages').select('id,thread_id,sender_id,body,created_at,attachment_paths').eq('thread_id',id).order('created_at',{ascending:true}).limit(300);if(error){msg('s47SendNote',explain(error),true);return;}personalMessages=data||[];renderPersonal();}
 async function refreshPersonal(keep=false){if(!client()||!account()){personal=[];selectedPersonal=null;personalMessages=[];renderPersonal();return;}
- const {data,error}=await client().from('pelak_support_threads').select('id,user_id,subject,status,created_at,last_message_at,hidden_for_user').eq('user_id',account().id).eq('hidden_for_user',showUserHidden).order('last_message_at',{ascending:false}).limit(100);
+ let query=client().from('pelak_support_threads').select('id,user_id,subject,status,created_at,last_message_at,hidden_for_user').eq('user_id',account().id).eq('hidden_for_user',showUserHidden);
+ if(personalTracking)query=query.eq('id',personalTracking);
+ const {data,error}=await query.order('last_message_at',{ascending:false}).limit(100);
  if(error){msg('s47SendNote',explain(error),true);return;}personal=data||[];
  if(!keep&&(!selectedPersonal||!personal.some(x=>x.id===selectedPersonal)))selectedPersonal=personal[0]?.id||null;
  if(selectedPersonal){await selectPersonal(selectedPersonal);}else renderPersonal();
@@ -4854,7 +4870,7 @@ function renderAdmin(){
  panel.hidden=!isStaff;list.replaceChildren();details.replaceChildren();
  $('s47AdminCounter').textContent=tr('pending')+': '+adminRows.filter(x=>x.status==='open'&&!x.archived_for_staff).length;
  if(!adminRows.length){
-  list.append(n('p','s47-muted',tr('noAdmin')));
+  list.append(n('p','s47-muted',tr(adminTracking?'noMatch':'noAdmin')));
   details.append(n('p','s47-muted',tr('pick')));
   return;
  }
@@ -4876,7 +4892,7 @@ function renderAdmin(){
  const current=n('div','s47-current-head');
  const badge=n('span','s47-state',stateText(active.status));badge.dataset.status=active.status||'open';
  current.append(n('strong','',active.subject),n('div','s47-person',tr('owner')+': '+adminOwnerLabel(active)),badge);
- details.append(current);
+ details.append(current,trackingDetails(active));
  bubbleList(details,adminMessages,active.user_id,true);
  if(active.status==='closed')details.append(n('p','s47-muted',tr('closedHint')));
  else{
@@ -4919,7 +4935,9 @@ function renderAdmin(){
 }
 async function selectAdmin(id){if(!client()||!account()||!isStaff)return;selectedAdmin=id;const {data,error}=await client().from('pelak_support_messages').select('id,thread_id,sender_id,body,created_at,attachment_paths').eq('thread_id',id).order('created_at',{ascending:true}).limit(300);if(error){$('s47AdminDetails').textContent=explain(error);return;}adminMessages=data||[];renderAdmin();}
 async function refreshAdmin(){if(!client()||!account()||!isStaff)return;
- const {data,error}=await client().from('pelak_support_threads').select('id,user_id,subject,status,created_at,last_message_at,archived_for_staff').eq('archived_for_staff',showStaffArchived).order('last_message_at',{ascending:false}).limit(100);
+ let query=client().from('pelak_support_threads').select('id,user_id,subject,status,created_at,last_message_at,archived_for_staff').eq('archived_for_staff',showStaffArchived);
+ if(adminTracking)query=query.eq('id',adminTracking);
+ const {data,error}=await query.order('last_message_at',{ascending:false}).limit(100);
  if(error){$('s47AdminList').textContent=explain(error);return;}
  // Only a restricted SECURITY DEFINER RPC reads email addresses from auth.users.
  // If the RPC is not deployed or fails, keep the inbox working with short IDs.
@@ -4936,7 +4954,7 @@ async function refreshAdmin(){if(!client()||!account()||!isStaff)return;
  if(selectedAdmin)await selectAdmin(selectedAdmin);else renderAdmin();
 }
 function syncAuth(){const guest=$('s47Guest'),workspace=$('s47Workspace');if(!guest||!workspace)return;guest.hidden=!!account();workspace.hidden=!account();
- if(account()){refreshPersonal();if(isStaff)refreshAdmin();}else{isStaff=false;isOwnerAdmin=false;selectedPersonal=null;selectedAdmin=null;personal=[];adminRows=[];personalMessages=[];adminMessages=[];renderAdmin();renderPersonal();}
+ if(account()){refreshPersonal();if(isStaff)refreshAdmin();}else{isStaff=false;isOwnerAdmin=false;personalTracking='';adminTracking='';for(const id of ['s47PersonalTracking','s47AdminTracking']){const field=$(id);if(field)field.value='';}selectedPersonal=null;selectedAdmin=null;personal=[];adminRows=[];personalMessages=[];adminMessages=[];renderAdmin();renderPersonal();}
 }
 function setLanguage(code){lang=LANG[code]?code:'fa';
  const drafts={subject:$('s47Subject')?.value||'',body:$('s47Body')?.value||''};const existing=$('pelakSupportApp');if(!existing)return;
