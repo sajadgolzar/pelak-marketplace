@@ -9,14 +9,21 @@ function install(){
  const lang=()=>text[document.documentElement.lang]||text.fa;
  const owner=()=>typeof user!=='undefined'?user?.id:null;
  const bucket=()=>db.storage.from('car-images');
- const entries=new Map();let running=0,files=[],account=owner(),boundDb=null;
+ const entries=new Map();let running=0,files=[],account=owner(),boundDb=null,selectionError='';
  const selected=()=>files;
  const signature=f=>[f.name,f.size,f.lastModified,f.type].join('|');
  const previous=()=>{const row=myRows.find(r=>r.id===document.getElementById('editingId')?.value);return Array.isArray(row?.image_paths)?row.image_paths.length:0};
  window.pelakGalleryFiles=()=>files.slice();
+ const skip=document.getElementById('pelakGallerySkipRejected');
+ window.pelakGallerySelectionWarning=()=>selectionError;
+ if(skip)skip.addEventListener('click',()=>{selectionError='';if(!files.length)input.value='';paint();});
+ const validFile=f=>String(f.type||'').startsWith('image/')||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
+ const objectUrl=f=>{try{return URL.createObjectURL(f)}catch(_){return null}};
  function paint(){
   const t=lang(),active=files.map(f=>entries.get(f)).filter(Boolean);
-  if(files.length)status.textContent=t[11]+': '+active.filter(e=>e.state==='uploaded').length+' / '+files.length+' — '+(files.length+previous()+smartShots.length)+' / 8';
+  const progress=files.length?t[11]+': '+active.filter(e=>e.state==='uploaded').length+' / '+files.length+' — '+(files.length+previous()+smartShots.length)+' / 8':(previous()+smartShots.length)+' / 8';
+  status.textContent=progress+(selectionError?' — '+selectionError:'');
+  if(skip)skip.hidden=!selectionError||!!files.length;
   for(const e of active){
    if(e.label)e.label.textContent=t[{queued:6,preparing:7,uploading:8,uploaded:9,failed:10}[e.state]||6];
    if(e.retry){
@@ -38,13 +45,17 @@ function install(){
   grid.replaceChildren();
   for(const f of currentFiles){
    let e=entries.get(f);
-   if(!e&&owner()){
-    e={file:f,owner:owner(),state:'queued',claimed:false,removed:false,preview:URL.createObjectURL(f),path:null,safe:null,uploaded:false,attempted:false,pending:null};
+   if(!e){
+    e={file:f,owner:owner(),state:'queued',claimed:false,removed:false,preview:objectUrl(f),path:null,safe:null,uploaded:false,attempted:false,pending:null};
     entries.set(f,e);
    }
    if(!e)continue;
    const box=el('div');box.style.cssText='min-width:0;border:1px solid #dfe4ec;border-radius:10px;padding:5px';
-   const im=el('img');im.alt=lang()[14];im.src=e.preview;im.style.cssText='width:100%;height:78px;object-fit:cover;border-radius:6px';e.label=el('small');const remove=el('button','btn outline mini',({fa:'حذف',en:'Remove',ar:'حذف',ka:'წაშლა'})[document.documentElement.lang]||'حذف');remove.type='button';remove.setAttribute('aria-label',remove.textContent+' '+f.name);remove.addEventListener('click',()=>{if(window.pelakSavingListing||e.claimed)return;filesRemove(f)});const actions=el('div','pelak-photo-actions'),replace=el('button','btn outline mini',({fa:'جایگزینی',en:'Replace',ar:'استبدال',ka:'ჩანაცვლება'})[document.documentElement.lang]||'جایگزینی'),picker=el('input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true;replace.type='button';replace.setAttribute('aria-label',replace.textContent+' '+f.name);
+   const im=el('img');im.alt=lang()[14];im.style.cssText='width:100%;height:78px;object-fit:cover;border-radius:6px';
+   const fallback=el('small','pelak-photo-preview-fallback',f.name);
+   fallback.hidden=!!e.preview;im.hidden=!e.preview;
+   im.addEventListener('error',()=>{im.hidden=true;fallback.hidden=false;});
+   if(e.preview)im.src=e.preview;e.label=el('small');const remove=el('button','btn outline mini',({fa:'حذف',en:'Remove',ar:'حذف',ka:'წაშლა'})[document.documentElement.lang]||'حذف');remove.type='button';remove.setAttribute('aria-label',remove.textContent+' '+f.name);remove.addEventListener('click',()=>{if(window.pelakSavingListing||e.claimed)return;filesRemove(f)});const actions=el('div','pelak-photo-actions'),replace=el('button','btn outline mini',({fa:'جایگزینی',en:'Replace',ar:'استبدال',ka:'ჩანაცვლება'})[document.documentElement.lang]||'جایگزینی'),picker=el('input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true;replace.type='button';replace.setAttribute('aria-label',replace.textContent+' '+f.name);
    replace.addEventListener('click',()=>{if(!window.pelakSavingListing&&!e.claimed&&files.includes(f)&&e.owner===owner()){picker.value='';picker.click();}});
    picker.addEventListener('change',()=>{const newFile=Array.from(picker.files||[])[0];if(!newFile||window.pelakSavingListing||e.claimed||!files.includes(f)||e.owner!==owner())return;if(newFile.size>10485760||(!String(newFile.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(newFile.name))){status.textContent='عکس معتبر تا ۱۰ مگابایت انتخاب کنید.';return;}if(files.some(x=>x!==f&&signature(x)===signature(newFile))){status.textContent='این عکس قبلاً انتخاب شده است.';return;}files=files.map(x=>x===f?newFile:x);sync();});
    e.retry=el('button','btn outline mini pelak-photo-retry',lang()[12]);e.retry.type='button';e.retry.hidden=true;
@@ -53,12 +64,12 @@ function install(){
     if(e.state!=='failed'||e.claimed||e.removed||e.owner!==owner()||navigator.onLine===false||window.pelakSavingListing)return;
     e.state='queued';pump();
    });
-   actions.append(remove,replace,e.retry);box.append(im,e.label,actions,picker);grid.append(box);
+   actions.append(remove,replace,e.retry);box.append(im,e.label,actions,picker,fallback);grid.append(box);
   }
   paint();pump();
  }
  function pump(){
-  while(running<2&&navigator.onLine!==false){
+  while(running<2&&owner()&&typeof db!=='undefined'&&db?.storage&&navigator.onLine!==false){
    const e=[...entries.values()].find(x=>x.state==='queued'&&!x.removed&&x.owner===owner());
    if(!e)break;running++;e.state='preparing';
    e.pending=run(e).finally(()=>{running--;e.pending=null;paint();if(e.removed&&!e.claimed)void clean(e);pump()});
@@ -91,11 +102,32 @@ function install(){
    }
   }catch(error){e.retryable=navigator.onLine===false||pelakTransientUploadError(error);e.state='failed'}
  }
- function filesRemove(f){files=files.filter(x=>x!==f);sync();if(!files.length)status.textContent=previous()+' / 8';}
- function reset(){files=[];input.value='';for(const e of entries.values())release(e);entries.clear();grid.replaceChildren();status.textContent='0 / 8';paint();}
+ function filesRemove(f){files=files.filter(x=>x!==f);input.value='';sync();}
+ function reset(){files=[];selectionError='';input.value='';for(const e of entries.values())release(e);entries.clear();grid.replaceChildren();status.textContent='0 / 8';paint();}
  window.pelakResetEarlyPhotos=reset;
- function bindAuth(){if(db?.auth&&boundDb!==db){boundDb=db;db.auth.onAuthStateChange(()=>setTimeout(accountChanged,0));}}
- input.addEventListener('change',()=>{if(window.pelakSavingListing)return;accountChanged();bindAuth();const existing=new Set(files.map(signature));let skipped=0;for(const f of Array.from(input.files||[])){if(existing.has(signature(f)))continue;if(files.length+previous()+smartShots.length>=8||f.size>10485760){skipped++;continue;}files.push(f);existing.add(signature(f));}input.value='';sync();if(skipped)status.textContent+='؛ برخی عکس‌ها به دلیل سقف تعداد یا حجم اضافه نشدند.';});
+ function bindAuth(){if(typeof db!=='undefined'&&db?.auth&&boundDb!==db){boundDb=db;db.auth.onAuthStateChange(()=>setTimeout(accountChanged,0));}}
+ function capture(){
+  if(window.pelakSavingListing)return;
+  // Copy the browser's selection first. Do not clear the iOS picker on receipt.
+  const picked=Array.from(input.files||[]);
+  if(!picked.length)return;
+  accountChanged();bindAuth();
+  const existing=new Set(files.map(signature));
+  let limit=false,large=false,invalid=false,added=false;
+  for(const f of picked){
+   if(existing.has(signature(f)))continue;
+   if(!validFile(f)||f.size===0){invalid=true;continue;}
+   if(f.size>10485760){large=true;continue;}
+   if(files.length+previous()+smartShots.length>=8){limit=true;continue;}
+   files.push(f);existing.add(signature(f));added=true;
+  }
+  if(limit||large||invalid)selectionError=[limit?'حداکثر ۸ عکس مجاز است.':'',large?'حجم هر عکس باید حداکثر ۱۰ مگابایت باشد.':'',invalid?'عکس قابل خواندن نیست؛ یک عکس دیگر انتخاب کن.':''].filter(Boolean).join(' ');
+  else if(added)selectionError='';
+  if(added)sync();else paint();
+ }
+ input.addEventListener('input',capture);
+ input.addEventListener('change',capture);
+ window.addEventListener('pelak:db-ready',()=>{bindAuth();accountChanged();pump()});
  window.addEventListener('online',()=>{for(const e of entries.values())if(e.state==='failed'&&e.retryable&&!e.claimed)e.state='queued';pump()});
  window.addEventListener('offline',paint);
  // Do not upload one person's selection to a different authenticated account.
@@ -158,7 +190,8 @@ function install(){
    paint();
   }
  };
- sync();
+ if(input.files?.length)capture();else sync();
 }
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
+if(document.getElementById('listingForm'))install();
+else document.addEventListener('DOMContentLoaded',install,{once:true});
 })();
