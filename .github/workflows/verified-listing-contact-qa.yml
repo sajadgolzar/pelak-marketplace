@@ -1,0 +1,35 @@
+name: PELAK staged verified contact SQL QA
+on:
+  push:
+    branches: ['qa/verified-listing-contact-20261209']
+    paths:
+      - 'supabase/staged/verified-listing-contact.sql'
+      - 'tests/verified-listing-contact-*.sql'
+      - '.github/workflows/verified-listing-contact-qa.yml'
+permissions:
+  contents: read
+jobs:
+  sql-qa:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_PASSWORD: local_fixture_only
+          POSTGRES_DB: pelak_fixture
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd 'pg_isready -U postgres -d pelak_fixture'
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    env:
+      PGPASSWORD: local_fixture_only
+      PGUSER: postgres
+      PGDATABASE: pelak_fixture
+      PGHOST: 127.0.0.1
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: psql -v ON_ERROR_STOP=1 -f tests/verified-listing-contact-fixture.sql -f supabase/staged/verified-listing-contact.sql -f tests/verified-listing-contact-assert.sql
