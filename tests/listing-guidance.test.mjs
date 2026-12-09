@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const html=readFileSync('index.html','utf8');
 const form=html.slice(html.indexOf('id="listingForm"'),html.indexOf('</form>',html.indexOf('id="listingForm"')));
-const rows=[["pelakSellerBrandOpen","سازنده خودرو را از فهرست انتخاب کنید.","Select your car’s manufacturer.","اختر الشركة المصنّعة لسيارتك.","აირჩიეთ ავტომობილის მწარმოებელი."],["pelakSellerModelSelect","مدل دقیق خودرو را مشخص کنید.","Select the exact model.","حدّد طراز السيارة بدقة.","მიუთითეთ ავტომობილის ზუსტი მოდელი."],["pelakSellerTrimSelect","نسخه و سطح تجهیزات خودرو را مشخص کنید.","Specify the trim and equipment level.","حدّد الفئة ومستوى التجهيز.","მიუთითეთ კომპლექტაცია და აღჭურვილობის დონე."],["year","سال تولید خودرو را مشخص کنید.","Specify the production year.","حدّد سنة إنتاج السيارة.","მიუთითეთ გამოშვების წელი."],["mileage","کارکرد واقعی خودرو را به کیلومتر وارد کنید.","Enter the actual mileage in kilometres.","أدخل المسافة الفعلية المقطوعة بالكيلومتر.","მიუთითეთ რეალური გარბენი კილომეტრებში."],["title","کوتاه، دقیق و متمایز بنویسید.","Write a concise, accurate and distinctive title.","اكتب عنواناً موجزاً ودقيقاً ومميزاً.","დაწერეთ მოკლე, ზუსტი და გამორჩეული სათაური."],["engineSize","حجم موتور را مطابق مشخصات خودرو وارد کنید.","Enter the engine displacement as specified.","أدخل سعة المحرك وفق المواصفات.","მიუთითეთ ძრავის მოცულობა სპეციფიკაციის მიხედვით."],["enginePower","قدرت موتور را به اسب بخار وارد کنید.","Enter engine power in horsepower.","أدخل قوة المحرك بالحصان.","მიუთითეთ ძრავის სიმძლავრე ცხენის ძალებში."],["price","قیمت متناسب با شرایط خودرو را وارد کنید.","Enter a price that reflects the car’s condition.","أدخل سعراً يناسب حالة السيارة.","მიუთითეთ ავტომობილის მდგომარეობის შესაბამისი ფასი."],["currency","واحد پول موردنظر برای فروش را انتخاب کنید.","Choose the currency for the sale.","اختر عملة البيع.","აირჩიეთ გაყიდვის ვალუტა."],["country","کشور محل فعلی خودرو را مشخص کنید.","Specify the country where the car is located.","حدّد الدولة التي توجد فيها السيارة حالياً.","მიუთითეთ ქვეყანა, სადაც ავტომობილი იმყოფება."],["city","شهر محل فعلی خودرو را وارد کنید.","Enter the city where the car is located.","أدخل المدينة التي توجد فيها السيارة حالياً.","მიუთითეთ ქალაქი, სადაც ავტომობილი იმყოფება."],["vehicleStatus","وضعیت فعلی خودرو برای تحویل را مشخص کنید.","Specify the car’s current delivery status.","حدّد حالة السيارة الحالية للتسليم.","მიუთითეთ ავტომობილის მიმდინარე მიწოდების სტატუსი."],["pelakContactPhone","راه ارتباط مستقیم خریداران با شما.","A direct way for buyers to reach you.","وسيلة تواصل مباشرة بينك وبين المشترين.","მყიდველებთან პირდაპირი კავშირის საშუალება."],["photos","تصاویر واضح و واقعی، اعتماد بیشتری ایجاد می‌کنند.","Clear, genuine photos build trust.","الصور الواضحة والحقيقية تعزز الثقة.","მკაფიო და რეალური ფოტოები ნდობას ზრდის."],["description","از ویژگی‌ها و شرایط واقعی خودرو بنویسید.","Describe the car’s real condition and features.","صف حالة السيارة الفعلية ومميزاتها.","აღწერეთ ავტომობილის რეალური მდგომარეობა და მახასიათებლები."]];
-test('all 16 guidance texts are attached to existing fields and translated',()=>{for(const [id,fa,...translations] of rows){assert.ok(form.includes('id="guide-'+id+'">'+fa+'</small>'),id);assert.ok(form.includes('aria-describedby="guide-'+id+'"'),id);assert.equal(form.split('id="guide-'+id+'"').length,2);for(const t of translations)assert.ok(html.includes(t),id);}});
+const rows=[["pelakSellerBrandOpen","سازنده خودرو را از فهرست انتخاب کنید.","Select your car’s manufacturer.","اختر الشركة المصنّعة لسيارتك.","აირჩიეთ ავტომობილის მწარმოებელი."],["pelakSellerModelSelect","مدل دقیق خودرو را مشخص کنید.","Select the exact model.","حدّد طراز السيارة بدقة.","მიუთითეთ ავტომობილის ზუსტი მოდელი."],["pelakSellerTrimSelect","نسخه و سطح تجهیزات خودرو را مشخص کنید.","Specify the trim and equipment level.","حدّد الفئة ومستوى التجهيز.","მიუთითეთ კომპლექტაცია და აღჭურვილობის დონე."],["year","سال تولید خودرو را مشخص کنید.","Specify the production year.","حدّد سنة إنتاج السيارة.","მიუთითეთ გამოშვების წელი."],["mileage","کارکرد واقعی خودرو را به کیلومتر وارد کنید.","Enter the actual mileage in kilometres.","أدخل المسافة الفعلية المقطوعة بالكيلومتر.","მიუთითეთ რეალური გარბენი კილომეტრებში."],["title","کوتاه، دقیق و متمایز بنویسید.","Write a concise, accurate and distinctive title.","اكتب عنواناً موجزاً ودقيقاً ومميزاً.","დაწერეთ მოკლე, ზუსტი და გამორჩეული სათაური."],["engineSize","حجم موتور را مطابق مشخصات خودرو وارد کنید.","Enter the engine displacement as specified.","أدخل سعة المحرك وفق المواصفات.","მიუთითეთ ძრავის მოცულობა სპეციფიკაციის მიხედვით."],["enginePower","قدرت موتور را به اسب بخار وارد کنید.","Enter engine power in horsepower.","أدخل قوة المحرك بالحصان.","მიუთითეთ ძრავის სიმძლავრე ცხენის ძალებში."],["price","قیمت متناسب با شرایط خودرو را وارد کنید.","Enter a price that reflects the car’s condition.","أدخل سعراً يناسب حالة السيارة.","მიუთითეთ ავტომობილის მდგომარეობის შესაბამისი ფასი."],["currency","واحد پول موردنظر برای فروش را انتخاب کنید.","Choose the currency for the sale.","اختر عملة البيع.","აირჩიეთ გაყიდვის ვალუტა."],["country","کشور محل فعلی خودرو را مشخص کنید.","Specify the country where the car is located.","حدّد الدولة التي توجد فيها السيارة حالياً.","მიუთითეთ ქვეყანა, სადაც ავტომობილი იმყოფება."],["city","شهر محل فعلی خودرو را وارد کنید.","Enter the city where the car is located.","أدخل المدينة التي توجد فيها السيارة حالياً.","მიუთითეთ ქალაქი, სადაც ავტომობილი იმყოფება."],["vehicleStatus","وضعیت فعلی خودرو برای تحویل را مشخص کنید.","Specify the car’s current delivery status.","حدّد حالة السيارة الحالية للتسليم.","მიუთითეთ ავტომობილის მიმდინარე მიწოდების სტატუსი."],["photos","تصاویر واضح و واقعی، اعتماد بیشتری ایجاد می‌کنند.","Clear, genuine photos build trust.","الصور الواضحة والحقيقية تعزز الثقة.","მკაფიო და რეალური ფოტოები ნდობას ზრდის."],["description","از ویژگی‌ها و شرایط واقعی خودرو بنویسید.","Describe the car’s real condition and features.","صف حالة السيارة الفعلية ومميزاتها.","აღწერეთ ავტომობილის რეალური მდგომარეობა და მახასიათებლები."]];
+test('all 15 guidance texts are attached to existing fields and translated',()=>{for(const [id,fa,...translations] of rows){assert.ok(form.includes('id="guide-'+id+'">'+fa+'</small>'),id);assert.ok(form.includes('aria-describedby="guide-'+id+'"'),id);assert.equal(form.split('id="guide-'+id+'"').length,2);for(const t of translations)assert.ok(html.includes(t),id);}});
 test('five step badges consistently use Latin digits',()=>{for(let n=1;n<=5;n++)assert.match(form,new RegExp('data-step-indicator="'+n+'"[^>]*><b>'+n+'</b>'));});
-test('existing validation and privacy notices retained',()=>{assert.match(form,/required/);assert.match(form,/به‌صورت عمومی نشان داده می‌شود/);assert.match(form,/به‌صورت خصوصی ارسال و پس از ثبت به پیش‌نویس متصل می‌شوند/);assert.match(html,/function firstInvalid\(s\)/);});
+test('existing validation and privacy notices retained',()=>{assert.match(form,/required/);assert.match(form,/پس از انتشار عمومی باشد/);assert.match(form,/به‌صورت خصوصی ارسال و پس از ثبت به پیش‌نویس متصل می‌شوند/);assert.match(html,/function firstInvalid\(s\)/);});
 
 test('optional verification belongs only to saved owner cards, not the form or save path',()=>{
  const guard="if(own&&['draft','published','needs_revision'].includes(row.listing_status)&&row.user_id===user?.id) item.append(pelakVerificationSuggestions());";
@@ -35,6 +35,14 @@ test('verification suggestions have three safe external links and a working opti
 });
 
 test('photo selection is first and early uploader is linked without replacing final save',()=>{const first=form.indexOf('data-pelak-step="0"');const specs=form.indexOf('data-pelak-step="1"');assert.ok(first>=0&&first<form.indexOf('id="photos"')&&form.indexOf('id="photos"')<specs);assert.match(html,/<script id="pelak-photo-first-inline">/);assert.match(html,/window\.pelakGalleryFiles\?\.\(\)/);const js=readFileSync('pelak-photo-first.js','utf8');assert.match(js,/running<2/);assert.match(js,/input\.addEventListener\('change'/);assert.match(js,/bucket\(\)\.upload\(e\.path/);assert.match(js,/original\.call\(this,files,id,oldPaths,sourceKeys\)/);});
+
+test('seller contact is read only, account consent is explicit and final help is expandable',()=>{
+ assert.doesNotMatch(form, /id="pelakContactPhone"/);
+ assert.doesNotMatch(html, /id="pelakQuickPhone"/);
+ assert.match(form, /id="pelakSellerConsent" type="checkbox"/);
+ assert.match(form, /<details><summary aria-label="راهنمای شماره تماس"/);
+ assert.match(html,/seller_phone:consent\?accountPhone:null/);
+});
 test('Iranian years use Solar Persian digits while foreign years use Latin without modifying the stored values',()=>{
  const script=html.match(/<script[^>]*>((?:(?!<\/script>)[\s\S])*window\.pelakIsDomesticMake=function(?:(?!<\/script>)[\s\S])*)<\/script>/)[1];
  const window={};const options=[{value:''},{value:'2026'}], year={options,setAttribute(){}};
@@ -76,4 +84,24 @@ test('saved-photo attachment replaces just one of eight in order, and does not o
  await assert.rejects(attach('listing','owner','other','d'));
  await assert.rejects(attach('listing','owner','other'));
  assert.equal(writes,1);
+});
+
+test('gated OTP enrolls the same owner without a new sign-in, and validates the confirmed account phone',async()=>{
+ const source=html.slice(html.indexOf('function pelakOwnerPhoneEnrollment(auth'),html.indexOf('function pelakRefreshOwnerPhoneControls()'));
+ let uid='owner',current={id:uid}, calls=[],expected='+989121234567';
+ const auth={
+  async getUser(){return {data:{user:current}};},
+  async updateUser(data){calls.push(['updateUser',data]);return {};},
+  async verifyOtp(data){calls.push(['verifyOtp',data]);return {};}
+ };
+ const enrollment=Function(source+';return pelakOwnerPhoneEnrollment;')()(auth,uid,()=>uid);
+ await enrollment.send(expected);
+ assert.deepEqual(calls[0],['updateUser',{phone:expected}]);
+ await assert.rejects(enrollment.verify('123456'),/number-unconfirmed/);
+ assert.deepEqual(calls[1],['verifyOtp',{phone:expected,token:'123456',type:'phone_change'}]);
+ current={id:'owner',phone:'989121234567',phone_confirmed_at:'confirmed'};
+ assert.equal((await enrollment.verify('123456')).id,'owner');
+ uid='other';
+ await assert.rejects(enrollment.send(expected),/account-changed/);
+ assert.match(html,/window\.PELAK_ACCOUNT_PHONE_ENROLLMENT!==true/);
 });
