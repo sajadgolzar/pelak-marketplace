@@ -1,9 +1,9 @@
 /* Staged photo-first listing form. Private uploads only; final save still owns attachment. */
 (()=>{'use strict';
-const text={fa:['عکس خودرو','مشخصات خودرو','قیمت، تماس و ثبت','عکس‌ها خصوصی هستند؛ هم‌زمان با تکمیل اطلاعات ارسال می‌شوند.','مشخصات خودرو را تکمیل کنید.','قیمت، موقعیت، تماس و توضیحات را تکمیل و پیش‌نویس را ذخیره کنید.','در صف ارسال','آماده‌سازی','در حال ارسال','ارسال شد','ارسال ناموفق؛ تلاش مجدد هنگام ذخیره','عکس‌های ارسال‌شده','تلاش مجدد','ابتدا برند، مدل و سال را انتخاب کنید.','عکس خودرو'],en:['Photos','Vehicle details','Price, contact and save','Photos are private and upload while you complete the form.','Complete vehicle details.','Complete price, location, contact and description, then save.','Queued','Preparing','Uploading','Uploaded','Upload failed; retry on save','Photos uploaded','Retry','Select make, model and year first.','Car photo'],ar:['صور السيارة','مواصفات السيارة','السعر والتواصل والحفظ','الصور خاصة ويتم رفعها أثناء إكمال البيانات.','أكمل مواصفات السيارة.','أكمل السعر والموقع والتواصل والوصف ثم احفظ.','في الانتظار','جارٍ التجهيز','جارٍ الرفع','تم الرفع','تعذر الرفع؛ ستتم إعادة المحاولة عند الحفظ','الصور المرفوعة','إعادة المحاولة','اختر العلامة والطراز والسنة أولاً.','صورة السيارة'],ka:['ფოტოები','ავტომობილის მონაცემები','ფასი და შენახვა','ფოტოები კერძოა და იტვირთება ფორმის შევსებისას.','შეავსეთ ავტომობილის მონაცემები.','შეავსეთ ფასი, მდებარეობა და საკონტაქტო მონაცემები.','რიგშია','მზადდება','იტვირთება','ატვირთულია','ატვირთვა ვერ მოხერხდა; ხელახლა სცადეთ შენახვისას','ატვირთული ფოტოები','ხელახლა ცდა','აირჩიეთ მარკა, მოდელი და წელი.','ავტომობილის ფოტო']};
+const text={fa:['عکس خودرو','مشخصات خودرو','قیمت، تماس و ثبت','عکس‌ها خصوصی هستند؛ هم‌زمان با تکمیل اطلاعات ارسال می‌شوند.','مشخصات خودرو را تکمیل کنید.','قیمت، موقعیت، تماس و توضیحات را تکمیل و پیش‌نویس را ذخیره کنید.','در صف ارسال','آماده‌سازی','در حال ارسال','ارسال شد','ارسال ناموفق','عکس‌های ارسال‌شده','تلاش مجدد','ابتدا برند، مدل و سال را انتخاب کنید.','عکس خودرو'],en:['Photos','Vehicle details','Price, contact and save','Photos are private and upload while you complete the form.','Complete vehicle details.','Complete price, location, contact and description, then save.','Queued','Preparing','Uploading','Uploaded','Upload failed','Photos uploaded','Retry','Select make, model and year first.','Car photo'],ar:['صور السيارة','مواصفات السيارة','السعر والتواصل والحفظ','الصور خاصة ويتم رفعها أثناء إكمال البيانات.','أكمل مواصفات السيارة.','أكمل السعر والموقع والتواصل والوصف ثم احفظ.','في الانتظار','جارٍ التجهيز','جارٍ الرفع','تم الرفع','تعذر الرفع','الصور المرفوعة','إعادة المحاولة','اختر العلامة والطراز والسنة أولاً.','صورة السيارة'],ka:['ფოტოები','ავტომობილის მონაცემები','ფასი და შენახვა','ფოტოები კერძოა და იტვირთება ფორმის შევსებისას.','შეავსეთ ავტომობილის მონაცემები.','შეავსეთ ფასი, მდებარეობა და საკონტაქტო მონაცემები.','რიგშია','მზადდება','იტვირთება','ატვირთულია','ატვირთვა ვერ მოხერხდა','ატვირთული ფოტოები','ხელახლა ცდა','აირჩიეთ მარკა, მოდელი და წელი.','ავტომობილის ფოტო']};
 function install(){
- const form=document.getElementById('listingForm'),input=document.getElementById('photos'),status=document.getElementById('pelakPhotoStatus'),grid=document.getElementById('pelakEarlyPhotoGrid'),retry=document.getElementById('pelakEarlyPhotoRetry');
- if(!form||!input||!status||!grid||!retry||typeof uploadFiles!=='function'||form.dataset.pelakPhotoFirst)return;
+ const form=document.getElementById('listingForm'),input=document.getElementById('photos'),status=document.getElementById('pelakPhotoStatus'),grid=document.getElementById('pelakEarlyPhotoGrid');
+ if(!form||!input||!status||!grid||typeof uploadFiles!=='function'||form.dataset.pelakPhotoFirst)return;
  form.dataset.pelakPhotoFirst='1';
  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
  const lang=()=>text[document.documentElement.lang]||text.fa;
@@ -17,9 +17,14 @@ function install(){
  function paint(){
   const t=lang(),active=files.map(f=>entries.get(f)).filter(Boolean);
   if(files.length)status.textContent=t[11]+': '+active.filter(e=>e.state==='uploaded').length+' / '+files.length+' — '+(files.length+previous()+smartShots.length)+' / 8';
-  retry.hidden=!active.some(e=>e.state==='failed'&&!e.claimed);
-  retry.textContent=t[12];
-  for(const e of active)if(e.label)e.label.textContent=t[{queued:6,preparing:7,uploading:8,uploaded:9,failed:10}[e.state]||6];
+  for(const e of active){
+   if(e.label)e.label.textContent=t[{queued:6,preparing:7,uploading:8,uploaded:9,failed:10}[e.state]||6];
+   if(e.retry){
+    e.retry.hidden=e.state!=='failed'||e.claimed;
+    e.retry.disabled=navigator.onLine===false;
+    e.retry.textContent=t[12];
+   }
+  }
  }
  function release(e){
   if(e.preview)URL.revokeObjectURL(e.preview);
@@ -42,7 +47,13 @@ function install(){
    const im=el('img');im.alt=lang()[14];im.src=e.preview;im.style.cssText='width:100%;height:78px;object-fit:cover;border-radius:6px';e.label=el('small');const remove=el('button','btn outline mini',({fa:'حذف',en:'Remove',ar:'حذف',ka:'წაშლა'})[document.documentElement.lang]||'حذف');remove.type='button';remove.setAttribute('aria-label',remove.textContent+' '+f.name);remove.addEventListener('click',()=>{if(window.pelakSavingListing||e.claimed)return;filesRemove(f)});const actions=el('div','pelak-photo-actions'),replace=el('button','btn outline mini',({fa:'جایگزینی',en:'Replace',ar:'استبدال',ka:'ჩანაცვლება'})[document.documentElement.lang]||'جایگزینی'),picker=el('input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true;replace.type='button';replace.setAttribute('aria-label',replace.textContent+' '+f.name);
    replace.addEventListener('click',()=>{if(!window.pelakSavingListing&&!e.claimed&&files.includes(f)&&e.owner===owner()){picker.value='';picker.click();}});
    picker.addEventListener('change',()=>{const newFile=Array.from(picker.files||[])[0];if(!newFile||window.pelakSavingListing||e.claimed||!files.includes(f)||e.owner!==owner())return;if(newFile.size>10485760||(!String(newFile.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(newFile.name))){status.textContent='عکس معتبر تا ۱۰ مگابایت انتخاب کنید.';return;}if(files.some(x=>x!==f&&signature(x)===signature(newFile))){status.textContent='این عکس قبلاً انتخاب شده است.';return;}files=files.map(x=>x===f?newFile:x);sync();});
-   actions.append(remove,replace);box.append(im,e.label,actions,picker);grid.append(box);
+   e.retry=el('button','btn outline mini pelak-photo-retry',lang()[12]);e.retry.type='button';e.retry.hidden=true;
+   e.retry.setAttribute('aria-label',lang()[12]+' '+f.name);
+   e.retry.addEventListener('click',()=>{
+    if(e.state!=='failed'||e.claimed||e.removed||e.owner!==owner()||navigator.onLine===false||window.pelakSavingListing)return;
+    e.state='queued';pump();
+   });
+   actions.append(remove,replace,e.retry);box.append(im,e.label,actions,picker);grid.append(box);
   }
   paint();pump();
  }
@@ -64,12 +75,15 @@ function install(){
    if(e.removed||e.owner!==owner())return;
    if(!e.path)e.path=e.owner+'/preupload/'+crypto.randomUUID()+'.jpg';
    e.state='uploading';paint();
+   // Hash in parallel with transfer; final save shares the same promise.
+   void pelakDraftPhotoDigest(e.file).catch(()=>{});
    if(e.attempted&&await pelakPhotoStored(bucket(),e.path,e.safe.size)){e.uploaded=true;e.state='uploaded';return;}
    for(let i=0;i<2;i++){
     if(e.removed||e.owner!==owner())return;
     if(navigator.onLine===false){e.state='queued';return;}
     e.attempted=true;let error;try{({error}=await bucket().upload(e.path,e.safe,{contentType:'image/jpeg',upsert:false}))}catch(x){error=x}
     if(!error){e.uploaded=true;e.state='uploaded';return}
+    if(navigator.onLine===false){e.state='queued';return;}
     const transient=pelakTransientUploadError(error);
     if((transient||pelakDuplicatePhotoError(error))&&await pelakPhotoStored(bucket(),e.path,e.safe.size)){e.uploaded=true;e.state='uploaded';return}
     if(!transient||i===1)throw error;
@@ -77,7 +91,6 @@ function install(){
    }
   }catch(error){e.retryable=navigator.onLine===false||pelakTransientUploadError(error);e.state='failed'}
  }
- retry.addEventListener('click',()=>{for(const e of entries.values())if(e.state==='failed'&&!e.claimed)e.state='queued';pump()});
  function filesRemove(f){files=files.filter(x=>x!==f);sync();if(!files.length)status.textContent=previous()+' / 8';}
  function reset(){files=[];input.value='';for(const e of entries.values())release(e);entries.clear();grid.replaceChildren();status.textContent='0 / 8';paint();}
  window.pelakResetEarlyPhotos=reset;
@@ -95,6 +108,9 @@ function install(){
  uploadFiles=async function(files,id,oldPaths,sourceKeys){
   const currentOwner=owner(),chosen=files.map(f=>entries.get(f));
   for(const e of chosen)if(e&&e.owner===currentOwner)e.claimed=true;
+  paint();
+  let saved=false;
+  try{
   // A queued job may start after an earlier job completes; wait only for selected jobs.
   for(const e of chosen){if(!e||e.owner!==currentOwner)continue;
    while(e.state==='queued'||e.pending){if(e.pending)await e.pending;else{pump();if(e.pending)continue;const inFlight=[...entries.values()].map(x=>x.pending).filter(Boolean);if(!inFlight.length)break;await Promise.race(inFlight)}}
@@ -106,7 +122,7 @@ function install(){
   const finalEntries=[];
   for(let i=0;i<files.length;i++){
    const e=chosen[i];if(!e||e.owner!==currentOwner||!e.safe||!e.path)continue;
-   const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await files[i].arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+   const digest=await pelakDraftPhotoDigest(files[i]);
    const key=currentOwner+'|'+id+'|'+i+'|'+digest;
    if(!pelakUploadedPhotoKeys.has(key)){
     const destination=currentOwner+'/'+id+'/'+e.path.split('/').pop();
@@ -131,13 +147,16 @@ function install(){
    }));
   }
   const result=await original.call(this,files,id,oldPaths,sourceKeys);
-  // Only release the temporary objects, never the canonical listing paths.
-  // Deletion failure is harmless; server retention will handle these later.
-  for(const e of chosen)if(e&&e.owner===currentOwner&&e.uploaded&&e.path&&owner()===currentOwner){
-   e.claimed=false;
-   void clean(e);
-  }
+  saved=true;
   return result;
+  }finally{
+   // A failed save must not leave the photos locked or hide their retry controls.
+   for(const e of chosen)if(e&&e.owner===currentOwner){
+    e.claimed=false;
+    if(saved&&e.uploaded&&e.path&&owner()===currentOwner)void clean(e);
+   }
+   paint();
+  }
  };
  sync();
 }

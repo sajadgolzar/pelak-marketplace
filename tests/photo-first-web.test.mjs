@@ -4,6 +4,8 @@ import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 import {webcrypto} from 'node:crypto';
 const code=readFileSync('pelak-photo-first.js','utf8');
+const html=readFileSync('index.html','utf8');
+const digest=html.slice(html.indexOf('const pelakDraftPhotoDigests='),html.indexOf('\n',html.indexOf('\n}',html.indexOf('function pelakDraftPhotoDigest'))+1));
 class Element {
  constructor(){this.dataset={};this.style={};this.children=[];this.handlers={};this.files=[];this.value='';}
  append(...nodes){this.children.push(...nodes)}
@@ -13,14 +15,14 @@ class Element {
  click(){this.clicked=true}
 }
 const tick=()=>new Promise(r=>setImmediate(r));
-function fixture(){
+function fixture({uploadError,saveError,transient=true}={}){
  const ids=Object.fromEntries(['listingForm','photos','pelakPhotoStatus','pelakEarlyPhotoGrid','pelakEarlyPhotoRetry','editingId'].map(id=>[id,new Element()]));
- const objects=new Map(),uploads=[],copies=[],removed=[];const keys=new Map();const callbacks={};let active=0,peak=0,saveCalls=0;
- const bucket={async upload(p,f){active++;peak=Math.max(peak,active);uploads.push(p);await tick();objects.set(p,f);active--;return {error:null}},async copy(p,q){copies.push([p,q]);if(!objects.has(p))return {error:Error('missing')};objects.set(q,objects.get(p));return {error:null}},async remove(ps){removed.push(...ps);ps.forEach(p=>objects.delete(p));return {error:null}}};
- const context={window:{addEventListener:(n,f)=>callbacks[n]=f},document:{readyState:'complete',documentElement:{lang:'fa'},getElementById:id=>ids[id],createElement:()=>new Element()},navigator:{onLine:true},user:{id:'account-a'},myRows:[],smartShots:[],db:{auth:{onAuthStateChange:fn=>callbacks.auth=fn},storage:{from:()=>bucket}},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},crypto:webcrypto,Uint8Array,setTimeout,pelakPrepareDraftImage:async f=>f,pelakPhotoStored:async(b,p,s)=>objects.get(p)?.size===s,pelakTransientUploadError:()=>true,pelakDuplicatePhotoError:()=>false,pelakUploadedPhotoKeys:keys,uploadFiles:async(files,id)=>{saveCalls++;return [...keys.values()].map(x=>x.path)}};
- vm.createContext(context);vm.runInContext(code,context);
- const file=(i)=>({name:i+'.jpg',type:'image/jpeg',lastModified:i,size:1,arrayBuffer:async()=>new Uint8Array([i]).buffer});
- return {context,ids,uploads,copies,removed,objects,keys,file,choose(fs){ids.photos.files=fs;ids.photos.handlers.change()},peak:()=>peak,saveCalls:()=>saveCalls};
+ const objects=new Map(),uploads=[],copies=[],removed=[];const keys=new Map();const callbacks={};let active=0,peak=0,saveCalls=0,reads=0;
+ const bucket={async upload(p,f){active++;peak=Math.max(peak,active);uploads.push(p);await tick();const error=uploadError?.(p,f);if(!error)objects.set(p,f);active--;return {error:error||null}},async copy(p,q){copies.push([p,q]);if(!objects.has(p))return {error:Error('missing')};objects.set(q,objects.get(p));return {error:null}},async remove(ps){removed.push(...ps);ps.forEach(p=>objects.delete(p));return {error:null}}};
+ const context={window:{addEventListener:(n,f)=>callbacks[n]=f},document:{readyState:'complete',documentElement:{lang:'fa'},getElementById:id=>ids[id],createElement:()=>new Element()},navigator:{onLine:true},user:{id:'account-a'},myRows:[],smartShots:[],db:{auth:{onAuthStateChange:fn=>callbacks.auth=fn},storage:{from:()=>bucket}},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},crypto:webcrypto,Uint8Array,setTimeout:fn=>setTimeout(fn,1),pelakPrepareDraftImage:async f=>f,pelakPhotoStored:async(b,p,s)=>objects.get(p)?.size===s,pelakTransientUploadError:()=>transient,pelakDuplicatePhotoError:()=>false,pelakUploadedPhotoKeys:keys,uploadFiles:async(files,id)=>{saveCalls++;if(saveError)throw saveError;return [...keys.values()].map(x=>x.path)}};
+ vm.createContext(context);vm.runInContext(digest,context);vm.runInContext(code,context);
+ const file=(i)=>({name:i+'.jpg',type:'image/jpeg',lastModified:i,size:1,arrayBuffer:async()=>{reads++;return new Uint8Array([i]).buffer}});
+ return {context,ids,uploads,copies,removed,objects,keys,file,choose(fs){ids.photos.files=fs;ids.photos.handlers.change()},peak:()=>peak,saveCalls:()=>saveCalls,reads:()=>reads};
 }
 test('gallery upload starts immediately, bounded to two, canonical copy reused at save',async()=>{
  const f=fixture();f.choose([f.file(1),f.file(2),f.file(3)]);await tick();assert.ok(f.uploads.length>0);assert.equal(f.saveCalls(),0);
@@ -36,3 +38,47 @@ test('selection accumulates, deduplicates, caps at eight and removes individual 
 test('offline queues selection and resumes after connectivity returns',async()=>{const f=fixture();f.context.navigator.onLine=false;f.choose([f.file(1)]);await tick();assert.equal(f.uploads.length,0);f.context.navigator.onLine=true;await f.context.window.pelakGalleryFiles();f.context.window.pelakSavingListing=true;await f.context.uploadFiles(f.context.window.pelakGalleryFiles(),'draft',[],[]);assert.equal(f.uploads.length,1);});
 
 test('replace a single gallery photo without changing order or count',async()=>{const f=fixture();f.choose([f.file(1),f.file(2)]);const tile=f.ids.pelakEarlyPhotoGrid.children[0];tile.children[2].children[1].handlers.click();assert.equal(tile.children[3].clicked,true);tile.children[3].files=[f.file(3)];tile.children[3].handlers.change();assert.equal(f.context.window.pelakGalleryFiles().map(x=>x.name).join(','),'3.jpg,2.jpg');await tick();await tick();});
+
+const retryAt=(f,i)=>f.ids.pelakEarlyPhotoGrid.children[i].children[2].children[2];
+async function until(fn){for(let i=0;i<60&&!fn();i++)await new Promise(r=>setTimeout(r,3));assert.ok(fn());}
+test('retry stays hidden during automatic recovery and appears only on the failed photo',async()=>{
+ let fail=true,attempts=0;
+ const f=fixture({uploadError:(p,file)=>{if(file.name==='1.jpg'){attempts++;return fail?Error('network'):null;}}});
+ f.choose([f.file(1),f.file(2)]);
+ assert.equal(retryAt(f,0).hidden,true);assert.equal(retryAt(f,1).hidden,true);
+ await until(()=>!retryAt(f,0).hidden);
+ assert.equal(attempts,2);assert.equal(retryAt(f,1).hidden,true);
+ fail=false;retryAt(f,0).handlers.click();
+ assert.equal(retryAt(f,0).hidden,true);
+ await until(()=>f.objects.size===2);
+ assert.equal(f.uploads.length,4);assert.equal(new Set(f.uploads).size,2);
+});
+test('offline selection does not show retry before any attempt',async()=>{
+ const f=fixture();f.context.navigator.onLine=false;f.choose([f.file(1)]);
+ assert.equal(retryAt(f,0).hidden,true);assert.equal(f.uploads.length,0);
+ f.context.navigator.onLine=true;
+ // Connectivity listener restarts the queued upload on the first online event.
+ await f.context.uploadFiles(f.context.window.pelakGalleryFiles(),'draft');
+ assert.equal(f.uploads.length,1);assert.equal(retryAt(f,0).hidden,true);
+});
+test('failed save restores per-photo retry; shared hash reads original once even at save',async()=>{
+ const f=fixture({uploadError:()=>Error('rejected'),saveError:Error('db unavailable'),transient:false});
+ const file=f.file(1);f.choose([file]);await until(()=>!retryAt(f,0).hidden);
+ await assert.rejects(f.context.uploadFiles([file],'draft'),/db unavailable/);
+ assert.equal(retryAt(f,0).hidden,false);assert.equal(f.reads(),1);
+});
+test('author button styling cannot override the hidden retry state',()=>{
+ assert.match(html,/\.pelak-photo-retry\[hidden\][^{}]*\{display:none!important\}/);
+ assert.doesNotMatch(html,/id="pelakEarlyPhotoRetry"/);
+});
+test('large resized JPEGs get a smaller transfer and ordinary photos keep normal quality',async()=>{
+ const code=html.slice(html.indexOf('async function pelakPrepareDraftImage'),html.indexOf('// Reconcile only the seller'));
+ const qualities=[], canvas={getContext:()=>({drawImage(){}}),toBlob(cb,type,q){qualities.push(q);cb(new Blob([new Uint8Array(q===.72?410*1024:qualities.length===1?850*1024:490*1024)],{type}));}};
+ const c={document:{createElement:()=>canvas},createImageBitmap:async()=>({width:2000,height:1000,close(){}}),File};
+ vm.createContext(c);vm.runInContext(code,c);
+ const image={name:'car.png',type:'image/png'};
+ const heavy=await c.pelakPrepareDraftImage(image);
+ assert.equal(heavy.size,410*1024);assert.deepEqual(qualities,[.82,.72]);assert.equal(canvas.width,1600);
+ const ordinary=await c.pelakPrepareDraftImage(image);
+ assert.equal(ordinary.size,490*1024);assert.deepEqual(qualities,[.82,.72,.82]);
+});

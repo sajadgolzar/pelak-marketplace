@@ -1094,7 +1094,7 @@ reveal();
 </div>
 <section class="pelak-listing-step is-active" data-pelak-step="0" aria-label="مرحله اول: عکس خودرو">
   <h4 class="pelak-step-title span-all">📷 عکس خودرو</h4>
-  <div class="field"><label class="pelak-gallery-picker" for="photos">＋ انتخاب عکس از گالری</label><small class="pelak-field-guide" id="guide-photos">تصاویر واضح و واقعی، اعتماد بیشتری ایجاد می‌کنند.</small><input accept="image/*,.heic,.heif" id="photos" multiple="" type="file" aria-describedby="guide-photos"/><div aria-live="polite" class="pelak-upload-status" id="pelakPhotoStatus" role="status">0 از 8</div><div id="pelakEarlyPhotoGrid" class="pelak-early-photo-grid"></div><button id="pelakEarlyPhotoRetry" type="button" class="btn outline mini" hidden>تلاش مجدد</button><small class="hint">عکس‌ها پیش از ارسال برای موبایل کم‌حجم می‌شوند. در صورت قطع اتصال، پیش‌نویس و عکس‌های ذخیره‌شده حفظ می‌شوند؛ لازم نیست آگهی را دوباره بسازی.</small><small class="hint pelak-draft-photo-note">تصاویر از زمان انتخاب به‌صورت خصوصی ارسال و پس از ثبت به پیش‌نویس متصل می‌شوند و تنها پس از بازبینی و تأیید مدیر، نسخهٔ قابل انتشار آماده خواهد شد.</small></div>
+  <div class="field"><label class="pelak-gallery-picker" for="photos">＋ انتخاب عکس از گالری</label><small class="pelak-field-guide" id="guide-photos">تصاویر واضح و واقعی، اعتماد بیشتری ایجاد می‌کنند.</small><input accept="image/*,.heic,.heif" id="photos" multiple="" type="file" aria-describedby="guide-photos"/><div aria-live="polite" class="pelak-upload-status" id="pelakPhotoStatus" role="status">0 از 8</div><div id="pelakEarlyPhotoGrid" class="pelak-early-photo-grid"></div><small class="hint">عکس‌ها پیش از ارسال برای موبایل کم‌حجم می‌شوند. در صورت قطع اتصال، پیش‌نویس و عکس‌های ذخیره‌شده حفظ می‌شوند؛ لازم نیست آگهی را دوباره بسازی.</small><small class="hint pelak-draft-photo-note">تصاویر از زمان انتخاب به‌صورت خصوصی ارسال و پس از ثبت به پیش‌نویس متصل می‌شوند و تنها پس از بازبینی و تأیید مدیر، نسخهٔ قابل انتشار آماده خواهد شد.</small></div>
 </section>
 <section class="pelak-listing-step" data-pelak-step="1" aria-label="مرحله دوم: مشخصات خودرو" hidden>
   <h4 class="pelak-step-title span-all">🚘 مشخصات خودرو</h4>
@@ -1717,6 +1717,16 @@ async function pelakOCRBounded(promise,ms){
 // Cache the source keys for this edit attempt to avoid duplicating successfully uploaded photos on Retry.
 const PELAK_MAX_LISTING_PHOTOS=8;
 let pelakUploadedPhotoKeys=new Map();
+const pelakDraftPhotoDigests=new WeakMap();
+function pelakDraftPhotoDigest(file){
+ let pending=pelakDraftPhotoDigests.get(file);
+ if(!pending){
+  pending=(async()=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join(''))();
+  pelakDraftPhotoDigests.set(file,pending);
+  pending.catch(()=>{if(pelakDraftPhotoDigests.get(file)===pending)pelakDraftPhotoDigests.delete(file);});
+ }
+ return pending;
+}
 function pelakReadableUploadError(error){
  const info=errText(error),offline=(typeof navigator!=='undefined'&&navigator.onLine===false);
  if(offline)return 'اینترنت قطع است. به شبکه وصل شو و دوباره ذخیره کن.';
@@ -1746,7 +1756,13 @@ async function pelakPrepareDraftImage(file){
  canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
  ctx.drawImage(image,0,0,canvas.width,canvas.height);
  if(typeof image.close==='function')image.close();
- const blob=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.82));
+ const encode=quality=>new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
+ let blob=await encode(.82);
+ // Keep standard quality for ordinary photos; reduce network bytes for unusually heavy JPEGs.
+ if(blob&&blob.size>600*1024){
+  const lighter=await encode(.72);
+  if(lighter&&lighter.size<blob.size)blob=lighter;
+ }
  if(!blob){
   if(file.type==='image/jpeg'&&file.size<=10485760)return file;
   throw Error('تبدیل عکس ناموفق بود؛ آن را در فرمت JPG انتخاب کن.');
@@ -1801,7 +1817,7 @@ async function uploadFiles(files,id,oldPaths=[],sourceKeys=[]){
   const file=files[i];
   if(!String(file.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(file.name))throw Error('فقط عکس تصویری مجاز است (JPG، PNG، HEIC یا WebP).');
   if(file.size>10485760)throw Error('حجم هر عکس باید حداکثر ۱۰ مگابایت باشد.');
-  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await file.arrayBuffer())),b=>b.toString(16).padStart(2,'0')).join('');
+  const digest=await pelakDraftPhotoDigest(file);
   const key=owner+'|'+id+'|'+i+'|'+digest;
   entries.push({file,key});
  }
@@ -6131,9 +6147,10 @@ body > [hidden]{display:none!important}
 #listingForm #pelakPhotoStatus{padding:5px 0;margin:3px 0;font-size:12px;line-height:1.4}
 #listingForm .pelak-early-photo-grid{grid-template-columns:repeat(auto-fit,minmax(115px,1fr));gap:7px}
 #listingForm .pelak-early-photo-grid .pelak-photo-actions{display:flex;gap:4px}
+#listingForm .pelak-photo-retry[hidden],#listingForm #pelakEarlyPhotoRetry[hidden]{display:none!important}
 #listingForm .pelak-early-photo-grid .pelak-photo-actions button{width:auto;flex:1;font-size:11px;padding:4px 2px;min-height:32px}
 #listingForm .pelak-early-photo-grid input[hidden]{display:none!important}
 #listingForm .pelak-step-navigation{margin-top:8px;padding-top:8px}
 </style>
-<script src="./pelak-photo-first.js?v=20261209-2" defer></script>
+<script src="./pelak-photo-first.js?v=20261209-3" defer></script>
 </body></html>
