@@ -28,10 +28,10 @@ function install(){
  }
  async function clean(e){if(e.cleaning)return e.cleaning;e.cleaning=(async()=>{try{if(!e.claimed&&e.owner===owner()&&e.path&&e.uploaded){const {error}=await bucket().remove([e.path]);if(!error)e.uploaded=false;}}catch(_){/* Retention audit will report leftovers. */}})();try{await e.cleaning;}finally{e.cleaning=null;}}
  function sync(){
-  const files=selected(),keep=new Set(files);
+  const currentFiles=selected(),keep=new Set(currentFiles);
   for(const [f,e] of entries)if(!keep.has(f)||e.owner!==owner()){entries.delete(f);release(e)}
   grid.replaceChildren();
-  for(const f of files){
+  for(const f of currentFiles){
    let e=entries.get(f);
    if(!e&&owner()){
     e={file:f,owner:owner(),state:'queued',claimed:false,removed:false,preview:URL.createObjectURL(f),path:null,safe:null,uploaded:false,attempted:false,pending:null};
