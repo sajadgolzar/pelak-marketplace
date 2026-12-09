@@ -59,6 +59,40 @@ class NativeUiRegressionTest {
         compose.onNodeWithTag("feed-list").performScrollToIndex(6)
         compose.onNodeWithTag("feed-card-fixture-5").assertIsDisplayed()
     }
+    @Test fun listingDetailsReuseCardActionOrderAndOnlyOneShare() {
+        var opened by mutableStateOf(false)
+        var shares by mutableIntStateOf(0)
+        val state = NativeSocialState(PelakApi()) { action,_,_ ->
+            when (action) {
+                "stats" -> JSONObject().put("likes", 0).put("dislikes", 0).put("comments", 1)
+                else -> error("unexpected " + action)
+            }
+        }.apply { enabled = true }
+        val listing = car()
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MaterialTheme {
+                    Box(Modifier.width(320.dp)) {
+                        if (opened) ListingDetailGalleryActions(listing, null, state, null, {}, {},
+                            { shares++ }, {}, saved = false, favoriteBusy = false, onPhoto = {})
+                        else NativeFeedCard(listing, null, false, false, false, {}, state, {}, {}, { opened = true })
+                    }
+                }
+            }
+        }
+        val actions = listOf("لایک", "دیسلایک", "دیدگاه‌ها", "اشتراک‌گذاری", "نشان")
+        fun positions() = actions.map { label ->
+            compose.onNodeWithContentDescription(label).fetchSemanticsNode().boundsInRoot.left
+        }
+        val cardPositions = positions()
+        check(cardPositions.zipWithNext().all { (left, right) -> left < right })
+        compose.onNodeWithTag("open-listing-fixture-0").performClick()
+        val detailPositions = positions()
+        check(detailPositions.zipWithNext().all { (left, right) -> left < right })
+        compose.onAllNodesWithContentDescription("اشتراک‌گذاری").assertCountEquals(1)
+        compose.onNodeWithContentDescription("اشتراک‌گذاری").assertIsDisplayed().performClick()
+        compose.runOnIdle { check(shares == 1) }
+    }
     @Test fun commentsRetryReplyPostAndClose() {
         var shown by mutableStateOf(true)
         var failOnce = true

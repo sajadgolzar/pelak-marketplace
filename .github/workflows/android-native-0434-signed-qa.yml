@@ -1,0 +1,134 @@
+name: PELAK 0.4.34 signed device QA
+on:
+  push:
+    branches: ['qa/native-0434-listing-gallery']
+permissions:
+  contents: read
+concurrency:
+  group: signed-auth-0434-device-qa
+  cancel-in-progress: true
+jobs:
+  signed-device-qa:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 55
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Read encrypted signing backup from repository secret
+        env:
+          ENCRYPTED_KEYSTORE: ${{ secrets.PELAK_ANDROID_ENCRYPTED_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$ENCRYPTED_KEYSTORE"
+          mkdir -p "$RUNNER_TEMP/pelak-signing"
+          printf '%s' "$ENCRYPTED_KEYSTORE" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/pelak-signing/PELAK-android-release.jks.enc"
+          printf '%s\n' 'SHA256: 02:3D:60:82:C5:0C:0E:1D:A2:6A:38:53:71:9E:14:9A:D8:14:BE:E7:5D:57:5A:F8:D5:E5:7E:1C:49:39:0E:F0' > "$RUNNER_TEMP/pelak-signing/certificate-fingerprint.txt"
+      - name: Decrypt key and validate original certificate
+        env:
+          BACKUP_PASSWORD: ${{ secrets.PELAK_ANDROID_BACKUP_PASSWORD }}
+          PELAK_SIGNING_STORE_PASSWORD: ${{ secrets.PELAK_ANDROID_STORE_PASSWORD }}
+          PELAK_SIGNING_KEY_ALIAS: ${{ secrets.PELAK_ANDROID_KEY_ALIAS }}
+          PELAK_SIGNING_KEY_PASSWORD: ${{ secrets.PELAK_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in BACKUP_PASSWORD PELAK_SIGNING_STORE_PASSWORD PELAK_SIGNING_KEY_ALIAS PELAK_SIGNING_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::Missing secret $name"; exit 1; fi
+          done
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+            -in "$RUNNER_TEMP/pelak-signing/PELAK-android-release.jks.enc" \
+            -out "$RUNNER_TEMP/pelak-signing/release.jks" -pass env:BACKUP_PASSWORD
+          keytool -list -v -keystore "$RUNNER_TEMP/pelak-signing/release.jks" \
+            -storepass:env PELAK_SIGNING_STORE_PASSWORD \
+            -alias "$PELAK_SIGNING_KEY_ALIAS" > "$RUNNER_TEMP/pelak-signing/key-info.txt"
+          expected="$(grep -m1 'SHA256:' "$RUNNER_TEMP/pelak-signing/certificate-fingerprint.txt" | sed 's/^[[:space:]]*//')"
+          actual="$(grep -m1 'SHA256:' "$RUNNER_TEMP/pelak-signing/key-info.txt" | sed 's/^[[:space:]]*//')"
+          if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+            echo "::error::Signing certificate differs from original encrypted backup"; exit 1
+          fi
+          echo "Original signing certificate verified."
+      - name: Install Android SDK 35
+        run: |
+          set -euo pipefail
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Cache pinned Robolectric runtime SDKs
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/pelak-robolectric-4.14.1
+          key: pelak-robolectric-4.14.1-sdk28-sdk34-sdk35-v2
+      - name: Download and verify test SDKs before Gradle
+        run: |
+          bash android-native/ci/prefetch-robolectric.sh "$HOME/.cache/pelak-robolectric-4.14.1"
+          echo "PELAK_ROBOLECTRIC_SDK_DIR=$HOME/.cache/pelak-robolectric-4.14.1" >> "$GITHUB_ENV"
+      - name: Build and verify signed QA candidate
+        env:
+          PELAK_SIGNING_STORE_PASSWORD: ${{ secrets.PELAK_ANDROID_STORE_PASSWORD }}
+          PELAK_SIGNING_KEY_ALIAS: ${{ secrets.PELAK_ANDROID_KEY_ALIAS }}
+          PELAK_SIGNING_KEY_PASSWORD: ${{ secrets.PELAK_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export PELAK_SIGNING_STORE_FILE="$RUNNER_TEMP/pelak-signing/release.jks"
+          cd android-native
+          gradle :app:testDebugUnitTest :app:testReleaseUnitTest :app:assembleRelease --no-daemon
+          apk="app/build/outputs/apk/release/app-release.apk"
+          test -s "$apk"
+          unzip -t "$apk" >/dev/null
+          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/pelak-signing/apk-certificate.txt"
+          normalize_digest() { tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]'; }
+          expected=$(sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' "$RUNNER_TEMP/pelak-signing/certificate-fingerprint.txt" | head -n1 | normalize_digest)
+          actual=$(sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$RUNNER_TEMP/pelak-signing/apk-certificate.txt" | normalize_digest)
+          test -n "$expected" && test "$expected" = "$actual"
+          badging=$("$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$apk")
+          grep -F "package: name='com.pelakauto.nativepreview' versionCode='41' versionName='0.4.34-native-preview'" <<< "$badging"
+          if grep -q '^application-debuggable' <<< "$badging"; then exit 1; fi
+          mkdir -p "$RUNNER_TEMP/pelak-qa-apk"
+          cp "$apk" "$RUNNER_TEMP/pelak-qa-apk/PELAK-Native-v0.4.34-preview.apk"
+          cd "$RUNNER_TEMP/pelak-qa-apk"
+          sha256sum PELAK-Native-v0.4.34-preview.apk > PELAK-Native-v0.4.34-preview.apk.sha256
+      - name: Erase plaintext signing material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/pelak-signing"
+      - name: Enable KVM for Android runtime smoke test
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Compose interaction tests and signed APK cold-start on Android emulator
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            (cd android-native && gradle :app:connectedDebugAndroidTest --no-daemon)
+            bash -c 'if adb shell pm path com.pelakauto.nativepreview | grep -q "^package:"; then adb uninstall com.pelakauto.nativepreview || true; fi; if adb shell pm path com.pelakauto.nativepreview | grep -q "^package:"; then echo "Debug package still installed"; exit 1; fi'
+            bash android-native/ci/smoke-startup-0431.sh "$RUNNER_TEMP/pelak-qa-apk/PELAK-Native-v0.4.34-preview.apk"
+      - name: Preserve runtime diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pelak-native-0434-runtime-diagnostics
+          path: |
+            android-native/ci/runtime-diagnostics/
+            android-native/app/build/outputs/androidTest-results/
+            android-native/app/build/reports/androidTests/
+          if-no-files-found: ignore
+          retention-days: 7
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pelak-native-0434-signed-device-qa
+          path: ${{ runner.temp }}/pelak-qa-apk/
+          retention-days: 7
+          if-no-files-found: error

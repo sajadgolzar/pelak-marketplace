@@ -44,7 +44,6 @@ import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.foundation.BorderStroke
@@ -180,15 +179,33 @@ internal fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modi
 private fun ListingGallery(paths: List<String>, title: String, jwt: String?, onOpen: (Int) -> Unit) {
     if (paths.isEmpty()) return
     val pager = rememberPagerState(pageCount = { paths.size })
+    val displayed = remember(paths, jwt) { mutableStateMapOf<String, Boolean>() }
+    PrefetchAdjacentListingPhoto(paths, pager.settledPage, displayed.keys, jwt, ListingPhotoSize.GALLERY)
     Box(Modifier.fillMaxWidth().aspectRatio(1.12f).clip(RoundedCornerShape(16.dp)).background(ListingTint)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit)
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true,
+                onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
         }
         Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
             Text("نمایش کامل عکس", color = Color.White, fontSize = 11.sp, modifier = Modifier.clickable { onOpen(pager.currentPage) }.padding(9.dp))
         }
         ListingPhotoCount(pager.currentPage, paths.size, Modifier.align(Alignment.BottomEnd).padding(10.dp))
+    }
+}
+
+@Composable
+internal fun ListingDetailGalleryActions(
+    car: Car, jwt: String?, social: NativeSocialState, session: PelakSession?,
+    onLogin: () -> Unit, onComments: () -> Unit, onShare: () -> Unit, onFavorite: () -> Unit,
+    saved: Boolean, favoriteBusy: Boolean, onPhoto: (Int) -> Unit
+) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ListingGallery(car.imagePaths, car.title, jwt, onPhoto)
+        if (car.listingStatus == "published") {
+            HorizontalDivider(color = ListingLine, modifier = Modifier.padding(horizontal = 10.dp))
+            NativeSocialBar(social, car, session, onLogin, onComments, onShare, onFavorite, saved, favoriteBusy)
+        }
     }
 }
 
@@ -200,6 +217,9 @@ internal fun swipePhotoPage(page: Int, count: Int, dx: Float, dy: Float, thresho
 @Composable
 private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: () -> Unit) {
     var page by remember(car.id, initial) { mutableIntStateOf(initial.coerceIn(0, (car.imagePaths.size - 1).coerceAtLeast(0))) }
+    val displayed = remember(car.imagePaths, jwt) { mutableStateMapOf<String, Boolean>() }
+    val path = car.imagePaths.getOrNull(page)
+    PrefetchAdjacentListingPhoto(car.imagePaths, page, displayed.keys, jwt, ListingPhotoSize.FULL)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color(0xFF101722)).systemBarsPadding().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -250,10 +270,11 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
                             }
                         }
                     }) {
-                    CarPhoto(car.imagePaths.getOrNull(page), car.title, jwt,
+                    CarPhoto(path, car.title, jwt,
                         Modifier.fillMaxSize().graphicsLayer {
                             scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
-                        }, contentScale = androidx.compose.ui.layout.ContentScale.Fit, highResolution = true)
+                        }, contentScale = androidx.compose.ui.layout.ContentScale.Fit, highResolution = true,
+                        onPhotoReady = { path?.let { displayed[it] = true } })
                 }
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
@@ -922,8 +943,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     }
                     Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),
                         verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                    ListingGallery(car.imagePaths, car.title,
-                        session?.takeIf { it.userId == car.userId }?.accessToken) { expandedPhoto = car to it }
+                    ListingDetailGalleryActions(car, session?.takeIf { it.userId == car.userId }?.accessToken,
+                        social, session, { selected = null; tab = 4 }, { commentsCar = car },
+                        { shareNativeListing(context, car) }, { toggleListingFavorite(car) },
+                        saved = car.id in favoriteIds, favoriteBusy = favoriteBusy,
+                        onPhoto = { expandedPhoto = car to it })
                     val vehicleName = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
                     Text(car.title, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = Ink)
                     if (vehicleName.isNotBlank()) Text(vehicleName, fontSize = 15.sp, color = ListingMuted)
@@ -943,14 +967,13 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         Text("موقعیت خودرو", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(location, color = Ink, fontSize = 15.sp)
                     }
-                    if (car.listingStatus == "published") {
-                        NativeSocialBar(social, car, session, { selected = null; tab = 4 }, { commentsCar = car },
-                            onFavorite = { toggleListingFavorite(car) }, saved = car.id in favoriteIds, favoriteBusy = favoriteBusy)
-                    }
                     if (car.description.isNotBlank()) {
                         HorizontalDivider(color = Color(0xFFE2E8F0))
                         Text("توضیحات", fontWeight = FontWeight.Bold, color = Navy)
                         Text(car.description, color = Ink, fontSize = 15.sp, lineHeight = 24.sp)
+                    }
+                    if (car.listingStatus == "published" && session != null && car.userId != session?.userId) {
+                        ListingAction(Modifier.fillMaxWidth(), "گزارش", Icons.Filled.Flag, onClick = { reporting = car; selected = null })
                     }
                     HorizontalDivider(color = Color(0xFFE2E8F0))
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
@@ -1018,11 +1041,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     }
                     }
                     }
-                    if (car.listingStatus == "published") {
+                    if (car.listingStatus == "published" &&
+                        (car.sellerPhone.isNotBlank() || (session != null && car.userId != session?.userId))) {
                         HorizontalDivider(color = ListingLine)
                         Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            val canContact = car.sellerPhone.isNotBlank() || (session != null && car.userId != session?.userId)
-                            if (canContact) Button(onClick = { contactExpanded = !contactExpanded }, modifier = Modifier.fillMaxWidth()) {
+                            Button(onClick = { contactExpanded = !contactExpanded }, modifier = Modifier.fillMaxWidth()) {
                                 Text(if (contactExpanded) "بستن راه‌های تماس" else "تماس با فروشنده")
                             }
                             if (contactExpanded && car.sellerPhone.isNotBlank()) {
@@ -1051,31 +1074,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                     chatTarget = ChatTarget(car.id, car.userId, car.title)
                                     selected = null
                                 })
-                            }
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                ListingAction(Modifier.weight(1f), "اشتراک‌گذاری", Icons.Filled.Share, onClick = {
-                                    val message = listOf(
-                                        car.title,
-                                        listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" "),
-                                        "سال ساخت: ${car.year}",
-                                        car.mileageKm?.let { "کارکرد: " + listingMileageLabel(it) }.orEmpty(),
-                                        "قیمت: ${car.priceLabel()}",
-                                        "موقعیت: ${car.city}، ${car.country}",
-                                        "شناسه آگهی: ${car.id}",
-                                        "پلاک: https://pelakauto.ir/?listing=${Uri.encode(car.id)}&src=share"
-                                    ).filter { it.isNotBlank() }.joinToString("\n")
-                                    try {
-                                        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                                            type = "text/plain"
-                                            putExtra(Intent.EXTRA_TEXT, message)
-                                        }, "اشتراک‌گذاری آگهی"))
-                                    } catch (_: ActivityNotFoundException) {
-                                        Toast.makeText(context, "برنامه‌ای برای اشتراک‌گذاری موجود نیست.", Toast.LENGTH_SHORT).show()
-                                    }
-                                })
-                                if (session != null && car.userId != session?.userId) {
-                                    ListingAction(Modifier.weight(1f), "گزارش", Icons.Filled.Flag, onClick = { reporting = car; selected = null })
-                                }
                             }
                         }
                     }
@@ -2130,8 +2128,16 @@ internal fun CarPhoto(
     contentScale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Crop,
     highResolution: Boolean = false,
     thumbnail: Boolean = false,
-    cacheOnly: Boolean = false
+    cacheOnly: Boolean = false,
+    galleryPreview: Boolean = false,
+    onPhotoReady: () -> Unit = {}
 ) {
+    val photoSize = when {
+        highResolution -> ListingPhotoSize.FULL
+        thumbnail -> ListingPhotoSize.CARD
+        galleryPreview -> ListingPhotoSize.GALLERY
+        else -> null
+    }
     val context = LocalContext.current
     val api = remember { PelakApi() }
     val motion = remember(context) { runCatching { pelakIntroMotionAllowed(context) }.getOrDefault(false) }
@@ -2152,11 +2158,10 @@ internal fun CarPhoto(
         }
     }
     val data = if (probe) "https://pelakauto.ir/" else if (cacheOnly) null else url
-    val request = remember(data, path, jwt, highResolution, thumbnail, retry, probe, motion) {
+    val request = remember(data, path, jwt, photoSize, retry, probe, motion) {
         coil.request.ImageRequest.Builder(context).data(data)
             .apply {
-                if (highResolution) size(1600)
-                else if (thumbnail) size(400)
+                if (path != null) listingPhotoCache(path, jwt, photoSize)
                 if (probe) {
                     networkCachePolicy(coil.request.CachePolicy.DISABLED)
                     memoryCachePolicy(coil.request.CachePolicy.READ_ONLY)
@@ -2167,13 +2172,12 @@ internal fun CarPhoto(
                 }
                 if (thumbnail && motion && !probe) crossfade(120) else crossfade(false)
             }
-            .memoryCacheKey(path?.let { photoCacheKey(it, jwt) + if (thumbnail) ":card400" else if (highResolution) ":full1600" else "" })
-            .diskCacheKey(path?.let { photoCacheKey(it, jwt) }).build()
+            .build()
     }
     Box(modifier.background(Pale, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
         if (data != null) androidx.compose.runtime.key(path, jwt, cacheOnly, probe, retry) {
             AsyncImage(request, title, Modifier.fillMaxSize(), contentScale = contentScale,
-                onSuccess = { loaded = true; failed = false },
+                onSuccess = { loaded = true; failed = false; onPhotoReady() },
                 onError = {
                     if (probe) { cacheMiss = true; loaded = false }
                     else { failed = true; loaded = false }

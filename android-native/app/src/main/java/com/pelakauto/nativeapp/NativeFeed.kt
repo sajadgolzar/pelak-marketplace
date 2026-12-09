@@ -31,6 +31,17 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 
+internal fun shareNativeListing(context: android.content.Context, car: Car) {
+    try {
+        context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+            type = "text/plain"
+            putExtra(Intent.EXTRA_TEXT, car.title + "\nhttps://pelakauto.ir/?listing=" + Uri.encode(car.id) + "&src=share")
+        }, "اشتراک‌گذاری آگهی"))
+    } catch (_: android.content.ActivityNotFoundException) {
+        Toast.makeText(context, "برنامه اشتراک‌گذاری پیدا نشد.", Toast.LENGTH_SHORT).show()
+    }
+}
+
 @Composable
 internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, saved: Boolean, favoriteBusy: Boolean,
     onFavorite: (() -> Unit)?, social: NativeSocialState?, onLogin: () -> Unit, onComments: () -> Unit, onOpen: () -> Unit) {
@@ -47,10 +58,13 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
         Box(Modifier.fillMaxWidth().aspectRatio(if (count > 0) 4f / 3f else 2f).background(Color(0xFFEDF1F5))) {
             if (count > 0) {
                 val pager = rememberPagerState(pageCount = { count })
+                val displayed = remember(car.imagePaths) { mutableStateMapOf<String, Boolean>() }
+                if (!cached) PrefetchAdjacentListingPhoto(car.imagePaths, pager.settledPage, displayed.keys, null, ListingPhotoSize.CARD)
                 HorizontalPager(state = pager,modifier = Modifier.fillMaxSize(),beyondViewportPageCount = 0) { i ->
                     CarPhoto(car.imagePaths.getOrNull(i),car.title,null,
                         Modifier.fillMaxSize().then(if (cached) Modifier else Modifier.clickable(onClick = onOpen)),
-                        thumbnail = true, cacheOnly = cached)
+                        thumbnail = true, cacheOnly = cached,
+                        onPhotoReady = { car.imagePaths.getOrNull(i)?.let { displayed[it] = true } })
                 }
                 ListingPhotoCount(pager.currentPage,count,Modifier.align(Alignment.BottomEnd).padding(8.dp))
             } else CarPhoto(null,car.title,null,Modifier.fillMaxSize())
@@ -73,16 +87,7 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
         }
         if (!cached) {
             HorizontalDivider(color = Color(0xFFE0E7EF), modifier = Modifier.padding(horizontal = 10.dp))
-            val share: () -> Unit = {
-                try {
-                    context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                        type = "text/plain"
-                        putExtra(Intent.EXTRA_TEXT, car.title + "\nhttps://pelakauto.ir/?listing=" + Uri.encode(car.id) + "&src=share")
-                    }, "اشتراک‌گذاری آگهی"))
-                } catch (_: android.content.ActivityNotFoundException) {
-                    Toast.makeText(context, "برنامه اشتراک‌گذاری پیدا نشد.", Toast.LENGTH_SHORT).show()
-                }
-            }
+            val share: () -> Unit = { shareNativeListing(context, car) }
             if (social != null) NativeSocialBar(social, car, session, onLogin, onComments, share, onFavorite, saved, favoriteBusy)
             else androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
