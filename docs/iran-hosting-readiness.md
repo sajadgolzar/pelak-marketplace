@@ -57,3 +57,31 @@ Before purchase, request a written quote for 4 vCPU, 8 GB RAM, 100 GB SSD/NVMe, 
 Ask the permit authority to confirm: (1) exact occupational category for free vehicle classifieds without transaction/payment mediation; (2) whether domestic residency applies to databases, photos, backups, logs and foreign processors; (3) scope of six-month IP retention; (4) whether optional identity/ownership links suffice or official verification is mandatory. Do not equate external links with completed identity verification.
 
 No order, export, production change or application submission has been made.
+
+
+## Long-term scaling roadmap — approved planning scope, 2026-12-09
+
+This is a durable engineering backlog, not permission to deploy new infrastructure or spend money. Preserve the current production website, native Android and iOS PWA behavior. Keep the existing free listing policy and optional post-listing verification.
+
+| Stage | Planned architecture | Gate to proceed |
+|---|---|---|
+| 0 — current | Managed Supabase, PostgreSQL, existing Storage, GitHub/Cloudflare deployment | Observe uptime, latency, disk/traffic, error rates; keep backup and restoration plan |
+| 1 — Iran staging | Apply for startup credits; isolated self-hosted Supabase with synthetic data | Verify licensing/residency, credits, Docker compatibility, Iranian mobile-network accessibility and security; no production data |
+| 2 — Iran production | Single authoritative PostgreSQL/Auth/Storage backend, separate encrypted backups | Complete migration inventory and execution gates above; approve budget and cutover; verify all clients, RLS, images, OTP and eight-digit support IDs |
+| 3 — target 1,000 listings/day | Image compression and asynchronous processing queue, bounded retries, CDN and object storage, PostgreSQL indexes/pagination, rate limits, backup and monitoring | Synthetic load test including peak traffic, failed upload/resume, admin moderation and recovery; meet service-level targets before advertising capacity |
+| 4 — measured growth | Redis for non-authoritative cache/rate limiting, dedicated search (OpenSearch/Elasticsearch) with PostgreSQL as source of truth, workers and incremental indexing | Adopt only when metrics show repeated database pressure or search latency; shadow search, reconcile results, feature flag and fallback |
+| 5 — large scale | Multiple app nodes, load balancer, database replicas and failover, redundant storage, Kubernetes if operationally justified, second independent Iranian failure domain | Staff on-call, restore/failover drills, proven data consistency, measured workload and approved budget |
+
+### Non-disruption release rules
+
+- Every change: review dependencies, stage and test; no simultaneous irreversible schema/DNS/client change. Backward-compatible expand/contract migrations; retain compatible API during Android update rollout.
+- Proposed review triggers (not measured baselines): sustained CPU >70% or disk >70%, recurring p95 API latency >500ms, upload failure rate >1%, increasing queue delay. Profile first, upgrade only with evidence. Monitor public pages, DB/storage, OTP, support and scheduled jobs independently.
+- Critical journeys: Safari/iOS, Samsung Chrome, Firefox and native Android without VPN; login, draft, photos, publication, search, support, optional verification; no regression to header/menu/footer.
+- Keep production and staging isolated, production secrets outside GitHub; never export personal data to an unapproved provider. Use feature flags and reversible release steps. Database remains authoritative; cache/search are rebuildable. No dual independent writes.
+- Track every stage as pending until tested and documented. No zero-downtime guarantee: reserve a maintenance window when necessary and rehearse rollback without discarding new writes.
+
+### Cost scenario — illustrative, not Divar financial data
+
+Historical public benchmark (Yalda Summit 2024): Divar reported about 10 million daily active users and 500,000 daily submissions, not all published. Current server fleet, contracts and bills are not public in the sources checked. For an illustrative large-platform rental model, assume 100–300 server equivalents at 15–30 million toman/month = 1.5–9 billion; additional storage/network/backup/security = 1–5 billion; 20–50 infrastructure specialists at 85–150 million loaded cost/month = 1.7–7.5 billion. Total 4.2–21.5 billion toman/month under these assumptions, excluding other departments, hardware purchase, taxes and SMS/AI usage. These are hypothetical planning assumptions, not a sizing recommendation or estimate of Divar's actual bill. Review prices and traffic before any commitment.
+
+References: https://saravapars.com/fa/sarava-portfolio-talks-in-yaldasummit-2024/ ; https://whdir.ir/c/dedicated/ded-ir/ ; https://bia2host.com/iran-dedicated-server/ ; https://salary.irantalent.com/salary-report/devops-sre-senior-expert-salary/
