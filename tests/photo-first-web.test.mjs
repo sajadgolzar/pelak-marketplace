@@ -15,11 +15,11 @@ class Element {
  click(){this.clicked=true}
 }
 const tick=()=>new Promise(r=>setImmediate(r));
-function fixture({uploadError,saveError,transient=true}={}){
- const ids=Object.fromEntries(['listingForm','photos','pelakPhotoStatus','pelakEarlyPhotoGrid','pelakEarlyPhotoRetry','editingId'].map(id=>[id,new Element()]));
+function fixture({uploadError,saveError,transient=true,owner=true,noBlob=false}={}){
+ const ids=Object.fromEntries(['listingForm','photos','pelakPhotoStatus','pelakEarlyPhotoGrid','pelakEarlyPhotoRetry','pelakGallerySkipRejected','editingId'].map(id=>[id,new Element()]));
  const objects=new Map(),uploads=[],copies=[],removed=[];const keys=new Map();const callbacks={};let active=0,peak=0,saveCalls=0,reads=0;
  const bucket={async upload(p,f){active++;peak=Math.max(peak,active);uploads.push(p);await tick();const error=uploadError?.(p,f);if(!error)objects.set(p,f);active--;return {error:error||null}},async copy(p,q){copies.push([p,q]);if(!objects.has(p))return {error:Error('missing')};objects.set(q,objects.get(p));return {error:null}},async remove(ps){removed.push(...ps);ps.forEach(p=>objects.delete(p));return {error:null}}};
- const context={window:{addEventListener:(n,f)=>callbacks[n]=f},document:{readyState:'complete',documentElement:{lang:'fa'},getElementById:id=>ids[id],createElement:()=>new Element()},navigator:{onLine:true},user:{id:'account-a'},myRows:[],smartShots:[],db:{auth:{onAuthStateChange:fn=>callbacks.auth=fn},storage:{from:()=>bucket}},URL:{createObjectURL:()=> 'blob:test',revokeObjectURL(){}},crypto:webcrypto,Uint8Array,setTimeout:fn=>setTimeout(fn,1),pelakPrepareDraftImage:async f=>f,pelakPhotoStored:async(b,p,s)=>objects.get(p)?.size===s,pelakTransientUploadError:()=>transient,pelakDuplicatePhotoError:()=>false,pelakUploadedPhotoKeys:keys,uploadFiles:async(files,id)=>{saveCalls++;if(saveError)throw saveError;return [...keys.values()].map(x=>x.path)}};
+ const context={window:{addEventListener:(n,f)=>callbacks[n]=f},document:{readyState:'complete',documentElement:{lang:'fa'},getElementById:id=>ids[id],createElement:()=>new Element()},navigator:{onLine:true},user:owner?{id:'account-a'}:null,myRows:[],smartShots:[],db:{auth:{onAuthStateChange:fn=>callbacks.auth=fn},storage:{from:()=>bucket}},URL:{createObjectURL:()=>{if(noBlob)throw Error('preview unavailable');return 'blob:test'},revokeObjectURL(){}},crypto:webcrypto,Uint8Array,setTimeout:fn=>setTimeout(fn,1),pelakPrepareDraftImage:async f=>f,pelakPhotoStored:async(b,p,s)=>objects.get(p)?.size===s,pelakTransientUploadError:()=>transient,pelakDuplicatePhotoError:()=>false,pelakUploadedPhotoKeys:keys,uploadFiles:async(files,id)=>{saveCalls++;if(saveError)throw saveError;return [...keys.values()].map(x=>x.path)}};
  vm.createContext(context);vm.runInContext(digest,context);vm.runInContext(code,context);
  const file=(i)=>({name:i+'.jpg',type:'image/jpeg',lastModified:i,size:1,arrayBuffer:async()=>{reads++;return new Uint8Array([i]).buffer}});
  return {context,ids,uploads,copies,removed,objects,keys,file,choose(fs){ids.photos.files=fs;ids.photos.handlers.change()},peak:()=>peak,saveCalls:()=>saveCalls,reads:()=>reads};
@@ -81,4 +81,33 @@ test('large resized JPEGs get a smaller transfer and ordinary photos keep normal
  assert.equal(heavy.size,410*1024);assert.deepEqual(qualities,[.82,.72]);assert.equal(canvas.width,1600);
  const ordinary=await c.pelakPrepareDraftImage(image);
  assert.equal(ordinary.size,490*1024);assert.deepEqual(qualities,[.82,.72,.82]);
+});
+
+test('the real page ships the tested controller inline, independent of cached scripts',()=>{
+ assert.ok(html.includes('<script id="pelak-photo-first-inline">\n'+code.trimEnd()+'\n</script>'));
+ assert.doesNotMatch(html,/src="[^"]*pelak-photo-first\.js/);
+ assert.match(html,/<label class="pelak-gallery-picker" for="photos">[^<]*<input[^>]*id="photos"/);
+ assert.match(html,/#listingForm #photos\{position:absolute;inset:0;width:100%!important;height:100%!important/);
+});
+test('input then change preserves a local preview once without resetting the picker',async()=>{
+ const f=fixture();f.ids.photos.files=[f.file(1)];f.ids.photos.value='native selection';
+ f.ids.photos.handlers.input();f.ids.photos.handlers.change();
+ assert.equal(f.ids.pelakEarlyPhotoGrid.children.length,1);
+ assert.equal(f.ids.photos.value,'native selection');
+ await until(()=>f.objects.size===1);
+ assert.equal(f.uploads.length,1);
+});
+test('a selected photo remains visible before account initialization; never transfers anonymously',async()=>{
+ const f=fixture({owner:false,noBlob:true});f.choose([f.file(1)]);
+ const tile=f.ids.pelakEarlyPhotoGrid.children[0];
+ assert.equal(tile.children[4].textContent,'1.jpg');assert.equal(tile.children[4].hidden,false);
+ await tick();assert.equal(f.uploads.length,0);
+});
+test('oversized selection cannot disappear without a warning and explicit skip',()=>{
+ const f=fixture();f.choose([{...f.file(1),size:11*1024*1024}]);
+ assert.match(f.context.window.pelakGallerySelectionWarning(),/۱۰ مگابایت/);
+ assert.equal(f.ids.pelakGallerySkipRejected.hidden,false);
+ f.ids.pelakGallerySkipRejected.handlers.click();
+ assert.equal(f.context.window.pelakGallerySelectionWarning(),'');
+ assert.equal(f.ids.pelakGallerySkipRejected.hidden,true);
 });
