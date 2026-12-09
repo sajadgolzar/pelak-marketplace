@@ -29,7 +29,7 @@ function fixture({uploadError,attachError,concurrent=false,wrongSize=false}={}){
     return {data:{...row}};
    }};return q;
  }
- const ctx=vm.createContext({db:{from,storage:{from:()=>bucket}},user:{id:'owner'},$:()=>null,errText:e=>e?.message||String(e),crypto:{subtle:webcrypto.subtle,randomUUID},setTimeout:f=>f(),Uint8Array});
+ const ctx=vm.createContext({window:{},db:{from,storage:{from:()=>bucket}},user:{id:'owner'},$:()=>null,errText:e=>e?.message||String(e),crypto:{subtle:webcrypto.subtle,randomUUID},setTimeout:f=>f(),Uint8Array});
  vm.runInContext(code,ctx);
  vm.runInContext('pelakPrepareDraftImage=async file=>file',ctx);
  const file={name:'a.jpg',type:'image/jpeg',size:3,arrayBuffer:async()=>new Uint8Array([1,2,3]).buffer};
