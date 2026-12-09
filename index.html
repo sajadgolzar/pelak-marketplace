@@ -4731,10 +4731,10 @@ Object.assign(LANG.fa,{conversations:'۱. انتخاب گفتگو',conversationD
 Object.assign(LANG.en,{conversations:'1. Select a conversation',conversationDetail:'2. Messages and reply',manageThread:'Conversation actions (close, archive, delete)',answerCustomer:'Reply to customer'});
 Object.assign(LANG.ar,{conversations:'١. اختيار المحادثة',conversationDetail:'٢. الرسائل والرد',manageThread:'إدارة المحادثة (إغلاق، أرشفة، حذف)',answerCustomer:'الرد على المستخدم'});
 Object.assign(LANG.ka,{conversations:'1. საუბრის არჩევა',conversationDetail:'2. შეტყობინებები და პასუხი',manageThread:'საუბრის მართვა (დახურვა, არქივი, წაშლა)',answerCustomer:'მომხმარებლისთვის პასუხი'});
-Object.assign(LANG.fa,{tracking:'شماره پیگیری',copyTracking:'کپی شماره',copied:'کپی شد',findTracking:'جست‌وجوی شماره پیگیری',clearTracking:'نمایش همه',invalidTracking:'شماره پیگیری کامل را وارد کنید.',complaint:'ثبت درخواست یا شکایت جدید',noMatch:'درخواست در این صندوق یافت نشد؛ صندوق بایگانی یا حذف‌شده‌ها را هم بررسی کنید.'});
-Object.assign(LANG.en,{tracking:'Tracking number',copyTracking:'Copy number',copied:'Copied',findTracking:'Find by tracking number',clearTracking:'Show all',invalidTracking:'Enter the full tracking number.',complaint:'New support request or complaint',noMatch:'Not found in this inbox; check archived or removed conversations.'});
-Object.assign(LANG.ar,{tracking:'رقم المتابعة',copyTracking:'نسخ الرقم',copied:'تم النسخ',findTracking:'البحث برقم المتابعة',clearTracking:'عرض الكل',invalidTracking:'أدخل رقم المتابعة كاملاً.',complaint:'طلب دعم أو شكوى جديدة',noMatch:'لم يتم العثور على الطلب في هذا الصندوق؛ تحقق من الأرشيف.'});
-Object.assign(LANG.ka,{tracking:'მიმართვის ნომერი',copyTracking:'ნომრის კოპირება',copied:'დაკოპირდა',findTracking:'ნომრით ძებნა',clearTracking:'ყველას ჩვენება',invalidTracking:'შეიყვანეთ სრული ნომერი.',complaint:'ახალი მოთხოვნა ან საჩივარი',noMatch:'მიმართვა ვერ მოიძებნა; შეამოწმეთ არქივი.'});
+Object.assign(LANG.fa,{tracking:'شماره پیگیری',copyTracking:'کپی شماره',copied:'کپی شد',findTracking:'جست‌وجوی شماره پیگیری',clearTracking:'نمایش همه',invalidTracking:'شماره پیگیری ۸ رقمی را وارد کنید.',complaint:'ثبت درخواست یا شکایت جدید',noMatch:'درخواست در این صندوق یافت نشد؛ صندوق بایگانی یا حذف‌شده‌ها را هم بررسی کنید.'});
+Object.assign(LANG.en,{tracking:'Tracking number',copyTracking:'Copy number',copied:'Copied',findTracking:'Find by tracking number',clearTracking:'Show all',invalidTracking:'Enter the 8-digit tracking number.',complaint:'New support request or complaint',noMatch:'Not found in this inbox; check archived or removed conversations.'});
+Object.assign(LANG.ar,{tracking:'رقم المتابعة',copyTracking:'نسخ الرقم',copied:'تم النسخ',findTracking:'البحث برقم المتابعة',clearTracking:'عرض الكل',invalidTracking:'أدخل رقم المتابعة المكون من 8 أرقام.',complaint:'طلب دعم أو شكوى جديدة',noMatch:'لم يتم العثور على الطلب في هذا الصندوق؛ تحقق من الأرشيف.'});
+Object.assign(LANG.ka,{tracking:'მიმართვის ნომერი',copyTracking:'ნომრის კოპირება',copied:'დაკოპირდა',findTracking:'ნომრით ძებნა',clearTracking:'ყველას ჩვენება',invalidTracking:'შეიყვანეთ 8-ნიშნა ნომერი.',complaint:'ახალი მოთხოვნა ან საჩივარი',noMatch:'მიმართვა ვერ მოიძებნა; შეამოწმეთ არქივი.'});
 let personalTracking='',adminTracking='';
 let lang='fa',isStaff=false,isOwnerAdmin=false,showUserHidden=false,showStaffArchived=false,personal=[],adminRows=[],selectedPersonal=null,selectedAdmin=null,personalMessages=[],adminMessages=[];
 const client=()=>typeof db==='undefined'?null:db;
@@ -4746,13 +4746,13 @@ const fmt=x=>{try{return new Date(x).toLocaleString(lang==='fa'?'fa-IR':lang==='
 // PELAK 5.49.4: email is fetched by restricted server RPC for support staff only.
 const adminOwnerLabel=t=>t?.user_email||((t?.user_id||'').slice(0,8)+'…');
 const stateText=s=>tr(s||'open');
-const trackingCode=id=>'PELAK-'+String(id||'').toUpperCase();
-function trackingId(value){const id=String(value||'').trim().replace(/^PELAK-/i,'').toLowerCase();return /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/.test(id)?id:null;}
+const trackingCode=value=>String(value??'');
+function trackingId(value){const id=String(value||'').trim().replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632));return /^[1-9][0-9]{7}$/.test(id)?id:null;}
 function trackingDetails(thread){const box=n('div','s47-stack');box.style.cssText='padding:10px;border:1px solid #dce5ef;border-radius:10px;background:#f8fafc';
- const code=n('code','',trackingCode(thread.id));code.dir='ltr';code.style.cssText='overflow-wrap:anywhere;user-select:all;display:block;font-size:12px';
+ const code=n('code','',trackingCode(thread.tracking_number));code.dir='ltr';code.style.cssText='overflow-wrap:anywhere;user-select:all;display:block;font-size:12px';
  const label=n('strong','',tr('tracking'));const copy=btn(tr('copyTracking'),async()=>{try{await navigator.clipboard.writeText(code.textContent);copy.textContent=tr('copied');}catch{const selection=window.getSelection();if(selection){const range=document.createRange();range.selectNodeContents(code);selection.removeAllRanges();selection.addRange(range);}}});
  box.append(label,code,copy);return box;}
-function trackingSearch(staff){const form=n('form','s47-stack');const label=n('label','',tr('findTracking'));const input=n('input');input.type='search';input.dir='ltr';input.autocomplete='off';input.id=staff?'s47AdminTracking':'s47PersonalTracking';input.placeholder='PELAK-…';label.htmlFor=input.id;input.value=(staff?adminTracking:personalTracking)?trackingCode(staff?adminTracking:personalTracking):'';
+function trackingSearch(staff){const form=n('form','s47-stack');const label=n('label','',tr('findTracking'));const input=n('input');input.type='search';input.dir='ltr';input.autocomplete='off';input.id=staff?'s47AdminTracking':'s47PersonalTracking';input.placeholder='10000000';input.inputMode='numeric';input.maxLength=8;label.htmlFor=input.id;input.value=(staff?adminTracking:personalTracking)?trackingCode(staff?adminTracking:personalTracking):'';
  const actions=n('div','s47-row');const go=n('button','btn outline',tr('findTracking'));go.type='submit';const clear=btn(tr('clearTracking'),()=>{input.value='';if(staff){adminTracking='';selectedAdmin=null;adminMessages=[];refreshAdmin();}else{personalTracking='';selectedPersonal=null;personalMessages=[];refreshPersonal();}});actions.append(go,clear);form.append(label,input,actions);
  form.onsubmit=e=>{e.preventDefault();const id=trackingId(input.value);if(!id){input.setCustomValidity(tr('invalidTracking'));input.reportValidity();return;}input.setCustomValidity('');if(staff){adminTracking=id;selectedAdmin=null;adminMessages=[];refreshAdmin();}else{personalTracking=id;selectedPersonal=null;personalMessages=[];refreshPersonal();}};input.addEventListener('input',()=>input.setCustomValidity(''));return form;}
 const msg=(id,text,error=false)=>{const e=$(id);if(!e)return;e.textContent=text||'';e.classList.toggle('s47-error',error);};
@@ -4849,16 +4849,16 @@ async function sendNew(ev){ev.preventDefault();const c=client(),u=account();if(!
  const send=form.querySelector('[type=submit]');send.disabled=true;msg('s47SendNote',tr('sendWait'));
  try{
   const file=$('s47NewScreenshot')?.files?.[0];validateScreenshot(file);
-  const {data,error}=await c.from('pelak_support_threads').insert({user_id:u.id,subject}).select('id').single();if(error)throw error;
+  const {data,error}=await c.from('pelak_support_threads').insert({user_id:u.id,subject}).select('id,tracking_number').single();if(error)throw error;
   const id=crypto.randomUUID();const attachment_paths=await uploadScreenshot(file,data.id,id);
   const {error:merr}=await c.from('pelak_support_messages').insert({id,thread_id:data.id,sender_id:u.id,body,attachment_paths});if(merr)throw merr;
-  selectedPersonal=data.id;personalTracking='';const trackingInput=$('s47PersonalTracking');if(trackingInput)trackingInput.value='';form.reset();msg('s47SendNote',tr('success')+' '+tr('tracking')+': '+trackingCode(data.id));await refreshPersonal();
+  selectedPersonal=data.id;personalTracking='';const trackingInput=$('s47PersonalTracking');if(trackingInput)trackingInput.value='';form.reset();msg('s47SendNote',tr('success')+' '+tr('tracking')+': '+trackingCode(data.tracking_number));await refreshPersonal();
  }catch(e){msg('s47SendNote',explain(e),true);}finally{send.disabled=false;}
 }
 async function selectPersonal(id){if(!client()||!account())return;selectedPersonal=id;const {data,error}=await client().from('pelak_support_messages').select('id,thread_id,sender_id,body,created_at,attachment_paths').eq('thread_id',id).order('created_at',{ascending:true}).limit(300);if(error){msg('s47SendNote',explain(error),true);return;}personalMessages=data||[];renderPersonal();}
 async function refreshPersonal(keep=false){if(!client()||!account()){personal=[];selectedPersonal=null;personalMessages=[];renderPersonal();return;}
- let query=client().from('pelak_support_threads').select('id,user_id,subject,status,created_at,last_message_at,hidden_for_user').eq('user_id',account().id).eq('hidden_for_user',showUserHidden);
- if(personalTracking)query=query.eq('id',personalTracking);
+ let query=client().from('pelak_support_threads').select('id,tracking_number,user_id,subject,status,created_at,last_message_at,hidden_for_user').eq('user_id',account().id).eq('hidden_for_user',showUserHidden);
+ if(personalTracking)query=query.eq('tracking_number',personalTracking);
  const {data,error}=await query.order('last_message_at',{ascending:false}).limit(100);
  if(error){msg('s47SendNote',explain(error),true);return;}personal=data||[];
  if(!keep&&(!selectedPersonal||!personal.some(x=>x.id===selectedPersonal)))selectedPersonal=personal[0]?.id||null;
@@ -4935,8 +4935,8 @@ function renderAdmin(){
 }
 async function selectAdmin(id){if(!client()||!account()||!isStaff)return;selectedAdmin=id;const {data,error}=await client().from('pelak_support_messages').select('id,thread_id,sender_id,body,created_at,attachment_paths').eq('thread_id',id).order('created_at',{ascending:true}).limit(300);if(error){$('s47AdminDetails').textContent=explain(error);return;}adminMessages=data||[];renderAdmin();}
 async function refreshAdmin(){if(!client()||!account()||!isStaff)return;
- let query=client().from('pelak_support_threads').select('id,user_id,subject,status,created_at,last_message_at,archived_for_staff').eq('archived_for_staff',showStaffArchived);
- if(adminTracking)query=query.eq('id',adminTracking);
+ let query=client().from('pelak_support_threads').select('id,tracking_number,user_id,subject,status,created_at,last_message_at,archived_for_staff').eq('archived_for_staff',showStaffArchived);
+ if(adminTracking)query=query.eq('tracking_number',adminTracking);
  const {data,error}=await query.order('last_message_at',{ascending:false}).limit(100);
  if(error){$('s47AdminList').textContent=explain(error);return;}
  // Only a restricted SECURITY DEFINER RPC reads email addresses from auth.users.
