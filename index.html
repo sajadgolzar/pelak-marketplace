@@ -6202,7 +6202,8 @@ function install(){
  const signature=f=>[f.name,f.size,f.lastModified,f.type].join('|');
  const savedGrid=document.getElementById('pelakSavedPhotoGrid');
  const editId=()=>document.getElementById('editingId')?.value;
- const savedPaths=()=>{const row=myRows.find(r=>r.id===editId()&&(!r.user_id||r.user_id===owner()));return owner()&&Array.isArray(row?.image_paths)?row.image_paths.filter(path=>typeof path==='string'&&path.startsWith(owner()+'/')):[];};
+ const savedPaths=()=>{const uid=owner(),row=uid&&myRows.find(r=>r.id===editId()&&r.user_id===uid);return Array.isArray(row?.image_paths)?row.image_paths:[];};
+ const validSavedPath=path=>typeof path==='string'&&path.length<=1024&&/^[A-Za-z0-9._/-]+$/.test(path)&&path.split('/').length>1&&path.split('/').every(part=>part&&part!=='.'&&part!=='..');
  const previous=()=>savedPaths().length;
  window.pelakDraftPhotoReplacement=f=>replacements.get(f);
  function savedPhotos(){
@@ -6215,7 +6216,7 @@ function install(){
    const pending=[...replacements.values()].includes(path);
    const note=el('small','',pending?'در صف جایگزینی':'عکس '+(index+1));
    const picker=el('input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true;
-   const action=el('button','btn outline mini','تعویض عکس');action.type='button';action.disabled=pending;action.setAttribute('aria-label','تعویض عکس '+(index+1));
+   const action=el('button','btn outline mini','تعویض عکس');action.type='button';action.disabled=pending||!validSavedPath(path);action.setAttribute('aria-label','تعویض عکس '+(index+1));
    action.addEventListener('click',()=>{if(!window.pelakSavingListing&&uid===owner()&&id===editId()){picker.value='';picker.click();}});
    picker.addEventListener('change',()=>{
     const file=picker.files?.[0];
@@ -6225,6 +6226,7 @@ function install(){
     selectionError='';replacements.set(file,path);files.push(file);sync();
    });
    box.append(image,note,action,picker);savedGrid.append(box);
+   if(!validSavedPath(path)){note.textContent='پیش‌نمایش در دسترس نیست';return;}
    if(!previews.has(path)){
     const request=Promise.resolve().then(()=>bucket().createSignedUrl(path,600)).then(({data})=>data?.signedUrl||null).catch(()=>null);
     previews.set(path,request);
