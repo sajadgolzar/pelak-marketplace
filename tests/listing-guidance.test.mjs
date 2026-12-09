@@ -7,3 +7,29 @@ const rows=[["pelakSellerBrandOpen","سازنده خودرو را از فهرس�
 test('all 16 guidance texts are attached to existing fields and translated',()=>{for(const [id,fa,...translations] of rows){assert.ok(form.includes('id="guide-'+id+'">'+fa+'</small>'),id);assert.ok(form.includes('aria-describedby="guide-'+id+'"'),id);assert.equal(form.split('id="guide-'+id+'"').length,2);for(const t of translations)assert.ok(html.includes(t),id);}});
 test('four step badges consistently use Latin digits',()=>{for(let n=1;n<=4;n++)assert.match(form,new RegExp('data-step-indicator="'+n+'"[^>]*><b>'+n+'</b>'));});
 test('existing validation and privacy notices retained',()=>{assert.match(form,/required/);assert.match(form,/به‌صورت عمومی نشان داده می‌شود/);assert.match(form,/پیش‌نویس خصوصی ذخیره می‌شوند/);assert.match(html,/function firstInvalid\(s\)/);});
+
+test('optional verification belongs only to saved owner cards, not the form or save path',()=>{
+ const guard="if(own&&['draft','published','needs_revision'].includes(row.listing_status)&&row.user_id===user?.id) item.append(pelakVerificationSuggestions());";
+ assert.ok(html.includes(guard));
+ assert.ok(!form.includes('pelakVerificationSuggestions'));
+ const save=html.slice(html.indexOf('async function saveListing(e)'),html.indexOf('function pelakNormalizeSalePhone'));
+ assert.ok(!save.includes('pelakVerificationSuggestions'));
+ assert.ok(!save.includes('verificationService'));
+ assert.match(save,/await loadMine\(\);if\(window\.pelakNavigate\)window\.pelakNavigate\('mine'\)/);
+});
+test('verification suggestions have three safe external links and a working optional dismissal',()=>{
+ const source=html.slice(html.indexOf('function pelakVerificationSuggestions(){'),html.indexOf('const PELAK_PAGE_SIZE=9;'));
+ assert.ok(source.startsWith('function pelakVerificationSuggestions(){'));
+ const document={createElement(tag){return {tag,children:[],dataset:{},style:{},listeners:{},append(...nodes){this.children.push(...nodes)},setAttribute(key,value){this[key]=value},addEventListener(key,fn){this.listeners[key]=fn}}}};
+ const panel=Function('document',source+';return pelakVerificationSuggestions();')(document);
+ assert.equal(panel.dataset.verificationMode,'optional');
+ const links=panel.children.filter(x=>x.tag==='a');
+ assert.deepEqual(links.map(x=>x.dataset.verificationService),['identity','phone','vehicle']);
+ assert.deepEqual(links.map(x=>x.href),['https://my.gov.ir/','https://my.gov.ir/','https://sakha.epolice.ir/']);
+ for(const link of links){assert.equal(link.target,'_blank');assert.equal(link.rel,'noopener noreferrer');assert.ok(link.children[0].children[1].textContent);}
+ const dismiss=panel.children.find(x=>x.tag==='button');
+ assert.equal(dismiss.type,'button');
+ let stopped=false;dismiss.listeners.click({stopPropagation(){stopped=true}});
+ assert.equal(stopped,true);assert.equal(panel.hidden,true);assert.equal(panel.style.display,'none');
+ assert.equal(panel.children.some(x=>x.tag==='input'),false);
+});
