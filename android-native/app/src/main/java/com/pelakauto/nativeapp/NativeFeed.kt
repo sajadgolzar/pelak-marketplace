@@ -61,7 +61,7 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
                 Text(listingDisplayNumber(car.priceLabel()),fontWeight = FontWeight.Bold,color = navy,fontSize = 19.sp)
             }
             val location = listOf(car.city,car.country).filter(::listingHasValue).joinToString("، ")
-            val meta = listOfNotNull(car.year.takeIf { it in 1950..2100 }?.toString(),car.mileageKm?.let { listingMileageLabel(it) },location.takeIf { it.isNotBlank() }).joinToString(" · ")
+            val meta = listOfNotNull(car.year.takeIf { it in 1950..2100 }?.let { listingModelYearLabel(it, car.make) },car.mileageKm?.let { listingMileageLabel(it) },location.takeIf { it.isNotBlank() }).joinToString(" · ")
             if (meta.isNotBlank()) Text(meta,fontSize = 12.sp,color = muted,maxLines = 2,overflow = TextOverflow.Ellipsis)
             val status = when(car.vehicleStatus) { "abroad" -> "خارج از کشور"; "in_transit" -> "در مسیر"; "customs" -> "گمرک"; "ready" -> "آماده تحویل"; else -> "" }
             Row(Modifier.fillMaxWidth(),verticalAlignment = Alignment.CenterVertically,horizontalArrangement = Arrangement.spacedBy(6.dp)) {

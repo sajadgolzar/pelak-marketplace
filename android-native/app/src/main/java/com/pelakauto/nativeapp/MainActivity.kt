@@ -1746,9 +1746,10 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
     var year by rememberSaveable(editing?.id) { mutableStateOf(editing?.year?.toString().orEmpty()) }
     var city by rememberSaveable(editing?.id) { mutableStateOf(editing?.city.orEmpty()) }
     var country by rememberSaveable(editing?.id) { mutableStateOf(editing?.country ?: "ایران") }
-    var contactConsent by rememberSaveable(editing?.id, session.userId) { mutableStateOf(false) }
+    var consentedPhone by remember(editing?.id, session.userId) { mutableStateOf<String?>(null) }
     var verifiedPhone by remember(session.userId, session.accessToken) { mutableStateOf<String?>(null) }
     var phoneStatus by remember(session.userId, session.accessToken) { mutableStateOf("loading") }
+    val contactConsent = verifiedPhone != null && verifiedPhone == consentedPhone
     var phoneStatusRetry by remember(session.userId) { mutableIntStateOf(0) }
     LaunchedEffect(session.userId, session.accessToken, phoneStatusRetry) {
         phoneStatus = "loading"
@@ -1853,11 +1854,11 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                 val savedId = draftId
                                 var lastKnownAttached = emptyList<String>()
                                 val id = if (savedId == null) {
-                                    api.createDraft(session, title, make, model, y, rials, country, city, (verifiedPhone != null && contactConsent), trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
+                                    api.createDraft(session, title, make, model, y, rials, country, city, consentedPhone?.takeIf { contactConsent }, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
                                         .also { draftId = it }
                                 } else {
                                     lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, rials,
-                                        country, city, (verifiedPhone != null && contactConsent), trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
+                                        country, city, consentedPhone?.takeIf { contactConsent }, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
                                     savedId
                                 }
                                 photoErrors = emptyMap()
@@ -2104,8 +2105,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                         style = MaterialTheme.typography.bodySmall, color = Navy)
                 } else {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Checkbox(checked = contactConsent, onCheckedChange = { contactConsent = it }, enabled = !working)
-                        Text("موافقم شمارهٔ تأییدشدهٔ حسابم پس از انتشار عمومی باشد.",
+                        Checkbox(checked = contactConsent, onCheckedChange = { consentedPhone = if (it) verifiedPhone else null }, enabled = !working)
+                        Text("موافقم شمارهٔ تأییدشدهٔ حسابم (\u2066${verifiedPhone.orEmpty()}\u2069) پس از انتشار عمومی باشد.",
                             style = MaterialTheme.typography.bodySmall)
                     }
                 }

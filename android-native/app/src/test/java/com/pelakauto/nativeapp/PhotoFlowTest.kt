@@ -39,6 +39,15 @@ class PhotoFlowTest {
         assertNull(confirmedListingPhone(user, "owner"))
     }
 
+    @Test fun phoneAssertionIsOnlySentWhenTheOwnerAccepted() {
+        val privateDraft = org.json.JSONObject().contactConsentForListing(null)
+        assertFalse(privateDraft.getBoolean("seller_contact_consent"))
+        assertFalse(privateDraft.has("seller_phone"))
+        val consented = org.json.JSONObject().contactConsentForListing("+989121234567")
+        assertTrue(consented.getBoolean("seller_contact_consent"))
+        assertEquals("+989121234567", consented.getString("seller_phone"))
+    }
+
     @Test fun aFailedReplacementRetainsSavedSlotAndCheckpoint() {
         val context = RuntimeEnvironment.getApplication() as Context
         val saved = "owner/first.jpg"
