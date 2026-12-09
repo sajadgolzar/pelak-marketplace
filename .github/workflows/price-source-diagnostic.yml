@@ -1,6 +1,8 @@
 name: PELAK price source diagnostic
 on:
   workflow_dispatch:
+  schedule:
+    - cron: '45 5 * * *'
   push:
     branches: [main]
     paths:
@@ -30,14 +32,33 @@ jobs:
             console.log(JSON.stringify({label,rows:d.rows.length,fresh:fresh.length,newer:newer.length,changed:changed.length,latest:fresh.length?new Date(Math.max(...fresh.map(r=>Date.parse(r.updatedAt)))).toISOString():null}));
           };
           let failures=0;
+          const datasets=new Map();
           for(const [label,url,parser] of [['source',SOURCE_URL,async r=>parseMarket(await r.text())],['api','https://pelakauto.ir/api/car-prices',r=>r.json()]]){
             try{
               const response=await fetch(url,{signal:AbortSignal.timeout(20000),headers:{'accept':'*/*'}});
               console.log(label+' HTTP '+response.status);
               if(!response.ok)throw Error('HTTP '+response.status);
-              report(label,await parser(response));
+              const dataset=await parser(response);
+              report(label,dataset);datasets.set(label,dataset);
             }catch(e){failures++;console.log(label+' failed: '+e.message+' '+(e.cause?.code||''));}
           }
           report('stored',old);
+          // Emit only validated public price data; no writes or deployment.
+          const source=datasets.get('source'),api=datasets.get('api');
+          if(source&&api){
+            const apiById=new Map(api.rows.map(r=>[r.id,r]));
+            const safe=source.rows.filter(r=>{
+              const a=apiById.get(r.id);
+              return isFresh(r)&&Number.isSafeInteger(r.price)&&r.price>0&&a&&
+                ['id','brand','model','trim','year','price','updatedAt'].every(k=>a[k]===r[k]);
+            });
+            if(safe.length<20)throw Error('Insufficient corroborated price rows');
+            const meta={schema:source.schema,currency:source.currency,source:source.source,fetchedAt:source.fetchedAt,count:safe.length};
+            console.log('PELAK_PRICE_META '+JSON.stringify(meta));
+            for(const row of safe)console.log('PELAK_PRICE_ROW '+JSON.stringify(row));
+            console.log('PELAK_PRICE_END '+safe.length);
+          }else{
+            console.log('No verified fallback dataset produced');
+          }
           if(failures===2)process.exitCode=1;
           JS
