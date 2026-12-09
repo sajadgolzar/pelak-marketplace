@@ -2,61 +2,33 @@
 (()=>{'use strict';
 const text={fa:['عکس خودرو','مشخصات خودرو','قیمت، تماس و ثبت','عکس‌ها خصوصی هستند؛ هم‌زمان با تکمیل اطلاعات ارسال می‌شوند.','مشخصات خودرو را تکمیل کنید.','قیمت، موقعیت، تماس و توضیحات را تکمیل و پیش‌نویس را ذخیره کنید.','در صف ارسال','آماده‌سازی','در حال ارسال','ارسال شد','ارسال ناموفق؛ تلاش مجدد هنگام ذخیره','عکس‌های ارسال‌شده','تلاش مجدد','ابتدا برند، مدل و سال را انتخاب کنید.','عکس خودرو'],en:['Photos','Vehicle details','Price, contact and save','Photos are private and upload while you complete the form.','Complete vehicle details.','Complete price, location, contact and description, then save.','Queued','Preparing','Uploading','Uploaded','Upload failed; retry on save','Photos uploaded','Retry','Select make, model and year first.','Car photo'],ar:['صور السيارة','مواصفات السيارة','السعر والتواصل والحفظ','الصور خاصة ويتم رفعها أثناء إكمال البيانات.','أكمل مواصفات السيارة.','أكمل السعر والموقع والتواصل والوصف ثم احفظ.','في الانتظار','جارٍ التجهيز','جارٍ الرفع','تم الرفع','تعذر الرفع؛ ستتم إعادة المحاولة عند الحفظ','الصور المرفوعة','إعادة المحاولة','اختر العلامة والطراز والسنة أولاً.','صورة السيارة'],ka:['ფოტოები','ავტომობილის მონაცემები','ფასი და შენახვა','ფოტოები კერძოა და იტვირთება ფორმის შევსებისას.','შეავსეთ ავტომობილის მონაცემები.','შეავსეთ ფასი, მდებარეობა და საკონტაქტო მონაცემები.','რიგშია','მზადდება','იტვირთება','ატვირთულია','ატვირთვა ვერ მოხერხდა; ხელახლა სცადეთ შენახვისას','ატვირთული ფოტოები','ხელახლა ცდა','აირჩიეთ მარკა, მოდელი და წელი.','ავტომობილის ფოტო']};
 function install(){
- const form=document.getElementById('listingForm'),input=document.getElementById('photos'),status=document.getElementById('pelakPhotoStatus'),next=document.getElementById('pelakStepNext'),back=document.getElementById('pelakStepBack'),legacy=window.pelakShowListingStep;
- if(!form||!input||!status||!next||!back||typeof legacy!=='function'||typeof uploadFiles!=='function'||form.dataset.pelakPhotoFirst)return;
- const parts=[1,2,3,4].map(n=>form.querySelector('[data-pelak-step="'+n+'"]'));
- const tabs=[...form.querySelectorAll('[data-step-indicator]')],photoField=input.closest('.field');
- if(parts.some(x=>!x)||tabs.length!==4||!photoField)return;
+ const form=document.getElementById('listingForm'),input=document.getElementById('photos'),status=document.getElementById('pelakPhotoStatus'),grid=document.getElementById('pelakEarlyPhotoGrid'),retry=document.getElementById('pelakEarlyPhotoRetry');
+ if(!form||!input||!status||!grid||!retry||typeof uploadFiles!=='function'||form.dataset.pelakPhotoFirst)return;
  form.dataset.pelakPhotoFirst='1';
  const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
  const lang=()=>text[document.documentElement.lang]||text.fa;
  const owner=()=>typeof user!=='undefined'?user?.id:null;
  const bucket=()=>db.storage.from('car-images');
- const photoPart=el('section','pelak-listing-step');photoPart.dataset.pelakPhotoFirstSection='1';
- const photoTitle=el('h4','pelak-step-title span-all'),hint=el('p','hint span-all'),grid=el('div','pelak-early-photo-grid span-all');
- grid.style.cssText='display:grid;grid-template-columns:repeat(auto-fit,minmax(95px,1fr));gap:8px';
- const summary=el('p','hint span-all');summary.setAttribute('role','status');summary.setAttribute('aria-live','polite');
- form.querySelector('.pelak-step-header').after(summary,photoPart);
- photoPart.append(photoTitle,hint,photoField,grid);
- const retry=el('button','btn outline');retry.type='button';photoPart.append(retry);retry.hidden=true;
- const entries=new Map();let running=0,stage=0,invalidScheduled=false,account=owner();
- const selected=()=>Array.from(input.files||[]);
+ const entries=new Map();let running=0,files=[],account=owner(),boundDb=null;
+ const selected=()=>files;
+ const signature=f=>[f.name,f.size,f.lastModified,f.type].join('|');
+ const previous=()=>{const row=myRows.find(r=>r.id===document.getElementById('editingId')?.value);return Array.isArray(row?.image_paths)?row.image_paths.length:0};
+ window.pelakGalleryFiles=()=>files.slice();
  function paint(){
-  const t=lang();photoTitle.textContent=t[0];hint.textContent=t[3];retry.textContent=t[12];
-  const files=selected(),active=files.map(f=>entries.get(f)).filter(Boolean);
-  summary.textContent=files.length?t[11]+': '+active.filter(e=>e.state==='uploaded').length+' / '+files.length:'';
-  summary.hidden=!files.length;retry.hidden=!active.some(e=>e.state==='failed'&&!e.claimed);
+  const t=lang(),active=files.map(f=>entries.get(f)).filter(Boolean);
+  if(files.length)status.textContent=t[11]+': '+active.filter(e=>e.state==='uploaded').length+' / '+files.length+' — '+(files.length+previous()+smartShots.length)+' / 8';
+  retry.hidden=!active.some(e=>e.state==='failed'&&!e.claimed);
+  retry.textContent=t[12];
   for(const e of active)if(e.label)e.label.textContent=t[{queued:6,preparing:7,uploading:8,uploaded:9,failed:10}[e.state]||6];
  }
- function show(n){
-  stage=Math.max(0,Math.min(2,n));legacy(stage===2?4:1);
-  photoPart.hidden=stage!==0;photoPart.classList.toggle('is-active',stage===0);
-  parts.forEach((p,i)=>{const visible=stage===1?i===0:stage===2&&i>0;p.hidden=!visible;p.classList.toggle('is-active',visible)});
-  const t=lang();tabs.forEach((tab,i)=>{tab.hidden=i>=3;tab.classList.toggle('is-active',i===stage);tab.classList.toggle('is-done',i<stage);if(i===stage)tab.setAttribute('aria-current','step');else tab.removeAttribute('aria-current');const label=tab.querySelector('span');if(label&&i<3)label.textContent=t[i]});
-  const intro=document.getElementById('pelakStepIntro');if(intro)intro.textContent=t[3+stage];
-  back.hidden=stage===0;next.hidden=stage===2;paint();
- }
- function checkSpecs(){
-  const get=id=>document.getElementById(id),make=get('make').value.trim(),model=get('model').value.trim(),year=get('year').value;
-  if(make&&model&&year&&!get('title').value.trim())get('title').value=[make,model,get('trim').value.trim(),year].filter(Boolean).join(' ');
-  if(!make||!model||!year){document.getElementById('pelakStepError').textContent=lang()[13];return false}
-  for(const field of parts[0].querySelectorAll('input,select,textarea'))if(!field.checkValidity()){field.reportValidity();return false}
-  return true;
- }
- function move(n){if(window.pelakSavingListing)return;if(n>stage&&stage===1&&!checkSpecs())return;show(n);form.querySelector('.pelak-step-header')?.scrollIntoView({block:'start'});}
- document.addEventListener('click',e=>{if(e.target.closest('#pelakStepNext,#pelakStepBack')){e.preventDefault();e.stopImmediatePropagation();move(stage+(e.target.closest('#pelakStepNext')?1:-1));}},true);
- document.addEventListener('submit',e=>{if(e.target!==form)return;if(stage!==2){e.preventDefault();e.stopImmediatePropagation();move(stage+1);return;}if(!checkSpecs()){e.preventDefault();e.stopImmediatePropagation();show(1);return;}},true);
- form.addEventListener('invalid',e=>{if(invalidScheduled)return;invalidScheduled=true;const wanted=parts[0].contains(e.target)?1:photoPart.contains(e.target)?0:2;if(wanted!==stage)show(wanted);queueMicrotask(()=>{invalidScheduled=false})},true);
- // Old external callers use logical steps 1..4. Preserve their validation paths.
- window.pelakShowListingStep=n=>show(n===1?0:2);
  function release(e){
   if(e.preview)URL.revokeObjectURL(e.preview);
   e.removed=true;
   if(!e.claimed&&!e.pending&&e.path&&e.owner===owner())void clean(e);
  }
- async function clean(e){try{if(!e.claimed&&e.owner===owner()&&e.path&&e.uploaded)await bucket().remove([e.path])}catch(_){/* Release blocked until server retention cleanup is verified. */}}
+ async function clean(e){if(e.cleaning)return e.cleaning;e.cleaning=(async()=>{try{if(!e.claimed&&e.owner===owner()&&e.path&&e.uploaded){const {error}=await bucket().remove([e.path]);if(!error)e.uploaded=false;}}catch(_){/* Retention audit will report leftovers. */}})();try{await e.cleaning;}finally{e.cleaning=null;}}
  function sync(){
-  const files=selected().slice(0,8),keep=new Set(files);
+  const files=selected(),keep=new Set(files);
   for(const [f,e] of entries)if(!keep.has(f)||e.owner!==owner()){entries.delete(f);release(e)}
   grid.replaceChildren();
   for(const f of files){
@@ -67,7 +39,7 @@ function install(){
    }
    if(!e)continue;
    const box=el('div');box.style.cssText='min-width:0;border:1px solid #dfe4ec;border-radius:10px;padding:5px';
-   const im=el('img');im.alt=lang()[14];im.src=e.preview;im.style.cssText='width:100%;height:78px;object-fit:cover;border-radius:6px';e.label=el('small');box.append(im,e.label);grid.append(box);
+   const im=el('img');im.alt=lang()[14];im.src=e.preview;im.style.cssText='width:100%;height:78px;object-fit:cover;border-radius:6px';e.label=el('small');const remove=el('button','btn outline mini',({fa:'حذف',en:'Remove',ar:'حذف',ka:'წაშლა'})[document.documentElement.lang]||'حذف');remove.type='button';remove.setAttribute('aria-label',remove.textContent+' '+f.name);remove.addEventListener('click',()=>{if(window.pelakSavingListing)return;filesRemove(f)});box.append(im,e.label,remove);grid.append(box);
   }
   paint();pump();
  }
@@ -82,7 +54,9 @@ function install(){
  async function run(e){
   try{
    if(e.file.size>10485760)throw Error('size');
+   if(!String(e.file.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(e.file.name))throw Error('type');
    if(!e.safe)e.safe=await pelakPrepareDraftImage(e.file);
+   if(e.safe.size>10485760)throw Error('size');
    if(navigator.onLine===false){e.state='queued';return;}
    if(e.removed||e.owner!==owner())return;
    if(!e.path)e.path=e.owner+'/preupload/'+crypto.randomUUID()+'.jpg';
@@ -101,15 +75,18 @@ function install(){
   }catch(error){e.retryable=navigator.onLine===false||pelakTransientUploadError(error);e.state='failed'}
  }
  retry.addEventListener('click',()=>{for(const e of entries.values())if(e.state==='failed'&&!e.claimed)e.state='queued';pump()});
- input.addEventListener('change',sync);
+ function filesRemove(f){files=files.filter(x=>x!==f);sync();if(!files.length)status.textContent='عکس جدیدی انتخاب نشده است.';}
+ function reset(){files=[];input.value='';for(const e of entries.values())release(e);entries.clear();grid.replaceChildren();paint();}
+ window.pelakResetEarlyPhotos=reset;
+ function bindAuth(){if(db?.auth&&boundDb!==db){boundDb=db;db.auth.onAuthStateChange(()=>setTimeout(accountChanged,0));}}
+ input.addEventListener('change',()=>{if(window.pelakSavingListing)return;accountChanged();bindAuth();const existing=new Set(files.map(signature));let skipped=0;for(const f of Array.from(input.files||[])){if(existing.has(signature(f)))continue;if(files.length+previous()+smartShots.length>=8||f.size>10485760){skipped++;continue;}files.push(f);existing.add(signature(f));}input.value='';sync();if(skipped)status.textContent+='؛ برخی عکس‌ها به دلیل سقف تعداد یا حجم اضافه نشدند.';});
  window.addEventListener('online',()=>{for(const e of entries.values())if(e.state==='failed'&&e.retryable&&!e.claimed)e.state='queued';pump()});
  window.addEventListener('offline',paint);
  // Do not upload one person's selection to a different authenticated account.
- function accountChanged(){const nextOwner=owner();if(account===nextOwner)return;if(account!==null){input.value='';for(const e of entries.values())release(e);entries.clear();}account=nextOwner;sync()}
- if(typeof db!=='undefined'&&db?.auth)db.auth.onAuthStateChange(()=>setTimeout(accountChanged,0));
- form.addEventListener('reset',()=>setTimeout(()=>{sync();show(0)},0));
- document.getElementById('resetForm')?.addEventListener('click',()=>setTimeout(()=>{sync();show(0)},0));
- window.addEventListener('pelak:language-changed',()=>show(stage));
+ function accountChanged(){const nextOwner=owner();if(account===nextOwner)return;if(account!==null)reset();account=nextOwner;sync();}
+ bindAuth();
+ form.addEventListener('reset',()=>setTimeout(reset,0));
+ window.addEventListener('pelak:language-changed',()=>sync());
  // Reuse the original uploader, including its optimistic attachment and retry checks.
  const original=uploadFiles;
  uploadFiles=async function(files,id,oldPaths,sourceKeys){
@@ -159,7 +136,7 @@ function install(){
   }
   return result;
  };
- show(0);sync();
+ sync();
 }
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 })();

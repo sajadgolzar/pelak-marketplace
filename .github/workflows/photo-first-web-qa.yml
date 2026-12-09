@@ -1,0 +1,20 @@
+name: PELAK photo-first web QA
+on:
+  push:
+    branches: ['release/photo-first-web-20261209',main]
+    paths: ['index.html','pelak-photo-first.js','tests/listing-guidance.test.mjs','.github/workflows/photo-first-web-qa.yml','tests/photo-first-web.test.mjs']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - run: node --check pelak-photo-first.js
+      - name: Parse inline scripts and run regression tests
+        run: |
+          node --input-type=module -e 'import {readFileSync} from "node:fs"; import vm from "node:vm"; const s=readFileSync("index.html","utf8");let n=0; for(const m of s.matchAll(/<script\b([^>]*)>([\s\S]*?)<\/script>/gi)){if(/\bsrc\s*=|type\s*=\s*["\x27](?:application\/ld\+json|application\/json|module)/i.test(m[1]))continue;new vm.Script(m[2],{filename:"inline-"+(++n)+".js"});}console.log("Checked",n,"inline scripts");'
+          node --test tests/listing-guidance.test.mjs tests/web-photo-upload-recovery.test.mjs tests/photo-first-web.test.mjs
