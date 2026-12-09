@@ -1,0 +1,43 @@
+name: PELAK price source diagnostic
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - '.github/workflows/price-source-diagnostic.yml'
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - name: Check direct source and public API without changing prices
+        run: |
+          node --input-type=module <<'JS'
+          import {parseMarket,isFresh,SOURCE_URL} from './pelak-price-core.mjs';
+          import {readFileSync} from 'node:fs';
+          const old=JSON.parse(readFileSync('pelak-market-snapshot.json','utf8'));
+          const byId=new Map(old.rows.map(r=>[r.id,r]));
+          const report=(label,d)=>{
+            if(d?.schema!==1||d.currency!=='TOMAN'||!Array.isArray(d.rows))throw Error('Invalid dataset');
+            const fresh=d.rows.filter(r=>Number.isSafeInteger(r.price)&&r.price>0&&isFresh(r));
+            const newer=fresh.filter(r=>byId.has(r.id)&&Date.parse(r.updatedAt)>Date.parse(byId.get(r.id).updatedAt));
+            const changed=newer.filter(r=>r.price!==byId.get(r.id).price);
+            console.log(JSON.stringify({label,rows:d.rows.length,fresh:fresh.length,newer:newer.length,changed:changed.length,latest:fresh.length?new Date(Math.max(...fresh.map(r=>Date.parse(r.updatedAt)))).toISOString():null}));
+          };
+          let failures=0;
+          for(const [label,url,parser] of [['source',SOURCE_URL,async r=>parseMarket(await r.text())],['api','https://pelakauto.ir/api/car-prices',r=>r.json()]]){
+            try{
+              const response=await fetch(url,{signal:AbortSignal.timeout(20000),headers:{'accept':'*/*'}});
+              console.log(label+' HTTP '+response.status);
+              if(!response.ok)throw Error('HTTP '+response.status);
+              report(label,await parser(response));
+            }catch(e){failures++;console.log(label+' failed: '+e.message+' '+(e.cause?.code||''));}
+          }
+          report('stored',old);
+          if(failures===2)process.exitCode=1;
+          JS
