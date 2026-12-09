@@ -1,5 +1,6 @@
 
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
+import { reserveSms } from "./rate-guard.mjs";
 
 Deno.serve(async (req) => {
   const reply = (data: unknown, status = 200) =>
@@ -59,6 +60,12 @@ Deno.serve(async (req) => {
     return reply({ error: "Invalid OTP format" }, 400);
   }
 
+  try {
+    const allowed=await reserveSms({phone:phone,eventId:req.headers.get("webhook-id")||"",provider:"kavenegar",
+      url:Deno.env.get("SUPABASE_URL"),serviceKey:Deno.env.get("SUPABASE_SERVICE_ROLE_KEY"),
+      hashSecret:Deno.env.get("PELAK_SMSIR_HOOK_SECRET")||hookSecret});
+    if(!allowed)return reply({error:{http_code:429,message:"Too many SMS requests. Please try again later."}},429);
+  }catch{return reply({error:{http_code:503,message:"SMS temporarily unavailable"}},503)}
   const params = new URLSearchParams({
     receptor: "0" + phone.slice(3),
     token: otp,
@@ -75,6 +82,7 @@ Deno.serve(async (req) => {
           "Content-Type": "application/x-www-form-urlencoded",
         },
         body: params,
+        signal: AbortSignal.timeout(3500),
       }
     );
 
