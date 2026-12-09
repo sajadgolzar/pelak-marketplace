@@ -42,3 +42,18 @@ Do not deploy the local development CLI stack to production. Keep the existing b
 - https://supabase.com/docs/guides/self-hosting/docker
 - https://supabase.com/docs/guides/self-hosting/restore-from-platform
 - https://supabase.com/docs/guides/self-hosting/copy-from-platform-s3
+
+
+## 2026-12-09 research checkpoint
+
+The published report of the 1399 sector-specific rules explicitly includes vehicle classifieds within the needs-listing category, domestic storage of user information and six-month IP retention. The current binding permit checklist could not be retrieved from mojavez.ir; no official confirmation of the current application requirements has been obtained.
+
+Supabase Docker documentation recommends at least 4 CPU cores, 8 GB RAM and 80 GB SSD for the complete stack. The proposed 100 GB staging SSD remains a planning estimate. Production needs separate capacity/load validation.
+
+Indicative monthly price comparison published in Azar 1405 (4 vCPU, 8 GB RAM; not equivalent disk or traffic allowances; not firm quotes): ParsPack 3,360,900 toman (50 GB disk), ArvanCloud 3,711,600 (50 GB SSD), IranServer 4,368,318 (80 GB NVMe), Liara 4,900,000 (80 GB SSD). Source: https://pendarsolutions.ir/sarfeh/prices/4cpu-8gb/
+
+Before purchase, request a written quote for 4 vCPU, 8 GB RAM, 100 GB SSD/NVMe, Iranian location of primary data and backups, root access, Docker support, public IPv4, bandwidth and snapshot pricing, firewall controls, and local connectivity during international outages.
+
+Ask the permit authority to confirm: (1) exact occupational category for free vehicle classifieds without transaction/payment mediation; (2) whether domestic residency applies to databases, photos, backups, logs and foreign processors; (3) scope of six-month IP retention; (4) whether optional identity/ownership links suffice or official verification is mandatory. Do not equate external links with completed identity verification.
+
+No order, export, production change or application submission has been made.
