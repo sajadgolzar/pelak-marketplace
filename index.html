@@ -1281,7 +1281,34 @@ function card(row,own=false){const item=document.createElement('article');item.c
    const hint=document.createElement('p');hint.className='pelak-life-expiry';
    hint.textContent='وضعیت: '+(row.archive_reason==='expired'?'منقضی‌شده':row.archive_reason==='cancelled'?'لغوشده':'بایگانی‌شده')+(row.media_purged_at?' • عکس‌ها پاک شده‌اند.':' • عکس‌ها فقط تا مهلت پاک‌سازی خصوصی نگه داشته می‌شوند.');
    item.append(hint);
- }return item;}
+ }
+ if(own&&['draft','published','needs_revision'].includes(row.listing_status)&&row.user_id===user?.id) item.append(pelakVerificationSuggestions());
+ return item;}
+function pelakVerificationSuggestions(){
+ const panel=document.createElement('section');
+ panel.className='pelak-verification-suggestions';
+ panel.setAttribute('aria-label','پیشنهادهای افزایش اعتبار آگهی');
+ panel.dataset.verificationMode='optional';
+ panel.style.cssText='margin:0 12px 12px;padding:12px;border:1px solid #dfe6ee;border-radius:12px;background:#f8fafc;color:#142c44;text-align:start';
+ const heading=document.createElement('h4');heading.textContent='افزایش اعتبار آگهی (اختیاری)';heading.style.cssText='font-size:14px;margin:0 0 4px';panel.append(heading);
+ const note=document.createElement('p');note.className='hint';note.textContent='این موارد پیشنهادی هستند و شرط ثبت یا انتشار نیستند. فعلاً نتیجه استعلام به پلاک ارسال نمی‌شود.';note.style.margin='0 0 6px';panel.append(note);
+ const services=[
+  ['identity','احراز هویت فروشنده','بررسی اطلاعات هویتی از طریق پنجره ملی خدمات دولت.','https://my.gov.ir/'],
+  ['phone','تطبیق شماره همراه و کد ملی','بررسی تعلق شماره همراه به صاحب حساب از مسیر خدمات احراز هویت دولت؛ اتصال مستقیم شاهکار هنوز فعال نیست.','https://my.gov.ir/'],
+  ['vehicle','بررسی مالکیت خودرو','مراجعه به درگاه خدمات الکترونیک پلیس برای بررسی خدمات مرتبط با خودرو و مدارک مالکیت.','https://sakha.epolice.ir/']
+ ];
+ for(const [key,title,description,url] of services){
+  const link=document.createElement('a');link.href=url;link.target='_blank';link.rel='noopener noreferrer';link.dataset.verificationService=key;link.style.cssText='display:flex;align-items:center;justify-content:space-between;gap:8px;min-height:44px;padding:9px 0;border-top:1px solid #e0e6ee;text-decoration:none;color:inherit';
+  const copy=document.createElement('span');copy.style.minWidth='0';
+  const label=document.createElement('strong');label.textContent=title;label.style.cssText='display:block;font-size:13px';
+  const detail=document.createElement('span');detail.textContent=description;detail.style.cssText='display:block;font-size:11px;color:#52647a;line-height:1.75';
+  copy.append(label,detail);
+  const arrow=document.createElement('span');arrow.textContent='‹';arrow.setAttribute('aria-hidden','true');arrow.style.cssText='font-size:20px;flex:none';
+  link.append(copy,arrow);link.addEventListener('click',e=>e.stopPropagation());panel.append(link);
+ }
+ const dismiss=document.createElement('button');dismiss.type='button';dismiss.className='btn outline mini';dismiss.textContent='فعلاً انجام نمی‌دهم';dismiss.style.cssText='margin-top:7px;min-height:36px';dismiss.addEventListener('click',e=>{e.stopPropagation();panel.hidden=true;panel.style.display='none';});panel.append(dismiss);
+ return panel;
+}
 const PELAK_PAGE_SIZE=9;
 // Separate server-filtered page state; never mutate the home feed.
 const pelakGlobalSearch = {key:'', generation:0, page:0, busy:false, rows:[], more:false, timer:null, failed:false};
