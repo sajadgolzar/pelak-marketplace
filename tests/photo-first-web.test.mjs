@@ -10,6 +10,7 @@ class Element {
  replaceChildren(...nodes){this.children=nodes}
  addEventListener(name,fn){this.handlers[name]=fn}
  setAttribute(){}
+ click(){this.clicked=true}
 }
 const tick=()=>new Promise(r=>setImmediate(r));
 function fixture(){
@@ -28,8 +29,10 @@ test('gallery upload starts immediately, bounded to two, canonical copy reused a
 });
 test('selection accumulates, deduplicates, caps at eight and removes individual photos',async()=>{
  const f=fixture();f.choose([f.file(1),f.file(2)]);f.choose([f.file(1),...Array.from({length:9},(_,i)=>f.file(i+3))]);assert.equal(f.context.window.pelakGalleryFiles().length,8);
- f.ids.pelakEarlyPhotoGrid.children[0].children[2].handlers.click();assert.equal(f.context.window.pelakGalleryFiles().length,7);
+ f.ids.pelakEarlyPhotoGrid.children[0].children[2].children[0].handlers.click();assert.equal(f.context.window.pelakGalleryFiles().length,7);
  f.context.window.pelakResetEarlyPhotos();assert.equal(f.context.window.pelakGalleryFiles().length,0);
  await tick();await tick();
 });
 test('offline queues selection and resumes after connectivity returns',async()=>{const f=fixture();f.context.navigator.onLine=false;f.choose([f.file(1)]);await tick();assert.equal(f.uploads.length,0);f.context.navigator.onLine=true;await f.context.window.pelakGalleryFiles();f.context.window.pelakSavingListing=true;await f.context.uploadFiles(f.context.window.pelakGalleryFiles(),'draft',[],[]);assert.equal(f.uploads.length,1);});
+
+test('replace a single gallery photo without changing order or count',async()=>{const f=fixture();f.choose([f.file(1),f.file(2)]);const tile=f.ids.pelakEarlyPhotoGrid.children[0];tile.children[2].children[1].handlers.click();assert.equal(tile.children[3].clicked,true);tile.children[3].files=[f.file(3)];tile.children[3].handlers.change();assert.equal(f.context.window.pelakGalleryFiles().map(x=>x.name).join(','),'3.jpg,2.jpg');await tick();await tick();});
