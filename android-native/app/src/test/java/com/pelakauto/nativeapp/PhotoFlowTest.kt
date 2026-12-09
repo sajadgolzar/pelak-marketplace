@@ -21,6 +21,39 @@ import java.io.FileOutputStream
 @Config(sdk = [28], manifest = Config.NONE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PhotoFlowTest {
+    @Test fun modelYearUsesBrandCalendarAndDigitsWithoutMutatingStoredValue() {
+        assertEquals("2021", listingModelYearLabel(2021, "Audi"))
+        assertEquals("۱۴۰۰", listingModelYearLabel(2021, "ايران‌خودرو"))
+        assertEquals("۱۴۰۵", listingModelYearLabel(2026, " IKCO "))
+        assertEquals("1400", listingModelYearLabel(1400, "سایپا"))
+    }
+
+    @Test fun onlyConfirmedPhoneFromTheCurrentAuthAccountIsUsed() {
+        val user = org.json.JSONObject()
+            .put("id", "owner").put("phone", "989121234567")
+        assertNull(confirmedListingPhone(user, "owner"))
+        user.put("phone_confirmed_at", "2026-12-09T14:00:00Z")
+        assertNull(confirmedListingPhone(user, "different"))
+        assertEquals("+989121234567", confirmedListingPhone(user, "owner"))
+        user.put("phone", "invalid")
+        assertNull(confirmedListingPhone(user, "owner"))
+    }
+
+    @Test fun aFailedReplacementRetainsSavedSlotAndCheckpoint() {
+        val context = RuntimeEnvironment.getApplication() as Context
+        val saved = "owner/first.jpg"
+        val second = "owner/second.jpg"
+        val chosen = DraftPhoto(uri = Uri.parse("content://fixture/replacement"), fallbackPath = saved)
+        val photos = listOf(chosen, DraftPhoto(path = second))
+        assertEquals(listOf(saved, second), photos.mapNotNull { it.attachmentPath() })
+        val checkpoint = DraftPhotoCheckpoint(context, "owner")
+        checkpoint.save("replacement-test", photos, listOf(saved, second))
+        assertEquals(photos, checkpoint.restore("replacement-test", listOf(saved, second)))
+        val successful = chosen.copy(path = "owner/new.jpg")
+        assertEquals(listOf("owner/new.jpg", second), listOf(successful, photos[1]).mapNotNull { it.attachmentPath() })
+        checkpoint.clear("replacement-test")
+    }
+
     @Test fun retryIsOnlyAvailableForTheFailedUnsentPhoto() {
         assertTrue(canRetryDraftPhoto(true, true, false, false, true))
         assertFalse(canRetryDraftPhoto(true, true, false, false, false))

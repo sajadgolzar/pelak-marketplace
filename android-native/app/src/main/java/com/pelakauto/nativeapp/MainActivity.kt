@@ -95,7 +95,7 @@ internal fun listingHasValue(value: String?): Boolean =
     value != null && value.trim().lowercase(java.util.Locale.ROOT) !in setOf("", "—", "–", "-", "نامشخص", "ثبت نشده", "قیمت نامشخص", "unknown", "null", "undefined")
 
 internal fun visibleListingSpecs(car: Car): List<Pair<String, String>> =
-    (listOf("سال ساخت" to car.year.takeIf { it in 1950..2100 }?.toString(),
+    (listOf("سال ساخت" to car.year.takeIf { it in 1950..2100 }?.let { listingModelYearLabel(it, car.make) },
         "کارکرد" to car.mileageKm?.let { listingMileageLabel(it) }) +
         car.condition.rows()).mapNotNull { (label, value) ->
         value?.takeIf(::listingHasValue)?.let { label to it }
@@ -1057,7 +1057,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                     val message = listOf(
                                         car.title,
                                         listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" "),
-                                        "سال ساخت: ${car.year}",
+                                        "سال ساخت: ${listingModelYearLabel(car.year, car.make)}",
                                         car.mileageKm?.let { "کارکرد: " + listingMileageLabel(it) }.orEmpty(),
                                         "قیمت: ${car.priceLabel()}",
                                         "موقعیت: ${car.city}، ${car.country}",
@@ -1498,7 +1498,7 @@ private fun ListingsPanel(
                     if (fullWidth) NativeFeedCard(car, session, cachedPreview, car.id in favoriteIds, favoriteBusy,
                         onFavorite?.let { action -> { action(car) } }, social, onSocialLogin, { onComments(car) }, { onSelect(car) })
                     else CarRow(car = car, session = session, cachedPreview = cachedPreview, saved = car.id in favoriteIds,
-                        favoriteBusy = favoriteBusy, onFavorite = onFavorite?.let { action -> { action(car) } }, onClick = { onSelect(car) })
+                        favoriteBusy = favoriteBusy, ownerList = title == "آگهی‌های من", onFavorite = onFavorite?.let { action -> { action(car) } }, onClick = { onSelect(car) })
                     }
                 }
                 if (hasMore) item(key = "listing-more") {
@@ -1526,8 +1526,8 @@ internal fun listingPublicationLabel(car: Car): String? {
 }
 
 @Composable
-private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = false, saved: Boolean = false,
-    favoriteBusy: Boolean = false, onFavorite: (() -> Unit)? = null, onClick: () -> Unit) {
+internal fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = false, saved: Boolean = false,
+    favoriteBusy: Boolean = false, ownerList: Boolean = false, onFavorite: (() -> Unit)? = null, onClick: () -> Unit) {
     val context = LocalContext.current
     val photoCount = car.imagePaths.size
     Card(
@@ -1560,7 +1560,7 @@ private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = fa
                     .joinToString(" · ")
                 if (details.isNotBlank()) Text(details, color = Ink, fontSize = 12.sp, maxLines = 2)
                 val location = listOf(car.country, car.city).filter(::listingHasValue).joinToString("، ")
-                val meta = listOfNotNull(car.year.takeIf { it in 1950..2100 }?.let { "سال $it" }, location.takeIf { it.isNotBlank() }).joinToString(" • ")
+                val meta = listOfNotNull(car.year.takeIf { it in 1950..2100 }?.let { "سال ${listingModelYearLabel(it, car.make)}" }, location.takeIf { it.isNotBlank() }).joinToString(" • ")
                 if (meta.isNotBlank()) Text(meta, color = ListingMuted, fontSize = 12.sp, maxLines = 2)
                 if ((car.priceNegotiable || listingHasValue(car.price)) && listingHasValue(car.priceLabel())) Text(listingDisplayNumber(car.priceLabel()), color = Navy, fontWeight = FontWeight.Bold, fontSize = 17.sp)
                 car.mileageKm?.let {
@@ -1582,13 +1582,16 @@ private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = fa
 
             }
         }
+        if (ownerList && !cachedPreview) {
+            TextButton(onClick = onClick, modifier = Modifier.padding(horizontal = 12.dp)) { Text("مشاهده جزئیات") }
+        }
         if (car.listingStatus == "published" && !cachedPreview) {
             HorizontalDivider(color = ListingLine)
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
                     TextButton(onClick = {
                         val details = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
-                        val message = listOf(car.title, details, "سال ساخت: ${car.year}",
+                        val message = listOf(car.title, details, "سال ساخت: ${listingModelYearLabel(car.year, car.make)}",
                             car.mileageKm?.let { "کارکرد: " + listingMileageLabel(it) }.orEmpty(),
                             "قیمت: ${car.priceLabel()}", "موقعیت: ${car.city}، ${car.country}",
                             "شناسه آگهی: ${car.id}", "https://pelakauto.ir/?listing=${Uri.encode(car.id)}&src=share")
@@ -1602,7 +1605,7 @@ private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = fa
                             Toast.makeText(context, "برنامه اشتراک‌گذاری پیدا نشد.", Toast.LENGTH_SHORT).show()
                         }
                     }, contentPadding = PaddingValues(0.dp)) { Text("↗ اشتراک‌گذاری", fontSize = 12.sp) }
-                if (onFavorite != null) TextButton(onClick = onFavorite, enabled = !favoriteBusy) {
+                if (!ownerList && onFavorite != null) TextButton(onClick = onFavorite, enabled = !favoriteBusy) {
                     Text(if (saved) "★ نشان‌شده" else "☆ نشان", color = Navy, fontSize = 12.sp)
                 }
             }
@@ -1660,17 +1663,24 @@ private val IranianVehicleBrands = setOf(
 private const val FirstGregorianModelYear = 1950
 private const val OlderModelYearCutoff = 1970
 private const val ModelYearCalendarOffset = 621
+private val IranianListingBrandAliases = setOf("iran khodro", "ikco", "saipa", "pars khodro", "bahman motor", "kerman motor", "arian pars motor")
+
+internal fun isIranianListingBrand(make: String): Boolean =
+    make.trim().replace('‌', ' ').replace('ي', 'ی').replace('ك', 'ک').lowercase(java.util.Locale.ROOT)
+        .replace(Regex("\\s+"), " ").let { it in IranianVehicleBrands || it in IranianListingBrandAliases }
+
+internal fun listingModelYearLabel(year: Int, make: String): String =
+    if (year in FirstGregorianModelYear..2100 && isIranianListingBrand(make))
+        (year - ModelYearCalendarOffset).toString().map { "۰۱۲۳۴۵۶۷۸۹"[it - '0'] }.joinToString("")
+    else year.toString()
 
 @Composable
 private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> Unit) {
-    val brand = make.trim().replace('‌', ' ').replace('ي', 'ی').replace('ك', 'ک')
-    var solar by rememberSaveable(brand) { mutableStateOf(brand in IranianVehicleBrands) }
+    val solar = isIranianListingBrand(make)
     var open by rememberSaveable { mutableStateOf(false) }
     var older by rememberSaveable { mutableStateOf(false) }
     // Match the website's model-year convention and keep the stored year Gregorian.
-    fun label(year: Int): String = if (solar) {
-        (year - ModelYearCalendarOffset).toString().map { "۰۱۲۳۴۵۶۷۸۹"[it - '0'] }.joinToString("")
-    } else year.toString()
+    fun label(year: Int): String = listingModelYearLabel(year, make)
 
     val fieldLabel = if (solar) "سال ساخت شمسی" else "سال ساخت میلادی"
     OutlinedButton(
@@ -1684,10 +1694,6 @@ private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> U
         title = { Text(if (older) "سال دقیق خودرو" else "انتخاب سال ساخت") },
         text = {
             Column {
-                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    FilterChip(selected = !solar, onClick = { solar = false }, label = { Text("میلادی") })
-                    FilterChip(selected = solar, onClick = { solar = true }, label = { Text("شمسی") })
-                }
                 key(solar, older) {
                     val years = if (older) (OlderModelYearCutoff - 1) downTo FirstGregorianModelYear
                         else 2027 downTo OlderModelYearCutoff
@@ -1719,7 +1725,6 @@ private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> U
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSaved: () -> Unit) {
-    val keyboardVisible = WindowInsets.isImeVisible
     val formScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -1741,13 +1746,18 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
     var year by rememberSaveable(editing?.id) { mutableStateOf(editing?.year?.toString().orEmpty()) }
     var city by rememberSaveable(editing?.id) { mutableStateOf(editing?.city.orEmpty()) }
     var country by rememberSaveable(editing?.id) { mutableStateOf(editing?.country ?: "ایران") }
-    var phone by rememberSaveable(editing?.id) {
-        mutableStateOf(ListingPhone.nationalDisplay(editing?.sellerPhone.orEmpty(),
-            ListingPhone.region(editing?.country ?: "ایران")))
+    var contactConsent by rememberSaveable(editing?.id, session.userId) { mutableStateOf(false) }
+    var verifiedPhone by remember(session.userId, session.accessToken) { mutableStateOf<String?>(null) }
+    var phoneStatus by remember(session.userId, session.accessToken) { mutableStateOf("loading") }
+    var phoneStatusRetry by remember(session.userId) { mutableIntStateOf(0) }
+    LaunchedEffect(session.userId, session.accessToken, phoneStatusRetry) {
+        phoneStatus = "loading"
+        try {
+            verifiedPhone = api.verifiedListingPhone(session)
+            phoneStatus = "ready"
+        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+        catch (_: Exception) { verifiedPhone = null; phoneStatus = "error" }
     }
-    val phoneRegion = remember(country) { ListingPhone.region(country) }
-    val countryCode = remember(phoneRegion) { ListingPhone.callingCode(phoneRegion) }
-    val normalizedPhone = remember(phone, phoneRegion) { ListingPhone.normalize(phone, phoneRegion) }
     var price by rememberSaveable(editing?.id) {
         mutableStateOf(
             if (editing?.currency == "IRR" && editing.price != null)
@@ -1817,6 +1827,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                     val p = price.toBigDecimalOrNull()
                     if (send && reviewAction == null) {
                         info = "این آگهی در وضعیت قابل ارسال نیست."
+                    } else if (send && (verifiedPhone == null || !contactConsent)) {
+                        info = "برای ارسال، شمارهٔ حساب را تأیید و با نمایش عمومی آن موافقت کن."
                     } else if (send && photos.isEmpty()) {
                         info = "برای ارسال آگهی دست‌کم یک عکس خودرو اضافه کن."
                     } else if (!validVehicleNumbers(engineCc, powerHp)) {
@@ -1825,8 +1837,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                         info = ListingPriceLimitMessage
                     } else if (title.isBlank() || make.isBlank() || model.isBlank() ||
                         y == null || y !in 1950..2100 || country.isBlank() || city.isBlank() ||
-                        (mileage.isNotBlank() && mileage.toIntOrNull() == null) || normalizedPhone == null || (!negotiable && (p == null || p <= BigDecimal.ZERO))) {
-                        info = "عنوان، برند، مدل، سال، کارکرد، کشور، شهر، شماره تماس و قیمت را درست وارد کن."
+                        (mileage.isNotBlank() && mileage.toIntOrNull() == null) || (!negotiable && (p == null || p <= BigDecimal.ZERO))) {
+                        info = "عنوان، برند، مدل، سال، کارکرد، کشور، شهر و قیمت را درست وارد کن."
                     } else {
                         focusManager.clearFocus()
                         working = true
@@ -1841,11 +1853,11 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                 val savedId = draftId
                                 var lastKnownAttached = emptyList<String>()
                                 val id = if (savedId == null) {
-                                    api.createDraft(session, title, make, model, y, rials, country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
+                                    api.createDraft(session, title, make, model, y, rials, country, city, (verifiedPhone != null && contactConsent), trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
                                         .also { draftId = it }
                                 } else {
                                     lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, rials,
-                                        country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
+                                        country, city, (verifiedPhone != null && contactConsent), trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
                                     savedId
                                 }
                                 photoErrors = emptyMap()
@@ -1875,7 +1887,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                         }
                                         processedPhotos++
                                     }
-                                    val paths = photos.mapNotNull { it.path }
+                                    val paths = photos.mapNotNull { it.attachmentPath() }
                                     if (paths != attachedPaths) {
                                         uploadProgress = "در حال اتصال ${paths.size} عکس به آگهی…"
                                         try {
@@ -1890,7 +1902,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                         catch (_: Exception) { /* Retry the exact same paths at final reconciliation. */ }
                                     }
                                 }
-                                val paths = photos.mapNotNull { it.path }
+                                val paths = photos.mapNotNull { it.attachmentPath() }
                                 if (paths != attachedPaths) {
                                     uploadProgress = "در حال ثبت نهایی ${paths.size} عکس…"
                                     uncertainAttachments = (uncertainAttachments + listOf(paths)).distinct().takeLast(3)
@@ -1959,8 +1971,6 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
         item {
             Text(if (editing == null) "ثبت آگهی خودرو" else "ویرایش آگهی",
                 fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
-            if (!keyboardVisible) Text("در مرحله آخر آگهی را برای بررسی ارسال کن یا به‌صورت پیش‌نویس نگه دار.",
-                fontSize = 12.sp, color = Color.Gray)
         }
         item {
             Text("مرحله \u2066${step + 1}\u2069 از \u20663\u2069", fontWeight = FontWeight.Bold, color = Navy)
@@ -1995,21 +2005,22 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                 beginEarlyUploads()
             }
         }
-        if (photos.isNotEmpty() && !working) item {
+        if (step == 0) item { ListingGuideText(R.string.listing_guide_photos) }
+        if (step == 0 && photos.isNotEmpty() && !working) item {
             Text("عکس‌های ارسال‌شده: ${photos.count { it.path != null }} از ${photos.size}", fontSize = 12.sp, color = Navy)
             if (earlyActive.isNotEmpty()) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
         }
         if (step == 1) {
-        item { ListingGuide(R.string.listing_guide_title) { NativeField("عنوان آگهی", title) { title = it } } }
-        item { ListingGuide(R.string.listing_guide_make) { VehicleBrandField(make, "برند خودرو") { if (it != make) { model = ""; trim = "" }; make = it } } }
-        item { ListingGuide(R.string.listing_guide_model) { VehicleDetailField(model, make, null, "مدل خودرو") { if (it != model) trim = ""; model = it } } }
-        item { ListingGuide(R.string.listing_guide_trim) { VehicleDetailField(trim, make, model, "تیپ خودرو") { trim = it } } }
-        item { ListingGuide(R.string.listing_guide_mileage) { NativeField("کارکرد (کیلومتر)", mileage, KeyboardType.Number) { mileage = it.filter(Char::isDigit) } } }
+        item { NativeField("عنوان آگهی", title) { title = it } }
+        item { VehicleBrandField(make, "برند خودرو") { if (it != make) { model = ""; trim = "" }; make = it } }
+        item { VehicleDetailField(model, make, null, "مدل خودرو") { if (it != model) trim = ""; model = it } }
+        item { VehicleDetailField(trim, make, model, "تیپ خودرو") { trim = it } }
+        item { NativeField("کارکرد (کیلومتر)", mileage, KeyboardType.Number) { mileage = it.filter(Char::isDigit) } }
         item {
             ListingGuide(R.string.listing_guide_year) { ListingYearPicker(year.toIntOrNull(), make) { year = it.toString() } }
         }
         item { NativeField("حجم موتور (سی‌سی)", engineCc, KeyboardType.Number) { engineCc = normalizedSpecNumber(it).filter { c -> c in '0'..'9' }.take(5) }
-            Text("مثلاً 2500؛ برای خودروی برقی یا مقدار نامشخص خالی بگذار.", fontSize = 12.sp, color = Color.Gray) }
+            ListingHelp("راهنمای حجم موتور", "برای خودروی برقی یا در صورت نامشخص بودن، فیلد را خالی بگذار.") }
         item { NativeField("قدرت موتور (اسب بخار)", powerHp, KeyboardType.Decimal) { powerHp = normalizedSpecNumber(it).filter { c -> c in '0'..'9' || c == '.' }.take(7) } }
         item { Text("وضعیت خودرو و بیمه", color = Navy, fontWeight = FontWeight.Bold) }
         item { VehicleConditionPicker("وضعیت بدنه", bodyCondition, BodyConditions) { bodyCondition = it } }
@@ -2019,17 +2030,16 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
         }
         if (step == 2) {
         item {
-            ListingGuide(R.string.listing_guide_country) { NativeField("کشور", country) { country = it } }
+            NativeField("کشور", country) { country = it }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 ListingPhone.preferredCountries.forEach { option ->
                     FilterChip(selected = country == option, onClick = { country = option }, label = { Text(option) })
                 }
             }
         }
-        item { ListingGuide(R.string.listing_guide_city) { NativeField("شهر", city) { city = it } } }
+        item { NativeField("شهر", city) { city = it } }
         item {
             Text("وضعیت خودرو", color = Navy)
-            ListingGuideText(R.string.listing_guide_status)
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 listOf("آماده تحویل" to "ready", "خارج از کشور" to "abroad",
                     "در مسیر" to "in_transit", "گمرک" to "customs").forEach { (label, code) ->
@@ -2037,26 +2047,6 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                         label = { Text(label) })
                 }
             }
-        }
-        item {
-            OutlinedTextField(phone, { phone = it.take(40) }, label = { Text("شماره تماس فروشنده") },
-                placeholder = { if (phoneRegion == "IR") Text("۰۹۱۱۲۳۴۵۶۷۸") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                textStyle = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
-                isError = phone.isNotBlank() && normalizedPhone == null,
-                singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (phone.isNotBlank() && normalizedPhone == null) {
-                Text(if (phoneRegion == "IR") "شماره را مثل ۰۹۱۱۲۳۴۵۶۷۸ وارد کن."
-                    else if (countryCode != null) "شمارهٔ محلی معتبر وارد کن."
-                    else "کشور را مشخص کن یا شمارهٔ بین‌المللی را با + وارد کن.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-            }
-            if (countryCode != null) {
-                Text("کد کشور آگهی: \u2066$countryCode\u2069 · برای شمارهٔ محلی خودکار اضافه می‌شود.",
-                    fontSize = 12.sp, color = Color.Gray)
-            }
-            ListingGuideText(R.string.listing_guide_phone)
-            Text("شماره تماس در آگهی منتشرشده عمومی است.", fontSize = 12.sp, color = Color.Gray)
         }
         item {
             Row(verticalAlignment = Alignment.CenterVertically) {
@@ -2076,7 +2066,6 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
             OutlinedTextField(value = description, onValueChange = { description = it.take(4000) },
                 label = { Text("توضیحات خودرو") }, modifier = Modifier.fillMaxWidth(),
                 minLines = 3, maxLines = 6)
-            ListingGuideText(R.string.listing_guide_description)
         }
 
         }
@@ -2087,16 +2076,11 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                 }
                 if (step < 2) Button(onClick = {
                     val y = year.toIntOrNull()
-                    val p = price.toBigDecimalOrNull()
                     info = when {
                         step == 1 && (title.isBlank() || make.isBlank() || model.isBlank() ||
                             y == null || y !in 1950..2100 || (mileage.isNotBlank() && mileage.toIntOrNull() == null)) ->
                             "عنوان، برند، مدل و سال ساخت معتبر را وارد کن."
                         step == 1 && !validVehicleNumbers(engineCc, powerHp) -> "حجم و قدرت موتور را به صورت عدد معتبر وارد کن."
-                        step == 2 && !negotiable && listingPriceExceedsStorage(p) -> ListingPriceLimitMessage
-                        step == 2 && (country.isBlank() || city.isBlank() || normalizedPhone == null ||
-                            (!negotiable && (p == null || p <= BigDecimal.ZERO))) ->
-                            "کشور، شهر، شماره تماس معتبر و قیمت را وارد کن."
                         else -> ""
                     }
                     if (info.isBlank()) {
@@ -2110,6 +2094,21 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
             val reviewAction = listingFormReviewAction(editing?.listingStatus, editing?.review?.state,
                 editing?.submitted ?: false, revisionDeadlineMillis(editing?.review?.deleteAfter), System.currentTimeMillis())
             if (reviewAction != null) {
+                if (phoneStatus == "loading") {
+                    Text("در حال بررسی شمارهٔ تأییدشدهٔ حساب…", style = MaterialTheme.typography.bodySmall)
+                } else if (phoneStatus == "error") {
+                    Text("بررسی شمارهٔ حساب انجام نشد.", style = MaterialTheme.typography.bodySmall)
+                    TextButton(onClick = { phoneStatusRetry++ }) { Text("بررسی دوبارهٔ شمارهٔ حساب") }
+                } else if (verifiedPhone == null) {
+                    Text("برای ارسال، شمارهٔ حساب را تأیید کن. پیش‌نویس را می‌توانی ذخیره کنی.",
+                        style = MaterialTheme.typography.bodySmall, color = Navy)
+                } else {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Checkbox(checked = contactConsent, onCheckedChange = { contactConsent = it }, enabled = !working)
+                        Text("موافقم شمارهٔ تأییدشدهٔ حسابم پس از انتشار عمومی باشد.",
+                            style = MaterialTheme.typography.bodySmall)
+                    }
+                }
                 Button(modifier = Modifier.fillMaxWidth(), enabled = !working,
                     onClick = { saveListing(true) }) {
                     Text(if (working) "در حال انجام…" else if (reviewAction == "resubmit")
@@ -2118,7 +2117,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                 if (photos.isEmpty()) Text("برای ارسال حداقل یک عکس لازم است.", color = Color.Gray, fontSize = 12.sp)
             }
             OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !working,
-                onClick = { saveListing(false) }) { Text("ذخیره پیش‌نویس و عکس‌ها") }
+                onClick = { saveListing(false) }) { Text("ذخیره پیش‌نویس") }
             if (working && uploadProgress.isNotBlank()) {
                 if (totalUploadPhotos > 0) LinearProgressIndicator(progress = { processedPhotos.toFloat() / totalUploadPhotos }, modifier = Modifier.fillMaxWidth())
                 else LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
@@ -2127,9 +2126,9 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
             }
         }
         item { if (info.isNotBlank()) Text(info, color = Navy) }
-        item {
-            Text("آگهی پس از بررسی و تأیید مدیر منتشر می‌شود.",
-                color = Color.Gray, fontSize = 12.sp)
+        if (step == 2) item {
+            ListingHelp("راهنمای ذخیرهٔ آگهی",
+                "ذخیرهٔ پیش‌نویس رایگان است. آگهی پس از بررسی مدیر منتشر می‌شود.")
         }
     }
 }
@@ -2155,8 +2154,19 @@ private fun ListingGuideText(resId: Int) {
         configuration.setLocale(java.util.Locale.forLanguageTag("fa"))
         context.createConfigurationContext(configuration).resources
     }
-    Text(resources.getString(resId), color = Color(0xFF52647A), fontSize = 12.sp,
-        modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp))
+    ListingHelp("راهنمای این بخش", resources.getString(resId))
+}
+
+@Composable
+private fun ListingHelp(label: String, message: String) {
+    var expanded by rememberSaveable(message) { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth()) {
+        IconButton(onClick = { expanded = !expanded },
+            modifier = Modifier.semantics { contentDescription = if (expanded) "بستن $label" else label }) {
+            Text("ⓘ", color = Navy, fontSize = 21.sp)
+        }
+        if (expanded) Text(message, color = ListingMuted, fontSize = 12.sp)
+    }
 }
 
 @Composable

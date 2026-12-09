@@ -56,6 +56,15 @@ internal data class Car(
         } catch (_: Exception) { "قیمت نامشخص" }
     }
 }
+internal fun confirmedListingPhone(user: JSONObject, expectedOwner: String): String? {
+    if (expectedOwner.isBlank() || user.optString("id") != expectedOwner || user.isNull("phone_confirmed_at")) return null
+    val confirmedAt = user.optString("phone_confirmed_at")
+    if (confirmedAt.isBlank() || confirmedAt == "null") return null
+    val digits = user.optString("phone").trim().removePrefix("+")
+    if (!digits.matches(Regex("[1-9][0-9]{7,14}"))) return null
+    return "+" + digits
+}
+
 internal data class PelakSession(
     val accessToken: String,
     val userId: String,
@@ -224,7 +233,7 @@ internal class PelakApi {
                 listingStatus = j.optString("listing_status"),
                 imagePaths = if (paths == null) emptyList() else (0 until paths.length())
                     .mapNotNull { paths.optString(it).takeIf(String::isNotBlank) },
-                sellerPhone = j.optString("seller_phone"),
+                sellerPhone = if (j.isNull("seller_phone")) "" else j.optString("seller_phone"),
                 condition = VehicleCondition.fromJson(j),
                 publishedAt = if (j.isNull("published_at")) null else j.optString("published_at").takeIf { it.isNotBlank() }
             )
@@ -461,7 +470,7 @@ internal class PelakApi {
 
     private fun listingPayload(
         title: String, make: String, model: String, year: Int, priceRials: String?,
-        country: String, city: String, phone: String, trim: String = "", mileageKm: Int? = null,
+        country: String, city: String, contactConsent: Boolean, trim: String = "", mileageKm: Int? = null,
         description: String = "", vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
     ): JSONObject = condition.applyTo(JSONObject()
         .put("title", title.trim()).put("make", make.trim()).put("model", model.trim())
@@ -469,17 +478,21 @@ internal class PelakApi {
         .put("trim", trim.trim()).put("mileage_km", mileageKm ?: JSONObject.NULL)
         .put("description", description.trim())
         .put("country", country.trim()).put("city", city.trim())
-        .put("vehicle_status", vehicleStatus).put("seller_phone", phone.trim())
-        .put("seller_contact_consent", true)
+        .put("vehicle_status", vehicleStatus)
+        .put("seller_contact_consent", contactConsent)
         .put("price_negotiable", priceRials == null)
         .put("price", if (priceRials == null) JSONObject.NULL else BigDecimal(priceRials)))
+    suspend fun verifiedListingPhone(session: PelakSession): String? = withContext(Dispatchers.IO) {
+        val user = JSONObject(perform("/auth/v1/user", "GET", null, session.accessToken))
+        confirmedListingPhone(user, session.userId)
+    }
     suspend fun createDraft(
         session: PelakSession, title: String, make: String, model: String,
-        year: Int, priceRials: String?, country: String, city: String, phone: String,
+        year: Int, priceRials: String?, country: String, city: String, contactConsent: Boolean,
         trim: String = "", mileageKm: Int? = null, description: String = "",
         vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
     ): String = withContext(Dispatchers.IO) {
-        val payload = listingPayload(title, make, model, year, priceRials, country, city, phone,
+        val payload = listingPayload(title, make, model, year, priceRials, country, city, contactConsent,
             trim, mileageKm, description, vehicleStatus, condition)
             .put("user_id", session.userId).put("listing_status", "draft")
         val row = JSONArray(perform("/rest/v1/listings", "POST", payload, session.accessToken))
@@ -488,11 +501,11 @@ internal class PelakApi {
     }
     suspend fun updateDraft(
         session: PelakSession, id: String, title: String, make: String,
-        model: String, year: Int, priceRials: String?, country: String, city: String, phone: String,
+        model: String, year: Int, priceRials: String?, country: String, city: String, contactConsent: Boolean,
         trim: String = "", mileageKm: Int? = null, description: String = "",
         vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
     ) = withContext(Dispatchers.IO) {
-        val payload = listingPayload(title, make, model, year, priceRials, country, city, phone,
+        val payload = listingPayload(title, make, model, year, priceRials, country, city, contactConsent,
             trim, mileageKm, description, vehicleStatus, condition)
         payload.put("updated_at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date()))
         val result = JSONArray(perform("/rest/v1/listings?id=eq." + Uri.encode(id) +

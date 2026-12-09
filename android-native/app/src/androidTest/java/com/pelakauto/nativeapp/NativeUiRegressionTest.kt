@@ -23,6 +23,19 @@ class NativeUiRegressionTest {
     private val session = PelakSession("fixture-token","fixture-user","fixture@example.invalid","fixture-refresh",Long.MAX_VALUE)
     private fun comment(id: String, body: String, replies: Int = 0) = JSONObject().put("id",id).put("body",body)
         .put("display_name","کاربر نمونه").put("created_at","2026-12-05T12:00:00Z").put("likes",0).put("replies",replies)
+    @Test fun ownedListingCardHasDetailsButNoBookmark() {
+        var opened = false
+        compose.setContent {
+            MaterialTheme {
+                CarRow(car = car(), session = session, ownerList = true,
+                    onFavorite = { error("Own listing must not offer a bookmark") }, onClick = { opened = true })
+            }
+        }
+        compose.onNodeWithText("☆ نشان").assertDoesNotExist()
+        compose.onNodeWithText("مشاهده جزئیات").assertIsDisplayed().performClick()
+        compose.runOnIdle { check(opened) }
+    }
+
     @Test fun photoRetryAppearsOnlyAfterFailureAndDisappearsWhenTapped() {
         val one = DraftPhoto(uri = android.net.Uri.parse("content://fixture/photo-one"))
         val two = DraftPhoto(uri = android.net.Uri.parse("content://fixture/photo-two"))

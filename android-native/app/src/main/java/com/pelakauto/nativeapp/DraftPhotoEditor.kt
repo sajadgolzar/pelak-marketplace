@@ -44,7 +44,10 @@ internal fun DraftPhotoEditor(
         replacing = null
         if (uri != null && id != null) {
             retain(uri)
-            onChange(photos.map { if (it.id == id) DraftPhoto(uri = uri) else it })
+            onChange(photos.map {
+                if (it.id != id) it else DraftPhoto(uri = uri,
+                    fallbackPath = it.fallbackPath ?: it.path?.takeIf { _ -> it.uri == null })
+            })
         }
     }
 
@@ -89,8 +92,15 @@ internal fun DraftPhotoEditor(
                             replace.launch(arrayOf("image/*"))
                         }) { Text("جایگزینی") }
                     }
+                    if (photo.path == null && photo.fallbackPath != null) {
+                        TextButton(enabled = enabled, onClick = {
+                            onChange(photos.map {
+                                if (it.id == photo.id) DraftPhoto(path = photo.fallbackPath) else it
+                            })
+                        }) { Text("حفظ عکس قبلی") }
+                    }
                     if (photo.uri != null && photo.path == null) TextButton(enabled = enabled && photo.id !in uploading, onClick = {
-                        onChange(photos.map { if (it.id == photo.id) DraftPhoto(uri = it.uri, rotation = (it.rotation + 90) % 360) else it })
+                        onChange(photos.map { if (it.id == photo.id) DraftPhoto(uri = it.uri, rotation = (it.rotation + 90) % 360, fallbackPath = it.fallbackPath) else it })
                     }) { Text("چرخش ۹۰ درجه") }
                 }
                 } }

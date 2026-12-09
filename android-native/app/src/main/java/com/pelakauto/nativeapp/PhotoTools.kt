@@ -60,17 +60,27 @@ internal data class DraftPhoto(
     val id: String = UUID.randomUUID().toString(),
     val uri: Uri? = null,
     val path: String? = null,
-    val rotation: Int = 0
-)
+    val rotation: Int = 0,
+    val fallbackPath: String? = null
+) {
+    // Preserve the saved slot while a replacement has not uploaded successfully.
+    fun attachmentPath(): String? = path ?: fallbackPath
+}
 
 internal val DraftPhotoListSaver = androidx.compose.runtime.saveable.listSaver<List<DraftPhoto>, String>(
     save = { photos ->
-        photos.flatMap { listOf(it.id, it.uri?.toString().orEmpty(), it.path.orEmpty(), it.rotation.toString()) }
+        listOf("photo-slots-v2") + photos.flatMap {
+            listOf(it.id, it.uri?.toString().orEmpty(), it.path.orEmpty(), it.rotation.toString(), it.fallbackPath.orEmpty())
+        }
     },
     restore = { values ->
-        values.chunked(4).map { (id, uri, path, rotation) ->
+        val v2 = values.firstOrNull() == "photo-slots-v2"
+        val payload = if (v2) values.drop(1) else values
+        payload.chunked(if (v2) 5 else 4).map { fields ->
+            val (id, uri, path, rotation) = fields
             DraftPhoto(id, uri.takeIf(String::isNotEmpty)?.let(Uri::parse),
-                path.takeIf(String::isNotEmpty), rotation.toInt())
+                path.takeIf(String::isNotEmpty), rotation.toInt(),
+                fields.getOrNull(4)?.takeIf(String::isNotEmpty))
         }
     }
 )

@@ -16,7 +16,8 @@ internal class DraftPhotoCheckpoint(context: Context, private val owner: String)
         val items = JSONArray()
         photos.forEach { photo ->
             items.put(JSONObject().put("id", photo.id).put("uri", photo.uri?.toString().orEmpty())
-                .put("path", photo.path.orEmpty()).put("rotation", photo.rotation))
+                .put("path", photo.path.orEmpty()).put("rotation", photo.rotation)
+                .put("fallback", photo.fallbackPath.orEmpty()))
         }
         require(uncertainAttachments.size <= 3 && uncertainAttachments.all { it.size <= 8 })
         val uncertain = JSONArray()
@@ -37,9 +38,10 @@ internal class DraftPhotoCheckpoint(context: Context, private val owner: String)
                 val item = array.getJSONObject(index)
                 DraftPhoto(item.getString("id"),
                     item.getString("uri").takeIf { it.isNotBlank() }?.let(Uri::parse),
-                    item.getString("path").takeIf { it.isNotBlank() }, item.getInt("rotation"))
+                    item.getString("path").takeIf { it.isNotBlank() }, item.getInt("rotation"),
+                    item.optString("fallback").takeIf { it.isNotBlank() })
             }
-            val intended = photos.mapNotNull { it.path }
+            val intended = photos.mapNotNull { it.attachmentPath() }
             // Do not overwrite a draft changed on another device. Also recognize a lost PATCH response.
             val uncertain = json.optJSONArray("uncertain") ?: JSONArray()
             require(uncertain.length() <= 3)
