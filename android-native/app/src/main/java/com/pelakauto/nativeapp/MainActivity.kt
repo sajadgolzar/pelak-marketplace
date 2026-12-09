@@ -391,6 +391,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var commentsCar by remember(session?.userId) { mutableStateOf<Car?>(null) }
     LaunchedEffect(social) { try { social.activate() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {} }
     var editing by remember { mutableStateOf<Car?>(null) }
+    var openReviewFor by remember { mutableStateOf<String?>(null) }
     var chatTarget by remember { mutableStateOf<ChatTarget?>(null) }
     var searched by remember { mutableStateOf<List<Car>>(emptyList()) }
     var searchLoading by remember { mutableStateOf(false) }
@@ -797,8 +798,10 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 2 -> {
                     val current = session
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
-                    else DraftPanel(api = api, session = current, editing = editing, onSaved = {
+                    else DraftPanel(api = api, session = current, editing = editing,
+                        startAtReview = editing?.id?.let { it == openReviewFor } == true, onSaved = {
                         editing = null
+                        openReviewFor = null
                         tab = 3
                         refreshMine(current)
                     })
@@ -956,11 +959,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (car.userId == session?.userId && car.listingStatus == "draft" &&
                         car.review == null && !car.submitted) {
-                        Button(modifier = Modifier.fillMaxWidth(), onClick = { editing = car; selected = null; tab = 2 }) {
+                        Button(modifier = Modifier.fillMaxWidth(), onClick = { openReviewFor = null; editing = car; selected = null; tab = 2 }) {
                             Text("ویرایش پیش‌نویس")
                         }
                         Button(modifier = Modifier.fillMaxWidth(), enabled = car.imagePaths.isNotEmpty(), onClick = {
-                            ownerActionConfirm = car to "submit"; selected = null
+                            openReviewFor = car.id; editing = car; selected = null; tab = 2
                         }) { Text("ارسال برای بررسی") }
                     }
                     if (car.userId == session?.userId) {
@@ -981,7 +984,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                     Text("آخرین مهلت اصلاح: $deadline", fontSize = 12.sp)
                                 }
                             }
-                            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { editing = car; selected = null; tab = 2 }) {
+                            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { openReviewFor = null; editing = car; selected = null; tab = 2 }) {
                                 Text("اصلاح آگهی")
                             }
                             val deadlinePassed = revisionDeadlineMillis(notice.deleteAfter)
@@ -989,7 +992,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             if (!deadlinePassed) {
                                 if (car.imagePaths.isNotEmpty()) {
                                     TextButton(onClick = {
-                                        ownerActionConfirm = car to "resubmit"; selected = null
+                                        openReviewFor = car.id; editing = car; selected = null; tab = 2
                                     }) {
                                         Text("ارسال مجدد برای بررسی")
                                     }
@@ -1095,14 +1098,12 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             title = { Text(when (action) {
                 "cancel" -> "لغو آگهی"
                 "renew" -> "تمدید آگهی"
-                "submit" -> "ارسال برای بررسی"
-                else -> "ارسال مجدد برای بررسی"
+                else -> "مدیریت آگهی"
             }) },
             text = { Text(when (action) {
                 "cancel" -> "آگهی «${car.title}» لغو شود؟ ممکن است طبق سیاست پاک‌سازی پلاک، تصاویر آن بعداً حذف شوند."
                 "renew" -> "درخواست تمدید آگهی «${car.title}» ثبت شود؟"
-                "submit" -> "آگهی «${car.title}» برای بررسی مدیر ارسال شود؟"
-                else -> "آگهی «${car.title}» پس از اصلاح برای بررسی دوباره ارسال شود؟"
+                else -> "درخواست مدیریت آگهی «${car.title}» ثبت شود؟"
             }) },
             confirmButton = {
                 Button(enabled = !ownerActionBusy && current != null, onClick = {
@@ -1113,14 +1114,13 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             when (action) {
                                 "cancel" -> api.cancelMyListing(active, car.id)
                                 "renew" -> api.renewMyListing(active, car.id)
-                                "resubmit" -> api.resubmitMyListing(active, car.id)
-                                "submit" -> api.submitDraft(active, car.id)
+                                else -> error("Invalid owner action")
                             }
                             ownerActionConfirm = null
                             refreshMine(active)
                             Toast.makeText(context, "درخواست با موفقیت ثبت شد.", Toast.LENGTH_SHORT).show()
                         } catch (_: Exception) {
-                            Toast.makeText(context, if (action == "resubmit") "ابتدا اصلاحات را ذخیره کن؛ سپس با عکس و شماره تماس معتبر و پیش از پایان مهلت، دوباره ارسال کن." else "عملیات انجام نشد؛ وضعیت آگهی یا دسترسی را بررسی کن.", Toast.LENGTH_LONG).show()
+                            Toast.makeText(context, "عملیات انجام نشد؛ وضعیت آگهی یا دسترسی را بررسی کن.", Toast.LENGTH_LONG).show()
                         } finally { ownerActionBusy = false }
                     }
                 }) { Text(if (ownerActionBusy) "در حال انجام…" else "تأیید") }
@@ -1724,7 +1724,7 @@ private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> U
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSaved: () -> Unit) {
+private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, startAtReview: Boolean = false, onSaved: () -> Unit) {
     val formScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
@@ -1776,7 +1776,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
     }
     var photoErrors by remember(editing?.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var draftId by rememberSaveable(editing?.id) { mutableStateOf(editing?.id) }
-    var step by rememberSaveable(editing?.id) { mutableIntStateOf(0) }
+    var step by rememberSaveable(editing?.id, startAtReview) { mutableIntStateOf(if (startAtReview) 2 else 0) }
     var working by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(if (restoredPhotos != null) "صف عکس‌های ذخیره‌شده روی این گوشی بازیابی شد؛ برای ادامه، ذخیره را بزن." else "") }
     var uploadProgress by remember { mutableStateOf("") }
