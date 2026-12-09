@@ -41,7 +41,7 @@ test('seller contact is read only, account consent is explicit and final help is
  assert.doesNotMatch(html, /id="pelakQuickPhone"/);
  assert.match(form, /id="pelakSellerConsent" type="checkbox"/);
  assert.match(form, /<details><summary aria-label="راهنمای شماره تماس"/);
- assert.doesNotMatch(html,/seller_phone:sellerPhone/);
+ assert.match(html,/seller_phone:consent\?accountPhone:null/);
 });
 test('Iranian years use Solar Persian digits while foreign years use Latin without modifying the stored values',()=>{
  const script=html.match(/<script[^>]*>((?:(?!<\/script>)[\s\S])*window\.pelakIsDomesticMake=function(?:(?!<\/script>)[\s\S])*)<\/script>/)[1];
@@ -53,4 +53,17 @@ test('Iranian years use Solar Persian digits while foreign years use Latin witho
  window.pelakSyncModelYearPicker('سایپا');
  assert.equal(options[1].value,'2026');assert.equal(options[1].textContent,'۱۴۰۵');
  window.pelakSyncModelYearPicker('Audi');assert.equal(options[1].textContent,'2026');
+});
+
+test('saved-photo attachment replaces just one of eight in order, and does not overwrite a stale slot',async()=>{
+ const source=html.slice(html.indexOf('async function pelakAttachDraftPhoto'),html.indexOf('async function uploadFiles'));
+ let paths=['a','b','c','d','e','f','g','h'];let writes=0;
+ const read=async()=>({image_paths:paths.slice(),updated_at:'snapshot'});
+ const db={from(){return {update(payload){writes++; const q={eq(){return q},select(){return q},maybeSingle(){paths=payload.image_paths;return {data:{image_paths:paths}}}};return q}}}};
+ const attach=Function('pelakReadDraftPhotos','db','PELAK_MAX_LISTING_PHOTOS',source+';return pelakAttachDraftPhoto;')(read,db,8);
+ assert.deepEqual(await attach('listing','owner','new','d'),['a','b','c','new','e','f','g','h']);
+ assert.deepEqual(await attach('listing','owner','new','d'),paths);
+ await assert.rejects(attach('listing','owner','other','d'));
+ await assert.rejects(attach('listing','owner','other'));
+ assert.equal(writes,1);
 });
