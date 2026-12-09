@@ -1,3 +1,4 @@
+id="pelak-photo-first-inline">
 /* Staged photo-first listing form. Private uploads only; final save still owns attachment. */
 (()=>{'use strict';
 const text={fa:['عکس خودرو','مشخصات خودرو','قیمت، تماس و ثبت','عکس‌ها خصوصی هستند؛ هم‌زمان با تکمیل اطلاعات ارسال می‌شوند.','مشخصات خودرو را تکمیل کنید.','قیمت، موقعیت، تماس و توضیحات را تکمیل و پیش‌نویس را ذخیره کنید.','در صف ارسال','آماده‌سازی','در حال ارسال','ارسال شد','ارسال ناموفق','عکس‌های ارسال‌شده','تلاش مجدد','ابتدا برند، مدل و سال را انتخاب کنید.','عکس خودرو'],en:['Photos','Vehicle details','Price, contact and save','Photos are private and upload while you complete the form.','Complete vehicle details.','Complete price, location, contact and description, then save.','Queued','Preparing','Uploading','Uploaded','Upload failed','Photos uploaded','Retry','Select make, model and year first.','Car photo'],ar:['صور السيارة','مواصفات السيارة','السعر والتواصل والحفظ','الصور خاصة ويتم رفعها أثناء إكمال البيانات.','أكمل مواصفات السيارة.','أكمل السعر والموقع والتواصل والوصف ثم احفظ.','في الانتظار','جارٍ التجهيز','جارٍ الرفع','تم الرفع','تعذر الرفع','الصور المرفوعة','إعادة المحاولة','اختر العلامة والطراز والسنة أولاً.','صورة السيارة'],ka:['ფოტოები','ავტომობილის მონაცემები','ფასი და შენახვა','ფოტოები კერძოა და იტვირთება ფორმის შევსებისას.','შეავსეთ ავტომობილის მონაცემები.','შეავსეთ ფასი, მდებარეობა და საკონტაქტო მონაცემები.','რიგშია','მზადდება','იტვირთება','ატვირთულია','ატვირთვა ვერ მოხერხდა','ატვირთული ფოტოები','ხელახლა ცდა','აირჩიეთ მარკა, მოდელი და წელი.','ავტომობილის ფოტო']};
@@ -9,10 +10,42 @@ function install(){
  const lang=()=>text[document.documentElement.lang]||text.fa;
  const owner=()=>typeof user!=='undefined'?user?.id:null;
  const bucket=()=>db.storage.from('car-images');
- const entries=new Map();let running=0,files=[],account=owner(),boundDb=null,selectionError='';
+ const entries=new Map(),replacements=new Map(),previews=new Map();let running=0,files=[],account=owner(),boundDb=null,selectionError='';
  const selected=()=>files;
  const signature=f=>[f.name,f.size,f.lastModified,f.type].join('|');
- const previous=()=>{const row=myRows.find(r=>r.id===document.getElementById('editingId')?.value);return Array.isArray(row?.image_paths)?row.image_paths.length:0};
+ const savedGrid=document.getElementById('pelakSavedPhotoGrid');
+ const editId=()=>document.getElementById('editingId')?.value;
+ const savedPaths=()=>{const row=myRows.find(r=>r.id===editId()&&(!r.user_id||r.user_id===owner()));return owner()&&Array.isArray(row?.image_paths)?row.image_paths.filter(path=>typeof path==='string'&&path.startsWith(owner()+'/')):[];};
+ const previous=()=>savedPaths().length;
+ window.pelakDraftPhotoReplacement=f=>replacements.get(f);
+ function savedPhotos(){
+  if(!savedGrid)return;
+  const paths=savedPaths(),uid=owner(),id=editId();
+  savedGrid.hidden=!paths.length;savedGrid.replaceChildren();
+  paths.forEach((path,index)=>{
+   const box=el('div','pelak-saved-photo');
+   const image=el('img');image.alt='عکس ذخیره‌شده '+(index+1);image.hidden=true;
+   const pending=[...replacements.values()].includes(path);
+   const note=el('small','',pending?'در صف جایگزینی':'عکس '+(index+1));
+   const picker=el('input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true;
+   const action=el('button','btn outline mini','تعویض عکس');action.type='button';action.disabled=pending;action.setAttribute('aria-label','تعویض عکس '+(index+1));
+   action.addEventListener('click',()=>{if(!window.pelakSavingListing&&uid===owner()&&id===editId()){picker.value='';picker.click();}});
+   picker.addEventListener('change',()=>{
+    const file=picker.files?.[0];
+    if(!file||window.pelakSavingListing||uid!==owner()||id!==editId()||[...replacements.values()].includes(path))return;
+    if(!validFile(file)||!file.size||file.size>10485760){status.textContent='عکس معتبر تا ۱۰ مگابایت انتخاب کنید.';return;}
+    if(files.some(f=>signature(f)===signature(file))){status.textContent='این عکس قبلاً انتخاب شده است.';return;}
+    selectionError='';replacements.set(file,path);files.push(file);sync();
+   });
+   box.append(image,note,action,picker);savedGrid.append(box);
+   if(!previews.has(path)){
+    const request=Promise.resolve().then(()=>bucket().createSignedUrl(path,600)).then(({data})=>data?.signedUrl||null).catch(()=>null);
+    previews.set(path,request);
+   }
+   previews.get(path).then(url=>{if(uid!==owner()||id!==editId()||!box.isConnected)return;if(url){image.addEventListener('error',()=>{image.hidden=true;if(!pending)note.textContent='پیش‌نمایش در دسترس نیست';});image.src=url;image.hidden=false;}else if(!pending)note.textContent='پیش‌نمایش در دسترس نیست';});
+  });
+ }
+ window.pelakRefreshSavedPhotos=()=>{previews.clear();savedPhotos();paint();};
  window.pelakGalleryFiles=()=>files.slice();
  const skip=document.getElementById('pelakGallerySkipRejected');
  window.pelakGallerySelectionWarning=()=>selectionError;
@@ -21,7 +54,7 @@ function install(){
  const objectUrl=f=>{try{return URL.createObjectURL(f)}catch(_){return null}};
  function paint(){
   const t=lang(),active=files.map(f=>entries.get(f)).filter(Boolean);
-  const progress=files.length?t[11]+': '+active.filter(e=>e.state==='uploaded').length+' / '+files.length+' — '+(files.length+previous()+smartShots.length)+' / 8':(previous()+smartShots.length)+' / 8';
+  const progress=files.length?t[11]+': '+active.filter(e=>e.state==='uploaded').length+' / '+files.length+' — '+(files.length+previous()-replacements.size+smartShots.length)+' / 8':(previous()+smartShots.length)+' / 8';
   status.textContent=progress+(selectionError?' — '+selectionError:'');
   if(skip)skip.hidden=!selectionError||!!files.length;
   for(const e of active){
@@ -57,7 +90,7 @@ function install(){
    im.addEventListener('error',()=>{im.hidden=true;fallback.hidden=false;});
    if(e.preview)im.src=e.preview;e.label=el('small');const remove=el('button','btn outline mini',({fa:'حذف',en:'Remove',ar:'حذف',ka:'წაშლა'})[document.documentElement.lang]||'حذف');remove.type='button';remove.setAttribute('aria-label',remove.textContent+' '+f.name);remove.addEventListener('click',()=>{if(window.pelakSavingListing||e.claimed)return;filesRemove(f)});const actions=el('div','pelak-photo-actions'),replace=el('button','btn outline mini',({fa:'جایگزینی',en:'Replace',ar:'استبدال',ka:'ჩანაცვლება'})[document.documentElement.lang]||'جایگزینی'),picker=el('input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true;replace.type='button';replace.setAttribute('aria-label',replace.textContent+' '+f.name);
    replace.addEventListener('click',()=>{if(!window.pelakSavingListing&&!e.claimed&&files.includes(f)&&e.owner===owner()){picker.value='';picker.click();}});
-   picker.addEventListener('change',()=>{const newFile=Array.from(picker.files||[])[0];if(!newFile||window.pelakSavingListing||e.claimed||!files.includes(f)||e.owner!==owner())return;if(newFile.size>10485760||(!String(newFile.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(newFile.name))){status.textContent='عکس معتبر تا ۱۰ مگابایت انتخاب کنید.';return;}if(files.some(x=>x!==f&&signature(x)===signature(newFile))){status.textContent='این عکس قبلاً انتخاب شده است.';return;}files=files.map(x=>x===f?newFile:x);sync();});
+   picker.addEventListener('change',()=>{const newFile=Array.from(picker.files||[])[0];if(!newFile||window.pelakSavingListing||e.claimed||!files.includes(f)||e.owner!==owner())return;if(newFile.size>10485760||(!String(newFile.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(newFile.name))){status.textContent='عکس معتبر تا ۱۰ مگابایت انتخاب کنید.';return;}if(files.some(x=>x!==f&&signature(x)===signature(newFile))){status.textContent='این عکس قبلاً انتخاب شده است.';return;}if(replacements.has(f)){replacements.set(newFile,replacements.get(f));replacements.delete(f);}files=files.map(x=>x===f?newFile:x);sync();});
    e.retry=el('button','btn outline mini pelak-photo-retry',lang()[12]);e.retry.type='button';e.retry.hidden=true;
    e.retry.setAttribute('aria-label',lang()[12]+' '+f.name);
    e.retry.addEventListener('click',()=>{
@@ -66,7 +99,7 @@ function install(){
    });
    actions.append(remove,replace,e.retry);box.append(im,e.label,actions,picker,fallback);grid.append(box);
   }
-  paint();pump();
+  savedPhotos();paint();pump();
  }
  function pump(){
   while(running<2&&owner()&&typeof db!=='undefined'&&db?.storage&&navigator.onLine!==false){
@@ -102,8 +135,8 @@ function install(){
    }
   }catch(error){e.retryable=navigator.onLine===false||pelakTransientUploadError(error);e.state='failed'}
  }
- function filesRemove(f){files=files.filter(x=>x!==f);input.value='';sync();}
- function reset(){files=[];selectionError='';input.value='';for(const e of entries.values())release(e);entries.clear();grid.replaceChildren();status.textContent='0 / 8';paint();}
+ function filesRemove(f){replacements.delete(f);files=files.filter(x=>x!==f);input.value='';sync();}
+ function reset(){replacements.clear();previews.clear();if(savedGrid){savedGrid.replaceChildren();savedGrid.hidden=true;}files=[];selectionError='';input.value='';for(const e of entries.values())release(e);entries.clear();grid.replaceChildren();status.textContent='0 / 8';paint();}
  window.pelakResetEarlyPhotos=reset;
  function bindAuth(){if(typeof db!=='undefined'&&db?.auth&&boundDb!==db){boundDb=db;db.auth.onAuthStateChange(()=>setTimeout(accountChanged,0));}}
  function capture(){
@@ -118,7 +151,7 @@ function install(){
    if(existing.has(signature(f)))continue;
    if(!validFile(f)||f.size===0){invalid=true;continue;}
    if(f.size>10485760){large=true;continue;}
-   if(files.length+previous()+smartShots.length>=8){limit=true;continue;}
+   if(files.length+previous()-replacements.size+smartShots.length>=8){limit=true;continue;}
    files.push(f);existing.add(signature(f));added=true;
   }
   if(limit||large||invalid)selectionError=[limit?'حداکثر ۸ عکس مجاز است.':'',large?'حجم هر عکس باید حداکثر ۱۰ مگابایت باشد.':'',invalid?'عکس قابل خواندن نیست؛ یک عکس دیگر انتخاب کن.':''].filter(Boolean).join(' ');
@@ -155,7 +188,8 @@ function install(){
   for(let i=0;i<files.length;i++){
    const e=chosen[i];if(!e||e.owner!==currentOwner||!e.safe||!e.path)continue;
    const digest=await pelakDraftPhotoDigest(files[i]);
-   const key=currentOwner+'|'+id+'|'+i+'|'+digest;
+   const replacePath=replacements.get(files[i]);
+   const key=currentOwner+'|'+id+'|'+(replacePath?'replace:'+replacePath:i)+'|'+digest;
    if(!pelakUploadedPhotoKeys.has(key)){
     const destination=currentOwner+'/'+id+'/'+e.path.split('/').pop();
     finalEntries.push({e,key,destination});
