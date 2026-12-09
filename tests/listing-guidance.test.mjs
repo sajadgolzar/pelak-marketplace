@@ -38,13 +38,31 @@ test('photo selection is first and early uploader is linked without replacing fi
 test('Iranian years use Solar Persian digits while foreign years use Latin without modifying the stored values',()=>{
  const script=html.match(/<script[^>]*>((?:(?!<\/script>)[\s\S])*window\.pelakIsDomesticMake=function(?:(?!<\/script>)[\s\S])*)<\/script>/)[1];
  const window={};const options=[{value:''},{value:'2026'}], year={options,setAttribute(){}};
- Function('window','document',script)(window,{getElementById:()=>year,querySelector:()=>null});
+ const searchYear=()=>({options:[{value:''},{value:'2027'}],setAttribute(){}});
+ const makeFilter={value:'Audi',addEventListener(_,fn){this.change=fn;}};
+ const ids={year,makeFilter,yearMinFilter:searchYear(),yearMaxFilter:searchYear()};
+ Function('window','document',script)(window,{getElementById:id=>ids[id],querySelector:()=>null});
  assert.equal(window.pelakModelYearText(2026,'Audi'),'2026');
  assert.equal(window.pelakModelYearText(2026,'ایران‌خودرو'),'۱۴۰۵');
  assert.equal(window.pelakModelYearText(2026,'Kerman Motor'),'۱۴۰۵');
  window.pelakSyncModelYearPicker('سایپا');
  assert.equal(options[1].value,'2026');assert.equal(options[1].textContent,'۱۴۰۵');
  window.pelakSyncModelYearPicker('Audi');assert.equal(options[1].textContent,'2026');
+ assert.equal(ids.yearMinFilter.options[1].textContent,'2027');
+ makeFilter.value='Iran Khodro';makeFilter.change();
+ assert.equal(ids.yearMaxFilter.options[1].textContent,'۱۴۰۶');
+ assert.equal(ids.yearMaxFilter.options[1].value,'2027');
+ makeFilter.value='Audi';makeFilter.change();
+ assert.equal(ids.yearMaxFilter.options[1].textContent,'2027');
+ assert.equal(window.pelakValidListingYear(2027),true);
+ assert.equal(window.pelakValidListingYear(2028),false);
+ assert.equal(window.pelakValidListingYear(2030),false);
+ for(const id of ['year','yearMinFilter','yearMaxFilter']){
+  const fragment=html.match(new RegExp('<select[^>]*id="'+id+'"[^>]*>([\\s\\S]*?)</select>'))[1];
+  const options=[...fragment.matchAll(/<option[^>]*value="(\d{4})"[^>]*>([^<]+)<\/option>/g)];
+  assert.equal(Math.max(...options.map(m=>Number(m[1]))),2027);
+  assert.ok(options.every(m=>m[1]===m[2]),'initial options must never be double dates');
+ }
 });
 
 test('saved-photo attachment replaces just one of eight in order, and does not overwrite a stale slot',async()=>{
