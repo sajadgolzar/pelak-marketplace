@@ -72,6 +72,8 @@ BEGIN
   IF NEW.seller_contact_consent IS TRUE AND auth.uid()=NEW.user_id THEN
    v_phone := pelak_operations.verified_listing_phone(NEW.user_id);
   END IF;
+  -- Client value is an assertion of the exact verified number shown at consent.
+  IF NEW.seller_phone IS DISTINCT FROM v_phone THEN v_phone := NULL; END IF;
   NEW.seller_phone := v_phone;
   NEW.seller_contact_consent := (v_phone IS NOT NULL);
   NEW.seller_whatsapp := v_phone IS NOT NULL AND NEW.seller_whatsapp IS TRUE;

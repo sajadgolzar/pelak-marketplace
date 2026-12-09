@@ -6,6 +6,15 @@ INSERT INTO public.listings(id,user_id,seller_phone,seller_contact_consent,selle
  VALUES('41000000-0000-0000-0000-000000000001',auth.uid(),'+989199999999',true,true);
 DO $test$
 BEGIN
+ IF NOT EXISTS(select 1 from listings where id='41000000-0000-0000-0000-000000000001' and seller_phone IS NULL and not seller_contact_consent and not seller_whatsapp) THEN
+  RAISE EXCEPTION 'a mismatched supplied number opted the account phone into disclosure';
+ END IF;
+END;
+$test$;
+UPDATE public.listings SET seller_phone='+989121234567',seller_contact_consent=true,seller_whatsapp=true
+ WHERE id='41000000-0000-0000-0000-000000000001';
+DO $test$
+BEGIN
  IF NOT EXISTS(select 1 from listings where id='41000000-0000-0000-0000-000000000001' and seller_phone='+989121234567' and seller_contact_consent and seller_whatsapp) THEN
   RAISE EXCEPTION 'expected verified phone, never input number';
  END IF;

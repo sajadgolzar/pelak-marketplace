@@ -1,6 +1,7 @@
 
 import { Webhook } from "https://esm.sh/standardwebhooks@1.0.0";
 import { reserveSms } from "./rate-guard.mjs";
+import { signedSmsDestination } from "./destination.mjs";
 
 Deno.serve(async (req) => {
   const reply = (data: unknown, status = 200) =>
@@ -21,8 +22,8 @@ Deno.serve(async (req) => {
   }
 
   let event: {
-    user?: { phone?: string };
-    sms?: { otp?: string };
+    user?: { phone?: string; new_phone?: string };
+    sms?: { otp?: string; phone?: string };
   };
 
   try {
@@ -39,7 +40,7 @@ Deno.serve(async (req) => {
     return reply({ error: "Invalid signature" }, 401);
   }
 
-  const rawPhone = String(event.user?.phone ?? "").trim().replace(/[\s()-]/g, "");
+  const rawPhone = signedSmsDestination(event).trim().replace(/[\s()-]/g, "");
   const phone = rawPhone.startsWith("0098")
     ? "+98" + rawPhone.slice(4)
     : rawPhone.startsWith("98")
