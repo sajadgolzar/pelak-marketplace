@@ -67,3 +67,23 @@ test('saved-photo attachment replaces just one of eight in order, and does not o
  await assert.rejects(attach('listing','owner','other'));
  assert.equal(writes,1);
 });
+
+test('gated OTP enrolls the same owner without a new sign-in, and validates the confirmed account phone',async()=>{
+ const source=html.slice(html.indexOf('function pelakOwnerPhoneEnrollment(auth'),html.indexOf('function pelakRefreshOwnerPhoneControls()'));
+ let uid='owner',current={id:uid}, calls=[],expected='+989121234567';
+ const auth={
+  async getUser(){return {data:{user:current}};},
+  async updateUser(data){calls.push(['updateUser',data]);return {};},
+  async verifyOtp(data){calls.push(['verifyOtp',data]);return {};}
+ };
+ const enrollment=Function(source+';return pelakOwnerPhoneEnrollment;')()(auth,uid,()=>uid);
+ await enrollment.send(expected);
+ assert.deepEqual(calls[0],['updateUser',{phone:expected}]);
+ await assert.rejects(enrollment.verify('123456'),/number-unconfirmed/);
+ assert.deepEqual(calls[1],['verifyOtp',{phone:expected,token:'123456',type:'phone_change'}]);
+ current={id:'owner',phone:'989121234567',phone_confirmed_at:'confirmed'};
+ assert.equal((await enrollment.verify('123456')).id,'owner');
+ uid='other';
+ await assert.rejects(enrollment.send(expected),/account-changed/);
+ assert.match(html,/window\.PELAK_ACCOUNT_PHONE_ENROLLMENT!==true/);
+});
