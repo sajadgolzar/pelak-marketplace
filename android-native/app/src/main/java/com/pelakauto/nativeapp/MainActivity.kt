@@ -67,6 +67,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import coil.imageLoader
+import androidx.compose.ui.graphics.asImageBitmap
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
@@ -585,6 +587,13 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             try {
                 val rows = api.published(filters = requested)
                 if (generation == homeRequestGeneration && requested == publicFilters) {
+                    // Start resolving only the lead public cover while the intro is up.
+                    // Rendering will join the same cache/lock; don't wait to show the feed.
+                    if (introPending && tab == 0) rows.firstOrNull()?.imagePaths?.firstOrNull()?.let { cover ->
+                        launch(start = kotlinx.coroutines.CoroutineStart.UNDISPATCHED) {
+                            primePublicListingCover(context, api, cover)
+                        }
+                    }
                     cars = rows
                     homeDisplayedFilters = requested
                     homeFromCache = false
@@ -2140,14 +2149,34 @@ internal fun CarPhoto(
     }
     val context = LocalContext.current
     val api = remember { PelakApi() }
-    val motion = remember(context) { runCatching { pelakIntroMotionAllowed(context) }.getOrDefault(false) }
-    var retry by remember(path, jwt, cacheOnly) { mutableIntStateOf(0) }
-    var cacheMiss by remember(path, jwt, retry, thumbnail, cacheOnly) { mutableStateOf(false) }
-    var failed by remember(path, jwt, retry, cacheOnly) { mutableStateOf(false) }
-    var loaded by remember(path, jwt, retry, cacheOnly) { mutableStateOf(false) }
-    // Public card thumbnails may be read from Coil's cache before requesting a fresh signed URL.
-    // Cached catalogue previews never request a new URL or download an image.
-    val probe = path != null && thumbnail && jwt == null && retry == 0 && !cacheMiss
+    val memory = context.imageLoader.memoryCache
+    var retry by remember(path, jwt, cacheOnly, photoSize) { mutableIntStateOf(0) }
+    val hotImage = remember(path, jwt, photoSize, cacheOnly, memory) {
+        if (path == null || photoSize == null) null else memory?.get(
+            coil.memory.MemoryCache.Key(listingPhotoMemoryKey(path, jwt, photoSize))
+        )?.bitmap?.asImageBitmap()
+    }
+    val quickPreview = remember(path, jwt, photoSize, cacheOnly, memory) {
+        if (path == null || hotImage != null || cacheOnly) null else listingPhotoFallbacks(photoSize)
+            .firstNotNullOfOrNull { size ->
+                memory?.get(coil.memory.MemoryCache.Key(listingPhotoMemoryKey(path, jwt, size)))
+                    ?.bitmap?.asImageBitmap()
+            }
+    }
+    // A hit at the requested size needs no network, signing or enter animation.
+    if (hotImage != null && retry == 0) {
+        androidx.compose.foundation.Image(hotImage, title,
+            modifier.background(Pale, RoundedCornerShape(11.dp)), contentScale = contentScale)
+        LaunchedEffect(hotImage) { onPhotoReady() }
+        return
+    }
+
+    var cacheMiss by remember(path, jwt, retry, photoSize, cacheOnly) { mutableStateOf(false) }
+    var failed by remember(path, jwt, retry, photoSize, cacheOnly) { mutableStateOf(false) }
+    var loaded by remember(path, jwt, retry, photoSize, cacheOnly) { mutableStateOf(false) }
+    // Public cached images can be decoded from disk before attempting to sign
+    // again. Cached catalogue previews never request a signing URL.
+    val probe = path != null && photoSize != null && jwt == null && retry == 0 && !cacheMiss
     val url by produceState<String?>(null, path, jwt, retry, probe, cacheOnly) {
         value = null
         if (!probe && !cacheOnly) {
@@ -2158,23 +2187,26 @@ internal fun CarPhoto(
         }
     }
     val data = if (probe) "https://pelakauto.ir/" else if (cacheOnly) null else url
-    val request = remember(data, path, jwt, photoSize, retry, probe, motion) {
+    val request = remember(data, path, jwt, photoSize, retry, probe) {
         coil.request.ImageRequest.Builder(context).data(data)
             .apply {
                 if (path != null) listingPhotoCache(path, jwt, photoSize)
                 if (probe) {
                     networkCachePolicy(coil.request.CachePolicy.DISABLED)
-                    memoryCachePolicy(coil.request.CachePolicy.READ_ONLY)
+                    memoryCachePolicy(if (cacheOnly) coil.request.CachePolicy.READ_ONLY else coil.request.CachePolicy.ENABLED)
                     diskCachePolicy(coil.request.CachePolicy.READ_ONLY)
                 } else if (retry > 0) {
                     memoryCachePolicy(coil.request.CachePolicy.WRITE_ONLY)
                     diskCachePolicy(coil.request.CachePolicy.WRITE_ONLY)
                 }
-                if (thumbnail && motion && !probe) crossfade(120) else crossfade(false)
-            }
-            .build()
+                crossfade(false)
+            }.build()
     }
     Box(modifier.background(Pale, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+        if (!loaded && quickPreview != null) {
+            androidx.compose.foundation.Image(quickPreview, if (data == null) title else null,
+                Modifier.fillMaxSize(), contentScale = contentScale)
+        }
         if (data != null) androidx.compose.runtime.key(path, jwt, cacheOnly, probe, retry) {
             AsyncImage(request, title, Modifier.fillMaxSize(), contentScale = contentScale,
                 onSuccess = { loaded = true; failed = false; onPhotoReady() },
@@ -2184,9 +2216,12 @@ internal fun CarPhoto(
                 })
         }
         if (path == null || (cacheOnly && cacheMiss)) Text("🚘", fontSize = 27.sp)
-        else if (failed && !cacheOnly) TextButton(onClick = { retry++ }) { Text("دریافت دوبارهٔ عکس") }
-        else if (!loaded && !thumbnail) CircularProgressIndicator(Modifier.size(24.dp))
-        else if (!loaded && thumbnail) Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(ListingLine))
+        else if (failed && !cacheOnly) {
+            TextButton(onClick = { retry++ }, modifier = Modifier.align(Alignment.BottomCenter),
+                colors = ButtonDefaults.textButtonColors(containerColor = Pale)) { Text("دریافت دوبارهٔ عکس") }
+        }
+        else if (!loaded && quickPreview == null && !thumbnail) CircularProgressIndicator(Modifier.size(24.dp))
+        else if (!loaded && quickPreview == null && thumbnail) Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(ListingLine))
     }
 }
 

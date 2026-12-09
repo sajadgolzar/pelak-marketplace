@@ -12,6 +12,8 @@ import androidx.compose.ui.test.*
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
+import coil.imageLoader
+import coil.memory.MemoryCache
 import org.json.JSONArray
 import org.json.JSONObject
 import org.junit.Rule
@@ -92,6 +94,36 @@ class NativeUiRegressionTest {
         compose.onAllNodesWithContentDescription("اشتراک‌گذاری").assertCountEquals(1)
         compose.onNodeWithContentDescription("اشتراک‌گذاری").assertIsDisplayed().performClick()
         compose.runOnIdle { check(shares == 1) }
+    }
+    @Test fun warmFirstAndNextPhotoRenderWithoutWaitingForSigning() {
+        val context = androidx.test.core.app.ApplicationProvider.getApplicationContext<android.content.Context>()
+        val paths = listOf("fixture/green", "fixture/orange")
+        val memory = checkNotNull(context.imageLoader.memoryCache)
+        val keys = paths.map { MemoryCache.Key(listingPhotoMemoryKey(it, null, ListingPhotoSize.CARD)) }
+        keys.zip(listOf(android.graphics.Color.GREEN, android.graphics.Color.YELLOW)).forEach { (key, color) ->
+            val bitmap = android.graphics.Bitmap.createBitmap(64, 64, android.graphics.Bitmap.Config.ARGB_8888)
+            bitmap.eraseColor(color)
+            memory[key] = MemoryCache.Value(bitmap)
+        }
+        try {
+            val listing = car().copy(imagePaths = paths)
+            compose.setContent {
+                CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+                    MaterialTheme {
+                        Box(Modifier.width(320.dp)) {
+                            NativeFeedCard(listing, null, false, false, false, null, null, {}, {}, {})
+                        }
+                    }
+                }
+            }
+            val gallery = compose.onNodeWithTag("feed-gallery-fixture-0")
+            compose.onNodeWithText("\u20661/2\u2069").assertIsDisplayed()
+            compose.onNodeWithContentDescription(listing.title).assertIsDisplayed()
+            gallery.performTouchInput { swipeLeft() }
+            compose.onNodeWithText("\u20662/2\u2069").assertIsDisplayed()
+            compose.onNodeWithContentDescription(listing.title).assertIsDisplayed()
+            compose.onNodeWithText("دریافت دوبارهٔ عکس").assertDoesNotExist()
+        } finally { keys.forEach { memory.remove(it) } }
     }
     @Test fun commentsRetryReplyPostAndClose() {
         var shown by mutableStateOf(true)

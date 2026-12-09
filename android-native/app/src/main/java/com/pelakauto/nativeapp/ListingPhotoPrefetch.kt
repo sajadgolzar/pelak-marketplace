@@ -8,7 +8,6 @@ import coil.imageLoader
 import coil.memory.MemoryCache
 import coil.request.ImageRequest
 import coil.size.Scale
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 
@@ -24,13 +23,23 @@ internal fun listingPhotoNeighbor(current: Int, count: Int): Int? =
         else -> null
     }
 
+// A lower tier can be painted immediately while the higher tier is requested.
+internal fun listingPhotoFallbacks(size: ListingPhotoSize?): List<ListingPhotoSize> = when (size) {
+    ListingPhotoSize.GALLERY -> listOf(ListingPhotoSize.CARD)
+    ListingPhotoSize.FULL -> listOf(ListingPhotoSize.GALLERY, ListingPhotoSize.CARD)
+    else -> emptyList()
+}
+
+internal fun listingPhotoMemoryKey(path: String, jwt: String?, size: ListingPhotoSize?): String =
+    photoCacheKey(path, jwt) + size?.suffix.orEmpty()
+
 internal fun ImageRequest.Builder.listingPhotoCache(path: String, jwt: String?, size: ListingPhotoSize?) {
     val key = photoCacheKey(path, jwt)
     if (size != null) {
         size(size.pixels)
         scale(if (size == ListingPhotoSize.CARD) Scale.FILL else Scale.FIT)
     }
-    memoryCacheKey(key + size?.suffix.orEmpty())
+    memoryCacheKey(listingPhotoMemoryKey(path, jwt, size))
     diskCacheKey(key)
 }
 
@@ -49,9 +58,9 @@ internal fun PrefetchAdjacentListingPhoto(
     val context = LocalContext.current
     val api = remember { PelakApi() }
     LaunchedEffect(context, current, next, jwt, size) {
-        delay(120)
+        // The visible image already completed; start preparing the next frame now.
         val loader = context.imageLoader
-        val key = MemoryCache.Key(photoCacheKey(next, jwt) + size.suffix)
+        val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size))
         photoPrefetchSlots.withPermit {
             if (loader.memoryCache?.get(key) != null) return@withPermit
             val url = api.signedPhoto(next, jwt) ?: return@withPermit
@@ -60,4 +69,17 @@ internal fun PrefetchAdjacentListingPhoto(
             }.build())
         }
     }
+}
+
+internal suspend fun primePublicListingCover(context: android.content.Context, api: PelakApi, cover: String) {
+    val loader = context.imageLoader
+    val hasMemory = loader.memoryCache?.get(MemoryCache.Key(
+        listingPhotoMemoryKey(cover, null, ListingPhotoSize.CARD)
+    )) != null
+    if (hasMemory) return
+    val hasDisk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        try { loader.diskCache?.openSnapshot(photoCacheKey(cover, null))?.use { true } ?: false }
+        catch (_: java.io.IOException) { false }
+    }
+    if (!hasDisk) api.signedPhoto(cover)
 }

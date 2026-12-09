@@ -17,6 +17,16 @@ class ListingPresentationTest {
         assertEquals(4, listingPhotoNeighbor(3, 7))
         assertEquals(5, listingPhotoNeighbor(6, 7))
     }
+    @Test fun photoFallbacksNeverCrossAccountOrReuseLargerTiers() {
+        val path = "fixture/photo.jpg"
+        assertEquals(emptyList<ListingPhotoSize>(), listingPhotoFallbacks(ListingPhotoSize.CARD))
+        assertEquals(listOf(ListingPhotoSize.CARD), listingPhotoFallbacks(ListingPhotoSize.GALLERY))
+        assertEquals(listOf(ListingPhotoSize.GALLERY, ListingPhotoSize.CARD), listingPhotoFallbacks(ListingPhotoSize.FULL))
+        check(listingPhotoMemoryKey(path, "seller-token", ListingPhotoSize.CARD) !=
+            listingPhotoMemoryKey(path, null, ListingPhotoSize.CARD))
+        check(listingPhotoMemoryKey(path, "seller-token", ListingPhotoSize.CARD) !=
+            listingPhotoMemoryKey(path, "another-token", ListingPhotoSize.CARD))
+    }
     @Test fun mileageUsesConsistentLatinGrouping() {
         assertEquals("12,000 کیلومتر", listingMileageLabel(12000))
         assertEquals("0 کیلومتر", listingMileageLabel(0))
