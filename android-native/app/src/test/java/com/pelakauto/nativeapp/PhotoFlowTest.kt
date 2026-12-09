@@ -21,6 +21,35 @@ import java.io.FileOutputStream
 @Config(sdk = [28], manifest = Config.NONE)
 @GraphicsMode(GraphicsMode.Mode.NATIVE)
 class PhotoFlowTest {
+    @Test fun retryIsOnlyAvailableForTheFailedUnsentPhoto() {
+        assertTrue(canRetryDraftPhoto(true, true, false, false, true))
+        assertFalse(canRetryDraftPhoto(true, true, false, false, false))
+        assertFalse(canRetryDraftPhoto(true, true, false, true, true))
+        assertFalse(canRetryDraftPhoto(true, true, true, false, true))
+        assertFalse(canRetryDraftPhoto(true, false, false, false, true))
+        assertFalse(canRetryDraftPhoto(false, true, false, false, true))
+    }
+
+    @Test fun freeUploadSlotDoesNotWaitForSlowPhoto() = runBlocking {
+        val queue = ArrayDeque(listOf(1, 2, 3))
+        val slowRelease = kotlinx.coroutines.CompletableDeferred<Unit>()
+        var active = 0
+        var peak = 0
+        val completed = mutableListOf<Int>()
+        kotlinx.coroutines.withTimeout(2_000) {
+            runDraftPhotoWorkers(claimNext = { queue.removeFirstOrNull() }) { photo ->
+                active++
+                peak = maxOf(peak, active)
+                if (photo == 1) slowRelease.await()
+                completed += photo
+                active--
+                if (photo == 3) slowRelease.complete(Unit)
+            }
+        }
+        assertEquals(2, peak)
+        assertEquals(listOf(2, 3, 1), completed)
+    }
+
     @Test fun failedPhotoDoesNotStopTheOtherSevenAndRetryKeepsTheirIds() = runBlocking {
         val photos = List(8) { DraftPhoto() }
         val completed = mutableListOf<String>()

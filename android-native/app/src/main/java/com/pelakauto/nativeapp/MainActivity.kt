@@ -1781,30 +1781,29 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
         if (working || earlyJob?.isActive == true) return
         earlyJob = scope.launch {
             try {
-                while (!working) {
-                    val batch = photos.filter { it.path == null && it.uri != null && it.id !in earlyAttempted }.take(2)
-                    if (batch.isEmpty()) break
-                    earlyAttempted = earlyAttempted + batch.map { it.id }
-                    earlyActive = batch.map { it.id }.toSet()
-                    kotlinx.coroutines.coroutineScope {
-                        batch.map { photo -> async {
-                            try {
-                                val path = api.uploadPhoto(session, context.contentResolver, photo.uri!!, photo.id, photo.rotation)
-                                earlyPaths = earlyPaths + path
-                                if (photos.any { it.id == photo.id }) {
-                                    photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
-                                    photoErrors = photoErrors - photo.id
-                                } else {
-                                    try { api.removeUnattachedPhoto(session, path); earlyPaths = earlyPaths - path }
-                                    catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-                                    catch (_: Exception) { /* Unreferenced object; retention cleanup required. */ }
-                                }
-                            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-                            catch (_: Exception) {
-                                if (photos.any { it.id == photo.id }) photoErrors = photoErrors + (photo.id to "ارسال ناموفق؛ تلاش مجدد در ذخیره نهایی")
-                            } finally { earlyActive = earlyActive - photo.id }
-                        } }.forEach { it.await() }
+                runDraftPhotoWorkers(claimNext = {
+                    if (working) null else photos.firstOrNull {
+                        it.path == null && it.uri != null && it.id !in earlyAttempted
+                    }?.also { photo ->
+                        earlyAttempted = earlyAttempted + photo.id
+                        earlyActive = earlyActive + photo.id
                     }
+                }) { photo ->
+                    try {
+                        val path = api.uploadPhoto(session, context.contentResolver, photo.uri!!, photo.id, photo.rotation)
+                        earlyPaths = earlyPaths + path
+                        if (photos.any { it.id == photo.id }) {
+                            photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
+                            photoErrors = photoErrors - photo.id
+                        } else {
+                            try { api.removeUnattachedPhoto(session, path); earlyPaths = earlyPaths - path }
+                            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                            catch (_: Exception) { /* Unreferenced object; retention cleanup required. */ }
+                        }
+                    } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                    catch (_: Exception) {
+                        if (photos.any { it.id == photo.id }) photoErrors = photoErrors + (photo.id to "ارسال ناموفق")
+                    } finally { earlyActive = earlyActive - photo.id }
                 }
             } finally { earlyActive = emptySet() }
         }
@@ -1974,9 +1973,15 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
             }
         }
         if (step == 0) item {
-            Text("عکس‌ها خصوصی هستند و از همین مرحله ارسال می‌شوند؛ می‌توانی هم‌زمان مشخصات را تکمیل کنی.", fontSize = 12.sp, color = Color.Gray)
-            ListingGuideText(R.string.listing_guide_photos)
-            DraftPhotoEditor(photos, photoErrors, session.accessToken, !working, earlyActive) { updated ->
+            DraftPhotoEditor(photos, photoErrors, session.accessToken, !working, earlyActive, onRetry = { id ->
+                val failed = photos.firstOrNull { it.id == id }
+                if (failed != null && canRetryDraftPhoto(!working, failed.uri != null, failed.path != null,
+                        id in earlyActive, id in photoErrors)) {
+                    photoErrors = photoErrors - id
+                    earlyAttempted = earlyAttempted - id
+                    beginEarlyUploads()
+                }
+            }) { updated ->
                 val removed = photos.filter { old -> updated.none { it.id == old.id } }.mapNotNull { it.path }.filter { it in earlyPaths }
                 photos = updated
                 photoErrors = photoErrors.filterKeys { id -> updated.any { photo -> photo.id == id } }
@@ -1993,11 +1998,6 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
         if (photos.isNotEmpty() && !working) item {
             Text("عکس‌های ارسال‌شده: ${photos.count { it.path != null }} از ${photos.size}", fontSize = 12.sp, color = Navy)
             if (earlyActive.isNotEmpty()) LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
-            if (photoErrors.isNotEmpty() && earlyActive.isEmpty()) TextButton(onClick = {
-                earlyAttempted = earlyAttempted - photoErrors.keys
-                photoErrors = emptyMap()
-                beginEarlyUploads()
-            }) { Text("تلاش مجدد عکس‌های ناموفق") }
         }
         if (step == 1) {
         item { ListingGuide(R.string.listing_guide_title) { NativeField("عنوان آگهی", title) { title = it } } }

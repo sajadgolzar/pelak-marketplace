@@ -21,6 +21,7 @@ import coil.compose.AsyncImage
 internal fun DraftPhotoEditor(
     photos: List<DraftPhoto>, errors: Map<String, String>, jwt: String, enabled: Boolean,
     uploading: Set<String> = emptySet(),
+    onRetry: (String) -> Unit = {},
     onChange: (List<DraftPhoto>) -> Unit
 ) {
     val context = LocalContext.current
@@ -69,9 +70,18 @@ internal fun DraftPhotoEditor(
                             if (previewFailed) Text("پیش‌نمایش در دسترس نیست", style = MaterialTheme.typography.bodySmall)
                         } else CarPhoto(photo.path, "عکس ذخیره‌شده", jwt, Modifier.fillMaxSize())
                     }
-                    Text(errors[photo.id] ?: if (photo.path != null) "بارگذاری‌شده"
-                        else if (photo.id in uploading) "در حال ارسال…" else if (previewFailed) "عکس نیاز به بررسی یا جایگزینی دارد" else "در صف ارسال",
-                        style = MaterialTheme.typography.bodySmall)
+                    val active = photo.id in uploading
+                    val error = errors[photo.id]
+                    Text(when {
+                        photo.path != null -> "بارگذاری‌شده"
+                        active -> "در حال ارسال…"
+                        error != null -> error
+                        previewFailed -> "عکس نیاز به بررسی یا جایگزینی دارد"
+                        else -> "در صف ارسال"
+                    }, style = MaterialTheme.typography.bodySmall)
+                    if (canRetryDraftPhoto(enabled, photo.uri != null, photo.path != null, active, error != null)) {
+                        TextButton(onClick = { onRetry(photo.id) }) { Text("تلاش مجدد") }
+                    }
                     Row {
                         TextButton(enabled = enabled, onClick = { onChange(photos.filterNot { it.id == photo.id }) }) { Text("× حذف") }
                         TextButton(enabled = enabled, onClick = {
@@ -100,6 +110,5 @@ internal fun DraftPhotoEditor(
                 }
             }
         }
-        Text("ارسال عکس‌ها از زمان انتخاب آغاز می‌شود؛ اتصال نهایی به آگهی هنگام ذخیره انجام می‌شود.", style = MaterialTheme.typography.bodySmall)
     }
 }

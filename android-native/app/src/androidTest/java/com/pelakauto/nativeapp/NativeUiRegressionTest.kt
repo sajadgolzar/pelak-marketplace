@@ -23,6 +23,28 @@ class NativeUiRegressionTest {
     private val session = PelakSession("fixture-token","fixture-user","fixture@example.invalid","fixture-refresh",Long.MAX_VALUE)
     private fun comment(id: String, body: String, replies: Int = 0) = JSONObject().put("id",id).put("body",body)
         .put("display_name","کاربر نمونه").put("created_at","2026-12-05T12:00:00Z").put("likes",0).put("replies",replies)
+    @Test fun photoRetryAppearsOnlyAfterFailureAndDisappearsWhenTapped() {
+        val one = DraftPhoto(uri = android.net.Uri.parse("content://fixture/photo-one"))
+        val two = DraftPhoto(uri = android.net.Uri.parse("content://fixture/photo-two"))
+        var active by mutableStateOf(setOf(two.id))
+        var errors by mutableStateOf(mapOf(two.id to "ارسال ناموفق"))
+        var retried = ""
+        compose.setContent {
+            MaterialTheme {
+                DraftPhotoEditor(listOf(one, two), errors, "fixture", true, active, onRetry = {
+                    retried = it
+                    errors = errors - it
+                    active = active + it
+                }) {}
+            }
+        }
+        compose.onNodeWithText("تلاش مجدد").assertDoesNotExist()
+        compose.runOnIdle { active = emptySet() }
+        compose.onAllNodesWithText("تلاش مجدد").assertCountEquals(1)
+        compose.onNodeWithText("تلاش مجدد").performClick()
+        compose.onNodeWithText("تلاش مجدد").assertDoesNotExist()
+        compose.runOnIdle { check(retried == two.id) }
+    }
     @Test fun feedScrollAndActionLayoutOnNarrowScreen() {
         var opened by mutableStateOf(false)
         val savedIds = mutableStateListOf<String>()
