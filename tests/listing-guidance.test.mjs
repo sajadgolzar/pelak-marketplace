@@ -35,3 +35,27 @@ test('verification suggestions have three safe external links and a working opti
 });
 
 test('photo selection is first and early uploader is linked without replacing final save',()=>{const first=form.indexOf('data-pelak-step="0"');const specs=form.indexOf('data-pelak-step="1"');assert.ok(first>=0&&first<form.indexOf('id="photos"')&&form.indexOf('id="photos"')<specs);assert.match(html,/<script id="pelak-photo-first-inline">/);assert.match(html,/window\.pelakGalleryFiles\?\.\(\)/);const js=readFileSync('pelak-photo-first.js','utf8');assert.match(js,/running<2/);assert.match(js,/input\.addEventListener\('change'/);assert.match(js,/bucket\(\)\.upload\(e\.path/);assert.match(js,/original\.call\(this,files,id,oldPaths,sourceKeys\)/);});
+test('Iranian years use Solar Persian digits while foreign years use Latin without modifying the stored values',()=>{
+ const script=html.match(/<script[^>]*>((?:(?!<\/script>)[\s\S])*window\.pelakIsDomesticMake=function(?:(?!<\/script>)[\s\S])*)<\/script>/)[1];
+ const window={};const options=[{value:''},{value:'2026'}], year={options,setAttribute(){}};
+ Function('window','document',script)(window,{getElementById:()=>year,querySelector:()=>null});
+ assert.equal(window.pelakModelYearText(2026,'Audi'),'2026');
+ assert.equal(window.pelakModelYearText(2026,'ایران‌خودرو'),'۱۴۰۵');
+ assert.equal(window.pelakModelYearText(2026,'Kerman Motor'),'۱۴۰۵');
+ window.pelakSyncModelYearPicker('سایپا');
+ assert.equal(options[1].value,'2026');assert.equal(options[1].textContent,'۱۴۰۵');
+ window.pelakSyncModelYearPicker('Audi');assert.equal(options[1].textContent,'2026');
+});
+
+test('saved-photo attachment replaces just one of eight in order, and does not overwrite a stale slot',async()=>{
+ const source=html.slice(html.indexOf('async function pelakAttachDraftPhoto'),html.indexOf('async function uploadFiles'));
+ let paths=['a','b','c','d','e','f','g','h'];let writes=0;
+ const read=async()=>({image_paths:paths.slice(),updated_at:'snapshot'});
+ const db={from(){return {update(payload){writes++; const q={eq(){return q},select(){return q},maybeSingle(){paths=payload.image_paths;return {data:{image_paths:paths}}}};return q}}}};
+ const attach=Function('pelakReadDraftPhotos','db','PELAK_MAX_LISTING_PHOTOS',source+';return pelakAttachDraftPhoto;')(read,db,8);
+ assert.deepEqual(await attach('listing','owner','new','d'),['a','b','c','new','e','f','g','h']);
+ assert.deepEqual(await attach('listing','owner','new','d'),paths);
+ await assert.rejects(attach('listing','owner','other','d'));
+ await assert.rejects(attach('listing','owner','other'));
+ assert.equal(writes,1);
+});
