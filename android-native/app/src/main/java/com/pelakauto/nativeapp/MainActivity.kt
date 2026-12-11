@@ -414,6 +414,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var commentsCar by remember(session?.userId) { mutableStateOf<Car?>(null) }
     LaunchedEffect(social) { try { social.activate() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {} }
     var editing by remember { mutableStateOf<Car?>(null) }
+    var openReviewFor by remember { mutableStateOf<String?>(null) }
     var chatTarget by remember { mutableStateOf<ChatTarget?>(null) }
     var searched by remember { mutableStateOf<List<Car>>(emptyList()) }
     var searchLoading by remember { mutableStateOf(false) }
@@ -827,8 +828,17 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 2 -> {
                     val current = session
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
-                    else DraftPanel(api = api, session = current, editing = editing, onSaved = {
+                    else DraftPanel(api = api, session = current, editing = editing,
+                        startAtReview = editing?.id?.let { it == openReviewFor } == true,
+                        onVerifiedSession = { original, renewed ->
+                            if (session?.userId == original.userId &&
+                                session?.refreshToken == original.refreshToken && renewed.userId == original.userId) {
+                                saveSession(renewed)
+                                true
+                            } else false
+                        }, onSaved = {
                         editing = null
+                        openReviewFor = null
                         tab = 3
                         refreshMine(current)
                     })
@@ -988,11 +998,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (car.userId == session?.userId && car.listingStatus == "draft" &&
                         car.review == null && !car.submitted) {
-                        Button(modifier = Modifier.fillMaxWidth(), onClick = { editing = car; selected = null; tab = 2 }) {
+                        Button(modifier = Modifier.fillMaxWidth(), onClick = { openReviewFor = null; editing = car; selected = null; tab = 2 }) {
                             Text("ویرایش پیش‌نویس")
                         }
                         Button(modifier = Modifier.fillMaxWidth(), enabled = car.imagePaths.isNotEmpty(), onClick = {
-                            ownerActionConfirm = car to "submit"; selected = null
+                            openReviewFor = car.id; editing = car; selected = null; tab = 2
                         }) { Text("ارسال برای بررسی") }
                     }
                     if (car.userId == session?.userId) {
@@ -1013,7 +1023,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                     Text("آخرین مهلت اصلاح: $deadline", fontSize = 12.sp)
                                 }
                             }
-                            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { editing = car; selected = null; tab = 2 }) {
+                            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { openReviewFor = null; editing = car; selected = null; tab = 2 }) {
                                 Text("اصلاح آگهی")
                             }
                             val deadlinePassed = revisionDeadlineMillis(notice.deleteAfter)
@@ -1021,7 +1031,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             if (!deadlinePassed) {
                                 if (car.imagePaths.isNotEmpty()) {
                                     TextButton(onClick = {
-                                        ownerActionConfirm = car to "resubmit"; selected = null
+                                        openReviewFor = car.id; editing = car; selected = null; tab = 2
                                     }) {
                                         Text("ارسال مجدد برای بررسی")
                                     }
@@ -1120,8 +1130,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             when (action) {
                                 "cancel" -> api.cancelMyListing(active, car.id)
                                 "renew" -> api.renewMyListing(active, car.id)
-                                "resubmit" -> api.resubmitMyListing(active, car.id)
-                                "submit" -> api.submitDraft(active, car.id)
                             }
                             ownerActionConfirm = null
                             refreshMine(active)
@@ -1725,7 +1733,8 @@ private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> U
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSaved: () -> Unit) {
+private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, startAtReview: Boolean,
+    onVerifiedSession: (PelakSession, PelakSession) -> Boolean, onSaved: () -> Unit) {
     val keyboardVisible = WindowInsets.isImeVisible
     val formScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val context = LocalContext.current
@@ -1748,13 +1757,34 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
     var year by rememberSaveable(editing?.id) { mutableStateOf(editing?.year?.toString().orEmpty()) }
     var city by rememberSaveable(editing?.id) { mutableStateOf(editing?.city.orEmpty()) }
     var country by rememberSaveable(editing?.id) { mutableStateOf(editing?.country ?: "ایران") }
-    var phone by rememberSaveable(editing?.id) {
-        mutableStateOf(ListingPhone.nationalDisplay(editing?.sellerPhone.orEmpty(),
-            ListingPhone.region(editing?.country ?: "ایران")))
+    var consentedPhone by remember(editing?.id, session.userId) { mutableStateOf<String?>(null) }
+    var verifiedPhone by remember(session.userId, session.accessToken) { mutableStateOf<String?>(null) }
+    var contactLoading by remember(session.accessToken) { mutableStateOf(true) }
+    var contactError by remember(session.accessToken) { mutableStateOf(false) }
+    var contactRefresh by remember { mutableIntStateOf(0) }
+    var showPhoneVerification by remember(session.userId, session.accessToken) { mutableStateOf(false) }
+    LaunchedEffect(session.userId, session.accessToken, contactRefresh) {
+        contactLoading = true
+        contactError = false
+        verifiedPhone = null
+        try {
+            verifiedPhone = api.verifiedListingPhone(session)
+        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+        catch (_: Exception) { contactError = true }
+        finally { contactLoading = false }
     }
-    val phoneRegion = remember(country) { ListingPhone.region(country) }
-    val countryCode = remember(phoneRegion) { ListingPhone.callingCode(phoneRegion) }
-    val normalizedPhone = remember(phone, phoneRegion) { ListingPhone.normalize(phone, phoneRegion) }
+    val contactAssertion = listingConsentFor(verifiedPhone, consentedPhone)
+    if (showPhoneVerification) AccountPhoneDialog(api, session,
+        onDismiss = { showPhoneVerification = false },
+        onVerified = { renewed ->
+            val accepted = onVerifiedSession(session, renewed)
+            if (accepted) {
+                showPhoneVerification = false
+                consentedPhone = null
+                contactRefresh++
+            }
+            accepted
+        })
     var price by rememberSaveable(editing?.id) {
         mutableStateOf(
             if (editing?.currency == "IRR" && editing.price != null)
@@ -1772,7 +1802,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
     }
     var photoErrors by remember(editing?.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var draftId by rememberSaveable(editing?.id) { mutableStateOf(editing?.id) }
-    var step by rememberSaveable(editing?.id) { mutableIntStateOf(if (restoredPhotos != null) 2 else 0) }
+    var step by rememberSaveable(editing?.id, startAtReview) { mutableIntStateOf(if (startAtReview || restoredPhotos != null) 2 else 0) }
     var working by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(if (restoredPhotos != null) "صف عکس‌های ذخیره‌شده روی این گوشی بازیابی شد؛ برای ادامه، ذخیره را بزن." else "") }
     var uploadProgress by remember { mutableStateOf("") }
@@ -1786,6 +1816,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                     val p = price.toBigDecimalOrNull()
                     if (send && reviewAction == null) {
                         info = "این آگهی در وضعیت قابل ارسال نیست."
+                    } else if (send && contactAssertion == null) {
+                        info = "برای ارسال آگهی، شمارهٔ حساب را تأیید و با نمایش عمومی آن موافقت کن."
                     } else if (send && photos.isEmpty()) {
                         info = "برای ارسال آگهی دست‌کم یک عکس خودرو اضافه کن."
                     } else if (!validVehicleNumbers(engineCc, powerHp)) {
@@ -1794,8 +1826,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                         info = ListingPriceLimitMessage
                     } else if (title.isBlank() || make.isBlank() || model.isBlank() ||
                         y == null || y !in 1950..2100 || country.isBlank() || city.isBlank() ||
-                        (mileage.isNotBlank() && mileage.toIntOrNull() == null) || normalizedPhone == null || (!negotiable && (p == null || p <= BigDecimal.ZERO))) {
-                        info = "عنوان، برند، مدل، سال، کارکرد، کشور، شهر، شماره تماس و قیمت را درست وارد کن."
+                        (mileage.isNotBlank() && mileage.toIntOrNull() == null) || (!negotiable && (p == null || p <= BigDecimal.ZERO))) {
+                        info = "عنوان، برند، مدل، سال، کارکرد، کشور، شهر و قیمت را درست وارد کن."
                     } else {
                         focusManager.clearFocus()
                         working = true
@@ -1808,11 +1840,11 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                                 val savedId = draftId
                                 var lastKnownAttached = emptyList<String>()
                                 val id = if (savedId == null) {
-                                    api.createDraft(session, title, make, model, y, rials, country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
+                                    api.createDraft(session, title, make, model, y, rials, country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
                                         .also { draftId = it }
                                 } else {
                                     lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, rials,
-                                        country, city, normalizedPhone, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
+                                        country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
                                     savedId
                                 }
                                 photoErrors = emptyMap()
@@ -1979,26 +2011,6 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
             }
         }
         item {
-            OutlinedTextField(phone, { phone = it.take(40) }, label = { Text("شماره تماس فروشنده") },
-                placeholder = { if (phoneRegion == "IR") Text("۰۹۱۱۲۳۴۵۶۷۸") },
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
-                textStyle = LocalTextStyle.current.copy(textDirection = androidx.compose.ui.text.style.TextDirection.Ltr),
-                isError = phone.isNotBlank() && normalizedPhone == null,
-                singleLine = true, modifier = Modifier.fillMaxWidth())
-            if (phone.isNotBlank() && normalizedPhone == null) {
-                Text(if (phoneRegion == "IR") "شماره را مثل ۰۹۱۱۲۳۴۵۶۷۸ وارد کن."
-                    else if (countryCode != null) "شمارهٔ محلی معتبر وارد کن."
-                    else "کشور را مشخص کن یا شمارهٔ بین‌المللی را با + وارد کن.",
-                    fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
-            }
-            if (countryCode != null) {
-                Text("کد کشور آگهی: \u2066$countryCode\u2069 · برای شمارهٔ محلی خودکار اضافه می‌شود.",
-                    fontSize = 12.sp, color = Color.Gray)
-            }
-            ListingGuideText(R.string.listing_guide_phone)
-            Text("شماره تماس در آگهی منتشرشده عمومی است.", fontSize = 12.sp, color = Color.Gray)
-        }
-        item {
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Switch(checked = negotiable, onCheckedChange = { negotiable = it })
                 Spacer(Modifier.width(8.dp))
@@ -2040,9 +2052,9 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
                             "عنوان، برند، مدل و سال ساخت معتبر را وارد کن."
                         step == 0 && !validVehicleNumbers(engineCc, powerHp) -> "حجم و قدرت موتور را به صورت عدد معتبر وارد کن."
                         step == 1 && !negotiable && listingPriceExceedsStorage(p) -> ListingPriceLimitMessage
-                        step == 1 && (country.isBlank() || city.isBlank() || normalizedPhone == null ||
+                        step == 1 && (country.isBlank() || city.isBlank() ||
                             (!negotiable && (p == null || p <= BigDecimal.ZERO))) ->
-                            "کشور، شهر، شماره تماس معتبر و قیمت را وارد کن."
+                            "کشور، شهر و قیمت را وارد کن."
                         else -> ""
                     }
                     if (info.isBlank()) {
@@ -2056,6 +2068,11 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, onSa
             val reviewAction = listingFormReviewAction(editing?.listingStatus, editing?.review?.state,
                 editing?.submitted ?: false, revisionDeadlineMillis(editing?.review?.deleteAfter), System.currentTimeMillis())
             if (reviewAction != null) {
+                ListingAccountContact(verifiedPhone, contactAssertion != null, contactLoading, contactError,
+                    enabled = !working,
+                    onConsent = { consentedPhone = if (it) verifiedPhone else null },
+                    onRetry = { contactRefresh++ },
+                    onVerify = { showPhoneVerification = true })
                 Button(modifier = Modifier.fillMaxWidth(), enabled = !working,
                     onClick = { saveListing(true) }) {
                     Text(if (working) "در حال انجام…" else if (reviewAction == "resubmit")

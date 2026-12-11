@@ -224,7 +224,7 @@ internal class PelakApi {
                 listingStatus = j.optString("listing_status"),
                 imagePaths = if (paths == null) emptyList() else (0 until paths.length())
                     .mapNotNull { paths.optString(it).takeIf(String::isNotBlank) },
-                sellerPhone = j.optString("seller_phone"),
+                sellerPhone = if (j.isNull("seller_phone")) "" else j.optString("seller_phone"),
                 condition = VehicleCondition.fromJson(j),
                 publishedAt = if (j.isNull("published_at")) null else j.optString("published_at").takeIf { it.isNotBlank() }
             )
@@ -459,9 +459,37 @@ internal class PelakApi {
         newSession(raw, session.email)
     }
 
+    private fun accountUser(session: PelakSession): JSONObject =
+        JSONObject(perform("/auth/v1/user", jwt = session.accessToken))
+            .also { check(it.optString("id") == session.userId) { "حساب فعال تغییر کرده است." } }
+
+    suspend fun verifiedListingPhone(session: PelakSession): String? = withContext(Dispatchers.IO) {
+        confirmedListingPhone(accountUser(session), session.userId)
+    }
+
+    suspend fun requestAccountPhoneCode(session: PelakSession, phone: String) = withContext(Dispatchers.IO) {
+        require(canonicalAuthPhone(phone) == phone)
+        val current = accountUser(session)
+        check(confirmedListingPhone(current, session.userId) != phone)
+        val pending = JSONObject(perform("/auth/v1/user", "PUT",
+            JSONObject().put("phone", phone).put("channel", "sms"), session.accessToken))
+        check(pendingAccountPhone(pending, session.userId) == phone)
+    }
+
+    suspend fun verifyAccountPhoneCode(session: PelakSession, phone: String, code: String): PelakSession =
+        withContext(Dispatchers.IO) {
+            require(canonicalAuthPhone(phone) == phone && code.matches(Regex("[0-9]{6}")))
+            check(pendingAccountPhone(accountUser(session), session.userId) == phone)
+            val payload = JSONObject().put("type", "phone_change").put("phone", phone).put("token", code)
+            val verified = newSession(JSONObject(perform("/auth/v1/verify", "POST", payload, session.accessToken)), session.email)
+            check(verified.userId == session.userId)
+            check(confirmedListingPhone(accountUser(verified), session.userId) == phone)
+            verified
+        }
+
     private fun listingPayload(
         title: String, make: String, model: String, year: Int, priceRials: String?,
-        country: String, city: String, phone: String, trim: String = "", mileageKm: Int? = null,
+        country: String, city: String, consentedPhone: String?, trim: String = "", mileageKm: Int? = null,
         description: String = "", vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
     ): JSONObject = condition.applyTo(JSONObject()
         .put("title", title.trim()).put("make", make.trim()).put("model", model.trim())
@@ -469,17 +497,17 @@ internal class PelakApi {
         .put("trim", trim.trim()).put("mileage_km", mileageKm ?: JSONObject.NULL)
         .put("description", description.trim())
         .put("country", country.trim()).put("city", city.trim())
-        .put("vehicle_status", vehicleStatus).put("seller_phone", phone.trim())
-        .put("seller_contact_consent", true)
+        .put("vehicle_status", vehicleStatus)
+        .listingContactAssertion(consentedPhone)
         .put("price_negotiable", priceRials == null)
         .put("price", if (priceRials == null) JSONObject.NULL else BigDecimal(priceRials)))
     suspend fun createDraft(
         session: PelakSession, title: String, make: String, model: String,
-        year: Int, priceRials: String?, country: String, city: String, phone: String,
+        year: Int, priceRials: String?, country: String, city: String, consentedPhone: String?,
         trim: String = "", mileageKm: Int? = null, description: String = "",
         vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
     ): String = withContext(Dispatchers.IO) {
-        val payload = listingPayload(title, make, model, year, priceRials, country, city, phone,
+        val payload = listingPayload(title, make, model, year, priceRials, country, city, consentedPhone,
             trim, mileageKm, description, vehicleStatus, condition)
             .put("user_id", session.userId).put("listing_status", "draft")
         val row = JSONArray(perform("/rest/v1/listings", "POST", payload, session.accessToken))
@@ -488,11 +516,11 @@ internal class PelakApi {
     }
     suspend fun updateDraft(
         session: PelakSession, id: String, title: String, make: String,
-        model: String, year: Int, priceRials: String?, country: String, city: String, phone: String,
+        model: String, year: Int, priceRials: String?, country: String, city: String, consentedPhone: String?,
         trim: String = "", mileageKm: Int? = null, description: String = "",
         vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
     ) = withContext(Dispatchers.IO) {
-        val payload = listingPayload(title, make, model, year, priceRials, country, city, phone,
+        val payload = listingPayload(title, make, model, year, priceRials, country, city, consentedPhone,
             trim, mileageKm, description, vehicleStatus, condition)
         payload.put("updated_at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date()))
         val result = JSONArray(perform("/rest/v1/listings?id=eq." + Uri.encode(id) +
