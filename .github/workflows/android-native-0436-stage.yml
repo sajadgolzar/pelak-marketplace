@@ -1,0 +1,90 @@
+name: Stage verified Android 0.4.36 for in-app update
+on:
+  push:
+    branches: ['release/native-0436-in-app']
+    paths: ['.github/workflows/android-native-0436-stage.yml']
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: stage-native-0436
+  cancel-in-progress: false
+jobs:
+  stage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Confirm exact successful signed QA build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for attempt in $(seq 1 120); do
+            gh api repos/"$GITHUB_REPOSITORY"/actions/runs/48800293854 > "$RUNNER_TEMP/qa.json"
+            python3 -c 'import json,sys;r=json.load(open(sys.argv[1]));assert r["head_sha"]=="a0fcd8b86264dbeeecb5f94924172e9a68138055" and r["workflow_id"]==449677777' "$RUNNER_TEMP/qa.json"
+            status=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["status"])' "$RUNNER_TEMP/qa.json")
+            if [ "$status" = completed ]; then break; fi
+            sleep 15
+          done
+          python3 -c 'import json,sys;r=json.load(open(sys.argv[1]));assert r["status"]=="completed" and r["conclusion"]=="success", "Signed QA not successful; no staging"' "$RUNNER_TEMP/qa.json"
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: 48800293854
+          name: pelak-native-0436-signed-device-qa
+          path: ${{ runner.temp }}/pelak-0436
+      - name: Verify APK integrity, version and original signing certificate
+        run: |
+          set -euo pipefail
+          cd "$RUNNER_TEMP/pelak-0436"
+          name=PELAK-Native-v0.4.36-preview.apk
+          sha256sum -c "$name.sha256"
+          unzip -t "$name" >/dev/null
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          if [ ! -x "$tools/apksigner" ]; then "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'build-tools;35.0.0'; fi
+          "$tools/apksigner" verify --verbose --print-certs "$name" > "$RUNNER_TEMP/new-cert.txt"
+          "$tools/apksigner" verify --print-certs "$GITHUB_WORKSPACE/downloads/PELAK-Native-v0.4.32-preview.apk" > "$RUNNER_TEMP/old-cert.txt"
+          digest() { sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$1" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]'; }
+          actual=$(digest "$RUNNER_TEMP/new-cert.txt")
+          previous=$(digest "$RUNNER_TEMP/old-cert.txt")
+          test "$actual" = '023d6082c50c0e1da26a3853719e149ad814bee75d575af8d5e57e1c49390ef0'
+          test "$previous" = "$actual"
+          badging=$("$tools/aapt" dump badging "$name")
+          grep -F "package: name='com.pelakauto.nativepreview' versionCode='43' versionName='0.4.36-native-preview'" <<< "$badging"
+          if grep -q '^application-debuggable' <<< "$badging"; then exit 1; fi
+      - name: Stage verified APK and matching release metadata
+        run: |
+          set -euo pipefail
+          git fetch origin main
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git merge --no-edit origin/main
+          # Rebuild release metadata from the production baseline, not an earlier staged candidate.
+          git show origin/main:pelak-release.json > pelak-release.json
+          git show origin/main:android.html > android.html
+          test -s downloads/PELAK-Native-v0.4.32-preview.apk
+          name=PELAK-Native-v0.4.36-preview.apk
+          cp "$RUNNER_TEMP/pelak-0436/$name" "downloads/$name"
+          cp "downloads/$name" downloads/PELAK-Android-Latest.apk
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          p=Path("pelak-release.json")
+          data=json.loads(p.read_text(encoding="utf-8"))
+          assert data["android"]["versionCode"]==39, "Public version changed"
+          data["android"].update(versionCode=43,versionName="0.4.36-native-preview",apkUrl="https://pelakauto.ir/downloads/PELAK-Native-v0.4.36-preview.apk",notes="نمایش سریع‌تر عکس‌ها و دکمه‌های یکدست در جزئیات. ارسال آگهی با ایمیل ممکن است و فقط شمارهٔ تأییدشدهٔ حساب نمایش داده می‌شود.")
+          p.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          p=Path("android.html")
+          s=p.read_text(encoding="utf-8")
+          assert s.count("PELAK-Native-v0.4.32-preview.apk")==1 and s.count("۰٫۴٫۳۲")==1
+          p.write_text(s.replace("PELAK-Native-v0.4.32-preview.apk","PELAK-Native-v0.4.36-preview.apk").replace("۰٫۴٫۳۲","۰٫۴٫۳۶"),encoding="utf-8")
+          PY
+          cmp "downloads/$name" downloads/PELAK-Android-Latest.apk
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add android.html pelak-release.json "downloads/$name" downloads/PELAK-Android-Latest.apk
+          git commit -m 'Stage verified signed Android 0.4.36 in-app update'
+          git push origin HEAD:release/native-0436-in-app
