@@ -25,20 +25,16 @@ class NativeUiRegressionTest {
     private val session = PelakSession("fixture-token","fixture-user","fixture@example.invalid","fixture-refresh",Long.MAX_VALUE)
     private fun comment(id: String, body: String, replies: Int = 0) = JSONObject().put("id",id).put("body",body)
         .put("display_name","کاربر نمونه").put("created_at","2026-12-05T12:00:00Z").put("likes",0).put("replies",replies)
-    @Test fun verifiedAccountContactExplainsPublicDisplayWithoutCheckboxOrManualField() {
+    @Test fun contactNoticeCoversEmailOnlyAndVerifiedPhoneWithoutCheckboxOrManualField() {
         var phone by mutableStateOf<String?>(null)
-        var opened = false
         compose.setContent {
             MaterialTheme {
-                ListingAccountContact(phone, false, false, true,
-                    onRetry = {}, onVerify = { opened = true })
+                ListingAccountContact(phone, false, false, emailAvailable = true, enabled = true, onRetry = {})
             }
         }
-        compose.onNodeWithText("تأیید شمارهٔ حساب").assertIsDisplayed().performClick()
-        compose.runOnIdle {
-            check(opened)
-            phone = "+989121234567"
-        }
+        compose.onNodeWithText("بدون نمایش شماره ارسال کنی", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("تأیید شمارهٔ حساب").assertDoesNotExist()
+        compose.runOnIdle { phone = "+989121234567" }
         compose.onNodeWithText("شماره تماس فروشنده").assertDoesNotExist()
         compose.onNodeWithText("پس از انتشار برای همه نمایش داده می‌شود", substring = true).assertIsDisplayed()
         compose.onNode(isToggleable()).assertDoesNotExist()

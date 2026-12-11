@@ -37,22 +37,18 @@ internal fun JSONObject.listingContactAssertion(assertion: String?): JSONObject 
 
 @Composable
 internal fun ListingAccountContact(
-    phone: String?, loading: Boolean, error: Boolean, enabled: Boolean,
-    onRetry: () -> Unit, onVerify: () -> Unit
+    phone: String?, loading: Boolean, error: Boolean, emailAvailable: Boolean, enabled: Boolean,
+    onRetry: () -> Unit
 ) {
-    when {
-        loading -> Text("در حال بررسی شمارهٔ حساب…", style = MaterialTheme.typography.bodySmall)
-        error -> {
-            Text("بررسی شمارهٔ حساب انجام نشد. پیش‌نویس هنوز قابل ذخیره است.", style = MaterialTheme.typography.bodySmall)
-            TextButton(onClick = onRetry, enabled = enabled) { Text("بررسی دوبارهٔ شمارهٔ حساب") }
-        }
-        phone == null -> {
-            Text("برای ارسال آگهی، شمارهٔ همین حساب را تأیید کن.", style = MaterialTheme.typography.bodySmall)
-            OutlinedButton(onClick = onVerify, enabled = enabled) { Text("تأیید شمارهٔ حساب") }
-        }
-        else -> Text("اگر آگهی را ارسال کنی، شمارهٔ تأییدشدهٔ حسابت (\u2066$phone\u2069) پس از انتشار برای همه نمایش داده می‌شود.",
-            style = MaterialTheme.typography.bodySmall)
+    val text = when {
+        loading -> "در حال بررسی شمارهٔ حساب…"
+        phone != null -> "اگر آگهی را ارسال کنی، شمارهٔ تأییدشدهٔ حسابت (\u2066$phone\u2069) پس از انتشار برای همه نمایش داده می‌شود."
+        !emailAvailable -> "تأیید پیامکی فعلاً در دسترس نیست. برای ارسال بدون شماره با حساب ایمیلی وارد شو."
+        error -> "شمارهٔ حساب بررسی نشد. اگر الان ارسال کنی، شماره‌ای نمایش داده نمی‌شود."
+        else -> "تأیید پیامکی فعلاً در دسترس نیست. می‌توانی آگهی را بدون نمایش شماره ارسال کنی."
     }
+    Text(text, style = MaterialTheme.typography.bodySmall)
+    if (error && !loading) TextButton(onClick = onRetry, enabled = enabled) { Text("بررسی دوبارهٔ شمارهٔ حساب") }
 }
 
 @Composable

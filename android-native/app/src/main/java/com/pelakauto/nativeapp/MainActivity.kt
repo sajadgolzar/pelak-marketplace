@@ -830,13 +830,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
                     else DraftPanel(api = api, session = current, editing = editing,
                         startAtReview = editing?.id?.let { it == openReviewFor } == true,
-                        onVerifiedSession = { original, renewed ->
-                            if (session?.userId == original.userId &&
-                                session?.refreshToken == original.refreshToken && renewed.userId == original.userId) {
-                                saveSession(renewed)
-                                true
-                            } else false
-                        }, onSaved = {
+                        onSaved = {
                         editing = null
                         openReviewFor = null
                         tab = 3
@@ -1734,7 +1728,7 @@ private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> U
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, startAtReview: Boolean,
-    onVerifiedSession: (PelakSession, PelakSession) -> Boolean, onSaved: () -> Unit) {
+    onSaved: () -> Unit) {
     val keyboardVisible = WindowInsets.isImeVisible
     val formScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val context = LocalContext.current
@@ -1761,7 +1755,6 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
     var contactLoading by remember(session.accessToken) { mutableStateOf(true) }
     var contactError by remember(session.accessToken) { mutableStateOf(false) }
     var contactRefresh by remember { mutableIntStateOf(0) }
-    var showPhoneVerification by remember(session.userId, session.accessToken) { mutableStateOf(false) }
     LaunchedEffect(session.userId, session.accessToken, contactRefresh) {
         contactLoading = true
         contactError = false
@@ -1772,16 +1765,6 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
         catch (_: Exception) { contactError = true }
         finally { contactLoading = false }
     }
-    if (showPhoneVerification) AccountPhoneDialog(api, session,
-        onDismiss = { showPhoneVerification = false },
-        onVerified = { renewed ->
-            val accepted = onVerifiedSession(session, renewed)
-            if (accepted) {
-                showPhoneVerification = false
-                contactRefresh++
-            }
-            accepted
-        })
     var price by rememberSaveable(editing?.id) {
         mutableStateOf(
             if (editing?.currency == "IRR" && editing.price != null)
@@ -1814,8 +1797,10 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
                     val p = price.toBigDecimalOrNull()
                     if (send && reviewAction == null) {
                         info = "این آگهی در وضعیت قابل ارسال نیست."
-                    } else if (send && contactAssertion == null) {
-                        info = "برای ارسال آگهی، شمارهٔ حسابت را تأیید کن."
+                    } else if (send && contactLoading) {
+                        info = "در حال بررسی اطلاعات تماس حساب…"
+                    } else if (send && contactAssertion == null && session.email.isBlank()) {
+                        info = "برای ارسال آگهی بدون شماره، با حساب ایمیلی وارد شو."
                     } else if (send && photos.isEmpty()) {
                         info = "برای ارسال آگهی دست‌کم یک عکس خودرو اضافه کن."
                     } else if (!validVehicleNumbers(engineCc, powerHp)) {
@@ -2066,11 +2051,9 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
             val reviewAction = listingFormReviewAction(editing?.listingStatus, editing?.review?.state,
                 editing?.submitted ?: false, revisionDeadlineMillis(editing?.review?.deleteAfter), System.currentTimeMillis())
             if (reviewAction != null) {
-                ListingAccountContact(verifiedPhone, contactLoading, contactError,
-                    enabled = !working,
-                    onRetry = { contactRefresh++ },
-                    onVerify = { showPhoneVerification = true })
-                Button(modifier = Modifier.fillMaxWidth(), enabled = !working,
+                ListingAccountContact(verifiedPhone, contactLoading, contactError, emailAvailable = session.email.isNotBlank(),
+                    enabled = !working, onRetry = { contactRefresh++ })
+                Button(modifier = Modifier.fillMaxWidth(), enabled = !working && !contactLoading && (verifiedPhone != null || session.email.isNotBlank()),
                     onClick = { saveListing(true) }) {
                     Text(if (working) "در حال انجام…" else if (reviewAction == "resubmit")
                         "ارسال مجدد برای بررسی" else "ارسال آگهی برای بررسی")
