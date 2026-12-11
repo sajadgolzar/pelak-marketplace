@@ -36,7 +36,7 @@ test('verification suggestions have three safe external links and a working opti
 
 test('photo selection is first and early uploader is linked without replacing final save',()=>{const first=form.indexOf('data-pelak-step="0"');const specs=form.indexOf('data-pelak-step="1"');assert.ok(first>=0&&first<form.indexOf('id="photos"')&&form.indexOf('id="photos"')<specs);assert.match(html,/<script id="pelak-photo-first-inline">/);assert.match(html,/window\.pelakGalleryFiles\?\.\(\)/);const js=readFileSync('pelak-photo-first.js','utf8');assert.match(js,/running<2/);assert.match(js,/input\.addEventListener\('change'/);assert.match(js,/bucket\(\)\.upload\(e\.path/);assert.match(js,/original\.call\(this,files,id,oldPaths,sourceKeys\)/);});
 
-test('seller contact is read only, account consent is explicit and final help is expandable',()=>{
+test('seller contact is read-only and explicit review follows a notice',()=>{
  assert.doesNotMatch(form, /id="pelakContactPhone"/);
  assert.doesNotMatch(html, /id="pelakQuickPhone"/);
  assert.doesNotMatch(form, /pelakSellerConsent|pelakOwnerPhoneNumber|pelakOwnerPhoneCode/);
@@ -115,7 +115,7 @@ test('contact writes require exact shown number and a fresh verified lookup on t
  let calls=0,account={id:'owner',phone:'989121234567',phone_confirmed_at:'confirmed'};
  const auth={async getUser(){calls++;return {data:{user:account}};}};
  const empty=null;
- assert.deepEqual(await write(auth,'owner',null,true),empty);
+ assert.deepEqual(await write(auth,'owner',null),empty);
  assert.equal(calls,0);
  assert.deepEqual(await write(auth,'owner','+989121234567'),{seller_phone:'+989121234567',seller_contact_consent:true});
  assert.deepEqual(await write(auth,'owner','+989129999999'),empty);
