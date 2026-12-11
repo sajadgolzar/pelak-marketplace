@@ -104,7 +104,8 @@ test('gated OTP enrolls the same owner without a new sign-in, and validates the 
  assert.equal((await enrollment.verify('123456')).id,'owner');
  uid='other';
  await assert.rejects(enrollment.send(expected),/account-changed/);
- assert.match(html,/const PELAK_ACCOUNT_PHONE_ENROLLMENT=true/);
+ assert.match(html,/const PELAK_ACCOUNT_PHONE_ENROLLMENT=PHONE_AUTH_READY/);
+ assert.match(html,/const PHONE_AUTH_READY=false/);
  assert.doesNotMatch(html,/qa-web-verified-contact\.pelak-ir\.pages\.dev/);
 });
 
@@ -130,7 +131,25 @@ test('only explicit review submit writes phone and invokes review; routine draft
  const plainPayload=source.slice(source.indexOf('const payload='),source.indexOf('if\u0028submitReview\u0029{'));
  assert.doesNotMatch(plainPayload,/seller_phone|seller_contact_consent|pelakVerifiedListingContact/);
  const submit=source.slice(source.indexOf('if\u0028submitReview\u0029{'),source.indexOf('clearForm();'));
- assert.ok(submit.indexOf('await pelakVerifiedListingContact(db.auth,owner,shownPhone)')>=0);
+ assert.ok(submit.indexOf('await pelakVerifiedListingContact(db.auth,owner,shownPhone,PELAK_ALLOW_EMAIL_ONLY_REVIEW)')>=0);
  assert.ok(submit.indexOf('await pelakVerifiedListingContact')<submit.indexOf("db.rpc('pelak_submit_draft_for_review'"));
  assert.match(submit,/\.update\(contact\)\.eq\('id',savedId\)\.eq\('user_id',owner\)\.eq\('listing_status','draft'\)/);
+});
+
+test('temporary verified-email review asserts no phone, clears legacy contact and never publishes email',async()=>{
+ const source=html.slice(html.indexOf('function pelakConfirmedSellerPhone('),html.indexOf('function pelakNormalizeSalePhone('));
+ const write=Function(source+';return pelakVerifiedListingContact;')();
+ let account={id:'owner',email:'private@example.test',email_confirmed_at:'confirmed'};
+ const auth={async getUser(){return {data:{user:account}};}};
+ const noContact={seller_phone:null,seller_contact_consent:false,seller_whatsapp:false};
+ assert.deepEqual(await write(auth,'owner','',true),noContact);
+ assert.equal(await write(auth,'other','',true),null);
+ assert.equal(await write(auth,'owner','',false),null);
+ assert.equal(await write(auth,'owner','+989121234567',true),null);
+ account.phone='989121234567';account.phone_confirmed_at='confirmed';
+ assert.deepEqual(await write(auth,'owner','',true),noContact);
+ assert.deepEqual(await write(auth,'owner','+989121234567',true),{seller_phone:'+989121234567',seller_contact_consent:true});
+ delete account.email_confirmed_at;
+ assert.equal(await write(auth,'owner','',true),null);
+ assert.match(html,/ایمیلت نمایش داده نمی‌شود/);
 });

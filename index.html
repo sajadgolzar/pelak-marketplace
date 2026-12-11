@@ -1273,9 +1273,10 @@ reveal();
 const SUPABASE_URL='https://wzhnkciopeqdbnbknwun.supabase.co';
 const KEY='sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d';
 // Enable only AFTER Supabase Phone Auth and a secure Send SMS Hook are configured and tested.
-// Same-account enrollment is available on the public web app; Supabase binds OTP to the owner.
-const PELAK_ACCOUNT_PHONE_ENROLLMENT=true;
-const PHONE_AUTH_READY=true; // Phone Auth and signed Send SMS Hook configured; verify with a real OTP test
+// Temporary verification mode until a real SMS delivery test succeeds.
+const PELAK_ALLOW_EMAIL_ONLY_REVIEW=true;
+const PHONE_AUTH_READY=false;
+const PELAK_ACCOUNT_PHONE_ENROLLMENT=PHONE_AUTH_READY;
 const $=id=>document.getElementById(id);
 let db=null,user=null,publicRows=[],myRows=[];
 let pelakPublicLoadState='idle';
@@ -1903,7 +1904,7 @@ if(window.pelakGallerySelectionWarning?.()&&!window.pelakGalleryFiles?.().length
 if(!$('editingId').value && smartShots.length+(window.pelakGalleryFiles?.().length??$('photos').files?.length??0)>PELAK_MAX_LISTING_PHOTOS){window.pelakShowListingStep?.(1);msg('sellerMessage','حداکثر ۸ عکس برای هر آگهی مجاز است؛ تعداد عکس‌های انتخابی را کاهش بده.','error');return;}
 const owner=user.id;
 const submitReview=e.submitter?.id==='pelakSubmitReview', shownPhone=submitReview?$('pelakSellerAccountContact').dataset.shownPhone:null;
-if(submitReview&&!shownPhone){msg('sellerMessage','برای ارسال آگهی، شمارهٔ حسابت را تأیید کن.','error');return;}
+if(submitReview&&!shownPhone&&!(PELAK_ALLOW_EMAIL_ONLY_REVIEW&&user.email_confirmed_at)){msg('sellerMessage','برای ارسال آگهی وارد حساب تأییدشده‌ات شو.','error');return;}
 const reviewBtn=$('pelakSubmitReview');
 const btn=$('saveBtn');window.pelakSavingListing=true;btn.disabled=true;reviewBtn.disabled=true;btn.textContent='در حال ذخیره، لطفاً صبر کنید…';msg('sellerMessage','ثبت آگهی و عکس‌ها در حال انجام است؛ لطفاً صبر کن.');const id=$('editingId').value;const old=myRows.find(x=>x.id===id);const payload={title:$('title').value.trim(),make:$('make').value.trim(),model:$('model').value.trim(),trim:$('trim').value.trim()||null,year:Number($('year').value),mileage_km:$('mileage').value===''?null:Number($('mileage').value),price:$('priceNegotiable').checked?null:(window.pelakPriceForStorage?window.pelakPriceForStorage():pelakPriceNumber($('price').value)),price_negotiable:$('priceNegotiable').checked,currency:$('currency').value,country:$('country').value,city:$('city').value.trim()||null,vehicle_status:$('vehicleStatus').value,description:$('description').value.trim()||null};const engineCC=window.pelakEngineCC?.()??null,engineHP=window.pelakEngineHP?.()??null;if((engineCC!==null||engineHP!==null)&&!window.pelakEngineFieldsReady){msg('sellerMessage','برای ثبت مشخصات موتور ابتدا فایل SQL نسخه 5.16 را در Supabase اجرا کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}if(window.pelakEngineFieldsReady){payload.engine_cc=engineCC;payload.engine_power_hp=engineHP;}for(const key of ['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'])payload[key]=$('pelak_'+key).value||null;if(!payload.title||!payload.make||!payload.model||!Number.isInteger(payload.year)||(!payload.price_negotiable&&(!Number.isFinite(payload.price)||payload.price<=0))){msg('sellerMessage','اطلاعات اجباری آگهی را درست وارد کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}let savedId=id,photoTotal=old?.image_paths?.length||0;
 try{
@@ -1932,8 +1933,8 @@ try{
  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
  if(submitReview){
   if(photoTotal<1)throw Error('برای ارسال آگهی دست‌کم یک عکس لازم است.');
-  const contact=await pelakVerifiedListingContact(db.auth,owner,shownPhone);
-  if(!contact||user?.id!==owner)throw Error('شمارهٔ حساب تأیید نشد یا تغییر کرده است؛ پیش‌نویس محفوظ است. شماره را دوباره بررسی کن.');
+  const contact=await pelakVerifiedListingContact(db.auth,owner,shownPhone,PELAK_ALLOW_EMAIL_ONLY_REVIEW);
+  if(!contact||user?.id!==owner)throw Error(shownPhone?'شمارهٔ حساب تغییر کرده یا تأیید نشد. دوباره شمارهٔ نمایش‌داده‌شده را بررسی کن.':'ایمیل حساب تأیید نشد. دوباره وارد حساب شو و تلاش کن.');
   const {data:authorized,error:contactError}=await db.from('listings').update(contact).eq('id',savedId).eq('user_id',owner).eq('listing_status','draft').select('id').maybeSingle();
   if(contactError||!authorized)throw contactError||Error('شمارهٔ حساب برای این پیش‌نویس ثبت نشد.');
   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
@@ -2038,20 +2039,24 @@ function pelakConfirmedSellerPhone(account=user){
  return account?.phone_confirmed_at&&/^\+[1-9]\d{7,14}$/.test(phone)?phone:null;
 }
 function pelakShowSellerContact(){
- const account=$('pelakSellerAccountContact'),send=$('pelakSubmitReview');
+ const account=$('pelakSellerAccountContact'),send=$('pelakSubmitReview'),notice=$('pelakSellerPhoneNotice');
  if(!account||!send)return;
  const phone=pelakConfirmedSellerPhone();
  account.dataset.shownPhone=phone||'';
- account.textContent=phone?'شمارهٔ تأییدشدهٔ حساب: '+phone:'برای ارسال، شمارهٔ حسابت را تأیید کن. پیش‌نویس بدون شماره هم ذخیره می‌شود.';
- send.disabled=!!window.pelakSavingListing||!phone;
+ const byEmail=PELAK_ALLOW_EMAIL_ONLY_REVIEW&&!!user?.email_confirmed_at;
+ account.textContent=phone?'شمارهٔ تأییدشدهٔ حساب: '+phone:byEmail?'ارسال پیامکی فعلاً فعال نیست.':'برای ارسال، با ایمیل تأییدشده وارد شو. پیش‌نویس بدون شماره قابل ذخیره است.';
+ notice.textContent=phone?'با ارسال آگهی برای بررسی، شمارهٔ تأییدشدهٔ حسابت پس از انتشار برای همه نمایش داده می‌شود.':byEmail?'این آگهی بدون شمارهٔ تماس منتشر می‌شود و ایمیلت نمایش داده نمی‌شود.':'ایمیل حساب در آگهی نمایش داده نمی‌شود.';
+ send.disabled=!!window.pelakSavingListing||(!phone&&!byEmail);
  pelakRefreshOwnerPhoneControls();
 }
-async function pelakVerifiedListingContact(auth,owner,shownPhone){
- if(!shownPhone)return null;
+async function pelakVerifiedListingContact(auth,owner,shownPhone,allowEmailOnly=false){
+ if(!shownPhone&&!allowEmailOnly)return null;
  try{
   const {data,error}=await auth.getUser();
   const account=data?.user,verified=pelakConfirmedSellerPhone(account||null);
-  if(error||account?.id!==owner||!verified||verified!==shownPhone)return null;
+  if(error||account?.id!==owner)return null;
+  if(!shownPhone)return allowEmailOnly&&!!account.email_confirmed_at?{seller_phone:null,seller_contact_consent:false,seller_whatsapp:false}:null;
+  if(!verified||verified!==shownPhone)return null;
   return {seller_phone:verified,seller_contact_consent:true};
  }catch{return null;}
 }
