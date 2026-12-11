@@ -937,10 +937,15 @@ html[dir="ltr"] body .section,html[dir="ltr"] body main,html[dir="ltr"] body .pe
 /* Mobile-first administration: groups existing panels, without changing their permissions. */
 #pelakAdminTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:17px 0 18px}
 #pelakAdminTabs button{font:inherit;font-weight:750;min-height:52px;padding:10px 8px;line-height:1.4;border:1px solid #d6e0eb;border-radius:12px;background:#f7f9fc;color:#16304d;cursor:pointer;overflow-wrap:anywhere}
-#pelakAdminTabs button[aria-selected="true"]{background:#10233f;color:#fff;border-color:#10233f}
+#pelakAdminTabs button[aria-expanded="true"]{background:#10233f;color:#fff;border-color:#10233f}
 #pelakAdminTabs button:focus-visible{outline:3px solid #ccab65;outline-offset:2px}
 #pelakAdminTabs button[hidden],#adminPanel .pelak-admin-pane[hidden]{display:none!important}
 #adminPanel .pelak-admin-pane{min-width:0;animation:pelak-admin-show .15s ease-out}
+#adminPanel .pelak-admin-pane-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 10px;margin-bottom:12px;border-bottom:1px solid #dfe6ee}
+#adminPanel .pelak-admin-pane-header h3{margin:0;font-size:1.04rem;overflow-wrap:anywhere}
+#adminPanel .pelak-admin-pane-actions{display:flex;align-items:center;gap:8px;flex-shrink:0}
+#adminPanel .pelak-admin-pane-close{width:44px;min-height:44px;padding:0;font:inherit;font-size:24px;line-height:1;background:#f7f9fc;color:#16304d;border:1px solid #d6e0eb;border-radius:11px;cursor:pointer}
+#adminPanel .pelak-admin-pane-close:focus-visible{outline:3px solid #ccab65;outline-offset:2px}
 #adminPanel .pelak-admin-pane > #adminOwnerTools{margin-top:0!important;border-top:0!important;padding-top:0!important}
 #adminPanel .pelak-admin-pane > #s47AdminBox{margin:0!important;border:0!important;padding:0!important}
 #pelakAdminBugTab .pelak-admin-reports{margin:0!important}
@@ -5671,13 +5676,20 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const listing=document.getElementById('adminListings');
   const owner=document.getElementById('adminOwnerTools');
   if(!stats||!filter||!listing||!owner)return;
-  const nav=document.createElement('nav');nav.id='pelakAdminTabs';nav.setAttribute('role','tablist');nav.setAttribute('aria-label','بخش‌های مدیریت');
-  const panes={};
-  const tabs={};
+  const nav=document.createElement('div');nav.id='pelakAdminTabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','بخش‌های مدیریت');
+  const panes={},tabs={},headings={},closers={};
+  const adminRefresh=document.getElementById('adminRefresh');
   for(const id of ['listings','showrooms','support','bugs','access']){
-   const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.setAttribute('role','tabpanel');pane.hidden=id!=='listings';panes[id]=pane;
-   const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('role','tab');tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-selected',String(id==='listings'));tab.tabIndex=id==='listings'?0:-1;tabs[id]=tab;nav.append(tab);
-   pane.setAttribute('aria-labelledby',tab.id);
+   const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.hidden=true;panes[id]=pane;
+   const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-expanded','false');tabs[id]=tab;nav.append(tab);
+   const header=document.createElement('div');header.className='pelak-admin-pane-header';
+   const heading=document.createElement('h3');heading.id='pelakAdminHeading-'+id;headings[id]=heading;
+   const actions=document.createElement('div');actions.className='pelak-admin-pane-actions';
+   const close=document.createElement('button');close.type='button';close.className='pelak-admin-pane-close';close.textContent='×';closers[id]=close;
+   close.addEventListener('click',()=>closeActive(true));
+   if(id==='listings'&&adminRefresh)actions.append(adminRefresh);
+   actions.append(close);header.append(heading,actions);pane.append(header);
+   pane.setAttribute('aria-labelledby',heading.id);
   }
   panes.listings.append(stats,filter,listing);
   panes.access.append(owner);
@@ -5896,35 +5908,52 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   showroomSearch.addEventListener('input',()=>{if(showroomRows.length)renderShowrooms();});
   showroomFilter.addEventListener('change',()=>{if(showroomRows.length)renderShowrooms();});
   main.append(nav,panes.listings,panes.showrooms,panes.support,panes.bugs,panes.access);
-  let active='listings',scheduled=false;
+  let active=null,scheduled=false;
   const lang=()=>titles[document.documentElement.lang]||titles.fa;
   function translate(){
-   for(const id in tabs)if(tabs[id].textContent!==lang()[id])tabs[id].textContent=lang()[id];
+   const closeLabel=({fa:'بستن بخش',en:'Close section',ar:'إغلاق القسم',ka:'სექციის დახურვა'})[document.documentElement.lang]||'بستن بخش';
+   for(const id in tabs){
+    const title=lang()[id];
+    if(tabs[id].textContent!==title)tabs[id].textContent=title;
+    if(headings[id].textContent!==title)headings[id].textContent=title;
+    const label=closeLabel+': '+title;
+    if(closers[id].getAttribute('aria-label')!==label)closers[id].setAttribute('aria-label',label);
+   }
    for(const id of ['support','bugs']){
     const note=panes[id].querySelector('[data-admin-wait]');
     if(note&&note.textContent!==lang().waiting)note.textContent=lang().waiting;
    }
   }
-  function show(id){
-   if(!panes[id]||tabs[id].hidden)id='listings';
+  function show(id=null){
+   if(id&&(!panes[id]||tabs[id].hidden))return;
+   const previous=active;
+   if(previous===id)return;
+   if(previous==='showrooms'){showroomRequest++;showroomRefresh.disabled=false;}
    active=id;
-   if(id==='showrooms')void loadShowrooms();
-   for(const key in panes){
+   for(const key of Object.keys(panes)){
     const on=key===id;panes[key].hidden=!on;
-    tabs[key].setAttribute('aria-selected',String(on));
-    tabs[key].tabIndex=on?0:-1;
+    tabs[key].setAttribute('aria-expanded',String(on));
    }
+   if(id==='showrooms')void loadShowrooms();
   }
-  Object.keys(tabs).forEach(id=>tabs[id].addEventListener('click',()=>show(id)));
-  nav.addEventListener('keydown',e=>{
-   if(!['ArrowRight','ArrowLeft','Home','End'].includes(e.key))return;
-   const available=Object.keys(tabs).filter(id=>!tabs[id].hidden);
-   let index=available.indexOf(active);
-   if(e.key==='Home')index=0;
-   else if(e.key==='End')index=available.length-1;
-   else index=(index+(e.key==='ArrowRight'?1:-1)+available.length)%available.length;
-   e.preventDefault();show(available[index]);tabs[available[index]].focus();
+  function closeActive(restoreFocus=false){
+   const previous=active;
+   if(!previous)return;
+   show();
+   if(restoreFocus)(tabs[previous].hidden?tabs.listings:tabs[previous]).focus();
+  }
+  for(const id in tabs)tabs[id].addEventListener('click',()=>{
+   if(active===id)closeActive(true);
+   else show(id);
   });
+  root.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!e.defaultPrevented&&active&&panes[active].contains(e.target)){
+    e.preventDefault();closeActive(true);
+   }
+  });
+  new MutationObserver(()=>{
+   if(root.classList.contains('hidden'))closeActive();
+  }).observe(root,{attributes:true,attributeFilter:['class']});
   function relocate(){
    const support=document.getElementById('s47AdminBox');
    if(support&&support.parentElement!==panes.support)panes.support.append(support);
@@ -5945,7 +5974,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     if(showroomList.childNodes.length)showroomList.replaceChildren();
     if(showroomNotice.textContent)showroomNotice.textContent='';
    }
-   if(hidden&&(active==='access'||active==='showrooms'))show('listings');
+   if(hidden&&(active==='access'||active==='showrooms'))closeActive(root.contains(document.activeElement));
    translate();
   }
   const observer=new MutationObserver(()=>{
@@ -5958,7 +5987,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   window.addEventListener('pelak:admin-role',()=>setTimeout(relocate,0));
   window.addEventListener('pelak:language-changed',translate);
   relocate();
-  show('listings');
  }
  if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',init,{once:true});else init();
 })();
