@@ -1757,7 +1757,6 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
     var year by rememberSaveable(editing?.id) { mutableStateOf(editing?.year?.toString().orEmpty()) }
     var city by rememberSaveable(editing?.id) { mutableStateOf(editing?.city.orEmpty()) }
     var country by rememberSaveable(editing?.id) { mutableStateOf(editing?.country ?: "ایران") }
-    var consentedPhone by remember(editing?.id, session.userId) { mutableStateOf<String?>(null) }
     var verifiedPhone by remember(session.userId, session.accessToken) { mutableStateOf<String?>(null) }
     var contactLoading by remember(session.accessToken) { mutableStateOf(true) }
     var contactError by remember(session.accessToken) { mutableStateOf(false) }
@@ -1773,14 +1772,12 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
         catch (_: Exception) { contactError = true }
         finally { contactLoading = false }
     }
-    val contactAssertion = listingConsentFor(verifiedPhone, consentedPhone)
     if (showPhoneVerification) AccountPhoneDialog(api, session,
         onDismiss = { showPhoneVerification = false },
         onVerified = { renewed ->
             val accepted = onVerifiedSession(session, renewed)
             if (accepted) {
                 showPhoneVerification = false
-                consentedPhone = null
                 contactRefresh++
             }
             accepted
@@ -1810,6 +1807,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
     var totalUploadPhotos by remember { mutableIntStateOf(0) }
     fun saveListing(send: Boolean) {
         if (working) return
+        val contactAssertion = listingContactForSubmission(send, verifiedPhone)
         val reviewAction = listingFormReviewAction(editing?.listingStatus, editing?.review?.state,
             editing?.submitted ?: false, revisionDeadlineMillis(editing?.review?.deleteAfter), System.currentTimeMillis())
                     val y = year.toIntOrNull()
@@ -1817,7 +1815,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
                     if (send && reviewAction == null) {
                         info = "این آگهی در وضعیت قابل ارسال نیست."
                     } else if (send && contactAssertion == null) {
-                        info = "برای ارسال آگهی، شمارهٔ حساب را تأیید و با نمایش عمومی آن موافقت کن."
+                        info = "برای ارسال آگهی، شمارهٔ حسابت را تأیید کن."
                     } else if (send && photos.isEmpty()) {
                         info = "برای ارسال آگهی دست‌کم یک عکس خودرو اضافه کن."
                     } else if (!validVehicleNumbers(engineCc, powerHp)) {
@@ -2068,9 +2066,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
             val reviewAction = listingFormReviewAction(editing?.listingStatus, editing?.review?.state,
                 editing?.submitted ?: false, revisionDeadlineMillis(editing?.review?.deleteAfter), System.currentTimeMillis())
             if (reviewAction != null) {
-                ListingAccountContact(verifiedPhone, contactAssertion != null, contactLoading, contactError,
+                ListingAccountContact(verifiedPhone, contactLoading, contactError,
                     enabled = !working,
-                    onConsent = { consentedPhone = if (it) verifiedPhone else null },
                     onRetry = { contactRefresh++ },
                     onVerify = { showPhoneVerification = true })
                 Button(modifier = Modifier.fillMaxWidth(), enabled = !working,

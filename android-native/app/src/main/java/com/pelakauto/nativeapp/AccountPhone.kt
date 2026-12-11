@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -27,8 +26,8 @@ internal fun pendingAccountPhone(user: JSONObject, owner: String): String? =
             user.optString("phone_change_sent_at").isNotBlank()
     }
 
-internal fun listingConsentFor(confirmed: String?, accepted: String?): String? =
-    confirmed?.takeIf { it == accepted && canonicalAuthPhone(it) == it }
+internal fun listingContactForSubmission(submitting: Boolean, confirmed: String?): String? =
+    confirmed?.takeIf { submitting && canonicalAuthPhone(it) == it }
 
 internal fun JSONObject.listingContactAssertion(assertion: String?): JSONObject {
     require(assertion == null || canonicalAuthPhone(assertion) == assertion)
@@ -38,8 +37,8 @@ internal fun JSONObject.listingContactAssertion(assertion: String?): JSONObject 
 
 @Composable
 internal fun ListingAccountContact(
-    phone: String?, consent: Boolean, loading: Boolean, error: Boolean, enabled: Boolean,
-    onConsent: (Boolean) -> Unit, onRetry: () -> Unit, onVerify: () -> Unit
+    phone: String?, loading: Boolean, error: Boolean, enabled: Boolean,
+    onRetry: () -> Unit, onVerify: () -> Unit
 ) {
     when {
         loading -> Text("در حال بررسی شمارهٔ حساب…", style = MaterialTheme.typography.bodySmall)
@@ -51,11 +50,8 @@ internal fun ListingAccountContact(
             Text("برای ارسال آگهی، شمارهٔ همین حساب را تأیید کن.", style = MaterialTheme.typography.bodySmall)
             OutlinedButton(onClick = onVerify, enabled = enabled) { Text("تأیید شمارهٔ حساب") }
         }
-        else -> Row(verticalAlignment = Alignment.CenterVertically) {
-            Checkbox(checked = consent, onCheckedChange = onConsent, enabled = enabled)
-            Text("موافقم شمارهٔ تأییدشدهٔ حسابم (\u2066$phone\u2069) پس از انتشار عمومی باشد.",
-                style = MaterialTheme.typography.bodySmall)
-        }
+        else -> Text("اگر آگهی را ارسال کنی، شمارهٔ تأییدشدهٔ حسابت (\u2066$phone\u2069) پس از انتشار برای همه نمایش داده می‌شود.",
+            style = MaterialTheme.typography.bodySmall)
     }
 }
 
@@ -78,7 +74,7 @@ internal fun AccountPhoneDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (pending == null) {
-                    Text("برای افزودن شماره به همین حساب، یک کد پیامکی می‌فرستیم. شماره بدون موافقتت در آگهی نمایش داده نمی‌شود.")
+                    Text("برای افزودن شماره به همین حساب، یک کد پیامکی می‌فرستیم. شماره فقط پس از ارسال و انتشار آگهی عمومی می‌شود.")
                     OutlinedTextField(input, { input = it.take(35) }, label = { Text("شمارهٔ حساب") },
                         placeholder = { Text("۰۹۱۲… یا ‎+۹۸…") },
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
@@ -123,4 +119,3 @@ internal fun AccountPhoneDialog(
         dismissButton = { TextButton(onClick = onDismiss, enabled = !busy) { Text("انصراف") } }
     )
 }
-

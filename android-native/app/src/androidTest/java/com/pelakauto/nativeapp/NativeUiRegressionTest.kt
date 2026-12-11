@@ -25,25 +25,23 @@ class NativeUiRegressionTest {
     private val session = PelakSession("fixture-token","fixture-user","fixture@example.invalid","fixture-refresh",Long.MAX_VALUE)
     private fun comment(id: String, body: String, replies: Int = 0) = JSONObject().put("id",id).put("body",body)
         .put("display_name","کاربر نمونه").put("created_at","2026-12-05T12:00:00Z").put("likes",0).put("replies",replies)
-    @Test fun verifiedAccountContactRequiresExplicitConsentAndNoManualField() {
+    @Test fun verifiedAccountContactExplainsPublicDisplayWithoutCheckboxOrManualField() {
         var phone by mutableStateOf<String?>(null)
-        var accepted by mutableStateOf(false)
         var opened = false
         compose.setContent {
             MaterialTheme {
-                ListingAccountContact(phone, accepted, false, false, true,
-                    onConsent = { accepted = it }, onRetry = {}, onVerify = { opened = true })
+                ListingAccountContact(phone, false, false, true,
+                    onRetry = {}, onVerify = { opened = true })
             }
         }
         compose.onNodeWithText("تأیید شمارهٔ حساب").assertIsDisplayed().performClick()
         compose.runOnIdle {
             check(opened)
-            check(!accepted)
             phone = "+989121234567"
         }
         compose.onNodeWithText("شماره تماس فروشنده").assertDoesNotExist()
-        compose.onNode(isToggleable()).assertIsOff().performClick()
-        compose.runOnIdle { check(accepted) }
+        compose.onNodeWithText("پس از انتشار برای همه نمایش داده می‌شود", substring = true).assertIsDisplayed()
+        compose.onNode(isToggleable()).assertDoesNotExist()
     }
 
     @Test fun feedScrollAndActionLayoutOnNarrowScreen() {

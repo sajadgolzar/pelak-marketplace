@@ -11,7 +11,6 @@ import org.robolectric.annotation.Config
 @Config(sdk = [28], manifest = Config.NONE)
 class AccountPhoneTest {
     private val phone = "+989121234567"
-    private val secondPhone = "+989351234567"
 
     @Test fun onlyConfirmedPhoneOfExpectedOwnerCanBeDisclosed() {
         val user = JSONObject().put("id", "active").put("phone", "989121234567")
@@ -29,13 +28,14 @@ class AccountPhoneTest {
         assertEquals(phone, pendingAccountPhone(user, "active"))
     }
 
-    @Test fun noManualPhoneOrStaleConsentInPrivateDraft() {
-        val privateDraft = JSONObject().listingContactAssertion(listingConsentFor(phone, secondPhone))
+    @Test fun onlyInformedSubmissionSendsAnAssertion() {
+        val privateDraft = JSONObject().listingContactAssertion(listingContactForSubmission(false, phone))
         assertFalse(privateDraft.getBoolean("seller_contact_consent"))
         assertFalse(privateDraft.has("seller_phone"))
-        val optedIn = JSONObject().listingContactAssertion(listingConsentFor(phone, phone))
+        assertNull(listingContactForSubmission(true, null))
+        assertNull(listingContactForSubmission(true, "09121234567"))
+        val optedIn = JSONObject().listingContactAssertion(listingContactForSubmission(true, phone))
         assertTrue(optedIn.getBoolean("seller_contact_consent"))
         assertEquals(phone, optedIn.getString("seller_phone"))
     }
 }
-
