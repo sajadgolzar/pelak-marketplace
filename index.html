@@ -1083,7 +1083,7 @@ reveal();
 <div class="field" style="margin-top:10px"><label for="smartSpeech">توضیحات اختیاری فروشنده</label><textarea id="smartSpeech" placeholder="مثلاً مزدا CX-5 مدل ۲۰۱۹، ۵۴ هزار کیلومتر، قیمت ۱۷۵۰۰ دلار..." style="min-height:65px"></textarea></div><label style="display:block;margin-top:10px;font-size:12px"><input id="smartConsent" type="checkbox"/> رضایت دارم عکس‌های ثبت‌شده و توضیحاتم برای تحلیل به سرویس هوش مصنوعی ارسال شوند؛ ممکن است پلاک یا اطلاعات شخصی در تصویر دیده شود.</label><div class="row" style="justify-content:flex-start;flex-wrap:wrap;margin-top:10px"><button class="btn outline" id="smartDictate" type="button">🎙 گفتن مشخصات</button><button class="btn gold" id="smartAnalyze" type="button">✨ پیشنهاد مشخصات خودرو</button></div><div class="notice hidden" id="smartMessage" role="status"></div><p class="hint">شش عکس دوربین هنگام ذخیره پیش‌نویس به آگهی ضمیمه می‌شوند؛ نیازی به انتخاب دوباره نیست. پیش از آپلود هر عکس، پلاک را در پیش‌نمایش بررسی کن و در صورت خوانا بودن با انگشت کامل بپوشان؛ تشخیص خودکار ممکن است ناقص باشد. پیش از انتشار، تصاویر را بررسی کن. تشخیص سلامت فنی، شاسی یا رنگ از روی تصویر قطعی نیست.</p></details><button id="pelakOpenOwnerPhone" type="button" class="btn outline mini" hidden>تأیید شماره در حساب کاربری</button>
 <dialog id="pelakOwnerPhoneEnrollment" aria-labelledby="pelakOwnerPhoneTitle" hidden>
 <h3 id="pelakOwnerPhoneTitle">تأیید شمارهٔ حساب</h3>
-<p>کد به شمارهٔ خودت فرستاده می‌شه. برای نمایش شماره در آگهی جداگانه اجازه می‌گیریم.</p>
+<p>کد به شمارهٔ خودت فرستاده می‌شه. شماره فقط بعد از ارسال آگهی و انتشار آن عمومی می‌شود.</p>
 
 <label for="pelakOwnerPhoneNumber">شماره موبایل ایران</label><input id="pelakOwnerPhoneNumber" type="tel" inputmode="tel" autocomplete="tel" dir="ltr"/>
 <button type="button" class="btn outline mini" id="pelakOwnerPhoneSend">ارسال کد</button>
@@ -1143,7 +1143,7 @@ reveal();
     </details>
   </div>
   <div class="span-all pelak-final-save"><div class="pelak-public-contact"><small id="pelakSellerAccountContact"></small>
-<label><input id="pelakSellerConsent" type="checkbox"/> موافقم شمارهٔ تأییدشدهٔ حسابم پس از انتشار عمومی باشد.</label><details><summary aria-label="راهنمای شماره تماس">ⓘ</summary><p>برای ذخیرهٔ پیش‌نویس تأیید شماره لازم نیست. برای انتشار، شمارهٔ حساب باید تأیید شده باشد و با نمایش عمومی آن موافقت کنی.</p><label><input id="pelakWhatsapp" type="checkbox"/> امکان تماس در واتساپ</label></details></div><button class="btn primary" id="saveBtn" type="submit">ذخیرهٔ پیش‌نویس</button></div>
+<small id="pelakSellerPhoneNotice">با ارسال آگهی برای بررسی، شمارهٔ تأییدشدهٔ حسابت پس از انتشار برای همه نمایش داده می‌شود.</small></div><button class="btn outline" id="saveBtn" type="submit">ذخیرهٔ پیش‌نویس</button><button class="btn primary" id="pelakSubmitReview" type="submit" aria-describedby="pelakSellerPhoneNotice pelakSellerAccountContact" disabled>ارسال برای بررسی</button></div>
 </section>
 <div class="pelak-step-navigation span-all">
   <button class="btn outline" type="button" id="pelakStepBack" hidden>→ مرحله قبل</button>
@@ -1617,8 +1617,7 @@ async function pelakEmailResendCode(){
 }
 
 function clearForm(){window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();$('listingForm').reset();$('pelakPhotoStatus').textContent='هنوز عکس جدیدی انتخاب نشده است.';if(window.pelakSellerReset)window.pelakSellerReset();$('editingId').value='';window.pelakRefreshSavedPhotos?.();$('saveBtn').textContent='ذخیرهٔ پیش‌نویس';$('sellerMessage').classList.add('hidden');}
-function editListing(id){const r=myRows.find(x=>x.id===id);if(!r||r.listing_status!=='draft')return;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();const mapping={title:'title',make:'make',model:'model',trim:'trim',year:'year',mileage_km:'mileage',price:'price',currency:'currency',country:'country',city:'city',vehicle_status:'vehicleStatus',description:'description'};for(const [key,input] of Object.entries(mapping))$(input).value=r[key]??'';if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);$('pelakSellerConsent').dataset.shownPhone=pelakConfirmedSellerPhone()||'';
-$('pelakSellerConsent').checked=!!r.seller_contact_consent&&!!r.seller_phone&&r.seller_phone===pelakConfirmedSellerPhone();$('pelakWhatsapp').checked=!!r.seller_whatsapp;if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){const unit=$('priceEntryUnit');if(unit)unit.value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}$('editingId').value=r.id;window.pelakRefreshSavedPhotos?.();$('photos').value='';$('pelakPhotoStatus').textContent=`${Array.isArray(r.image_paths)?r.image_paths.length:0} عکس قبلاً ذخیره شده است. عکس‌های جدید را می‌توانی اضافه کنی.`;$('saveBtn').textContent='ذخیرهٔ تغییرات';if(window.pelakNavigate)window.pelakNavigate('sell');window.pelakShowListingStep?.(1);$('sell').scrollIntoView({behavior:'smooth'});}
+function editListing(id){const r=myRows.find(x=>x.id===id);if(!r||r.listing_status!=='draft')return;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();const mapping={title:'title',make:'make',model:'model',trim:'trim',year:'year',mileage_km:'mileage',price:'price',currency:'currency',country:'country',city:'city',vehicle_status:'vehicleStatus',description:'description'};for(const [key,input] of Object.entries(mapping))$(input).value=r[key]??'';if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){const unit=$('priceEntryUnit');if(unit)unit.value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}$('editingId').value=r.id;window.pelakRefreshSavedPhotos?.();$('photos').value='';$('pelakPhotoStatus').textContent=`${Array.isArray(r.image_paths)?r.image_paths.length:0} عکس قبلاً ذخیره شده است. عکس‌های جدید را می‌توانی اضافه کنی.`;$('saveBtn').textContent='ذخیرهٔ تغییرات';if(window.pelakNavigate)window.pelakNavigate('sell');window.pelakShowListingStep?.(1);$('sell').scrollIntoView({behavior:'smooth'});}
 
 function openQuickSaleEditor(id){
  const r=myRows.find(x=>x.id===id);
@@ -1695,7 +1694,6 @@ function pelakRelistFromHistory(id){
  for(const [key,input] of Object.entries(mapping)){const el=$(input);if(el)el.value=r[key]??'';}
  if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);
  
- if($('pelakWhatsapp'))$('pelakWhatsapp').checked=!!r.seller_whatsapp;
  if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){if($('priceEntryUnit'))$('priceEntryUnit').value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}
  $('editingId').value='';$('photos').value='';$('saveBtn').textContent='ذخیره پیش‌نویس جدید';
  $('pelakPhotoStatus').textContent='برای انتشار جدید، عکس‌ها را دوباره انتخاب کن. تصویرهای سوابق منتقل نمی‌شوند.';
@@ -1904,11 +1902,11 @@ if(window.pelakGallerySelectionWarning?.()&&!window.pelakGalleryFiles?.().length
 }
 if(!$('editingId').value && smartShots.length+(window.pelakGalleryFiles?.().length??$('photos').files?.length??0)>PELAK_MAX_LISTING_PHOTOS){window.pelakShowListingStep?.(1);msg('sellerMessage','حداکثر ۸ عکس برای هر آگهی مجاز است؛ تعداد عکس‌های انتخابی را کاهش بده.','error');return;}
 const owner=user.id;
-const btn=$('saveBtn');window.pelakSavingListing=true;btn.disabled=true;btn.textContent='در حال ذخیره، لطفاً صبر کنید…';msg('sellerMessage','ثبت آگهی و عکس‌ها در حال انجام است؛ لطفاً صبر کن.');const id=$('editingId').value;const old=myRows.find(x=>x.id===id);const payload={title:$('title').value.trim(),make:$('make').value.trim(),model:$('model').value.trim(),trim:$('trim').value.trim()||null,year:Number($('year').value),mileage_km:$('mileage').value===''?null:Number($('mileage').value),price:$('priceNegotiable').checked?null:(window.pelakPriceForStorage?window.pelakPriceForStorage():pelakPriceNumber($('price').value)),price_negotiable:$('priceNegotiable').checked,currency:$('currency').value,country:$('country').value,city:$('city').value.trim()||null,vehicle_status:$('vehicleStatus').value,description:$('description').value.trim()||null};const engineCC=window.pelakEngineCC?.()??null,engineHP=window.pelakEngineHP?.()??null;if((engineCC!==null||engineHP!==null)&&!window.pelakEngineFieldsReady){msg('sellerMessage','برای ثبت مشخصات موتور ابتدا فایل SQL نسخه 5.16 را در Supabase اجرا کن.','error');btn.disabled=false;window.pelakSavingListing=false;btn.textContent='ذخیره پیش‌نویس';return;}if(window.pelakEngineFieldsReady){payload.engine_cc=engineCC;payload.engine_power_hp=engineHP;}for(const key of ['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'])payload[key]=$('pelak_'+key).value||null;if(!payload.title||!payload.make||!payload.model||!Number.isInteger(payload.year)||(!payload.price_negotiable&&(!Number.isFinite(payload.price)||payload.price<=0))){msg('sellerMessage','اطلاعات اجباری آگهی را درست وارد کن.','error');btn.disabled=false;window.pelakSavingListing=false;btn.textContent='ذخیره پیش‌نویس';return;}let savedId=id,photoTotal=old?.image_paths?.length||0;
+const submitReview=e.submitter?.id==='pelakSubmitReview', shownPhone=submitReview?$('pelakSellerAccountContact').dataset.shownPhone:null;
+if(submitReview&&!shownPhone){msg('sellerMessage','برای ارسال آگهی، شمارهٔ حسابت را تأیید کن.','error');return;}
+const reviewBtn=$('pelakSubmitReview');
+const btn=$('saveBtn');window.pelakSavingListing=true;btn.disabled=true;reviewBtn.disabled=true;btn.textContent='در حال ذخیره، لطفاً صبر کنید…';msg('sellerMessage','ثبت آگهی و عکس‌ها در حال انجام است؛ لطفاً صبر کن.');const id=$('editingId').value;const old=myRows.find(x=>x.id===id);const payload={title:$('title').value.trim(),make:$('make').value.trim(),model:$('model').value.trim(),trim:$('trim').value.trim()||null,year:Number($('year').value),mileage_km:$('mileage').value===''?null:Number($('mileage').value),price:$('priceNegotiable').checked?null:(window.pelakPriceForStorage?window.pelakPriceForStorage():pelakPriceNumber($('price').value)),price_negotiable:$('priceNegotiable').checked,currency:$('currency').value,country:$('country').value,city:$('city').value.trim()||null,vehicle_status:$('vehicleStatus').value,description:$('description').value.trim()||null};const engineCC=window.pelakEngineCC?.()??null,engineHP=window.pelakEngineHP?.()??null;if((engineCC!==null||engineHP!==null)&&!window.pelakEngineFieldsReady){msg('sellerMessage','برای ثبت مشخصات موتور ابتدا فایل SQL نسخه 5.16 را در Supabase اجرا کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}if(window.pelakEngineFieldsReady){payload.engine_cc=engineCC;payload.engine_power_hp=engineHP;}for(const key of ['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'])payload[key]=$('pelak_'+key).value||null;if(!payload.title||!payload.make||!payload.model||!Number.isInteger(payload.year)||(!payload.price_negotiable&&(!Number.isFinite(payload.price)||payload.price<=0))){msg('sellerMessage','اطلاعات اجباری آگهی را درست وارد کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}let savedId=id,photoTotal=old?.image_paths?.length||0;
 try{
- const consentControl=$('pelakSellerConsent');
- const consentRequested=consentControl.checked&&!consentControl.disabled;
- Object.assign(payload,await pelakVerifiedListingContact(db.auth,owner,consentRequested?consentControl.dataset.shownPhone:null,$('pelakWhatsapp').checked));
  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
  if(id){
   if(!old||old.listing_status!=='draft')throw Error('فقط پیش‌نویس خودت قابل ویرایش است.');
@@ -1932,8 +1930,18 @@ try{
   photoTotal=paths.length;
  }
  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
+ if(submitReview){
+  if(photoTotal<1)throw Error('برای ارسال آگهی دست‌کم یک عکس لازم است.');
+  const contact=await pelakVerifiedListingContact(db.auth,owner,shownPhone);
+  if(!contact||user?.id!==owner)throw Error('شمارهٔ حساب تأیید نشد یا تغییر کرده است؛ پیش‌نویس محفوظ است. شماره را دوباره بررسی کن.');
+  const {data:authorized,error:contactError}=await db.from('listings').update(contact).eq('id',savedId).eq('user_id',owner).eq('listing_status','draft').select('id').maybeSingle();
+  if(contactError||!authorized)throw contactError||Error('شمارهٔ حساب برای این پیش‌نویس ثبت نشد.');
+  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
+  const {data,error}=await db.rpc('pelak_submit_draft_for_review',{p_listing_id:savedId});
+  if(error||data===false)throw error||Error('ارسال برای بررسی تأیید نشد.');
+ }
  clearForm();
- msg('sellerMessage',photoTotal>0
+ msg('sellerMessage',submitReview?'آگهی برای بررسی ارسال شد. هنوز عمومی نشده است.':photoTotal>0
   ?`پیش‌نویس و ${photoTotal} عکس ذخیره شدند. آگهی هنوز عمومی نشده است.`
   :'پیش‌نویس بدون عکس ذخیره شد. برای انتشار باید حداقل یک عکس سالم آپلود شود.','success');
  await loadMine();if(window.pelakNavigate)window.pelakNavigate('mine');
@@ -1941,12 +1949,12 @@ try{
  if(savedId){
   $('editingId').value=savedId;
   try{await loadMine();}catch(_ignored){}
-  window.pelakShowListingStep?.(3);
+  window.pelakShowListingStep?.(submitReview?4:3);
  }
- msg('sellerMessage','آپلود یا ذخیره کامل نشد: '+pelakReadableUploadError(e)
-  +(savedId?'\nپیش‌نویس قبلی محفوظ است. همین‌جا دوباره «ذخیره پیش‌نویس» را بزن؛ عکس‌های تأییدشده دوباره ارسال نمی‌شوند.':''),'error');
+ msg('sellerMessage',(submitReview?'ارسال برای بررسی انجام نشد: ':'آپلود یا ذخیره کامل نشد: ')+pelakReadableUploadError(e)
+  +(savedId?'\nپیش‌نویس محفوظ است؛ عکس‌های ذخیره‌شده دوباره ارسال نمی‌شوند.':''),'error');
 }finally{
- btn.disabled=false;window.pelakSavingListing=false;
+ btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();
  btn.textContent=$('editingId').value?'ذخیرهٔ تغییرات':'ذخیرهٔ پیش‌نویس';
 } }
 function pelakOwnerPhoneEnrollment(auth,uid,getOwner){
@@ -2016,11 +2024,9 @@ function pelakRefreshOwnerPhoneControls(){
   lock(true);status.textContent='در حال بررسی کد…';
   try{
    const account=await enrollment.verify(digits);user=account;
-   const consent=$('pelakSellerConsent'),number=pelakConfirmedSellerPhone();
-   consent.checked=false;consent.disabled=false;consent.dataset.shownPhone=number;
-   $('pelakSellerAccountContact').textContent='شمارهٔ تأییدشدهٔ حساب: '+number;
+   pelakShowSellerContact();
    phone.value='';token.value='';code.hidden=true;enrollment=null;
-   if(box.open)box.close();box.hidden=true;open.hidden=true;consent.focus();
+   if(box.open)box.close();box.hidden=true;open.hidden=true;$('pelakSubmitReview')?.focus();
   }catch{status.textContent='شماره هنوز تأیید نشده. کد را بررسی کن یا یک کد تازه بگیر.';}
   finally{lock(false);}
  };
@@ -2031,15 +2037,23 @@ function pelakConfirmedSellerPhone(account=user){
  const phone=raw[0]==='+'?raw:'+'+raw;
  return account?.phone_confirmed_at&&/^\+[1-9]\d{7,14}$/.test(phone)?phone:null;
 }
-async function pelakVerifiedListingContact(auth,owner,shownPhone,whatsapp){
- const none={seller_phone:null,seller_contact_consent:false,seller_whatsapp:false};
- if(!shownPhone)return none;
+function pelakShowSellerContact(){
+ const account=$('pelakSellerAccountContact'),send=$('pelakSubmitReview');
+ if(!account||!send)return;
+ const phone=pelakConfirmedSellerPhone();
+ account.dataset.shownPhone=phone||'';
+ account.textContent=phone?'شمارهٔ تأییدشدهٔ حساب: '+phone:'برای ارسال، شمارهٔ حسابت را تأیید کن. پیش‌نویس بدون شماره هم ذخیره می‌شود.';
+ send.disabled=!!window.pelakSavingListing||!phone;
+ pelakRefreshOwnerPhoneControls();
+}
+async function pelakVerifiedListingContact(auth,owner,shownPhone){
+ if(!shownPhone)return null;
  try{
   const {data,error}=await auth.getUser();
   const account=data?.user,verified=pelakConfirmedSellerPhone(account||null);
-  if(error||account?.id!==owner||!verified||verified!==shownPhone)return none;
-  return {seller_phone:verified,seller_contact_consent:true,seller_whatsapp:!!whatsapp};
- }catch{return none;}
+  if(error||account?.id!==owner||!verified||verified!==shownPhone)return null;
+  return {seller_phone:verified,seller_contact_consent:true};
+ }catch{return null;}
 }
 function pelakNormalizeSalePhone(raw){
  const normalized=String(raw||'').replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[\s\-()]/g,'').trim();
@@ -3684,15 +3698,7 @@ panel.hidden=true; // Assistant stays closed until the user explicitly chooses V
  function show(s){step=Math.max(0,Math.min(4,s));parts.forEach((p)=>{const on=Number(p.dataset.pelakStep)===step;p.hidden=!on;p.classList.toggle('is-active',on)});
   form.querySelectorAll('[data-step-indicator]').forEach((el,i)=>{el.classList.toggle('is-active',i===step);el.classList.toggle('is-done',i<step);if(i===step)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});
   back.hidden=step===0;next.hidden=step===4;
-  if(step===4){
-   const consent=$('pelakSellerConsent'),account=$('pelakSellerAccountContact');
-   const verified=pelakConfirmedSellerPhone(), prior=consent.dataset.shownPhone;
-   if(prior&&prior!==verified)consent.checked=false;
-   consent.dataset.shownPhone=verified||'';
-   account.textContent=verified?'شمارهٔ تأییدشدهٔ حساب: '+verified:'حساب شمارهٔ تأییدشده ندارد. پیش‌نویس همچنان قابل ذخیره است.';
-   consent.disabled=!verified;if(!verified)consent.checked=false;
-   pelakRefreshOwnerPhoneControls();
-  }
+  if(step===4)pelakShowSellerContact();
   $('pelakStepIntro').textContent=['عکس‌های خودرو را انتخاب کنید؛ ارسال خصوصی هم‌زمان با تکمیل اطلاعات انجام می‌شود.','اطلاعات اصلی خودرو را وارد کنید.','قیمت، کشور و وضعیت خودرو را مشخص کنید.','توضیحات آگهی را بررسی کنید.','پیش‌نویس را ذخیره کنید.'][step];
   $('pelakTomanNote').innerHTML=$('currency').value==='IRR'?'برای قیمت‌های ایران مبلغ را به <strong>تومان</strong> وارد کنید. قیمت توافقی هم امکان‌پذیر است.':'قیمت با ارز انتخابی ثبت می‌شود. تبدیل ارز به تومان فقط با نرخ روز معتبر امکان‌پذیر است.';
   if(step===3){const price=$('priceNegotiable').checked?'توافقی':$('price').value+' '+($('currency').value==='IRR'?'تومان':$('currency').value);

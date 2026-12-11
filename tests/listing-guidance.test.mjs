@@ -6,7 +6,7 @@ const form=html.slice(html.indexOf('id="listingForm"'),html.indexOf('</form>',ht
 const rows=[["pelakSellerBrandOpen","سازنده خودرو را از فهرست انتخاب کنید.","Select your car’s manufacturer.","اختر الشركة المصنّعة لسيارتك.","აირჩიეთ ავტომობილის მწარმოებელი."],["pelakSellerModelSelect","مدل دقیق خودرو را مشخص کنید.","Select the exact model.","حدّد طراز السيارة بدقة.","მიუთითეთ ავტომობილის ზუსტი მოდელი."],["pelakSellerTrimSelect","نسخه و سطح تجهیزات خودرو را مشخص کنید.","Specify the trim and equipment level.","حدّد الفئة ومستوى التجهيز.","მიუთითეთ კომპლექტაცია და აღჭურვილობის დონე."],["year","سال تولید خودرو را مشخص کنید.","Specify the production year.","حدّد سنة إنتاج السيارة.","მიუთითეთ გამოშვების წელი."],["mileage","کارکرد واقعی خودرو را به کیلومتر وارد کنید.","Enter the actual mileage in kilometres.","أدخل المسافة الفعلية المقطوعة بالكيلومتر.","მიუთითეთ რეალური გარბენი კილომეტრებში."],["title","کوتاه، دقیق و متمایز بنویسید.","Write a concise, accurate and distinctive title.","اكتب عنواناً موجزاً ودقيقاً ومميزاً.","დაწერეთ მოკლე, ზუსტი და გამორჩეული სათაური."],["engineSize","حجم موتور را مطابق مشخصات خودرو وارد کنید.","Enter the engine displacement as specified.","أدخل سعة المحرك وفق المواصفات.","მიუთითეთ ძრავის მოცულობა სპეციფიკაციის მიხედვით."],["enginePower","قدرت موتور را به اسب بخار وارد کنید.","Enter engine power in horsepower.","أدخل قوة المحرك بالحصان.","მიუთითეთ ძრავის სიმძლავრე ცხენის ძალებში."],["price","قیمت متناسب با شرایط خودرو را وارد کنید.","Enter a price that reflects the car’s condition.","أدخل سعراً يناسب حالة السيارة.","მიუთითეთ ავტომობილის მდგომარეობის შესაბამისი ფასი."],["currency","واحد پول موردنظر برای فروش را انتخاب کنید.","Choose the currency for the sale.","اختر عملة البيع.","აირჩიეთ გაყიდვის ვალუტა."],["country","کشور محل فعلی خودرو را مشخص کنید.","Specify the country where the car is located.","حدّد الدولة التي توجد فيها السيارة حالياً.","მიუთითეთ ქვეყანა, სადაც ავტომობილი იმყოფება."],["city","شهر محل فعلی خودرو را وارد کنید.","Enter the city where the car is located.","أدخل المدينة التي توجد فيها السيارة حالياً.","მიუთითეთ ქალაქი, სადაც ავტომობილი იმყოფება."],["vehicleStatus","وضعیت فعلی خودرو برای تحویل را مشخص کنید.","Specify the car’s current delivery status.","حدّد حالة السيارة الحالية للتسليم.","მიუთითეთ ავტომობილის მიმდინარე მიწოდების სტატუსი."],["photos","تصاویر واضح و واقعی، اعتماد بیشتری ایجاد می‌کنند.","Clear, genuine photos build trust.","الصور الواضحة والحقيقية تعزز الثقة.","მკაფიო და რეალური ფოტოები ნდობას ზრდის."],["description","از ویژگی‌ها و شرایط واقعی خودرو بنویسید.","Describe the car’s real condition and features.","صف حالة السيارة الفعلية ومميزاتها.","აღწერეთ ავტომობილის რეალური მდგომარეობა და მახასიათებლები."]];
 test('all 15 guidance texts are attached to existing fields and translated',()=>{for(const [id,fa,...translations] of rows){assert.ok(form.includes('id="guide-'+id+'">'+fa+'</small>'),id);assert.ok(form.includes('aria-describedby="guide-'+id+'"'),id);assert.equal(form.split('id="guide-'+id+'"').length,2);for(const t of translations)assert.ok(html.includes(t),id);}});
 test('five step badges consistently use Latin digits',()=>{for(let n=1;n<=5;n++)assert.match(form,new RegExp('data-step-indicator="'+n+'"[^>]*><b>'+n+'</b>'));});
-test('existing validation and privacy notices retained',()=>{assert.match(form,/required/);assert.match(form,/پس از انتشار عمومی باشد/);assert.match(form,/به‌صورت خصوصی ارسال و پس از ثبت به پیش‌نویس متصل می‌شوند/);assert.match(html,/function firstInvalid\(s\)/);});
+test('existing validation and privacy notices retained',()=>{assert.match(form,/required/);assert.match(form,/پس از انتشار برای همه نمایش داده می‌شود/);assert.match(form,/به‌صورت خصوصی ارسال و پس از ثبت به پیش‌نویس متصل می‌شوند/);assert.match(html,/function firstInvalid\(s\)/);});
 
 test('optional verification belongs only to saved owner cards, not the form or save path',()=>{
  const guard="if(own&&['draft','published','needs_revision'].includes(row.listing_status)&&row.user_id===user?.id) item.append(pelakVerificationSuggestions());";
@@ -39,8 +39,9 @@ test('photo selection is first and early uploader is linked without replacing fi
 test('seller contact is read only, account consent is explicit and final help is expandable',()=>{
  assert.doesNotMatch(form, /id="pelakContactPhone"/);
  assert.doesNotMatch(html, /id="pelakQuickPhone"/);
- assert.match(form, /id="pelakSellerConsent" type="checkbox"/);
- assert.match(form, /<details><summary aria-label="راهنمای شماره تماس"/);
+ assert.doesNotMatch(form, /pelakSellerConsent|pelakOwnerPhoneNumber|pelakOwnerPhoneCode/);
+ assert.match(form, /id="pelakSubmitReview" type="submit" aria-describedby="pelakSellerPhoneNotice pelakSellerAccountContact"/);
+ assert.ok(html.indexOf('id="pelakOwnerPhoneNumber"')<html.indexOf('id="listingForm"'));
  assert.match(html,/seller_phone:verified,seller_contact_consent:true/);
 });
 test('Iranian years use Solar Persian digits while foreign years use Latin without modifying the stored values',()=>{
@@ -112,13 +113,24 @@ test('contact writes require exact shown number and a fresh verified lookup on t
  const write=Function(source+';return pelakVerifiedListingContact;')();
  let calls=0,account={id:'owner',phone:'989121234567',phone_confirmed_at:'confirmed'};
  const auth={async getUser(){calls++;return {data:{user:account}};}};
- const empty={seller_phone:null,seller_contact_consent:false,seller_whatsapp:false};
+ const empty=null;
  assert.deepEqual(await write(auth,'owner',null,true),empty);
  assert.equal(calls,0);
- assert.deepEqual(await write(auth,'owner','+989121234567',true),{seller_phone:'+989121234567',seller_contact_consent:true,seller_whatsapp:true});
- assert.deepEqual(await write(auth,'owner','+989129999999',true),empty);
- assert.deepEqual(await write(auth,'other','+989121234567',true),empty);
+ assert.deepEqual(await write(auth,'owner','+989121234567'),{seller_phone:'+989121234567',seller_contact_consent:true});
+ assert.deepEqual(await write(auth,'owner','+989129999999'),empty);
+ assert.deepEqual(await write(auth,'other','+989121234567'),empty);
  delete account.phone_confirmed_at;
- assert.deepEqual(await write(auth,'owner','+989121234567',true),empty);
- assert.deepEqual(await write({async getUser(){throw Error('offline');}},'owner','+989121234567',true),empty);
+ assert.deepEqual(await write(auth,'owner','+989121234567'),empty);
+ assert.deepEqual(await write({async getUser(){throw Error('offline');}},'owner','+989121234567'),empty);
+});
+
+test('only explicit review submit writes phone and invokes review; routine draft saves carry no contact data',()=>{
+ const source=html.slice(html.indexOf('async function saveListing(e)'),html.indexOf('function pelakOwnerPhoneEnrollment'));
+ assert.match(source,/e\.submitter\?\.id==='pelakSubmitReview'/);
+ const plainPayload=source.slice(source.indexOf('const payload='),source.indexOf('if\u0028submitReview\u0029{'));
+ assert.doesNotMatch(plainPayload,/seller_phone|seller_contact_consent|pelakVerifiedListingContact/);
+ const submit=source.slice(source.indexOf('if\u0028submitReview\u0029{'),source.indexOf('clearForm();'));
+ assert.ok(submit.indexOf('await pelakVerifiedListingContact(db.auth,owner,shownPhone)')>=0);
+ assert.ok(submit.indexOf('await pelakVerifiedListingContact')<submit.indexOf("db.rpc('pelak_submit_draft_for_review'"));
+ assert.match(submit,/\.update\(contact\)\.eq\('id',savedId\)\.eq\('user_id',owner\)\.eq\('listing_status','draft'\)/);
 });
