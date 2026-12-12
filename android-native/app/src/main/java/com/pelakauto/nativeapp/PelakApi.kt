@@ -488,9 +488,9 @@ internal class PelakApi {
             verified
         }
 
-    private fun listingPayload(
+    internal fun sellerListingFields(
         title: String, make: String, model: String, year: Int, priceRials: String?,
-        country: String, city: String, consentedPhone: String?, trim: String = "", mileageKm: Int? = null,
+        country: String, city: String, trim: String = "", mileageKm: Int? = null,
         description: String = "", vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition(), currency: String = "IRR"
     ): JSONObject = condition.applyTo(JSONObject()
         .put("title", title.trim()).put("make", make.trim()).put("model", model.trim())
@@ -499,7 +499,6 @@ internal class PelakApi {
         .put("description", description.trim())
         .put("country", country.trim()).put("city", city.trim())
         .put("vehicle_status", vehicleStatus)
-        .listingContactAssertion(consentedPhone)
         .put("price_negotiable", priceRials == null)
         .put("price", if (priceRials == null) JSONObject.NULL else BigDecimal(priceRials)))
     suspend fun createDraft(
@@ -508,8 +507,8 @@ internal class PelakApi {
         trim: String = "", mileageKm: Int? = null, description: String = "",
         vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition(), currency: String = "IRR"
     ): String = withContext(Dispatchers.IO) {
-        val payload = listingPayload(title, make, model, year, priceRials, country, city, consentedPhone,
-            trim, mileageKm, description, vehicleStatus, condition, currency)
+        val payload = sellerListingFields(title, make, model, year, priceRials, country, city,
+            trim, mileageKm, description, vehicleStatus, condition, currency).listingContactAssertion(consentedPhone)
             .put("user_id", session.userId).put("listing_status", "draft")
         val row = JSONArray(perform("/rest/v1/listings", "POST", payload, session.accessToken))
         if (row.length() == 0) throw IllegalStateException("پیش‌نویس ذخیره نشد")
@@ -521,8 +520,8 @@ internal class PelakApi {
         trim: String = "", mileageKm: Int? = null, description: String = "",
         vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition(), currency: String = "IRR"
     ) = withContext(Dispatchers.IO) {
-        val payload = listingPayload(title, make, model, year, priceRials, country, city, consentedPhone,
-            trim, mileageKm, description, vehicleStatus, condition, currency)
+        val payload = sellerListingFields(title, make, model, year, priceRials, country, city,
+            trim, mileageKm, description, vehicleStatus, condition, currency).listingContactAssertion(consentedPhone)
         payload.put("updated_at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date()))
         val result = JSONArray(perform("/rest/v1/listings?id=eq." + Uri.encode(id) +
             "&user_id=eq." + session.userId + "&listing_status=eq.draft",
@@ -531,6 +530,47 @@ internal class PelakApi {
         val images = result.getJSONObject(0).optJSONArray("image_paths") ?: JSONArray()
         (0 until images.length()).map { images.getString(it) }
     }
+    suspend fun openPublishedRevision(session: PelakSession, listingId: String): PublishedListingRevision =
+        withContext(Dispatchers.IO) {
+            val value = JSONObject(perform("/rest/v1/rpc/pelak_open_published_listing_revision", "POST",
+                JSONObject().put("p_listing_id", listingId), session.accessToken))
+            check(value.getString("listing_id") == listingId)
+            val snapshot = value.getJSONObject("fields").put("id", listingId).put("user_id", session.userId)
+                .put("listing_status", "published").put("image_paths", value.getJSONArray("image_paths"))
+            PublishedListingRevision(value.getString("revision_id"), value.getString("status"),
+                parseCars(JSONArray().put(snapshot).toString()).single(),
+                if (value.isNull("rejection_reason")) null else value.getString("rejection_reason"))
+        }
+
+    suspend fun submitPublishedRevision(session: PelakSession, revision: PublishedListingRevision,
+        fields: JSONObject, imagePaths: List<String>) = withContext(Dispatchers.IO) {
+        require(imagePaths.size in 1..8 && imagePaths.distinct().size == imagePaths.size)
+        check(revision.snapshot.userId == session.userId)
+        val payload = JSONObject().put("p_revision_id", revision.id)
+            .put("p_fields", fields).put("p_image_paths", JSONArray(imagePaths))
+        val value = JSONObject(perform("/rest/v1/rpc/pelak_submit_published_listing_revision", "POST",
+            payload, session.accessToken))
+        check(value.getString("status") == "pending" && value.getString("revision_id") == revision.id)
+    }
+
+    suspend fun uploadPublishedRevisionPhoto(session: PelakSession, revision: PublishedListingRevision,
+        resolver: ContentResolver, image: Uri, photoId: String, rotation: Int): String =
+        withContext(Dispatchers.IO) {
+            check(revision.snapshot.userId == session.userId)
+            val path = nativeRevisionPhotoPath(session.userId, revision.id, photoId)
+            val bytes = preparePhotoBounded(resolver, image, rotation, 512 * 1024)
+            val request = okhttp3.Request.Builder()
+                .url(PelakConfig.API_ROOT + "/storage/v1/object/car-images/" + Uri.encode(path, "/"))
+                .header("apikey", PelakConfig.PUBLIC_KEY)
+                .header("Authorization", "Bearer " + session.accessToken)
+                .header("x-upsert", "false")
+                .post(bytes.toRequestBody("image/jpeg".toMediaType())).build()
+            photoUploadClient.newCall(request).execute().use { response ->
+                check(response.isSuccessful) { "ارسال عکس ناموفق بود." }
+            }
+            path
+        }
+
     suspend fun attachPhotos(session: PelakSession, id: String, paths: List<String>) =
         withContext(Dispatchers.IO) {
             require(paths.size <= 8 && paths.distinct().size == paths.size) {

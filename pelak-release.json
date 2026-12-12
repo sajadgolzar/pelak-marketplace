@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 47,
-    "versionName": "0.4.40-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.40-preview.apk",
+    "versionCode": 48,
+    "versionName": "0.4.41-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.41-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "ساخت نمایشگاه مجازی و پشتیبانی در پلاک من در دسترس‌ترند. ویرایش پیش‌نویس از مرحلهٔ اول با اطلاعات قبلی باز می‌شود."
+    "notes": "ویرایش آگهی منتشرشده از مرحلهٔ اول با اطلاعات و عکس‌های قبلی. تغییرات پس از بررسی مدیر منتشر می‌شوند و تا آن زمان آگهی فعلی بدون تغییر می‌ماند."
   },
   "web": {
     "version": "2026-12-12.35",
