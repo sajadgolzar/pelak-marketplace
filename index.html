@@ -1602,7 +1602,7 @@ async function login(signup=false){
  try{
   const {data,error}=signup?await db.auth.signUp({email,password}):await db.auth.signInWithPassword({email,password});
   if(error)throw error;
-  if(data?.session?.user){pelakFinishLogin(data.user,false);return;}
+  if(data?.session?.user){window.pelakRecordAccountSignIn?.(db);pelakFinishLogin(data.user,false);return;}
   if(signup){pelakEmailShowCode(email);msg('authMessage','درخواست ارسال کد ثبت شد. صندوق ورودی و Spam را بررسی کن؛ اگر کد نرسید از ارسال مجدد کد استفاده کن.','success');}
   else msg('authMessage','جلسه ورود برقرار نشد. اگر ایمیلت هنوز تأیید نشده، با «ثبت‌نام» کد تأیید را دریافت کن.','error');
  }catch(e){const t=errText(e);msg('authMessage',/email not confirmed/i.test(t)?'ایمیل هنوز تأیید نشده؛ با دکمه «ثبت‌نام» کد تأیید دریافت کن.':/invalid login credentials/i.test(t)?'ایمیل یا رمز درست نیست. اگر اولین بار است، ابتدا ثبت‌نام کن.':/rate limit|too many|security purposes|only request this after/i.test(t)?'ارسال ایمیل محدود شده؛ کمی بعد دوباره تلاش کن.':t,'error');
@@ -1613,7 +1613,7 @@ async function pelakEmailVerifyOtp(e){
  e.preventDefault();if(!db||!pelakPendingEmail)return;
  const code=pelakNormalizeCode($('pelakEmailOtpCode').value);if(!/^\d{6}$/.test(code)){pelakEmailFeedback('لطفاً کد ۶ رقمی ایمیل را کامل وارد کن.',true);return;}
  const btn=$('pelakEmailOtpVerify');btn.disabled=true;btn.textContent='در حال تأیید ایمیل…';pelakEmailFeedback('در حال بررسی کد با Supabase…');
- try{const {data,error}=await db.auth.verifyOtp({email:pelakPendingEmail,token:code,type:'email'});if(error)throw error;if(!data?.session?.user)throw Error('کد تأیید شد اما ورود کامل نشد؛ با ایمیل و رمز وارد شو.');pelakFinishLogin(data.user,true);}
+ try{const {data,error}=await db.auth.verifyOtp({email:pelakPendingEmail,token:code,type:'email'});if(error)throw error;if(!data?.session?.user)throw Error('کد تأیید شد اما ورود کامل نشد؛ با ایمیل و رمز وارد شو.');window.pelakRecordAccountSignIn?.(db);pelakFinishLogin(data.user,true);}
  catch(ex){pelakEmailFeedback('کد تأیید نشد: '+errText(ex)+' . کد را بررسی کن یا دوباره دریافت کن.',true);}
  finally{btn.disabled=false;btn.textContent='✓ تأیید کد و ورود';}
 }
@@ -2087,7 +2087,7 @@ async function sendPhoneOtp(e){e.preventDefault();const phone=normalizeIranPhone
  if(!db){msg('phoneMessage','اتصال به Supabase برقرار نیست.','error');return;}
  const btn=$('sendOtpBtn');btn.disabled=true;try{const {error}=await db.auth.signInWithOtp({phone});if(error)throw error;pendingPhone=phone;$('otpForm').classList.remove('hidden');msg('phoneMessage','درخواست ارسال کد ثبت شد. اگر پیامک رسید، کد را وارد کن.','success');}catch(err){msg('phoneMessage','ارسال کد ناموفق بود: '+errText(err),'error');}finally{btn.disabled=false;}}
 async function verifyPhoneOtp(e){e.preventDefault();if(!PHONE_AUTH_READY||!pendingPhone)return;const code=$('otpCode').value.replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632));if(!/^\d{6}$/.test(code)){msg('phoneMessage','کد باید ۶ رقم باشد.','error');return;}
- const btn=$('verifyOtpBtn');btn.disabled=true;try{const {data,error}=await db.auth.verifyOtp({phone:pendingPhone,token:code,type:'sms'});if(error)throw error;if(data?.session){user=data.user;updateAuth();pelakReturnHomeAfterLogin();}msg('phoneMessage','ورود با موفقیت انجام شد.','success');}catch(err){msg('phoneMessage','تأیید کد ناموفق بود: '+errText(err),'error');}finally{btn.disabled=false;}}
+ const btn=$('verifyOtpBtn');btn.disabled=true;try{const {data,error}=await db.auth.verifyOtp({phone:pendingPhone,token:code,type:'sms'});if(error)throw error;if(data?.session?.user){window.pelakRecordAccountSignIn?.(db);user=data.user;updateAuth();pelakReturnHomeAfterLogin();}msg('phoneMessage','ورود با موفقیت انجام شد.','success');}catch(err){msg('phoneMessage','تأیید کد ناموفق بود: '+errText(err),'error');}finally{btn.disabled=false;}}
 
 async function pelakLoadSdk(){
  if(typeof window.supabase?.createClient==='function')return true;
@@ -5661,13 +5661,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 </script>
 
 <script src="./pelak-owner-health.js"></script>
+<script src="/pelak-account-access.js?v=1"></script>
 <script id="pelak-admin-sections-script-v1">
 (function(){'use strict';
  const titles={
-  fa:{stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 نمایشگاه‌ها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
-  en:{stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
-  ar:{stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 المعارض',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
-  ka:{stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ავტოსალონები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
+  fa:{accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 نمایشگاه‌ها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
+  en:{accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
+  ar:{accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 المعارض',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
+  ka:{accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ავტოსალონები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
  };
  function init(){
   const root=document.getElementById('adminPanel');
@@ -5681,7 +5682,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const nav=document.createElement('div');nav.id='pelakAdminTabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','بخش‌های مدیریت');
   const panes={},tabs={},headings={},closers={};
   const adminRefresh=document.getElementById('adminRefresh');
-  const sections=['listings','stats','showrooms','reports','support','bugs','access'];
+  const sections=['listings','stats','accounts','showrooms','reports','support','bugs','access'];
   for(const id of sections){
    const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.hidden=true;panes[id]=pane;
    const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-expanded','false');tabs[id]=tab;nav.append(tab);
@@ -5914,6 +5915,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const adminNotice=document.getElementById('adminMessage');
   if(adminNotice)main.append(adminNotice);
   main.append(...sections.map(id=>panes[id]));
+  window.pelakMountAccountActivity?.(panes.accounts);
   const siteHeader=document.querySelector('header.nav.pelak-premium-header');
   if(siteHeader){
    const syncHeader=()=>root.style.setProperty('--pelak-admin-header-offset',Math.ceil(siteHeader.getBoundingClientRect().height)+'px');
@@ -5982,6 +5984,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    const hidden=owner.classList.contains('hidden');
    tabs.access.hidden=hidden;
    tabs.showrooms.hidden=hidden;
+   tabs.accounts.hidden=hidden||!panes.accounts.dataset.accountActivityMounted;
    for(const [id,panelId,toggleId] of [['stats','pelakAnalyticsPanel','pelakAnalyticsToggle'],['reports','pelakOwnerReportsPanel','pelakOwnerReportsToggle']]){
     const panel=document.getElementById(panelId),toggle=document.getElementById(toggleId);
     const ready=!!(panel?.dataset.adminPaneReady&&toggle);

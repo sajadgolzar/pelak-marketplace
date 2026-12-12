@@ -1,0 +1,13 @@
+CREATE ROLE anon;
+CREATE ROLE authenticated;
+CREATE SCHEMA auth;
+CREATE SCHEMA pelak_operations;
+CREATE TABLE auth.users(id uuid PRIMARY KEY,email varchar,is_anonymous boolean DEFAULT false);
+CREATE TABLE auth.sessions(id uuid PRIMARY KEY,user_id uuid REFERENCES auth.users,created_at timestamptz);
+CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(current_setting('qa.uid',true),'')::uuid$$;
+CREATE FUNCTION auth.jwt() RETURNS jsonb LANGUAGE sql STABLE AS $$SELECT jsonb_build_object('session_id',current_setting('qa.sid',true))$$;
+CREATE FUNCTION public.pelak_my_admin_role() RETURNS text LANGUAGE sql STABLE AS $$ SELECT current_setting('qa.role',true) $$;
+INSERT INTO auth.users VALUES ('10000000-0000-0000-0000-000000000001','user@example.invalid',false),('10000000-0000-0000-0000-000000000002',NULL,true),('10000000-0000-0000-0000-000000000003',NULL,false);
+INSERT INTO auth.sessions VALUES ('20000000-0000-0000-0000-000000000001','10000000-0000-0000-0000-000000000001',now()),('20000000-0000-0000-0000-000000000002','10000000-0000-0000-0000-000000000002',now()),('20000000-0000-0000-0000-000000000003','10000000-0000-0000-0000-000000000003',now()-interval '1 day');
+CREATE SCHEMA cron;
+CREATE FUNCTION cron.schedule(text,text,text) RETURNS bigint LANGUAGE sql AS $$SELECT 1::bigint$$;
