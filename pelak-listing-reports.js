@@ -64,7 +64,7 @@ function closeAfterSuccess(){setTimeout(()=>{if(!busy)close();},1100);}
 // Owner's reports inbox
 const admin=$('adminListings');if(!admin?.parentNode)return;
 const toggle=node('button','btn outline','🚩 گزارش‌های آگهی');toggle.type='button';toggle.id='pelakOwnerReportsToggle';toggle.hidden=true;toggle.setAttribute('aria-expanded','false');
-const panel=node('section');panel.id='pelakOwnerReportsPanel';panel.hidden=true;
+const panel=node('section');panel.id='pelakOwnerReportsPanel';panel.hidden=true;panel.dataset.adminPaneReady='1';
 panel.append(node('h3','','🚩 گزارش‌های آگهی'),node('p','pelak-report-hint','برای ایراد قابل اصلاح: بازگرداندن به فروشنده. برای محتوای خلاف قوانین: رد قطعی و بایگانی همراه با دلیل. برای موارد بسیار جدی: حذف دائمی با تأیید دو مرحله‌ای (عکس‌ها، پیام‌ها و گزارش‌های وابسته نیز ممکن است پاک شوند). حذف خودکار هنوز فعال نیست.'));
 const controls=node('div');controls.style.cssText='display:flex;gap:12px;align-items:center;flex-wrap:wrap';
 const chk=node('input');chk.type='checkbox';chk.checked=false;
@@ -208,9 +208,23 @@ async function load(){
   }
  }catch(err){if(req!==request)return;msg.textContent='بارگذاری گزارش‌ها ناموفق: '+(err.message||err)+' — ابتدا SQL گزارش‌ها را نصب کن.';}
 }
-toggle.onclick=()=>{panel.hidden=!panel.hidden;toggle.setAttribute('aria-expanded',String(!panel.hidden));if(!panel.hidden)void load();};
+let isOwner=false;
+function setOwnerReportsOpen(value){
+ const open=isOwner&&value;
+ if(panel.hidden===!open)return;
+ panel.hidden=!open;toggle.setAttribute('aria-expanded',String(open));
+ if(open)void load();else request++;
+}
+toggle.onclick=()=>setOwnerReportsOpen(panel.hidden);
 refreshBtn.onclick=()=>void load();chk.onchange=()=>void load();
-function roleChange(role){const owner=role==='super_admin';toggle.hidden=!owner;if(!owner){panel.hidden=true;toggle.setAttribute('aria-expanded','false');}}
+window.addEventListener('pelak:admin-section',e=>{
+ if(panel.dataset.adminIntegrated)setOwnerReportsOpen(e.detail?.section==='reports');
+});
+function roleChange(role){
+ isOwner=role==='super_admin';toggle.hidden=!isOwner;
+ if(!isOwner){setOwnerReportsOpen(false);list.replaceChildren();msg.textContent='';}
+ else if(panel.dataset.adminIntegrated&&panel.closest('.pelak-admin-pane:not([hidden])'))setOwnerReportsOpen(true);
+}
 window.addEventListener('pelak:admin-role',e=>roleChange(e.detail?.role));
 void (async()=>{try{roleChange(await call('pelak_my_admin_role'));const c=await getDb();c.auth.onAuthStateChange(()=>setTimeout(decorate,300));}catch(_){}})();
 })();

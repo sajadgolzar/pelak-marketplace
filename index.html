@@ -935,11 +935,11 @@ html[dir="ltr"] body .section,html[dir="ltr"] body main,html[dir="ltr"] body .pe
 
 <style id="pelak-admin-sections-v1">
 /* Mobile-first administration: groups existing panels, without changing their permissions. */
-#pelakAdminTabs{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px;margin:17px 0 18px}
-#pelakAdminTabs button{font:inherit;font-weight:750;min-height:52px;padding:10px 8px;line-height:1.4;border:1px solid #d6e0eb;border-radius:12px;background:#f7f9fc;color:#16304d;cursor:pointer;overflow-wrap:anywhere}
+#pelakAdminTabs{position:sticky;top:var(--pelak-admin-header-offset,0px);z-index:20;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:7px;margin:14px 0 18px;padding:8px;background:#fff;border:1px solid #e0e7ef;border-radius:13px}
+#pelakAdminTabs button{font:inherit;font-size:13px;font-weight:750;min-height:44px;padding:6px;line-height:1.35;border:1px solid #d6e0eb;border-radius:10px;background:#f7f9fc;color:#16304d;cursor:pointer;overflow-wrap:anywhere}
 #pelakAdminTabs button[aria-expanded="true"]{background:#10233f;color:#fff;border-color:#10233f}
 #pelakAdminTabs button:focus-visible{outline:3px solid #ccab65;outline-offset:2px}
-#pelakAdminTabs button[hidden],#adminPanel .pelak-admin-pane[hidden]{display:none!important}
+#pelakAdminTabs button[hidden],#adminPanel .pelak-admin-pane[hidden],#adminPanel [data-admin-integrated][data-admin-legacy-toggle]{display:none!important}
 #adminPanel .pelak-admin-pane{min-width:0;animation:pelak-admin-show .15s ease-out}
 #adminPanel .pelak-admin-pane-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:0 0 10px;margin-bottom:12px;border-bottom:1px solid #dfe6ee}
 #adminPanel .pelak-admin-pane-header h3{margin:0;font-size:1.04rem;overflow-wrap:anywhere}
@@ -953,13 +953,15 @@ html[dir="ltr"] body .section,html[dir="ltr"] body main,html[dir="ltr"] body .pe
 #adminPanel .pelak-admin-pane .cards{min-width:0}
 @keyframes pelak-admin-show{from{opacity:.6}to{opacity:1}}
 @media(max-width:660px){
- #pelakAdminTabs{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin:13px 0 16px}
- #pelakAdminTabs button{min-height:51px;font-size:13px;padding:8px 6px}
+ #pelakAdminTabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:12px 0 14px;padding:6px}
+ #pelakAdminTabs button{font-size:11.5px;padding:5px 3px}
 }
 @media(prefers-reduced-motion:reduce){#adminPanel .pelak-admin-pane{animation:none}}
+@media(max-height:500px){#pelakAdminTabs{position:relative;top:auto}}
+#adminPanel [data-admin-integrated].pelak-analytics-panel,#adminPanel #pelakOwnerReportsPanel[data-admin-integrated]{margin:0;padding:0;border:0}
+#adminPanel [data-admin-integrated] > .pa-head,#adminPanel #pelakOwnerReportsPanel[data-admin-integrated] > h3{display:none}
 
 /* Read-only owner showroom inventory */
-#pelakAdminTabs{grid-template-columns:repeat(5,minmax(0,1fr))}
 #pelakAdminTab-showrooms{padding:10px 0}
 #pelakAdminTab-showrooms h3{margin:4px 0 9px}
 #pelakAdminTab-showrooms .pelak-admin-showroom-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,.4fr) auto;gap:9px;margin:16px 0}
@@ -974,7 +976,7 @@ html[dir="ltr"] body .section,html[dir="ltr"] body main,html[dir="ltr"] body .pe
 #pelakAdminTab-showrooms .pelak-admin-showroom-state[data-state="approved"]{background:#e1f2e8;color:#1a6741}
 #pelakAdminTab-showrooms .pelak-admin-showroom-state[data-state="pending"]{background:#fff3da;color:#825a10}
 #pelakAdminTab-showrooms .pelak-admin-showroom-state[data-state="rejected"]{background:#fae8e8;color:#942c2c}
-@media(max-width:660px){#pelakAdminTabs{grid-template-columns:repeat(2,minmax(0,1fr))}#pelakAdminTab-showrooms .pelak-admin-showroom-controls{grid-template-columns:1fr 1fr}#pelakAdminTab-showrooms .pelak-admin-showroom-controls input{grid-column:1/-1}#pelakAdminTab-showrooms .pelak-admin-showroom-controls button{grid-column:1/-1}}
+@media(max-width:660px){#pelakAdminTab-showrooms .pelak-admin-showroom-controls{grid-template-columns:1fr 1fr}#pelakAdminTab-showrooms .pelak-admin-showroom-controls input{grid-column:1/-1}#pelakAdminTab-showrooms .pelak-admin-showroom-controls button{grid-column:1/-1}}
 
 #pelakAdminTab-showrooms .pelak-admin-showroom-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
 #pelakAdminTab-showrooms .pelak-admin-showroom-actions button{min-width:0;white-space:normal;min-height:43px}
@@ -5662,10 +5664,10 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script id="pelak-admin-sections-script-v1">
 (function(){'use strict';
  const titles={
-  fa:{listings:'🚗 آگهی‌ها',showrooms:'🏬 نمایشگاه‌ها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
-  en:{listings:'🚗 Listings',showrooms:'🏬 Showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
-  ar:{listings:'🚗 الإعلانات',showrooms:'🏬 المعارض',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
-  ka:{listings:'🚗 განცხადებები',showrooms:'🏬 ავტოსალონები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
+  fa:{stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 نمایشگاه‌ها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
+  en:{stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
+  ar:{stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 المعارض',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
+  ka:{stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ავტოსალონები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
  };
  function init(){
   const root=document.getElementById('adminPanel');
@@ -5679,7 +5681,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const nav=document.createElement('div');nav.id='pelakAdminTabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','بخش‌های مدیریت');
   const panes={},tabs={},headings={},closers={};
   const adminRefresh=document.getElementById('adminRefresh');
-  for(const id of ['listings','showrooms','support','bugs','access']){
+  const sections=['listings','stats','showrooms','reports','support','bugs','access'];
+  for(const id of sections){
    const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.hidden=true;panes[id]=pane;
    const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-expanded','false');tabs[id]=tab;nav.append(tab);
    const header=document.createElement('div');header.className='pelak-admin-pane-header';
@@ -5907,7 +5910,17 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   showroomRefresh.addEventListener('click',loadShowrooms);
   showroomSearch.addEventListener('input',()=>{if(showroomRows.length)renderShowrooms();});
   showroomFilter.addEventListener('change',()=>{if(showroomRows.length)renderShowrooms();});
-  main.append(nav,panes.listings,panes.showrooms,panes.support,panes.bugs,panes.access);
+  main.append(nav);
+  const adminNotice=document.getElementById('adminMessage');
+  if(adminNotice)main.append(adminNotice);
+  main.append(...sections.map(id=>panes[id]));
+  const siteHeader=document.querySelector('header.nav.pelak-premium-header');
+  if(siteHeader){
+   const syncHeader=()=>root.style.setProperty('--pelak-admin-header-offset',Math.ceil(siteHeader.getBoundingClientRect().height)+'px');
+   syncHeader();
+   if('ResizeObserver' in window)new ResizeObserver(syncHeader).observe(siteHeader);
+   else window.addEventListener('resize',syncHeader,{passive:true});
+  }
   let active=null,scheduled=false;
   const lang=()=>titles[document.documentElement.lang]||titles.fa;
   function translate(){
@@ -5935,6 +5948,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     tabs[key].setAttribute('aria-expanded',String(on));
    }
    if(id==='showrooms')void loadShowrooms();
+   window.dispatchEvent(new CustomEvent('pelak:admin-section',{detail:{section:id}}));
   }
   function closeActive(restoreFocus=false){
    const previous=active;
@@ -5968,13 +5982,22 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    const hidden=owner.classList.contains('hidden');
    tabs.access.hidden=hidden;
    tabs.showrooms.hidden=hidden;
+   for(const [id,panelId,toggleId] of [['stats','pelakAnalyticsPanel','pelakAnalyticsToggle'],['reports','pelakOwnerReportsPanel','pelakOwnerReportsToggle']]){
+    const panel=document.getElementById(panelId),toggle=document.getElementById(toggleId);
+    const ready=!!(panel?.dataset.adminPaneReady&&toggle);
+    tabs[id].hidden=hidden||!ready;
+    if(ready&&panel.parentElement!==panes[id]){
+     panel.dataset.adminIntegrated='1';toggle.dataset.adminIntegrated='1';toggle.dataset.adminLegacyToggle='1';
+     panes[id].append(panel,toggle);
+    }
+   }
    if(hidden){
     showroomRequest++;
     showroomRows=[];
     if(showroomList.childNodes.length)showroomList.replaceChildren();
     if(showroomNotice.textContent)showroomNotice.textContent='';
    }
-   if(hidden&&(active==='access'||active==='showrooms'))closeActive(root.contains(document.activeElement));
+   if(active&&tabs[active].hidden)closeActive(root.contains(document.activeElement));
    translate();
   }
   const observer=new MutationObserver(()=>{
@@ -5992,8 +6015,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 <script src="./pelak-listing-review.js"></script>
-<script src="./pelak-analytics.js?v=7"></script>
-<script src="./pelak-listing-reports.js?v=8"></script>
+<script src="./pelak-analytics.js?v=8"></script>
+<script src="./pelak-listing-reports.js?v=9"></script>
 <script id="pelak-simple-opt-in">
 (function(){
   // Keep the known-good classic site as the default. This is strictly opt-in.
