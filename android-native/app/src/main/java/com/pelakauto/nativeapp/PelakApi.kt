@@ -42,7 +42,8 @@ internal data class Car(
     val condition: VehicleCondition = VehicleCondition(),
     val review: PelakApi.RevisionNotice? = null,
     val submitted: Boolean = false,
-    val publishedAt: String? = null
+    val publishedAt: String? = null,
+    val createdAt: String? = null
 ) {
     val imagePath: String? get() = imagePaths.firstOrNull()
     fun priceLabel(): String {
@@ -221,7 +222,8 @@ internal class PelakApi {
                     .mapNotNull { paths.optString(it).takeIf(String::isNotBlank) },
                 sellerPhone = if (j.isNull("seller_phone")) "" else j.optString("seller_phone"),
                 condition = VehicleCondition.fromJson(j),
-                publishedAt = if (j.isNull("published_at")) null else j.optString("published_at").takeIf { it.isNotBlank() }
+                publishedAt = if (j.isNull("published_at")) null else j.optString("published_at").takeIf { it.isNotBlank() },
+                createdAt = if (j.isNull("created_at")) null else j.optString("created_at").takeIf { it.isNotBlank() }
             )
         }
     }
@@ -281,11 +283,17 @@ internal class PelakApi {
         parseCars(perform("/rest/v1/listings?select="+carFields+"&id=eq."+Uri.encode(id)+"&listing_status=eq.published&or=(expires_at.is.null,expires_at.gt."+Uri.encode(stamp)+")&limit=1")).firstOrNull()
     }
 
-    suspend fun mine(session: PelakSession, offset: Int = 0, pageSize: Int = 100): List<Car> = withContext(Dispatchers.IO) {
-        val cars = parseCars(perform("/rest/v1/listings?select=" + carFields +
-            "&user_id=eq." + session.userId + "&order=created_at.desc" +
-            "&limit=" + pageSize.coerceIn(1, 100) + "&offset=" + offset.coerceAtLeast(0),
-            jwt = session.accessToken))
+    suspend fun mine(session: PelakSession, before: OwnerListingCursor? = null, pageSize: Int = 100,
+        listingId: String? = null): List<Car> = withContext(Dispatchers.IO) {
+        val cursor = before?.let {
+            val at = Uri.encode(it.at)
+            val id = Uri.encode(it.id)
+            "&or=(created_at.lt.$at,and(created_at.eq.$at,id.lt.$id))"
+        }.orEmpty()
+        val listing = listingId?.let { "&id=eq." + Uri.encode(it) }.orEmpty()
+        val cars = parseCars(perform("/rest/v1/listings?select=" + carFields + ",created_at" +
+            "&user_id=eq." + Uri.encode(session.userId) + "&order=created_at.desc,id.desc" +
+            "&limit=" + pageSize.coerceIn(1, 100) + cursor + listing, jwt = session.accessToken))
         val drafts = cars.filter { it.listingStatus == "draft" }
         if (drafts.isEmpty()) return@withContext cars
         val ids = drafts.joinToString(",") { it.id }

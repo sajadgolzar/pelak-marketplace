@@ -78,6 +78,69 @@ class NativeUiRegressionTest {
         } finally { checkpoint.clear(first.id) }
     }
 
+    @Test fun managingShowroomWithoutProfileOffersAllListingsWithoutOpeningRegistration() {
+        var route = 0
+        compose.setContent {
+            MaterialTheme {
+                ShowroomProfileForm("fixture-owner", loadProfile = { null }, saveProfile = { error("must not save") },
+                    destination = ShowroomDestination.MANAGE,
+                    onOtherShowroom = { check(it == ShowroomDestination.REGISTER); route = 1 },
+                    onMyListings = { route = 2 })
+            }
+        }
+        compose.onNodeWithText("مدیریت همهٔ آگهی‌ها").assertIsDisplayed().performClick()
+        compose.runOnIdle { check(route == 2) }
+        compose.onNodeWithText("نام نمایشگاه").assertDoesNotExist()
+        compose.onNodeWithText("ثبت رایگان نمایشگاه").assertIsDisplayed().performClick()
+        compose.runOnIdle { check(route == 1) }
+    }
+
+    @Test fun registrationDoesNotOverwriteAnExistingShowroom() {
+        var manage = false
+        compose.setContent {
+            MaterialTheme {
+                ShowroomProfileForm("fixture-owner", loadProfile = { ShowroomProfile("نمونه", "رشت") },
+                    saveProfile = { error("must not overwrite") }, destination = ShowroomDestination.REGISTER,
+                    onOtherShowroom = { manage = it == ShowroomDestination.MANAGE })
+            }
+        }
+        compose.onNodeWithText("این حساب قبلاً نمایشگاه دارد.").assertIsDisplayed()
+        compose.onNodeWithText("نام نمایشگاه").assertDoesNotExist()
+        compose.onNodeWithText("رفتن به مدیریت نمایشگاه").performClick()
+        compose.runOnIdle { check(manage) }
+    }
+
+    @Test fun guestShowroomIntentDistinguishesManageFromRegister() {
+        var active by mutableStateOf<ShowroomDestination?>(null)
+        compose.setContent { MaterialTheme { GuestShowroomAuth(active, { active = it }) { androidx.compose.material3.Text("fixture-auth") } } }
+        compose.onNodeWithText("مدیریت نمایشگاه").performClick()
+        compose.onNodeWithText("ورود برای مدیریت نمایشگاه").assertIsDisplayed()
+        compose.onNodeWithText("بازگشت").performClick()
+        compose.onNodeWithText("ثبت نمایشگاه").performClick()
+        compose.onNodeWithText("ورود برای ثبت نمایشگاه").assertIsDisplayed()
+    }
+
+    @Test fun ownerCategoriesIncludeOlderPagesAndRejectMixedOwners() = kotlinx.coroutines.runBlocking {
+        val owner = session.userId
+        val records = (205 downTo 1).map { number ->
+            car(number).copy(userId = owner, createdAt = "2026-12-12T00:00:00Z",
+                listingStatus = when (number) { 1 -> "sold"; 2,3 -> "draft"; else -> "published" },
+                submitted = number == 2 || number == 3,
+                review = if (number == 3) PelakApi.RevisionNotice("fixture", null, "needs_revision") else null)
+        }
+        val cursors = mutableListOf<OwnerListingCursor?>()
+        val actual = loadAllOwnerListings(owner) { cursor, size ->
+            cursors += cursor
+            records.drop(if (cursor == null) 0 else records.indexOfFirst { it.id == cursor.id } + 1).take(size)
+        }
+        check(cursors.size == 3 && actual.size == 205)
+        check(ownerListingCategory(actual.last()) == OwnerListingCategory.ARCHIVED)
+        check(ownerListingCategory(actual[203]) == OwnerListingCategory.PENDING)
+        check(ownerListingCategory(actual[202]) == OwnerListingCategory.NEEDS_REVISION)
+        check(ownerListingCategory(records[202].copy(listingStatus = "published")) == OwnerListingCategory.PUBLISHED)
+        check(runCatching { loadAllOwnerListings(owner) { _, _ -> listOf(car()) } }.isFailure)
+    }
+
     @Test fun showroomShortcutOpensCreateFormAndSupportIsVisible() {
         var open by mutableStateOf(false)
         var saved: ShowroomProfile? = null
@@ -88,7 +151,7 @@ class NativeUiRegressionTest {
             }
         }
         compose.onNodeWithText("پشتیبانی پلاک").assertIsDisplayed()
-        compose.onNodeWithText("ساخت یا مدیریت نمایشگاه مجازی").assertIsDisplayed().performClick()
+        compose.onNodeWithText("ثبت نمایشگاه").assertIsDisplayed().performClick()
         compose.onNodeWithText("نام نمایشگاه").performTextInput("نمایشگاه نمونه")
         compose.onNodeWithText("شهر").performTextInput("رشت")
         compose.onNodeWithText("ساخت نمایشگاه مجازی").performScrollTo().performClick()

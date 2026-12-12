@@ -386,9 +386,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var homeDisplayedFilters by remember { mutableStateOf(ListingFilters()) }
     var homeRefreshJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var mineLoading by remember { mutableStateOf(false) }
-    var mineHasMore by remember { mutableStateOf(false) }
-    var mineMoreLoading by remember { mutableStateOf(false) }
-    var mineMoreError by remember { mutableStateOf<String?>(null) }
+    var mineOwner by remember { mutableStateOf<String?>(null) }
+    var mineRefreshJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    var mineRefreshGeneration by remember { mutableIntStateOf(0) }
     var mineError by remember { mutableStateOf<String?>(null) }
     var error by remember { mutableStateOf<String?>(null) }
     var search by rememberSaveable { mutableStateOf("") }
@@ -631,19 +631,28 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         }
     }
     fun refreshMine(current: PelakSession) {
-        scope.launch {
-            mineLoading = true
+        if (mineOwner != current.userId) {
+            mine = emptyList()
+            mineOwner = current.userId
+        }
+        mineRefreshJob?.cancel()
+        mineRefreshGeneration++
+        val generation = mineRefreshGeneration
+        mineLoading = true
+        mineError = null
+        mineRefreshJob = scope.launch {
             try {
-                val result = sessionRecovery.read(current.userId) { api.mine(it) }
-                if (session?.userId == current.userId) {
-                    mine = result; mineHasMore = result.size == 100
-                    mineError = null; mineMoreError = null
+                val result = loadAllOwnerListings(current.userId) { before, size ->
+                    sessionRecovery.read(current.userId) { api.mine(it, before, size) }
                 }
-            }
+                if (session?.userId == current.userId && generation == mineRefreshGeneration) mine = result
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
             catch (_: Exception) {
-                if (session?.userId == current.userId) mineError = "دریافت آگهی‌های من ناموفق بود. دوباره تلاش کن."
+                if (session?.userId == current.userId && generation == mineRefreshGeneration)
+                    mineError = "دریافت همهٔ آگهی‌های من ناموفق بود. دوباره تلاش کن."
+            } finally {
+                if (generation == mineRefreshGeneration) mineLoading = false
             }
-            finally { mineLoading = false }
         }
     }
 
@@ -842,33 +851,19 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     }
                 }
                 3 -> {
-                    if (session == null) LoginRequired(onGoToLogin = { tab = 4 })
-                    else ListingsPanel(
-                        cars = mine, loading = mineLoading, error = mineError,
-                        search = "", searching = false, onSearchChange = {}, session = session,
-                        onRefresh = { session?.let(::refreshMine) },
-                        hasMore = mineHasMore,
-                        moreLoading = mineMoreLoading,
-                        moreError = mineMoreError,
-                        onLoadMore = {
-                            val active = session
-                            if (active != null && !mineMoreLoading) scope.launch {
-                                mineMoreLoading = true
-                                try {
-                                    val next = sessionRecovery.read(active.userId) { api.mine(it, mine.size) }
-                                    if (session?.userId == active.userId) {
-                                        mine = (mine + next).distinctBy { it.id }
-                                        mineHasMore = next.size == 100
-                                        mineMoreError = null
-                                    }
-                                } catch (_: Exception) {
-                                    mineMoreError = "دریافت آگهی‌های بیشتر ناموفق بود؛ دوباره تلاش کن."
-                                } finally { mineMoreLoading = false }
-                            }
-                        },
-                        onSelect = { selected = it }, onPost = { editing = null; editingRevision = null; tab = 2 },
-                        title = "آگهی‌های من"
-                    )
+                    val current = session
+                    if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
+                    else key(current.userId) {
+                        ListingsPanel(
+                            cars = mine.takeIf { mineOwner == current.userId }.orEmpty(),
+                            loading = mineLoading || mineOwner != current.userId,
+                            error = mineError.takeIf { mineOwner == current.userId },
+                            search = "", searching = false, onSearchChange = {}, session = current,
+                            onRefresh = { refreshMine(current) },
+                            onSelect = { selected = it }, onPost = { editing = null; editingRevision = null; tab = 2 },
+                            title = "آگهی‌های من", ownerCategories = true
+                        )
+                    }
                 }
                 7 -> {
                     ListingsPanel(
@@ -912,7 +907,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 4 -> AccountPanel(
                     api = api,
                     session = session,
-                    onLogin = { completeSignIn(it); tab = 4; refreshMine(it) },
+                    onLogin = { completeSignIn(it); tab = 4 },
                     sessionRecovery = sessionRecovery,
                     onNavigate = { tab = it },
                     supportMessage = supportMessage,
@@ -921,7 +916,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         val current = session
                         showReauth = false; reauthUser = null; session = null; store.clear(); mine = emptyList();
                         favoriteIds = emptySet(); favorites = emptyList();
-                        mineHasMore = false; mineError = null; mineMoreError = null; tab = 0
+                        mineRefreshJob?.cancel(); mineRefreshGeneration++; mineOwner = null
+                        mineLoading = false; mineError = null; tab = 0
                         if (current != null) scope.launch {
                             val token = PelakPush.lastToken(context)
                             if (!token.isNullOrBlank()) runCatching { api.unregisterPush(current, token) }
@@ -1282,8 +1278,14 @@ private fun ListingsPanel(
     social: NativeSocialState? = null,
     onSocialLogin: () -> Unit = {},
     onComments: (Car) -> Unit = {},
-    fullWidth: Boolean = false
+    fullWidth: Boolean = false,
+    ownerCategories: Boolean = false
 ) {
+    var ownerCategory by rememberSaveable { mutableStateOf(OwnerListingCategory.ALL) }
+    val categoryCars = remember(ownerCategories, ownerCategory, cars) {
+        if (!ownerCategories || ownerCategory == OwnerListingCategory.ALL) cars
+        else cars.filter { ownerListingCategory(it) == ownerCategory }
+    }
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var brandFilter by rememberSaveable { mutableStateOf("") }
     var cityFilter by rememberSaveable { mutableStateOf("") }
@@ -1312,9 +1314,9 @@ private fun ListingsPanel(
     LaunchedEffect(requestedFilters, serverFiltered) {
         if (serverFiltered) { delay(350); onFiltersChanged(requestedFilters) }
     }
-    val filteredCars = remember(cars, serverFiltered, brandFilter, cityFilter, minYear, maxYear,
+    val filteredCars = remember(categoryCars, serverFiltered, brandFilter, cityFilter, minYear, maxYear,
         minMileage, maxMileage, minPrice, maxPrice, priceCurrency, statusFilter, negotiableOnly, photosOnly, specFilters) {
-        if (serverFiltered) cars else cars.filter { car ->
+        if (serverFiltered) categoryCars else categoryCars.filter { car ->
             val searchFields = listOf(car.make, car.model, car.trim, car.title).joinToString(" ")
             val amount = car.price?.toBigDecimalOrNull()
             val priceFilterActive = minPrice.isNotBlank() || maxPrice.isNotBlank()
@@ -1391,6 +1393,7 @@ private fun ListingsPanel(
             Text(title, color = Navy, fontWeight = FontWeight.Bold)
             TextButton(onClick = onRefresh, enabled = !loading) { Text("↻ تازه‌سازی") }
         }
+        if (ownerCategories) OwnerListingCategoryPicker(ownerCategory) { ownerCategory = it }
         if (sortMode in listOf("ارزان‌ترین", "گران‌ترین") &&
             filteredCars.any { it.currency != priceCurrency }) {
             Text("برای مرتب‌سازی قیمت، ارز آگهی‌ها باید یکسان باشد. از فیلتر ارز و محدوده قیمت استفاده کن.",
@@ -1680,10 +1683,28 @@ private fun AccountPanel(
     supportMessage: String? = null,
     onListing: (Car) -> Unit = {}
 ) {
+    var showroomIntent by rememberSaveable { mutableStateOf<ShowroomDestination?>(null) }
     if (session != null) {
-        PelakAccountMenu(api, session, sessionRecovery, onNavigate, onLogout, supportMessage, onListing)
+        PelakAccountMenu(api, session, sessionRecovery, onNavigate, onLogout, supportMessage, onListing,
+            initialShowroom = showroomIntent, onShowroomHandled = { showroomIntent = null })
     } else {
-        PelakAuthPanel(api, onLogin)
+        GuestShowroomAuth(showroomIntent, onShowroom = { showroomIntent = it }) {
+            PelakAuthPanel(api, onLogin)
+        }
+    }
+}
+
+@Composable
+internal fun GuestShowroomAuth(intent: ShowroomDestination?, onShowroom: (ShowroomDestination?) -> Unit,
+    auth: @Composable () -> Unit) {
+    BackHandler(enabled = intent != null) { onShowroom(null) }
+    Column(Modifier.fillMaxSize()) {
+        if (intent == null) AccountQuickActions(onShowroom = { onShowroom(it) })
+        else Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("ورود برای " + intent.label, modifier = Modifier.weight(1f), color = Navy)
+            TextButton(onClick = { onShowroom(null) }) { Text("بازگشت") }
+        }
+        Box(Modifier.weight(1f)) { auth() }
     }
 }
 
@@ -1954,7 +1975,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                         } catch (_: Exception) {
                                             // A response may be lost after the server commits the request.
                                             // Re-read the owner state before claiming failure or allowing retry.
-                                            val actual = try { api.mine(session).firstOrNull { it.id == id } }
+                                            val actual = try { api.mine(session, pageSize = 1, listingId = id).singleOrNull() }
                                                 catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                                                 catch (_: Exception) { null }
                                             val confirmed = actual != null && (actual.listingStatus == "published" ||

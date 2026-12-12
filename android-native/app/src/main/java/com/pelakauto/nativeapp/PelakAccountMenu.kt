@@ -37,7 +37,9 @@ internal fun PelakAccountMenu(
     onNavigate: (Int) -> Unit,
     onLogout: () -> Unit,
     supportMessage: String? = null,
-    onListing: (Car) -> Unit = {}
+    onListing: (Car) -> Unit = {},
+    initialShowroom: ShowroomDestination? = null,
+    onShowroomHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
     val email = session.email
@@ -66,7 +68,13 @@ internal fun PelakAccountMenu(
             finally { pushBusy = false }
         }
     }
-    var page by remember { mutableStateOf<String?>(null) }
+    var page by remember(session.userId) { mutableStateOf(initialShowroom?.page) }
+    LaunchedEffect(initialShowroom) {
+        if (initialShowroom != null) {
+            page = initialShowroom.page
+            onShowroomHandled()
+        }
+    }
     var dialog by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
     var notificationAllowed by remember {
@@ -81,7 +89,8 @@ internal fun PelakAccountMenu(
         AccountEntry("آگهی‌های من", Icons.Outlined.ListAlt, "mine"),
         AccountEntry("رادار خودرو (آزمایشی)", Icons.Outlined.Search, "radar"),
         AccountEntry("آمار آگهی‌های من", Icons.Outlined.BarChart, "insights"),
-        AccountEntry("ساخت یا مدیریت نمایشگاه مجازی", Icons.Outlined.Storefront, "dealer"),
+        AccountEntry(ShowroomDestination.REGISTER.label, Icons.Outlined.Storefront, ShowroomDestination.REGISTER.page),
+        AccountEntry(ShowroomDestination.MANAGE.label, Icons.Outlined.Storefront, ShowroomDestination.MANAGE.page),
         AccountEntry("نشان‌ها", Icons.Outlined.BookmarkBorder, "favorites"),
         AccountEntry("بازدیدهای اخیر", Icons.Outlined.History, "recent"),
         AccountEntry("اشتراک‌گذاری پلاک", Icons.Outlined.Share, "share"),
@@ -106,7 +115,9 @@ internal fun PelakAccountMenu(
             Box(Modifier.weight(1f)) {
                 when (currentPage) {
                     "social" -> NativeSocialProfile(api, session, onListing)
-                    "dealer" -> PelakShowroomPage(api, session)
+                    ShowroomDestination.REGISTER.page, ShowroomDestination.MANAGE.page -> PelakShowroomPage(api, session,
+                        if (currentPage == ShowroomDestination.REGISTER.page) ShowroomDestination.REGISTER else ShowroomDestination.MANAGE,
+                        onOtherShowroom = { page = it.page }, onMyListings = { onNavigate(3) })
                     "insights" -> PelakListingInsights(api, session, sessionRecovery)
                     "help" -> PelakSupportPage(api, session, supportMessage)
                     "news" -> PelakNewsPage()
@@ -131,7 +142,7 @@ internal fun PelakAccountMenu(
             Text(email, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
             HorizontalDivider()
-            AccountQuickActions(onShowroom = { page = "dealer" }, onSupport = { page = "help" })
+            AccountQuickActions(onShowroom = { page = it.page }, onSupport = { page = "help" })
             HorizontalDivider()
         }
         item {
@@ -155,7 +166,7 @@ internal fun PelakAccountMenu(
             }
             HorizontalDivider()
         }
-        val menuEntries = entries.filterNot { it.action == "dealer" || it.action == "help" }
+        val menuEntries = entries.filterNot { it.action == ShowroomDestination.REGISTER.page || it.action == ShowroomDestination.MANAGE.page || it.action == "help" }
         items(menuEntries.size) { index ->
             val entry = menuEntries[index]
             Row(
@@ -173,7 +184,7 @@ internal fun PelakAccountMenu(
                             }, "اشتراک‌گذاری پلاک"))
                         }
                         "settings" -> showSettings = true
-                        "help", "news", "safety", "dealer", "insights", "social" -> page = entry.action
+                        "help", "news", "safety", "insights", "social" -> page = entry.action
                         "about" -> dialog = entry.action
                     }
                 }.padding(horizontal = 18.dp, vertical = 18.dp),
@@ -240,10 +251,12 @@ internal fun PelakAccountMenu(
 }
 
 @Composable
-internal fun AccountQuickActions(onShowroom: () -> Unit, onSupport: () -> Unit) {
+internal fun AccountQuickActions(onShowroom: (ShowroomDestination) -> Unit, onSupport: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        OutlinedButton(onClick = onShowroom, modifier = Modifier.fillMaxWidth()) { Text("ساخت یا مدیریت نمایشگاه مجازی") }
-        TextButton(onClick = onSupport, modifier = Modifier.fillMaxWidth()) { Text("پشتیبانی پلاک") }
+        ShowroomDestination.entries.forEach { destination ->
+            OutlinedButton(onClick = { onShowroom(destination) }, modifier = Modifier.fillMaxWidth()) { Text(destination.label) }
+        }
+        if (onSupport != null) TextButton(onClick = onSupport, modifier = Modifier.fillMaxWidth()) { Text("پشتیبانی پلاک") }
     }
 }
