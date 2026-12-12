@@ -31,7 +31,7 @@ instrument=r"""
  }
  document.addEventListener('click',e=>{
   if(e.target.closest('#pelakMenuTrigger'))setTimeout(()=>snapshot('tap'),350);
-  if(e.target.closest('#pelakCloseMenu')||e.target.id==='pelakDrawer') setTimeout(()=>{window.scrollTo(0,document.scrollingElement.scrollHeight);setTimeout(()=>snapshot('footer'),400)},350);
+  if(e.target.closest('#pelakCloseMenu')||e.target.id==='pelakDrawer') setTimeout(()=>{window.scrollTo({top:document.scrollingElement.scrollHeight,behavior:'instant'});setTimeout(()=>snapshot('footer'),400)},350);
  });
 })();
 </script>
@@ -39,9 +39,12 @@ instrument=r"""
 class Serve(http.server.SimpleHTTPRequestHandler):
     def do_GET(self):
         u=urlparse(self.path)
-        if u.path=='/' and u.query in ('qa=baseline','qa=candidate'):
+        if u.path=='/' and u.query in ('qa=baseline','qa=skip','qa=combined'):
             raw=pathlib.Path('index.html').read_text()
-            if u.query=='qa=candidate': raw=raw.replace('</head>',pathlib.Path('scripts/qa-drawer-candidate.css.html').read_text()+'</head>',1)
+            if u.query!='qa=baseline':
+                styles=pathlib.Path('scripts/qa-skip-candidate.css.html').read_text()
+                if u.query=='qa=combined': styles+=pathlib.Path('scripts/qa-drawer-candidate.css.html').read_text()+pathlib.Path('scripts/qa-bottom-candidate.css.html').read_text()
+                raw=raw.replace('</head>',styles+'</head>',1)
             raw=raw.replace('</body>',instrument+'</body>',1)
             data=raw.encode()
             self.send_response(200);self.send_header('Content-Type','text/html; charset=utf-8');self.send_header('Cache-Control','no-store');self.end_headers();self.wfile.write(data);return
@@ -72,7 +75,7 @@ def expect(mode,event):
         if (mode,event) in events:return events[mode,event]
         time.sleep(.2)
     raise RuntimeError(f'{mode}: no live JS receipt for {event}')
-for mode in ('baseline','candidate'):
+for mode in ('baseline','skip','combined'):
     adb('shell','am','force-stop',app)
     start=adb('shell','am','start','-W','-a','android.intent.action.VIEW','-d',f'http://127.0.0.1:8765/?qa={mode}','--ez','automationtest','true','-p',app).decode()
     print('PELAK_ANDROID_VIEW',mode,start,flush=True)
@@ -94,7 +97,7 @@ for mode in ('baseline','candidate'):
     else: adb('shell','input','tap','20','340')
     f=expect(mode,'footer')
     screen(mode+'-footer')
-    if mode=='candidate':
+    if mode=='combined':
         assert m['menuOpen'] and m['hitClose'] and m['panel']['h']>=m['ch']-2 and m['panel']['w']>100 and close, m
-        assert not f['menuOpen'] and f['footer'] and f['footer']['h']>0, f
+        assert not f['menuOpen'] and f['footer'] and f['footer']['h']>0 and abs(f['tail']) <= 2 and f['docWidth'] <= f['cw']+2, f
 print('PELAK_FIREFOX_DRAWER_AND_FOOTER_CAPTURE_COMPLETE',flush=True)
