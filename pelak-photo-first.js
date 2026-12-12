@@ -14,7 +14,8 @@ function install(){
  const signature=f=>[f.name,f.size,f.lastModified,f.type].join('|');
  const savedGrid=document.getElementById('pelakSavedPhotoGrid');
  const editId=()=>document.getElementById('editingId')?.value;
- const savedPaths=()=>{const uid=owner(),row=uid&&myRows.find(r=>r.id===editId()&&r.user_id===uid);return Array.isArray(row?.image_paths)?row.image_paths:[];};
+ const revisionPaths=()=>window.pelakPublishedRevisionPaths?.(editId());
+ const savedPaths=()=>{const rev=revisionPaths();if(Array.isArray(rev))return rev;const uid=owner(),row=uid&&myRows.find(r=>r.id===editId()&&r.user_id===uid);return Array.isArray(row?.image_paths)?row.image_paths:[];};
  const validSavedPath=path=>typeof path==='string'&&path.length<=1024&&/^[A-Za-z0-9._/-]+$/.test(path)&&path.split('/').length>1&&path.split('/').every(part=>part&&part!=='.'&&part!=='..');
  const previous=()=>savedPaths().length;
  window.pelakDraftPhotoReplacement=f=>replacements.get(f);
@@ -37,7 +38,16 @@ function install(){
     if(files.some(f=>signature(f)===signature(file))){status.textContent='این عکس قبلاً انتخاب شده است.';return;}
     selectionError='';replacements.set(file,path);files.push(file);sync();
    });
-   box.append(image,note,action,picker);savedGrid.append(box);
+   box.append(image,note,action,picker);
+   if(revisionPaths()){
+    for(const [caption,move] of [['حذف',0],['↑',-1],['↓',1]]){
+     const control=el('button','btn outline mini',caption);control.type='button';
+     control.setAttribute('aria-label',(move===0?'حذف':move<0?'انتقال به قبل':'انتقال به بعد')+' عکس '+(index+1));
+     control.disabled=pending||(move<0&&index===0)||(move>0&&index===paths.length-1);
+     control.addEventListener('click',()=>window.pelakPublishedRevisionModifyPhoto?.(path,move));box.append(control);
+    }
+   }
+   savedGrid.append(box);
    if(!validSavedPath(path)){note.textContent='پیش‌نمایش در دسترس نیست';return;}
    if(!previews.has(path)){
     const request=Promise.resolve().then(()=>bucket().createSignedUrl(path,600)).then(({data})=>data?.signedUrl||null).catch(()=>null);
@@ -103,6 +113,7 @@ function install(){
   savedPhotos();paint();pump();
  }
  function pump(){
+  if(revisionPaths()){paint();return;}
   while(running<2&&owner()&&typeof db!=='undefined'&&db?.storage&&navigator.onLine!==false){
    const e=[...entries.values()].find(x=>x.state==='queued'&&!x.removed&&x.owner===owner());
    if(!e)break;running++;e.state='preparing';

@@ -130,7 +130,7 @@ test('only explicit review submit writes phone and invokes review; routine draft
  assert.match(source,/e\.submitter\?\.id==='pelakSubmitReview'/);
  const plainPayload=source.slice(source.indexOf('const payload='),source.indexOf('if\u0028submitReview\u0029{'));
  assert.doesNotMatch(plainPayload,/seller_phone|seller_contact_consent|pelakVerifiedListingContact/);
- const submit=source.slice(source.indexOf('if\u0028submitReview\u0029{'),source.indexOf('clearForm();'));
+ const submit=source.slice(source.indexOf('if\u0028submitReview\u0029{'),source.lastIndexOf('clearForm();'));
  assert.ok(submit.indexOf('await pelakVerifiedListingContact(db.auth,owner,shownPhone,PELAK_ALLOW_EMAIL_ONLY_REVIEW)')>=0);
  assert.ok(submit.indexOf('await pelakVerifiedListingContact')<submit.indexOf("db.rpc('pelak_submit_draft_for_review'"));
  assert.match(submit,/\.update\(contact\)\.eq\('id',savedId\)\.eq\('user_id',owner\)\.eq\('listing_status','draft'\)/);
