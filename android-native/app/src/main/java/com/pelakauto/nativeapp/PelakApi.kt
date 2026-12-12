@@ -42,7 +42,8 @@ internal data class Car(
     val condition: VehicleCondition = VehicleCondition(),
     val review: PelakApi.RevisionNotice? = null,
     val submitted: Boolean = false,
-    val publishedAt: String? = null
+    val publishedAt: String? = null,
+    val createdAt: String? = null
 ) {
     val imagePath: String? get() = imagePaths.firstOrNull()
     fun priceLabel(): String {
@@ -221,7 +222,8 @@ internal class PelakApi {
                     .mapNotNull { paths.optString(it).takeIf(String::isNotBlank) },
                 sellerPhone = if (j.isNull("seller_phone")) "" else j.optString("seller_phone"),
                 condition = VehicleCondition.fromJson(j),
-                publishedAt = if (j.isNull("published_at")) null else j.optString("published_at").takeIf { it.isNotBlank() }
+                publishedAt = if (j.isNull("published_at")) null else j.optString("published_at").takeIf { it.isNotBlank() },
+                createdAt = if (j.isNull("created_at")) null else j.optString("created_at").takeIf { it.isNotBlank() }
             )
         }
     }
@@ -281,19 +283,50 @@ internal class PelakApi {
         parseCars(perform("/rest/v1/listings?select="+carFields+"&id=eq."+Uri.encode(id)+"&listing_status=eq.published&or=(expires_at.is.null,expires_at.gt."+Uri.encode(stamp)+")&limit=1")).firstOrNull()
     }
 
-    suspend fun mine(session: PelakSession, offset: Int = 0, pageSize: Int = 100): List<Car> = withContext(Dispatchers.IO) {
-        val cars = parseCars(perform("/rest/v1/listings?select=" + carFields +
-            "&user_id=eq." + session.userId + "&order=created_at.desc" +
-            "&limit=" + pageSize.coerceIn(1, 100) + "&offset=" + offset.coerceAtLeast(0),
-            jwt = session.accessToken))
+    suspend fun mine(session: PelakSession, before: OwnerListingCursor? = null, pageSize: Int = 100,
+        listingId: String? = null): List<Car> = withContext(Dispatchers.IO) {
+        val cursor = before?.let {
+            val at = Uri.encode(it.at)
+            val id = Uri.encode(it.id)
+            "&or=(created_at.lt.$at,and(created_at.eq.$at,id.lt.$id))"
+        }.orEmpty()
+        val listing = listingId?.let { "&id=eq." + Uri.encode(it) }.orEmpty()
+        val cars = parseCars(perform("/rest/v1/listings?select=" + carFields + ",created_at" +
+            "&user_id=eq." + Uri.encode(session.userId) + "&order=created_at.desc,id.desc" +
+            "&limit=" + pageSize.coerceIn(1, 100) + cursor + listing, jwt = session.accessToken))
+        enrichOwnerDrafts(session, cars)
+    }
+
+    suspend fun ownerListingPage(session: PelakSession, category: OwnerListingCategory,
+        before: OwnerListingCursor?, pageSize: Int = 20): OwnerListingPage = withContext(Dispatchers.IO) {
+        require(pageSize in 1..30)
+        val payload = JSONObject().put("p_category", category.name.lowercase(Locale.ROOT))
+            .put("p_before_at", before?.at ?: JSONObject.NULL)
+            .put("p_before_id", before?.id ?: JSONObject.NULL).put("p_page_size", pageSize)
+        val data = try {
+            JSONArray(perform("/rest/v1/rpc/pelak_my_listing_management_page", "POST", payload, session.accessToken))
+        } catch (missing: PelakHttpException) {
+            if (missing.status != 404) throw missing
+            // During server schema refresh, retain owner-only keyset paging instead of falling back to the public feed.
+            val raw = mine(session, before, pageSize + 1)
+            return@withContext ownerListingWindow(session.userId, raw, pageSize, category)
+        }
+        check(data.length() <= pageSize + 1)
+        val listing = JSONArray()
+        for (index in 0 until data.length()) listing.put(data.getJSONObject(index).getJSONObject("listing"))
+        val page = ownerListingWindow(session.userId, parseCars(listing.toString()), pageSize)
+        page.copy(rows = enrichOwnerDrafts(session, page.rows))
+    }
+
+    private suspend fun enrichOwnerDrafts(session: PelakSession, cars: List<Car>): List<Car> {
         val drafts = cars.filter { it.listingStatus == "draft" }
-        if (drafts.isEmpty()) return@withContext cars
+        if (drafts.isEmpty()) return cars
         val ids = drafts.joinToString(",") { it.id }
         val reviews = myRevisionReasons(session, ids)
         val rows = JSONArray(perform("/rest/v1/pelak_listing_submissions?select=listing_id&user_id=eq." +
             Uri.encode(session.userId) + "&listing_id=in.(" + ids + ")", jwt = session.accessToken))
         val submitted = (0 until rows.length()).map { rows.getJSONObject(it).getString("listing_id") }.toSet()
-        cars.map { it.copy(review = reviews[it.id], submitted = it.id in submitted) }
+        return cars.map { it.copy(review = reviews[it.id], submitted = it.id in submitted) }
     }
     // The Storage API returns /object/sign/... on some versions and /storage/v1/object/sign/... on others.
     companion object {
