@@ -25,6 +25,33 @@ class NativeUiRegressionTest {
     private val session = PelakSession("fixture-token","fixture-user","fixture@example.invalid","fixture-refresh",Long.MAX_VALUE)
     private fun comment(id: String, body: String, replies: Int = 0) = JSONObject().put("id",id).put("body",body)
         .put("display_name","کاربر نمونه").put("created_at","2026-12-05T12:00:00Z").put("likes",0).put("replies",replies)
+    @Test fun draftEditStartsAtStepOneEvenWithCheckpointAndSwitchesToTheOtherListingsValues() {
+        val first = car(41).copy(userId = session.userId, listingStatus = "draft", description = "توضیحات آگهی اول")
+        val second = car(42).copy(userId = session.userId, listingStatus = "draft", description = "توضیحات آگهی دوم")
+        var entry by mutableStateOf(first)
+        val context = androidx.test.platform.app.InstrumentationRegistry.getInstrumentation().targetContext
+        val checkpoint = DraftPhotoCheckpoint(context, session.userId)
+        checkpoint.save(first.id, emptyList(), emptyList())
+        try {
+            compose.setContent {
+                MaterialTheme {
+                    key(entry.id) { DraftPanel(PelakApi(), session, entry, false, onSaved = {}, loadVerifiedPhone = { null }) }
+                }
+            }
+            compose.onNodeWithText(first.title).assertIsDisplayed()
+            val form = compose.onNodeWithTag("listing-editor")
+            form.performScrollToNode(hasText("مرحله بعد"))
+            compose.onNodeWithText("مرحله بعد").performClick()
+            form.performScrollToNode(hasText("مرحله بعد"))
+            compose.onNodeWithText("مرحله بعد").performClick()
+            form.performScrollToNode(hasText(first.description))
+            compose.onNodeWithText(first.description).assertIsDisplayed()
+            compose.runOnIdle { entry = second }
+            compose.onNodeWithText(second.title).assertIsDisplayed()
+            compose.onNodeWithText(first.title).assertDoesNotExist()
+        } finally { checkpoint.clear(first.id) }
+    }
+
     @Test fun showroomShortcutOpensCreateFormAndSupportIsVisible() {
         var open by mutableStateOf(false)
         var saved: ShowroomProfile? = null
