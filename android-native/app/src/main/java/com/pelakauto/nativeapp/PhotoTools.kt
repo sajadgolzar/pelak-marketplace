@@ -1,6 +1,10 @@
 package com.pelakauto.nativeapp
 
+import android.app.ActivityManager
 import android.content.ContentResolver
+import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
@@ -23,21 +27,38 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 
-// Start no more than two transfers; return outcomes in selected order, not completion order.
+// On constrained or unmeasurable connections keep the existing one-photo-at-a-time path.
+internal fun draftPhotoUploadWidth(context: Context): Int = try {
+    val connectivity = context.getSystemService(ConnectivityManager::class.java)
+    val activity = context.getSystemService(ActivityManager::class.java)
+    val network = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+    if (activity?.isLowRamDevice == false && network != null &&
+        network.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+        network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+        network.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+        network.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
+        network.linkUpstreamBandwidthKbps >= 5000) 2 else 1
+} catch (_: SecurityException) { 1 }
+
+// Start no more than two transfers; checkpoint each result as soon as it arrives.
+// Return results in selected order for any caller that needs to assemble the final array.
 internal suspend fun <T> uploadPhotoPair(
     pair: List<DraftPhoto>,
+    onCompleted: (DraftPhoto, Result<T>) -> Unit = { _, _ -> },
     upload: suspend (DraftPhoto) -> T
 ): List<Pair<DraftPhoto, Result<T>>> = kotlinx.coroutines.coroutineScope {
     require(pair.size <= 2)
     pair.map { photo ->
         async {
-            try {
-                photo to Result.success(upload(photo))
+            val result = try {
+                Result.success(upload(photo))
             } catch (cancel: kotlinx.coroutines.CancellationException) {
                 throw cancel
             } catch (failure: Exception) {
-                photo to Result.failure<T>(failure)
+                Result.failure<T>(failure)
             }
+            onCompleted(photo, result)
+            photo to result
         }
     }.map { it.await() }
 }

@@ -1953,24 +1953,34 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                 var uncertainAttachments = emptyList<List<String>>()
                                 // Persist the chosen order and IDs before sending any photo.
                                 photoCheckpoint.save(id, photos, lastKnownAttached)
-                                // Upload sequentially on weak mobile connections, then attach in groups of four.
-                                // A successful storage upload is retained locally even when the listing PATCH fails.
+                                // Keep mobile uploads sequential; overlap at most two on validated fast Wi-Fi.
+                                // Checkpoint each successful photo before attaching in selected order.
                                 for (group in pending.chunked(4)) {
-                                    for (photo in group) {
-                                        uploadProgress = "در حال ارسال عکس ${processedPhotos + 1} از ${pending.size}…"
-                                        try {
-                                            val path = api.uploadPhoto(session, context.contentResolver,
-                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
-                                            photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
-                                            photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
-                                        } catch (cancel: kotlinx.coroutines.CancellationException) {
-                                            throw cancel
-                                        } catch (failure: Exception) {
-                                            photoErrors = photoErrors + (photo.id to
-                                                (failure.message?.takeIf { it.startsWith("ارسال ناموفق:") || it.startsWith("HTTP ") || it == "آماده‌سازی عکس ناموفق" }
-                                                    ?: "ارسال عکس ناموفق") + "؛ دوباره تلاش کن")
+                                    var offset = 0
+                                    while (offset < group.size) {
+                                        val wave = group.drop(offset).take(draftPhotoUploadWidth(context))
+                                        uploadProgress = if (wave.size == 1) {
+                                            "در حال ارسال عکس ${processedPhotos + 1} از ${pending.size}…"
+                                        } else {
+                                            "در حال ارسال عکس‌های ${processedPhotos + 1} تا ${processedPhotos + wave.size} از ${pending.size}…"
                                         }
-                                        processedPhotos++
+                                        uploadPhotoPair<String>(wave, onCompleted = { photo, outcome ->
+                                            try {
+                                                val path = outcome.getOrThrow()
+                                                photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
+                                                photoCheckpoint.save(id, photos, lastKnownAttached, uncertainAttachments)
+                                            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                            catch (failure: Exception) {
+                                                photoErrors = photoErrors + (photo.id to
+                                                    (failure.message?.takeIf { it.startsWith("ارسال ناموفق:") || it.startsWith("HTTP ") || it == "آماده‌سازی عکس ناموفق" }
+                                                        ?: "ارسال عکس ناموفق") + "؛ دوباره تلاش کن")
+                                            }
+                                            processedPhotos++
+                                        }) { photo ->
+                                            api.uploadPhoto(session, context.contentResolver,
+                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
+                                        }
+                                        offset += wave.size
                                     }
                                     val paths = photos.mapNotNull { it.path }
                                     if (paths != attachedPaths) {
