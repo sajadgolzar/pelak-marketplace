@@ -529,13 +529,13 @@ body.pelak-detail-open{overflow:hidden;}
 </style>
 <style id="pelak-v525-pro-style">
 /* PELAK 5.25: scope all new styles so the approved navy/white design remains unchanged */
-#pelakProSuite[hidden],#pelakProOverlay[hidden],#pelakProPaywall[hidden],#pelakProControls[hidden],#pelakProOwnerQueue[hidden] {display:none!important}
+#pelakProSuite[hidden],#pelakProOverlay[hidden],#pelakProControls[hidden],#pelakProOwnerQueue[hidden] {display:none!important}
 #pelakProSuite{background:#fff;border:1px solid #dce5ed;border-radius:17px;padding:16px;margin-top:12px;color:#10233f;box-shadow:0 7px 30px #10233f0a}
 .pelak-pro-heading{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .pelak-pro-heading h3{margin:0}.pelak-pro-badge{background:#edf3f8;color:#193b5f;padding:7px 12px;border-radius:100px;font-size:12px;font-weight:700}
 .pelak-pro-note{border-radius:12px;padding:10px 13px;background:#f0f7f2;color:#184c32;margin:14px 0;font-size:13px}.pelak-pro-note.error{background:#fff0ed;color:#a62a21}
-.pelak-pro-paywall{padding:12px 0}.pelak-pro-plan-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:12px 0}
-.pelak-pro-plan{background:#f7f9fb;border:1px solid #d8e1eb;border-radius:14px;padding:12px}.pelak-pro-plan strong{display:block;font-size:17px}.pelak-pro-plan small{display:block;margin-top:5px;color:#52697d}
+
+
 .pelak-pro-tabs{display:flex;gap:7px;overflow-x:auto;padding:10px 0;margin:8px 0;border-bottom:1px solid #e1e7ee;scrollbar-width:thin}
 .pelak-pro-tabs button{white-space:nowrap;border:1px solid #d6e1eb;background:#fff;color:#17385b;border-radius:11px;padding:9px 12px;cursor:pointer;font:inherit;font-size:13px}
 .pelak-pro-tabs button.active{background:#10233f;color:white;border-color:#10233f}
@@ -554,7 +554,7 @@ body.pelak-detail-open{overflow:hidden;}
 .pelak-pro-cars{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px}.pelak-pro-logo{width:80px;height:80px;object-fit:contain;border:1px solid #e1e7ed;border-radius:15px;float:right;margin-left:10px}
 .pelak-pro-featured{outline:2px solid #d8b36d;position:relative}.pelak-pro-featured-label{display:inline-flex;background:#10233f;color:#f3dcac;border-radius:8px;padding:5px 9px;margin:7px;position:relative;font-size:12px;font-weight:700}
 .pelak-pro-buyer-link{margin:12px 0;display:inline-flex}.pelak-pro-payment{border:1px solid #e4e8ec;border-radius:12px;padding:12px;margin:10px 0;display:grid;gap:7px;background:#fbfcfd}.pelak-pro-payment label{display:grid;gap:5px;font-size:13px}.pelak-pro-payment input,.pelak-pro-payment select{min-height:40px;border-radius:9px;border:1px solid #ced8e4;padding:7px}
-@media(max-width:480px){#pelakProSuite{padding:12px}.pelak-pro-cars{grid-template-columns:1fr}.pelak-pro-plan-grid{grid-template-columns:1fr}.pelak-pro-dialog{padding:13px}}
+@media(max-width:480px){#pelakProSuite{padding:12px}.pelak-pro-cars{grid-template-columns:1fr}.pelak-pro-dialog{padding:13px}}
 
 </style>
 
@@ -583,36 +583,6 @@ body.pelak-detail-open{overflow:hidden;}
 #pelakDealerPanel .p526-brand small{font-size:11px;color:#b9c5d5;display:block;margin-top:4px}
 #pelakDealerPanel .p526-tier{font-size:12px;font-weight:850;background:linear-gradient(130deg,#ffebac,#eab94b);color:#1b2431;border-radius:12px;padding:9px 17px;letter-spacing:1px}
 #pelakDealerPanel .p526-head-exit{border:1px solid #67758a;color:#f4f5f8;background:#142134;border-radius:11px;padding:8px 12px;font:inherit;cursor:pointer}
-#pelakDealerPanel .p526-showcase{margin:21px 0 18px;border:1px solid #344258;border-radius:23px;padding:clamp(14px,2.2vw,24px);background:radial-gradient(ellipse at 8% 5%,#2b3141,#101d2f 61%);box-shadow:0 16px 40px #0003}
-#pelakDealerPanel .p526-showcase-head{display:flex;align-items:flex-start;justify-content:space-between;gap:15px;flex-wrap:wrap;margin-bottom:17px}
-#pelakDealerPanel .p526-showcase-head h2{color:white;font-size:clamp(20px,2.7vw,30px);margin:0 0 4px;line-height:1.6}
-#pelakDealerPanel .p526-showcase-head p{color:#b9c6d8;font-size:13px;margin:0;line-height:1.8}
-#pelakDealerPanel .p526-showcase-main{display:grid;grid-template-columns:minmax(0,1.06fr) minmax(0,1fr);gap:17px;direction:ltr}
-#pelakDealerPanel .p526-photo{position:relative;min-height:335px;border:2px solid #dfac3e;border-radius:19px;overflow:hidden;box-shadow:0 10px 35px #edba5545;direction:rtl}
-#pelakDealerPanel .p526-photo img{width:100%;height:100%;min-height:335px;object-fit:cover;object-position:center;display:block;position:absolute;inset:0}
-#pelakDealerPanel .p526-photo:after{content:'';position:absolute;inset:55% 0 0;background:linear-gradient(0deg,#06101bc7,transparent)}
-#pelakDealerPanel .p526-photo-label{position:absolute;top:15px;right:15px;z-index:2;color:#152031;font-size:14px;font-weight:900;background:linear-gradient(125deg,#ffebb3,#e5ac39);padding:9px 14px;border-radius:12px}
-#pelakDealerPanel .p526-photo-bottom{position:absolute;right:15px;left:15px;bottom:14px;z-index:2;display:flex;justify-content:space-between;align-items:flex-end;gap:12px;flex-wrap:wrap}
-#pelakDealerPanel .p526-photo-bottom b{font-size:17px;color:white}
-#pelakDealerPanel .p526-photo-bottom small{display:block;color:#ffdf97;font-size:11px;margin-top:5px}
-#pelakDealerPanel .p526-photo-bottom .p526-photo-demo{font-size:11px;color:#c6d1e0;max-width:142px;text-align:left}
-#pelakDealerPanel .p526-feature-panel{direction:rtl;display:flex;flex-direction:column;gap:13px}
-#pelakDealerPanel .p526-benefit-box{display:flex;gap:14px;align-items:center;padding:20px 16px;background:linear-gradient(130deg,#382d1d,#20263a);border:1px solid #ac8440;border-radius:17px;min-height:103px}
-#pelakDealerPanel .p526-benefit-box .p526-diamond{font-size:39px;filter:drop-shadow(0 7px 12px #0004)}
-#pelakDealerPanel .p526-benefit-box strong{font-size:18px;color:#ffd478}
-#pelakDealerPanel .p526-benefit-box small{display:block;color:#d8d0c4;font-size:12px;line-height:1.75;margin-top:6px}
-#pelakDealerPanel .p526-slots{border:1px solid #314157;background:#0c1b2e;border-radius:17px;padding:16px}
-#pelakDealerPanel .p526-slots strong{font-size:15px;color:#f5f5f6}
-#pelakDealerPanel .p526-slot-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin-top:14px}
-#pelakDealerPanel .p526-slot{border:1px dashed #6e7a8c;border-radius:12px;min-height:94px;display:grid;place-items:center;align-content:center;gap:6px;text-align:center;padding:8px;color:#c6cfdd;font-size:12px;line-height:1.5}
-#pelakDealerPanel .p526-slot i{width:33px;height:33px;border-radius:50%;background:#29394b;color:#dfc17c;display:grid;place-items:center;font:normal 24px sans-serif}
-#pelakDealerPanel .p526-slot:first-child{border-style:solid;border-color:#97783b;background:#271f153d}
-#pelakDealerPanel .p526-vip-action{width:100%;font-size:15px}
-#pelakDealerPanel .p526-benefits{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:12px;margin-top:16px}
-#pelakDealerPanel .p526-small-benefit{background:#122239;border:1px solid #26384f;border-radius:14px;padding:14px 11px;min-height:104px;text-align:center}
-#pelakDealerPanel .p526-small-benefit span{font-size:24px;display:block;margin-bottom:6px}
-#pelakDealerPanel .p526-small-benefit strong{display:block;color:#f3f3f3;font-size:13px}
-#pelakDealerPanel .p526-small-benefit small{display:block;color:#b4c1d0;font-size:11px;margin-top:6px;line-height:1.65}
 #pelakDealerPanel .p526-workspace{display:grid;grid-template-columns:205px minmax(0,1fr);direction:ltr;gap:15px;align-items:start}
 #pelakDealerPanel .p526-side{direction:rtl;background:linear-gradient(#0f2137,#0b182a);border:1px solid #243a57;border-radius:19px;padding:12px;position:sticky;top:92px;display:grid;gap:7px}
 #pelakDealerPanel .p526-side strong{color:#c5d5eb;font-size:12px;padding:10px 9px}
@@ -621,16 +591,16 @@ body.pelak-detail-open{overflow:hidden;}
 #pelakDealerPanel .p526-side-btn.active,#pelakDealerPanel .p526-side-btn:hover{color:#ffdd82;background:#66502266;box-shadow:inset -3px 0 #fac44b}
 #pelakDealerPanel .p526-work{direction:rtl;min-width:0}
 #pelakDealerPanel #pelakProSuite,#pelakDealerPanel .pelak-dealer-panel{background:#111f32;border:1px solid #304055;color:#ecf1fa;border-radius:19px;box-shadow:0 12px 30px #0003;margin:0 0 16px;padding:19px}
-#pelakDealerPanel #pelakProSuite[hidden],#pelakDealerPanel #pelakProPaywall[hidden],#pelakDealerPanel #pelakProControls[hidden]{display:none!important}
+#pelakDealerPanel #pelakProSuite[hidden],#pelakDealerPanel #pelakProControls[hidden]{display:none!important}
 #pelakDealerPanel .pelak-pro-heading h3,#pelakDealerPanel .pelak-dealer-panel h2,#pelakDealerPanel .pelak-dealer-panel h3,#pelakDealerPanel #pelakProTabTitle{color:#fafbfe}
 #pelakDealerPanel .pelak-pro-heading{padding-bottom:10px;border-bottom:1px solid #314156}
 #pelakDealerPanel .pelak-pro-badge{background:#70572a;color:#ffeaac;border:1px solid #c59b4d}
 #pelakDealerPanel .pelak-pro-note:not(.error){background:#1c352b;color:#d5f5dd}
 #pelakDealerPanel .pelak-pro-note.error{background:#4b282c;color:#ffb8ba}
-#pelakDealerPanel .hint,#pelakDealerPanel .pelak-dealer-panel p,#pelakDealerPanel .pelak-pro-item small,#pelakDealerPanel .pelak-pro-plan small{color:#becadc}
-#pelakDealerPanel .pelak-pro-paywall{color:#f1f4f8}
-#pelakDealerPanel .pelak-pro-plan{background:#172b45;border:1px solid #786038;color:#f4f8ff;padding:17px}
-#pelakDealerPanel .pelak-pro-plan strong{color:#f7ca69}
+#pelakDealerPanel .hint,#pelakDealerPanel .pelak-dealer-panel p,#pelakDealerPanel .pelak-pro-item small,#pelakDealerPanel 
+#pelakDealerPanel 
+#pelakDealerPanel 
+#pelakDealerPanel 
 #pelakDealerPanel .pelak-pro-tabs{border-color:#31445c}
 #pelakDealerPanel .pelak-pro-tabs button{background:#182b43;color:#cdd9e9;border-color:#354962}
 #pelakDealerPanel .pelak-pro-tabs button.active{background:linear-gradient(120deg,#f7d27c,#c89a41);color:#111b2a;border-color:#d8af62}
@@ -646,10 +616,9 @@ body.pelak-detail-open{overflow:hidden;}
 #pelakDealerPanel .btn.outline{background:#182b43;border:1px solid #7890a7;color:#f4f7fb}
 #pelakDealerPanel .btn.primary{background:linear-gradient(130deg,#fff0b0,#eaba55);color:#1b2635;border:1px solid #f6d882;font-weight:800}
 #pelakDealerPanel .pelak-close{color:#f5f5f5;border:1px solid #637995;background:#14283e}
-#pelakDealerPanel #pelakProPaywall{border-radius:16px;padding:16px;background:#121f31}
 #pelakDealerPanel #pelakProTabContent .form-grid{max-width:100%}
-@media(max-width:880px){#pelakDealerPanel .p526-workspace{grid-template-columns:1fr}#pelakDealerPanel .p526-side{position:static;display:flex;overflow:auto;gap:7px}#pelakDealerPanel .p526-side>strong{display:none}#pelakDealerPanel .p526-side-btn{flex:0 0 auto;white-space:nowrap;min-height:39px}#pelakDealerPanel .p526-showcase-main{grid-template-columns:1fr}}
-@media(max-width:620px){#pelakV526ShowroomHome{grid-template-columns:1fr}#pelakV526ShowroomHome .p526-home-pic{min-height:165px;order:-1}#pelakV526ShowroomHome .p526-home-pic img{height:165px}#pelakV526ShowroomHome .p526-home-copy{padding:18px}#pelakDealerPanel{padding-top:12px}#pelakDealerPanel .p526-brand strong{font-size:17px}#pelakDealerPanel .p526-mark{width:45px;height:45px;font-size:23px}#pelakDealerPanel .p526-tier{padding:6px 10px}#pelakDealerPanel .p526-head{gap:8px}#pelakDealerPanel .p526-showcase{padding:12px;border-radius:17px;margin-top:13px}#pelakDealerPanel .p526-photo,#pelakDealerPanel .p526-photo img{min-height:230px}#pelakDealerPanel .p526-feature-panel{gap:9px}#pelakDealerPanel .p526-slot{min-height:86px;font-size:10px}#pelakDealerPanel .p526-benefits{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}#pelakDealerPanel #pelakProSuite,#pelakDealerPanel .pelak-dealer-panel{padding:12px}#pelakDealerPanel .p526-side{padding:8px}#pelakDealerPanel .p526-side-btn{font-size:11px;padding:8px}#pelakDealerPanel .p526-showcase-head h2{font-size:21px}#pelakDealerPanel .p526-photo-bottom b{font-size:13px}}
+@media(max-width:880px){#pelakDealerPanel .p526-workspace{grid-template-columns:1fr}#pelakDealerPanel .p526-side{position:static;display:flex;overflow:auto;gap:7px}#pelakDealerPanel .p526-side>strong{display:none}#pelakDealerPanel .p526-side-btn{flex:0 0 auto;white-space:nowrap;min-height:39px}}
+@media(max-width:620px){#pelakV526ShowroomHome{grid-template-columns:1fr}#pelakV526ShowroomHome .p526-home-pic{min-height:165px;order:-1}#pelakV526ShowroomHome .p526-home-pic img{height:165px}#pelakV526ShowroomHome .p526-home-copy{padding:18px}#pelakDealerPanel{padding-top:12px}#pelakDealerPanel .p526-brand strong{font-size:17px}#pelakDealerPanel .p526-mark{width:45px;height:45px;font-size:23px}#pelakDealerPanel .p526-tier{padding:6px 10px}#pelakDealerPanel .p526-head{gap:8px}#pelakDealerPanel .p526-feature-panel{gap:9px}#pelakDealerPanel .p526-slot{min-height:86px;font-size:10px}#pelakDealerPanel #pelakProSuite,#pelakDealerPanel .pelak-dealer-panel{padding:12px}#pelakDealerPanel .p526-side{padding:8px}#pelakDealerPanel .p526-side-btn{font-size:11px;padding:8px}}
 </style>
 
 <style id="pelak-v526-vip-ai-styles">
@@ -937,7 +906,7 @@ header.nav.pelak-premium-header .brand .pelak-brand-icon {
   }
 }
 </style>
-<style id="pelak-v545-free-showroom-css">.pelak-free-ai-box{border:1px solid #d7bc83;border-radius:14px;background:#fff9ef;color:#152c49;padding:13px;margin:14px 0;line-height:1.9}.pelak-free-ai-box p{margin:4px 0 10px}.pelak-free-ai-box .hint{font-size:12px}.pelak-bug-form{max-width:650px}</style><style id="pelak-v546-language-style">
+<style id="pelak-v545-free-showroom-css">.pelak-bug-form{max-width:650px}</style><style id="pelak-v546-language-style">
 .pelak-control-menu{display:flex!important;gap:6px!important;align-items:center;min-width:0}
 .pelak-lang-switch{display:inline-flex;align-items:center;gap:2px;background:#fff;border:1px solid #ccd6e2;border-radius:11px;padding:0 6px;height:39px;min-width:0;max-width:148px;color:#10233f;line-height:1.2;box-shadow:0 3px 10px #10233f0c}
 .pelak-lang-switch select{color:#10233f;background:transparent;border:0;outline:none;font-size:12px;font-weight:700;width:95px;max-width:100%;padding:4px 0;min-width:0;direction:ltr;cursor:pointer}
@@ -1201,18 +1170,6 @@ reveal();
 </div>
 <p id="pelakDealerModeNotice" role="status" hidden></p>
 <button class="btn outline" id="pelakDealerAllListings" type="button" hidden>مدیریت همهٔ آگهی‌ها</button>
-<div class="p526-showcase">
- <div class="p526-showcase-head"><div><h2>♛ جایگاه ویژه نمایشگاه‌های پلاک</h2><p>یک ویترین لوکس برای آگهی‌ها؛ همراه با مدیریت واقعی اطلاعات و درخواست‌های مشتریان.</p></div><span class="p526-tier">ویژه نمایشگاه‌داران</span></div>
- <div class="p526-showcase-main">
-  <div class="p526-photo"><img loading="lazy" src="/pelak-showcase-original-20261208.jpg" alt="نمونه طراحی جایگاه ویژه خودرو، تصویر غیرواقعی آگهی"><span class="p526-photo-label">♛ آگهی ویژه VIP</span><div class="p526-photo-bottom"><div><b>نمایش ویژه خودروی شما</b><small>با عکس و اطلاعات واقعی آگهی‌های تأییدشده</small></div><span class="p526-photo-demo">تصویر نمایشی، نه آگهی واقعی</span></div></div>
-  <div class="p526-feature-panel">
-   <div class="p526-benefit-box"><span class="p526-diamond" aria-hidden="true">💎</span><div><strong>نمایشگاه رایگان پلاک</strong><small>پروفایل، ثبت آگهی و ارتباط با خریداران رایگان است؛ تنها فعال‌سازی دستیار هوش مصنوعی هزینه دارد.</small></div></div>
-   <div class="p526-slots"><strong>جایگاه‌های ویژه قابل استفاده</strong><div class="p526-slot-grid"><div class="p526-slot"><i>♛</i>جایگاه اول</div><div class="p526-slot"><i>+</i>جایگاه دوم</div><div class="p526-slot"><i>+</i>جایگاه سوم</div></div><small style="display:block;margin-top:10px;color:#acbac9;font-size:11px">نمونه چیدمان؛ وضعیت واقعی آگهی‌ها بعد از ورود نمایش داده می‌شود.</small></div>
-   <button type="button" class="p526-gold-btn p526-vip-action" data-v526-jump="promotions">♛ مدیریت جایگاه‌های ویژه</button>
-  </div>
- </div>
- <div class="p526-benefits"><div class="p526-small-benefit"><span>📈</span><strong>آمار قابل پیگیری</strong><small>بازدیدهای ثبت‌شده کاربران واردشده</small></div><div class="p526-small-benefit"><span>💬</span><strong>صندوق مشتریان</strong><small>دریافت درخواست برای آگهی‌های نمایشگاه</small></div><div class="p526-small-benefit"><span>🚘</span><strong>مدیریت موجودی</strong><small>رزرو، فروش و وضعیت خودروها</small></div><div class="p526-small-benefit"><span>⭐</span><strong>ویترین اختصاصی</strong><small>هویت نمایشی PRO و VIP</small></div></div>
-</div>
 <div class="p526-workspace"><aside class="p526-side" aria-label="دسترسی سریع بخش‌های پنل">
  <strong>منوی نمایشگاه مجازی</strong>
  <button class="p526-side-btn active" type="button" data-v526-jump="profile"><span>🏛</span>صفحه نمایشگاه</button>
@@ -1220,23 +1177,16 @@ reveal();
  <button class="p526-side-btn" type="button" data-v526-jump="inquiries"><span>✉</span>پیام‌های مشتریان</button>
  <button class="p526-side-btn" type="button" data-v526-jump="analytics"><span>📊</span>آمار بازدید</button>
  <button class="p526-side-btn" type="button" data-v526-jump="team"><span>👥</span>کارکنان</button>
- <button class="p526-side-btn" type="button" data-v526-jump="promotions"><span>♛</span>جایگاه ویژه VIP</button>
+
  </aside><div class="p526-work">
 <div id="pelakProSuite" hidden>
  <div class="pelak-pro-heading"><h3 id="pelakProDealerName">نمایشگاه مجازی · مدیریت حرفه‌ای</h3><span class="pelak-pro-badge" id="pelakProBadge">وضعیت اشتراک</span></div>
  <p class="pelak-pro-note" id="pelakProStatus" hidden role="status"></p>
- <div id="pelakProPaywall" class="pelak-pro-paywall" hidden><p>اشتراک قدیمی PRO/VIP دیگر شرط عضویت رایگان نیست. فعال‌سازی دستیار هوش مصنوعی اختیاری و پولی است.</p>
- <div class="pelak-pro-plan-grid"><div class="pelak-pro-plan"><strong>حرفه‌ای · PRO</strong><small>صفحه اختصاصی، موجودی، صندوق مشتریان، آمار، تا ۳ کارمند</small></div>
- <div class="pelak-pro-plan"><strong>ویژه · VIP</strong><small>همه امکانات حرفه‌ای + نشان VIP، ۳ جایگاه تبلیغاتی ۷روزه، تا ۱۰ کارمند</small></div></div>
- <p class="hint">قیمت قطعی و روش پرداخت را مدیریت پلاک اعلام می‌کند. واردکردن شناسه پرداخت، اشتراک را فعال نمی‌کند.</p>
- <form class="form-grid" id="pelakProPlanForm"><div class="field"><label>سطح اشتراک</label><select name="plan"><option value="pro">حرفه‌ای PRO</option><option value="vip">ویژه VIP</option></select></div>
- <div class="field"><label>شناسه واریز پس از دریافت فاکتور رسمی</label><input name="reference" minlength="4" maxlength="180" required placeholder="شناسه تراکنش تأییدشده"></div>
- <button class="btn primary" type="submit">درخواست بررسی پرداخت</button></form></div>
- <div id="pelakProControls" hidden><p class="hint">ویژگی‌های پولی فقط تا پایان اعتبار اشتراک و مطابق نقش کاربر فعال هستند.</p>
+ <div id="pelakProControls" hidden><p class="hint">امکانات مدیریت نمایشگاه بر اساس دسترسی حساب نمایش داده می‌شوند.</p>
  <div class="row"><button type="button" class="btn outline mini" id="pelakProRefresh">به‌روزرسانی اطلاعات</button></div>
  <div class="pelak-pro-tabs" role="tablist"><button type="button" data-pro-tab="profile">صفحه نمایشگاه</button><button type="button" data-pro-tab="inventory">موجودی</button>
  <button type="button" data-pro-tab="inquiries">مشتریان</button><button type="button" data-pro-tab="analytics">آمار واقعی</button>
- <button type="button" data-pro-tab="team">کارکنان</button><button type="button" data-pro-tab="promotions">تبلیغات VIP</button></div>
+ <button type="button" data-pro-tab="team">کارکنان</button></div>
  <h3 id="pelakProTabTitle">صفحه نمایشگاه</h3><div id="pelakProTabContent"></div></div>
 </div><div class="panel pelak-dealer-panel">
   <div class="section-head"><div><h2>نمایشگاه مجازی</h2><p>عضویت رایگان است و پس از تکمیل و ذخیره پروفایل نمایشگاه فعال می‌شود.</p></div><button type="button" class="pelak-close" data-pelak-close aria-label="بستن پنل">×</button></div>
@@ -1258,9 +1208,9 @@ reveal();
 </section>
 
 <section aria-label="پنل مدیریت پلاک" class="section hidden" id="adminPanel"><div class="wrap"><div class="panel"><div class="section-head"><div><h2>پنل مدیریت پلاک</h2><p id="adminRoleLabel">دسترسی بر اساس نقش حساب شما</p></div><button class="btn outline mini" id="adminRefresh" type="button">به‌روزرسانی</button></div><div class="notice hidden" id="adminMessage" role="status"></div><div class="row" style="flex-wrap:wrap"><span class="badge" id="adminTotal">کل: —</span><span class="badge" id="adminDraft">پیش‌نویس: —</span><span class="badge" id="adminPublished">منتشرشده: —</span></div><div class="field" style="margin:14px 0"><label for="adminStatusFilter">فیلتر وضعیت</label><select id="adminStatusFilter"><option value="">همه</option><option value="draft">پیش‌نویس</option><option value="published">منتشرشده</option><option value="archived">غیرفعال / بایگانی</option><option value="sold">فروخته‌شده</option></select><label for="adminRiskFilter" style="margin-top:10px">اولویت بررسی</label><select id="adminRiskFilter"><option value="all">همه آگهی‌ها</option><option value="high">اولویت بالا</option><option value="attention">نیازمند توجه</option><option value="ordinary">بدون نشانه پرخطر در بررسی اولیه</option><option value="unscored">هنوز امتیازدهی نشده</option></select><p class="hint">نشانه‌های ریسک صرفاً برای اولویت‌بندی هستند؛ تصمیم انتشار با مدیر است.</p><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn outline mini" id="adminPagePrev" disabled>قبلی</button><span id="adminPageInfo" role="status">—</span><button type="button" class="btn outline mini" id="adminPageNext" disabled>بعدی</button></div></div><div class="cards" id="adminListings"></div><div class="hidden" id="adminOwnerTools" style="margin-top:24px;border-top:1px solid #dfe6ee;padding-top:16px"><h3>دسترسی مدیران (فقط مالک)</h3><p class="hint">شناسه UUID حساب شخص مورد اعتماد را وارد کنید. فقط مالک می‌تواند مدیر تعیین کند یا دسترسی را لغو کند.</p><div class="form-grid"><div class="field"><label for="adminUserId">شناسه کاربر (UUID)</label><input dir="ltr" id="adminUserId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></div><div class="field"><label for="adminGrantRole">نقش</label><select id="adminGrantRole"><option value="moderator">مدیر محدود</option><option value="admin">مدیر ارشد</option></select></div><div class="field" style="align-self:end"><button class="btn primary" id="adminGrant" type="button">اعطای دسترسی</button><button class="btn outline" id="adminRevoke" type="button">لغو دسترسی</button></div></div></div></div></div></section><section class="section hidden" id="pelakSupport"><div class="wrap"><h2>ارتباط با پشتیبانی پلاک</h2><div class="pelak-support-info"><p>برای مشکلات فنی از گزینه «گزارش مشکل» استفاده کنید. این بخش مخصوص ارتباط عمومی با پشتیبانی پلاک است و پیام‌رسان اختصاصی پشتیبانی هنوز راه‌اندازی نشده است.</p><p class="hint">ارسال پیام و شمارنده پیام‌های پاسخ‌داده‌نشده پس از ایجاد جداول و سیاست‌های دسترسی Supabase فعال می‌شود؛ فعلاً اطلاعاتی دریافت یا ذخیره نمی‌شود.</p></div></div></section><section class="section hidden" id="pelakBugReportSection" aria-label="گزارش مشکل"><div class="wrap"><div class="panel"><h2>🛠️ گزارش مشکل</h2><div class="pelak-support-info" id="pelakBugReportBody"></div></div></div></section><section class="section hidden" id="pelakAbout"><div class="wrap"><div class="panel"><h2>درباره پلاک</h2><p>پلاک، بازار آنلاین خودرو برای جست‌وجو و ثبت آگهی خودرو است.</p><p>خودروی بعدی تو، اینجاست.</p><p><a href="/legal/">قوانین استفاده، حریم خصوصی و خرید امن</a></p></div></div></section><section id="pelakV526ShowroomHome" class="wrap" aria-label="ورود اختصاصی نمایشگاه‌داران">
-  <div class="p526-home-copy"><span class="p526-kicker">✦ خدمات ویژه نمایشگاه‌داران · PELAK BUSINESS</span>
-   <h2>نمایشگاه خودت، با جایگاهی درخور اعتبارت</h2>
-   <p>عضویت و پروفایل نمایشگاه رایگان است؛ تنها فعال‌سازی دستیار هوش مصنوعی هزینه دارد.</p>
+  <div class="p526-home-copy"><span class="p526-kicker">نمایشگاه مجازی پلاک</span>
+   <h2>نمایشگاه مجازی خودت را راه‌اندازی کن</h2>
+   <p>نمایشگاه، پروفایل و مدیریت آگهی‌های خودت را رایگان راه‌اندازی کن.</p>
    <div class="p526-home-actions"><button type="button" class="p526-gold-btn" data-v526-show-dealer>✦ ورود به نمایشگاه مجازی</button><button type="button" class="p526-dark-btn" data-v526-directory>مشاهده نمایشگاه‌های فعال ←</button></div>
   </div>
   <div class="p526-home-pic"><img loading="lazy" alt="تصویر نمایشی خودروی مشکی مقابل نمایشگاه لوکس" src="/pelak-showcase-original-20261208.jpg"><span class="p526-home-demo">تصویر نمونه طراحی</span></div>
@@ -3564,7 +3514,7 @@ window.pelakSellerReset();
  $('pelakProOverlayClose').onclick=closeModal;overlay.addEventListener('click',e=>{if(e.target===overlay)closeModal();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!overlay.hidden)closeModal();});
  const currencies={IRR:'تومان',USD:'دلار',AED:'درهم',OMR:'ریال عمان',GEL:'لاری',EUR:'یورو'};
  function price(p,c,neg){if(neg)return 'قیمت توافقی';if(p==null)return 'استعلام قیمت';return (Number(c==='IRR'?p/10:p)).toLocaleString('en-US')+' '+(currencies[c]||c);}
- function isOwner(){return S.context?.role==='owner';} function isVip(){return S.context?.subscription?.plan==='vip';}
+ function isOwner(){return S.context?.role==='owner';}
  function active(){return S.context?.paid===true;}
  function pack(){return S.data||{inventory:[],inquiries:[],team:[],promotions:[],metrics:{}};}
  async function refreshPro(){if(S.busy)return;S.busy=true;status.hidden=true;
@@ -3580,16 +3530,16 @@ window.pelakSellerReset();
     suite.hidden=!c.paid;if(approvedPanel)approvedPanel.hidden=!!c.paid;
     $('pelakProDealerName').textContent=c.profile?.business_name||'نمایشگاه';
     $('pelakProBadge').textContent=c.paid?(c.subscription.plan==='vip'?'VIP فعال':'PRO فعال'):(c.subscription?.status==='pending'?'پرداخت در انتظار تأیید':'اشتراک غیرفعال');
-    $('pelakProPaywall').hidden=true;$('pelakProControls').hidden=!active();
+    $('pelakProControls').hidden=!active();
     if(!active()){S.data=null;return;}
     S.data=await rpc('pelak_pro_my_dashboard');renderTab();
   }catch(e){suite.hidden=true;if(approvedPanel)approvedPanel.hidden=false;console.warn('بخش قدیمی PRO/VIP در دسترس نیست؛ داشبورد رایگان نمایشگاه فعال می‌ماند:',e.message);}finally{S.busy=false;}
  }
- const labels={profile:'صفحه نمایشگاه',inventory:'موجودی',inquiries:'مشتریان',analytics:'آمار',team:'کارکنان',promotions:'تبلیغات'};
+ const labels={profile:'صفحه نمایشگاه',inventory:'موجودی',inquiries:'مشتریان',analytics:'آمار',team:'کارکنان'};
  function renderTab(){if(!active())return;
   for(const b of document.querySelectorAll('[data-pro-tab]'))b.classList.toggle('active',b.dataset.proTab===S.tab);
   $('pelakProTabTitle').textContent=labels[S.tab];
-  const f={profile:renderProfile,inventory:renderInventory,inquiries:renderInquiries,analytics:renderAnalytics,team:renderTeam,promotions:renderPromos}[S.tab];f?.();
+  const f={profile:renderProfile,inventory:renderInventory,inquiries:renderInquiries,analytics:renderAnalytics,team:renderTeam}[S.tab];f?.();
  }
  function renderProfile(){const p=S.context.profile||{};
  html('pelakProTabContent',`<p class="hint">لینک عمومی نمایشگاه؛ مشتری می‌تواند تمام خودروهای منتشرشده را یک‌جا ببیند.</p>
@@ -3641,12 +3591,6 @@ window.pelakSellerReset();
  <div class="field"><label>نقش</label><select name="role"><option value="editor">ویرایشگر موجودی</option><option value="manager">مدیر فروش</option></select></div><button class="btn primary" type="submit">ثبت دعوت کارکنان</button></form>`:'<p class="hint">دعوت کارکنان فقط برای مالک نمایشگاه امکان‌پذیر است.</p>'}`);
  $('proTeamInvite')?.addEventListener('submit',e=>{e.preventDefault();action(e.submitter,async()=>{const f=new FormData(e.target);await rpc('pelak_pro_invite_team',{p_email:f.get('email'),p_role:f.get('role')});e.target.reset();note('دعوت ثبت شد؛ کارمند باید با همان ایمیل تأییدشده وارد شود و دعوت را بپذیرد.');});});
  document.querySelectorAll('[data-remove-team]').forEach(b=>b.onclick=async()=>{if(!confirm('دسترسی این کارمند لغو شود؟'))return;await action(b,async()=>{await rpc('pelak_pro_remove_team_member',{p_user:b.dataset.removeTeam});await refreshPro();});});
- }
- function renderPromos(){const rows=pack().inventory||[],promos=pack().promotions||[],vip=isVip();
- html('pelakProTabContent',`<p class="hint">جایگاه ویژه تنها برای اشتراک VIP فعال است؛ حداکثر ۳ خودرو هم‌زمان، هر بار ۷ روز. افزایش رتبه فقط برای آگهی منتشرشده انجام می‌شود.</p>
- <p><strong>${vip?'اشتراک VIP فعال':'این امکان مخصوص سطح VIP است.'}</strong></p><div class="pelak-pro-list">${rows.filter(x=>x.listing_status==='published').map(r=>`<div class="pelak-pro-item"><strong>${esc(r.title)}</strong><small>${promos.some(p=>p.listing_id===r.id)?'دارای جایگاه ویژه':'عادی'}</small>
- ${vip&&isOwner()&&!promos.some(p=>p.listing_id===r.id)?`<button type="button" class="btn outline mini" data-promote="${esc(r.id)}">ویژه‌کردن ۷ روزه</button>`:''}</div>`).join('')||'<p class="hint">خودروی منتشرشده‌ای موجود نیست.</p>'}</div>`);
- document.querySelectorAll('[data-promote]').forEach(b=>b.onclick=async()=>{if(!confirm('این آگهی برای ۷ روز ویژه شود؟'))return;await action(b,async()=>{await rpc('pelak_pro_promote_listing',{p_listing:b.dataset.promote});await refreshPro();note('جایگاه ویژه آگهی فعال شد.');});});
  }
  async function action(btn,handler){if(!btn||btn.disabled)return;btn.disabled=true;const before=btn.textContent;btn.textContent='در حال انجام…';try{await handler();}catch(e){note('عملیات ناموفق: '+e.message,true);alert('عملیات ناموفق: '+e.message);}finally{btn.disabled=false;btn.textContent=before;}}
  async function copy(t){try{await navigator.clipboard.writeText(t);alert('لینک کپی شد.');}catch(e){window.prompt('لینک:',t);}}
@@ -3767,10 +3711,6 @@ window.pelakSellerReset();
    for(const i of invites){const row=document.createElement('div');row.className='pelak-pro-item';row.textContent=i.business_name+' — '+i.role;row.append(button('پذیرش',()=>action(row.querySelector('button'),async()=>{await rpc('pelak_pro_accept_team',{p_dealer:i.dealer_id});closeModal();await refreshPro();}),'primary'));overlayBody.append(row);}
   }catch(e){if(!overlay.hidden&&$('pelakProOverlayTitle').textContent===title){overlayBody.textContent='دریافت دعوت‌نامه‌ها ناموفق بود. دوباره تلاش کنید.';overlayBody.append(button('تلاش مجدد',myInvites,'outline'));}}
  }
- async function requestPlan(e){e.preventDefault();const f=new FormData(e.target);await action(e.submitter,async()=>{
-  await rpc('pelak_pro_request_subscription',{p_plan:f.get('plan'),p_reference:f.get('reference')});await refreshPro();note('درخواست اشتراک ثبت شد. فعال‌سازی صرفاً پس از تأیید مستقل واریز توسط مدیر اصلی است.');
- });}
- $('pelakProPlanForm').onsubmit=requestPlan;
  document.querySelectorAll('[data-pro-tab]').forEach(b=>b.onclick=()=>{S.tab=b.dataset.proTab;renderTab();});
  $('pelakProRefresh').onclick=refreshPro;
  // Owner-only payment authorization: don't issue access based on a screenshot/reference typed by a customer.
@@ -3835,8 +3775,7 @@ window.pelakSellerReset();
       if(actual){actual.click(); document.querySelectorAll('.p526-side-btn').forEach(x=>x.classList.toggle('active',x.dataset.v526Jump===tab));
        suite.scrollIntoView({behavior:'smooth',block:'start'});return;}
     }
-    const target=document.getElementById('pelakProPaywall');
-    (target&&!target.hidden?target:document.getElementById('pelakDealerPanel')?.querySelector('.pelak-dealer-panel'))?.scrollIntoView({behavior:'smooth',block:'center'});
+    document.getElementById('pelakDealerPanel')?.querySelector('.pelak-dealer-panel')?.scrollIntoView({behavior:'smooth',block:'center'});
  }));
  document.querySelectorAll('#pelakDealerPanel [data-pro-tab]').forEach(b=>b.addEventListener('click',()=>{
    document.querySelectorAll('#pelakDealerPanel .p526-side-btn').forEach(x=>x.classList.toggle('active',x.dataset.v526Jump===b.dataset.proTab));
@@ -4305,7 +4244,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  const dealer=$('pelakDealerPanel')?.querySelector('.wrap');
  const profileEl=document.createElement('section');profileEl.id='pelakShowroomProfileArea';profileEl.hidden=true;profileEl.className='pelak-showroom-profile';
  profileEl.innerHTML=`<div class="pelak-profile-preview" id="pelakProfilePreview"><img class="pelak-profile-avatar" id="pelakProfileAvatar" alt="تصویر پروفایل نمایشگاه" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Crect width='200' height='200' rx='35' fill='%231b4b71'/%3E%3Ctext x='100' y='118' text-anchor='middle' font-size='65' fill='white'%3EP%3C/text%3E%3C/svg%3E"><div class="pelak-profile-preview-label"><strong id="pelakProfilePreviewName">ویترین شخصی شما در پلاک</strong><small id="pelakProfilePreviewCity">برای افراد و نمایشگاه‌های واقعی</small></div></div>
- <h3 style="color:white;margin:2px 0 6px">🏬 پروفایل نمایشگاه مجازی من</h3><p class="pelak-profile-note">عضویت و ثبت آگهی نمایشگاه رایگان است؛ با ذخیره پروفایل، عضویت فعال می‌شود. دستیار هوش مصنوعی اختیاری و پولی است.</p>
+ <h3 style="color:white;margin:2px 0 6px">🏬 پروفایل نمایشگاه مجازی من</h3><p class="pelak-profile-note">عضویت و ثبت آگهی نمایشگاه رایگان است؛ با ذخیره پروفایل، عضویت فعال می‌شود.</p>
  <form id="pelakProfileForm" class="pelak-profile-editor">
  <p class="wide pelak-profile-note">عضویت پایه برای فروشنده و نمایشگاه رایگان است؛ نشان تأیید مدیریت جداگانه بررسی می‌شود.</p>
  <label>نام نمایشی<input id="pelakProfileName" required maxlength="100" placeholder="مثلاً گالری خودروی من"></label>
@@ -4315,7 +4254,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  <label>لوگو / عکس پروفایل<input id="pelakProfileAvatarFile" type="file" accept="image/*"></label>
  <label>عکس کاور نمایشگاه<input id="pelakProfileCoverFile" type="file" accept="image/*"></label>
  <div class="wide"><button class="btn primary" type="submit" id="pelakProfileSave">ثبت رایگان نمایشگاه</button></div>
- <p id="pelakProfileNotice" class="wide pelak-profile-note" role="status">پروفایل را تکمیل و ذخیره کن؛ عضویت رایگان بدون فرم درخواست جدا فعال می‌شود.</p></form><div class="pelak-free-ai-box"><p>✨ دستیار هوش مصنوعی اختیاری است و به‌صورت پیش‌فرض خاموش می‌ماند. <b>فقط فعال‌سازی آن پولی است.</b></p><button type="button" class="btn outline" id="pelakFreeAiActivate">بررسی و فعال‌سازی دستیار (پولی)</button><p class="hint">فعال‌سازی تنها پس از تأیید اشتراک در Supabase انجام می‌شود؛ ذخیره پروفایل هیچ پرداختی ایجاد نمی‌کند.</p></div>`;
+ <p id="pelakProfileNotice" class="wide pelak-profile-note" role="status">پروفایل را تکمیل و ذخیره کن؛ عضویت رایگان بدون فرم درخواست جدا فعال می‌شود.</p></form>`;
  if(dealer){const head=dealer.querySelector('.p526-head');if(head)head.insertAdjacentElement('afterend',profileEl);else dealer.prepend(profileEl);}
  const avatarPlaceholder=$('pelakProfileAvatar').getAttribute('src');
  let lastProfile=null, profileOwner=null, profileRequest=0, profileKnown=false;
@@ -4451,7 +4390,7 @@ body.pelak-quick-edit-open{overflow:hidden}
   }finally{submit.disabled=false;}
  }
  $('pelakProfileForm')?.addEventListener('submit',saveProfile);
-  $('pelakFreeAiActivate')?.addEventListener('click',()=>{if(!user){window.pelakNavigate?.('auth');return;}if(typeof window.pelakOpenVipAssistant==='function')window.pelakOpenVipAssistant();else profNotice('خدمات دستیار هنوز در این نسخه به سرور متصل نیست؛ فعال‌سازی انجام نشده است.');});
+
  window.pelakOpenPublicShowroomProfile=slug=>window.pelakShowFreeShowroom?.(slug);
  // Report a site error, optionally with a screenshot. Private storage and RLS are in companion SQL.
  const support=$('pelakBugReportBody');
