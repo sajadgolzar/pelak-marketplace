@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 45,
-    "versionName": "0.4.38-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.38-preview.apk",
+    "versionCode": 47,
+    "versionName": "0.4.40-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.40-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "چت خصوصی آگهی‌ها حذف شد؛ دیدگاه‌های عمومی، تماس با فروشنده و پشتیبانی همچنان در دسترس‌اند."
+    "notes": "ساخت نمایشگاه مجازی و پشتیبانی در پلاک من در دسترس‌ترند. ویرایش پیش‌نویس از مرحلهٔ اول با اطلاعات قبلی باز می‌شود."
   },
   "web": {
     "version": "2026-12-12.35",
