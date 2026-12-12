@@ -5766,25 +5766,35 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     }
     const deleteBtn=makeButton('🗑 حذف دائمی نمایشگاه','outline',async()=>{
      if(busy||!showroomAllowed())return;
-     if(!confirm('حذف دائمی نمایشگاه «'+r.business_name+'»؟ فقط پروفایل نمایشگاه حذف می‌شود؛ حساب کاربر و آگهی‌هایش باید حفظ شوند. اگر داده وابسته وجود داشته باشد، سرور حذف را متوقف می‌کند.'))return;
-     if(prompt('برای تأیید نهایی، عبارت DELETE را با حروف بزرگ وارد کن:')!=='DELETE')return;
+     const actor=typeof user!=='undefined'?user?.id:null;
      busy=true;
-     for(const b of actions.querySelectorAll('button'))b.disabled=true;
-     for(const b of manageActions.querySelectorAll('button'))b.disabled=true;
-     report.textContent='در حال بررسی ایمنی حذف…';
+     const previouslyEnabled=[...actions.querySelectorAll('button'),...manageActions.querySelectorAll('button')].filter(b=>!b.disabled);
+     for(const b of previouslyEnabled)b.disabled=true;
+     showroomNotice.textContent='تأیید حذف نمایشگاه «'+r.business_name+'»';
+     report.textContent='';
      try{
+      const accepted=await requestShowroomDelete(r.business_name);
+      if(!showroomAllowed()||!actor||user?.id!==actor)return;
+      if(!accepted){showroomNotice.textContent='حذف لغو شد؛ چیزی تغییر نکرد.';return;}
+      showroomNotice.textContent='در حال بررسی وابستگی‌های نمایشگاه…';
+      report.textContent=showroomNotice.textContent;
       const {data,error}=await db.rpc('pelak_admin_showroom_delete',{
        p_user_id:r.user_id,p_confirmation:'DELETE:'+r.user_id
       });
+      if(!showroomAllowed()||user?.id!==actor)return;
       if(error)throw error;
       if(data!==true)throw Error('سرور حذف را تأیید نکرد.');
       await loadShowrooms();
-      showroomNotice.textContent='✅ فقط پروفایل نمایشگاه با موفقیت حذف شد.';
+      if(showroomAllowed()&&user?.id===actor)showroomNotice.textContent='✅ فقط پروفایل نمایشگاه با موفقیت حذف شد.';
      }catch(e){
-      report.textContent='حذف انجام نشد: '+(e.message||e);
+      if(showroomAllowed()&&user?.id===actor){
+       const reason=showroomDeleteBlocker(e);
+       report.textContent='حذف انجام نشد: '+reason;
+       showroomNotice.textContent=report.textContent;
+      }
+     }finally{
       busy=false;
-      for(const b of actions.querySelectorAll('button'))b.disabled=false;
-      for(const b of manageActions.querySelectorAll('button'))b.disabled=false;
+      for(const b of previouslyEnabled)b.disabled=false;
      }
     });
     deleteBtn.classList.add('pelak-admin-showroom-danger');
@@ -5795,6 +5805,35 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     card.append(header,city,email,publicFlag,slug,actions,detailBox,manage,report);
     showroomList.append(card);
    }
+  }
+  function showroomDeleteBlocker(error){
+   const code=String(error?.code||''),message=String(error?.message||'');
+   if(/has uploaded photos/i.test(message))return 'نمایشگاه عکس آپلودشده دارد. برای پنهان‌کردن بدون حذف عکس‌ها، نمایش عمومی را خاموش کن.';
+   if(/owner has listings/i.test(message))return 'این حساب آگهی یا سابقهٔ آگهی دارد. برای حفظ آن‌ها، حذف دائمی ممکن نیست؛ نمایش عمومی را خاموش کن.';
+   if(/linked records|dependent records|complex relationship/i.test(message))return 'نمایشگاه سابقهٔ وابسته دارد. برای حفظ اطلاعات، حذف دائمی ممکن نیست؛ نمایش عمومی را خاموش کن.';
+   if(code==='42501')return 'فقط مدیر اصلی با دسترسی معتبر می‌تواند نمایشگاه را حذف کند.';
+   if(code==='P0002')return 'پروفایل نمایشگاه پیدا نشد؛ فهرست را به‌روزرسانی کن.';
+   return 'حذف از سمت سرور تأیید نشد. دوباره پس از به‌روزرسانی فهرست تلاش کن.';
+  }
+  function requestShowroomDelete(name){
+   return new Promise(resolve=>{
+    const dlg=el('dialog','pelak-admin-showroom-delete-dialog');dlg.dir='rtl';
+    dlg.style.cssText='max-width:min(90vw,540px);padding:16px;border:1px solid #dfe4ec;border-radius:12px;color:#10233f;background:#fff';
+    dlg.setAttribute('aria-labelledby','pelakShowroomDeleteHeading');
+    const heading=el('h3','','حذف دائمی «'+name+'»');heading.id='pelakShowroomDeleteHeading';
+    const detail=el('p','','فقط پروفایل نمایشگاه حذف می‌شود، نه حساب یا آگهی‌های کاربر. وجود عکس، آگهی یا سابقهٔ وابسته مانع حذف است.');
+    const form=el('form',''),label=el('label','','برای تأیید، «حذف» یا DELETE را بنویس.');label.htmlFor='pelakShowroomDeleteWord';
+    const field=el('input','');field.id='pelakShowroomDeleteWord';field.type='text';field.autocomplete='off';field.spellcheck=false;field.style.cssText='display:block;width:100%;margin:8px 0';
+    const apply=el('button','btn outline pelak-admin-showroom-danger','حذف دائمی');apply.type='submit';apply.disabled=true;
+    const back=el('button','btn outline','انصراف');back.type='button';
+    const matches=()=>['حذف','DELETE'].includes(field.value.trim());
+    field.addEventListener('input',()=>{apply.disabled=!matches();});
+    back.addEventListener('click',()=>dlg.close('cancel'));
+    form.addEventListener('submit',e=>{e.preventDefault();if(matches())dlg.close('delete');});
+    dlg.addEventListener('close',()=>{const accepted=dlg.returnValue==='delete';dlg.remove();resolve(accepted);},{once:true});
+    form.append(label,field,apply,back);dlg.append(heading,detail,form);document.body.append(dlg);
+    try{dlg.showModal();field.focus();}catch{dlg.remove();resolve(false);}
+   });
   }
   async function loadShowrooms(){
    if(!showroomAllowed())return;
