@@ -15,7 +15,7 @@ test('early feed uses only fixed anonymous first-page query and never passes ide
   assert.equal(url.searchParams.get('limit'),'10');assert.equal(url.searchParams.get('listing_status'),'eq.published');
   assert.equal(url.searchParams.get('order'),'created_at.desc,id.desc');
   assert.match(url.searchParams.get('or'),/expires_at\.gt\.2026-12-12T02:55:00\.000Z/);
-  assert.ok(o.headers.apikey);assert.equal(o.headers.authorization,undefined);assert.equal(o.headers.cookie,undefined);assert.equal(o.redirect,'error');
+  assert.ok(o.headers.apikey);assert.equal(o.headers.authorization,undefined);assert.equal(o.headers.cookie,undefined);assert.equal(o.redirect,'manual');
   return Response.json(rows);
  },at);
  assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'no-store');assert.equal(res.headers.get('access-control-allow-origin'),'https://pelakauto.com');
@@ -23,7 +23,7 @@ test('early feed uses only fixed anonymous first-page query and never passes ide
 });
 test('private or expired payloads and upstream errors fail closed without an empty success cache', async()=>{
  const req=new Request('https://pelakauto.ir/api/public-feed',{headers:{origin:'https://other.invalid'}});
- for(const result of [Response.json([{...rows[0],listing_status:'draft'}]),Response.json([{...rows[0],expires_at:'2026-12-01'}]),new Response('error',{status:500}),Response.json({not:'an array'})]){
+ for(const result of [Response.json([{...rows[0],listing_status:'draft'}]),Response.json([{...rows[0],expires_at:'2026-12-01'}]),new Response('error',{status:500}),new Response(null,{status:302,headers:{Location:'https://other.invalid'}}),Response.json({not:'an array'})]){
   const r=await publicFeed(req,async()=>result,at);assert.equal(r.status,503);assert.equal(r.headers.get('access-control-allow-origin'),null);assert.equal(r.headers.get('cache-control'),'no-store');
  }
  const empty=await publicFeed(req,async()=>Response.json([]),at);assert.deepEqual((await empty.json()).rows,[]);

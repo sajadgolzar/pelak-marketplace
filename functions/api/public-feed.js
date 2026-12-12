@@ -31,7 +31,7 @@ export async function publicFeed(request, upstream = (url, opts) => fetch(url, o
   try {
     // Deliberately anonymous. Never forward a caller cookie, token, filters, or arbitrary path.
     const res = await upstream(endpoint.toString(),{
-      method:'GET', redirect:'error', signal:controller.signal,
+      method:'GET', redirect:'manual', signal:controller.signal,
       headers:{apikey:KEY,Accept:'application/json'},
     });
     if(!res.ok)return reply({error:'unavailable',reason:'upstream_http'},503);
