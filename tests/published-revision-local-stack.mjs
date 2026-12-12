@@ -50,7 +50,9 @@ assert.equal(revision.fields.description,'متن قبلی');
 const sourceName=randomUUID();
 const raw=seller.id+'/'+revision.revision_id+'/'+sourceName+'.jpg';
 await good(await upload(raw,bytes,seller.token),'private owner raw upload');
-await good(await sign(raw,seller.token),'owner private read');
+const rawSigned=await (await good(await sign(raw,seller.token),'owner private read')).json();
+const signedRawPath=rawSigned.signedURL.replace(/^\/storage\/v1/,'');
+assert.deepEqual(Buffer.from(await (await good(await request('/storage/v1'+signedRawPath),'owner raw bytes')).arrayBuffer()),bytes);
 assert.ok(!(await sign(raw)).ok,'anonymous raw access');
 assert.ok(!(await sign(raw,other.token)).ok,'unrelated account raw access');
 const pending=await (await good(await rpc('pelak_submit_published_listing_revision',{p_revision_id:revision.revision_id,
@@ -59,8 +61,24 @@ assert.equal(pending.status,'pending');
 const view=async()=>await (await good(await request('/rest/v1/listings?id=eq.'+listing+'&select=id,description,image_paths,listing_status'),'anonymous listing')).json();
 assert.deepEqual((await view())[0].image_paths,[old]);
 assert.equal((await view())[0].description,'متن قبلی');
-const queue=await (await good(await rpc('pelak_admin_published_listing_revisions',{p_offset:0},reviewer.token),'staff queue')).json();
-assert.equal(queue.length,1);const item=queue[0];assert.equal(item.revision_id,revision.revision_id);
+const reopened=async()=>await (await good(await rpc('pelak_open_published_listing_revision',{p_listing_id:listing},seller.token),'reopen')).json();
+const pendingAgain=await reopened();
+assert.equal(pendingAgain.status,'pending');
+assert.deepEqual(pendingAgain.fields,pending.fields);
+assert.deepEqual(pendingAgain.image_paths,[old,raw]);
+const getQueue=async()=>await (await good(await rpc('pelak_admin_published_listing_revisions',{p_offset:0},reviewer.token),'staff queue')).json();
+const firstQueue=await getQueue();
+assert.equal(firstQueue.length,1);
+assert.equal(await (await good(await rpc('pelak_admin_review_published_listing_revision',{p_revision_id:revision.revision_id,
+ p_review_token:firstQueue[0].review_token,p_approve:false,p_reviewed_image_paths:null,p_reason:'اصلاح پلاک'},reviewer.token),'reject')).json(),true);
+const rejected=await reopened();
+assert.equal(rejected.status,'rejected');assert.equal(rejected.rejection_reason,'اصلاح پلاک');
+assert.deepEqual(rejected.fields,pending.fields);assert.deepEqual(rejected.image_paths,[old,raw]);
+assert.deepEqual((await view())[0].image_paths,[old]);
+await good(await rpc('pelak_submit_published_listing_revision',{p_revision_id:revision.revision_id,
+ p_fields:rejected.fields,p_image_paths:rejected.image_paths},seller.token),'resubmit');
+const queue=await getQueue();assert.equal(queue.length,1);const item=queue[0];
+assert.equal(item.revision_id,revision.revision_id);assert.notEqual(item.review_token,firstQueue[0].review_token);
 await good(await sign(raw,reviewer.token),'staff signing raw for inspection');
 const corrected=reviewer.id+'/'+listing+'/'+item.review_token+'/'+sourceName+'/'+randomUUID()+'.jpg';
 await good(await upload(corrected,masked,reviewer.token),'staff prepared copy upload');

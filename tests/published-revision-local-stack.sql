@@ -65,7 +65,7 @@ BEGIN
   END LOOP;
   RETURN NEW;
 END;
-$function$
+$function$;
 
 CREATE TRIGGER synthetic_photo_guard BEFORE INSERT OR UPDATE OF image_paths,user_id ON public.listings
  FOR EACH ROW EXECUTE FUNCTION pelak_operations.guard_listing_image_paths();
