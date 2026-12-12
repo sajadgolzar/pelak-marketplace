@@ -36,7 +36,7 @@ test('first input shell, search RPC, guest thumbnails and exact fallback remain 
  assert.match(html,/\.limit\(PELAK_PAGE_SIZE\+1\)/);
  assert.match(html,/rpc\('pelak_search_public_v1'/);
  assert.match(html,/\.range\(offset,offset\+PELAK_PAGE_SIZE\)/);
- assert.match(html,/publicGallery\?paintPublicImages\(r\):paintImages\(urls\)/);
+ assert.match(html,/publicGallery\?paintPublicImages\(r,opts\.publicCard\):paintImages\(urls\)/);
  assert.match(html,/const \{urls,fail\}=publicGallery\?\{urls:\[\],fail:\[\]\}:await signedPhotos\(r\)/);
  assert.match(html,/preview\?\{transform:\{width:640,quality:68,resize:'contain'\}\}:undefined/);
  assert.match(html,/catch\(_\)\{await original\(\);\}/);
@@ -81,4 +81,11 @@ test('healthy edge avoids a redundant direct call; absent edge falls back',async
  assert.equal((await ctx.pelakRaceFirstFeed(Promise.reject(Error('offline')),direct)).edge,null);
  assert.equal((await ctx.pelakRaceFirstFeed(null,direct)).edge,null);
  assert.equal(n,2);
+});
+test('public detail reuses only the loaded same-listing cover and clears it on a different frame',()=>{
+ assert.match(html,/source\.dataset\.pelakLoadedPhoto===paths\[0\]/);
+ assert.match(html,/publicCard\.dataset\.listingId===String\(row\.id\)/);
+ assert.match(html,/if\(index!==0\)discardCover\(\)/);
+ assert.match(html,/discardCover\(\);showPreview\(i,url\)/);
+ assert.match(html,/img\.dataset\.pelakLoadedPhoto=paths\[frame\]/);
 });

@@ -6,13 +6,15 @@ const profiles=[
  ['Chromium mobile',chromium,devices['Pixel 7']],
  ['Firefox mobile viewport',firefox,{viewport:{width:360,height:800},hasTouch:true}],
  ['WebKit iPhone profile',webkit,devices['iPhone 13']],
+ ['WebKit iPhone standalone mode',webkit,devices['iPhone 13'],true],
  ['Chromium Samsung UA (not Samsung Internet)',chromium,{...devices['Galaxy S9+'],userAgent:'Mozilla/5.0 (Linux; Android 14; SAMSUNG SM-S921B) AppleWebKit/537.36 (KHTML, like Gecko) SamsungBrowser/28.0 Chrome/130.0.0.0 Mobile Safari/537.36'}],
 ];
 const cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'};
 const svg='<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><rect width="640" height="420" fill="navy"/></svg>';
-async function fixture(browser,options,label,after){
+async function fixture(browser,options,label,after,standalone){
  const context=await browser.newContext({...options,serviceWorkers:'block'}), page=await context.newPage();
  const teststart=now();const sign=[],img=[];let entered;
+ if(standalone)await context.addInitScript(()=>{Object.defineProperty(navigator,'standalone',{value:true});});
  await context.addInitScript(()=>{window.addEventListener('pelak:public-loaded',()=>window.__feedReady=performance.now());});
  const host='http://127.0.0.1:8766';
  await page.route('**/*',async r=>{
@@ -48,10 +50,16 @@ async function fixture(browser,options,label,after){
  await page.goto(host+'/',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__feedReady&&document.querySelector('#carsGrid .car-card'),null,{timeout:15000});
  const feed=Math.round(await page.evaluate(()=>window.__feedReady));
- await page.evaluate(row=>window.pelakOpenDetails(row),row);entered=now();
- const first='.pelak-detail-photo > img';
+ await page.locator('#carsGrid .car-card').first().scrollIntoViewIfNeeded();
+ await page.waitForFunction(()=>{const e=document.querySelector('#carsGrid .car-photo img');return e?.complete&&e.naturalWidth;});
+ entered=now();
+ await page.locator('#carsGrid .pelak-card-open').evaluate(button=>button.click());
+ const instantCover=await page.locator('.pelak-detail-instant-cover').count();
+ assert.equal(instantCover,after?1:0,'reuses the already painted cover while original downloads');
+ const first='.pelak-detail-photo > img:not(.pelak-detail-instant-cover)';
  await page.waitForFunction(sel=>{const e=document.querySelector(sel);return e?.complete&&e.naturalWidth&&e.src.includes('one.jpg');},first);
  const hero=now()-entered;
+ assert.equal(await page.locator('.pelak-detail-instant-cover').count(),0,'original replaces cover');
  await page.evaluate(()=>document.querySelector('.pelak-detail-photo button[aria-label="عکس بعدی"]').click());
  const tapped=now();
  await page.waitForFunction(sel=>{const e=document.querySelector(sel);return e?.complete&&e.naturalWidth&&e.src.includes('two.jpg');},first);
@@ -60,13 +68,13 @@ async function fixture(browser,options,label,after){
  const ns=sign.find(x=>x.name==='two.jpg'), origFirst=img.find(x=>x.name==='one.jpg');
  assert.ok(ns&&origFirst,JSON.stringify({sign,img}));
  if(after)assert.ok(ns.at < tapped-teststart,'the next URL is signed before the second photo is selected');
- console.log(JSON.stringify({label,after,feed,hero,next,nextSignRelativeToFirstImage:ns.at-origFirst.at,sign, img}));
+ console.log(JSON.stringify({label,after,feed,hero,next,instantCover,nextSignRelativeToFirstImage:ns.at-origFirst.at,sign, img}));
  await context.close();
 }
-(async()=>{for(const [label,engine,options] of profiles){
+(async()=>{for(const [label,engine,options,standalone] of profiles){
  if(process.env.PELAK_ENGINE && engine.name()!==process.env.PELAK_ENGINE)continue;
  let browser;try{
- browser=await engine.launch({headless:true,timeout:15000});
- if(baseline)await fixture(browser,options,label,false);await fixture(browser,options,label,true);
+ browser=await engine.launch({headless:true,timeout:15000,...(process.env.PELAK_WEBKIT_WRAPPER&&engine.name()==='webkit'?{executablePath:process.env.PELAK_WEBKIT_WRAPPER}:{})});
+ if(baseline)await fixture(browser,options,label,false,standalone);await fixture(browser,options,label,true,standalone);
  }catch(e){console.error(label,e.message);process.exitCode=1;}finally{await browser?.close();}
 }})();
