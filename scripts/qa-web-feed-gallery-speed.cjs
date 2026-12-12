@@ -32,7 +32,7 @@ async function fixture(browser,options,label,after,standalone){
     if(path.includes('/object/sign/car-images/')){
      const name=path.split('/').at(-1); const transform=Boolean(r.request().postDataJSON()?.transform);
      sign.push({name,transform,at:now()-teststart});await wait(350);
-     return r.fulfill({json:{signedURL:'/object/sign/car-images/fixture/'+name},headers:cors, status:200});
+     return r.fulfill({json:{signedURL:'/object/sign/car-images/fixture/'+name+(transform?'?qa=preview':'')},headers:cors, status:200});
     }
     if(path.includes('/object/sign/')||path.includes('/render/image/sign/')){const name=path.split('/').pop();img.push({name,original:path.includes('/object/'),at:now()-teststart});await wait(name==='one.jpg'?620:220);return r.fulfill({body:svg,contentType:'image/svg+xml',headers:{...cors,'cache-control':'max-age=120'}});}
     return r.fulfill({json:[],headers:cors});
