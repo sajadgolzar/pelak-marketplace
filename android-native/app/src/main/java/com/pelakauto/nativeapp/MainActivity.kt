@@ -1,5 +1,4 @@
-µ¨¥zºè¯
-â¶)à²Ö§uªÝ¢ëiºÐk¢G§¦*^package com.pelakauto.nativeapp
+package com.pelakauto.nativeapp
 
 import android.content.ActivityNotFoundException
 import android.widget.Toast
@@ -187,7 +186,7 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, onO
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true,
- µ¨¥               onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
+                onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
         }
         Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
             Text("Ù†Ù…Ø§ÛŒØ´ Ú©Ø§Ù…Ù„ Ø¹Ú©Ø³", color = Color.White, fontSize = 11.sp, modifier = Modifier.clickable { onOpen(pager.currentPage) }.padding(9.dp))
@@ -333,9 +332,7 @@ class MainActivity : ComponentActivity() {
                         background = Pale,
                         surface = Color.White,
                         onPrimary = Color.White,
-            zºè¯
-â¶)à²Ö§uªÝ¢ëiºÐk¢G§¦*^µ¨¥zºè¯
-â¶)à²Ö§uªÝ¢ëiºÐk¢G§¦*^            onSurface = Ink
+                        onSurface = Ink
                     )
                 ) { PelakNativeApp(notification, showStartupIntro) }
             }
@@ -509,8 +506,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 val current = session
-                if (current != null && reauthUµ¨¥zºè¯
-â¶)à²Ö§uªÝ¢ëiºÐk¢G§¦*^ser == null) {
+                if (current != null && reauthUser == null) {
                     scope.launch {
                         try { sessionRecovery.fresh(current.userId) }
                         catch (_: PelakReauthRequired) { /* The same-account recovery dialog is shown. */ }
@@ -707,8 +703,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     // Keep the actual home screen composed and its original loading effects active.
     // Never re-arm the intro on refresh, notification navigation, or return to the app.
     LaunchedEffect(notification?.event, tab, showReauth) {
-        if (notificationµ¨¥zºè¯
-â¶)à²Ö§uªÝ¢ëiºÐk¢G§¦*^ != null || tab != 0 || showReauth) introPending = false
+        if (notification != null || tab != 0 || showReauth) introPending = false
     }
     LaunchedEffect(introMinimumElapsed, loading) {
         if (introMinimumElapsed && !loading) introPending = false
@@ -856,8 +851,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                 try {
                                     val next = sessionRecovery.read(active.userId) { api.mine(it, mine.size) }
                                     if (session?.userId == active.userId) {
-    µ¨¥zºè¯
-â¶)à²Ö§uªÝ¢ëiºÐk¢G§¦*^                                    mine = (mine + next).distinctBy { it.id }
+                                        mine = (mine + next).distinctBy { it.id }
                                         mineHasMore = next.size == 100
                                         mineMoreError = null
                                     }
@@ -1000,8 +994,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         }
                         Button(modifier = Modifier.fillMaxWidth(), enabled = car.imagePaths.isNotEmpty(), onClick = {
                             openReviewFor = car.id; editing = car; selected = null; tab = 2
-                        }) { µ¨¥zºè¯
-â¶)à²Ö§uªÝ¢ëiºÐk¢G§¦*^Text("Ø§Ø±Ø³Ø§Ù„ Ø¨Ø±Ø§ÛŒ Ø¨Ø±Ø±Ø³ÛŒ") }
+                        }) { Text("Ø§Ø±Ø³Ø§Ù„ Ø¨Ø±Ø§ÛŒ Ø¨Ø±Ø±Ø³ÛŒ") }
                     }
                     if (car.userId == session?.userId) {
                         if (car.listingStatus == "draft" && car.review?.state == "needs_revision") {
