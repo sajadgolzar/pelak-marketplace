@@ -37,7 +37,13 @@ jobs:
             adb shell wm density 320
             adb shell pm path org.mozilla.firefox
             adb reverse tcp:8765 tcp:8765
-            python3 scripts/qa-real-firefox-android.py
+            python3 scripts/qa-native-firefox-ui.py
+      - name: Save real Android screenshots and accessibility state
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: pelak-native-firefox-ui-evidence
+          path: /tmp/pelak-native-ff-evidence
       - name: Preserve diagnostic log on failure
         if: failure()
         run: |
