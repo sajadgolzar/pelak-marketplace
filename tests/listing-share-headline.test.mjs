@@ -7,7 +7,7 @@ import { detail } from '../pelak-public-ads.mjs';
 import { listingShareTitle } from '../pelak-listing-share-title.mjs';
 
 const id='03683def-d8c6-46b8-8c25-0618e089b610', origin='https://pelakauto.ir';
-const row={id,title:'عنوان ویژهٔ فروشنده & "ب", <>',make:'هوندا',model:'سیویک',year:2017,listing_status:'published',image_paths:['demo/photo.jpg']};
+const row={id,title:'عنوان ویژهٔ فروشنده & "ب", <>',make:'هوندا',model:'سیویک',year:2017,listing_status:'published',expires_at:null,image_paths:['demo/photo.jpg']};
 const escaped='عنوان ویژهٔ فروشنده &amp; &quot;ب&quot;, &lt;&gt; | پلاک';
 function upstream(data,calls){
  return async (u)=>{const url=new URL(u);calls.push(url);
@@ -69,4 +69,40 @@ test('frontend share and clipboard contain one clean link, with the headline abo
 test('headline fallback and safe Unicode truncation',()=>{
  assert.equal(listingShareTitle({title:'\n\u202e',make:'Honda',model:'Civic'}),'Honda Civic');
  assert.equal(Array.from(listingShareTitle({title:'🚗'.repeat(250)})).length,120);
+});
+
+test('expired publication preserves unrelated detail actions but never shows share actions',()=>{
+ const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const gate=source.match(/ function shareableListing[^\n]+/)[0];
+ const toolbar=source.match(/ function addShareToolbar[\s\S]*?(?= window\.pelakPublicDetailExtras)/)[0];
+ class Element {
+  constructor(){this.children=[];}
+  append(...items){this.children.push(...items);}
+  querySelector(){return null;}
+  addEventListener(){}
+ }
+ const context={document:{createElement:()=>new Element()},isUUID:value=>value===id,adminRole:'super_admin'};
+ runInNewContext(gate+'\n'+toolbar,context);
+ const render=(r,detail=true)=>context.addShareToolbar(new Element(),r,{detail});
+ assert.equal(render(row).children.length,4);
+ for(const expires_at of ['2000-01-01','invalid',undefined]){
+  const item={...row,expires_at};
+  const bar=render(item);
+  assert.deepEqual(bar.children.map(n=>n.className),['pelak-owner-remove-admin']);
+  assert.equal(render(item,false),undefined);
+ }
+ context.adminRole=null;
+ const expiredBar=render({...row,expires_at:'2000-01-01'});
+ assert.ok(expiredBar,'published detail still provides the container for the report action');
+ assert.equal(expiredBar.children.length,0);
+ assert.equal(render({...row,listing_status:'draft'}),undefined);
+ const {expires_at,...missing}=row;
+ assert.equal(context.shareableListing(missing),false);
+});
+test('direct, edge and favorites public listing queries carry status and expiry',()=>{
+ const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const edge=readFileSync(new URL('../functions/api/public-feed.js',import.meta.url),'utf8');
+ assert.match(source,/let common='[^']*listing_status[^']*expires_at/);
+ assert.match(source,/published_at,listing_status,expires_at'\)\.in\('id',batch\)/);
+ assert.match(edge,/const FIELDS[\s\S]*?listing_status[\s\S]*?expires_at/);
 });

@@ -1533,7 +1533,7 @@ window.pelakResetPublicFilters=function(){
  window.pelakSyncSearchModelYears?.();pelakPublicPage=1;renderPublic();
 };
 async function loadPublic(){if(!db)return false;const generation=++pelakPublicGeneration;pelakPublicLoadState='loading';pelakInvalidateGlobalSearch();$('carsGrid').innerHTML='<div class="loading">در حال دریافت آگهی‌ها…</div>';
-let common='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths';
+let common='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at';
 const eng=',engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance', contact=',seller_phone,seller_whatsapp,seller_contact_consent';
 const first = window.pelakStartedPublicFeed;
 window.pelakStartedPublicFeed=null;
@@ -3901,7 +3901,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  const imgPaths=r=>Array.isArray(r.image_paths)?r.image_paths.filter(p=>typeof p==='string'&&p.trim()):[];
  function lookupRow(card){let r=null;const id=card.dataset.listingId;if(!id)return null;
   try{r=(card.closest('#carsGrid')?(window.pelakVisiblePublicRows||publicRows):myRows).find(x=>String(x.id)===String(id));}catch(_){}return r;}
- function shareableListing(row){return isUUID(row?.id)&&row.listing_status==='published'&&(row.expires_at==null||Date.parse(row.expires_at)>Date.now());}
+ function shareableListing(row){return isUUID(row?.id)&&row.listing_status==='published'&&Object.prototype.hasOwnProperty.call(row,'expires_at')&&(row.expires_at===null||Date.parse(row.expires_at)>Date.now());}
  function shareUrl(row){const url=new URL('/', 'https://pelakauto.ir');url.searchParams.set('listing',String(row.id).toLowerCase());url.searchParams.set('src','share');return url.toString();}
  function shareHeadline(row){const clean=value=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim():'';const value=clean(row.title)||[clean(row.make),clean(row.model)].filter(Boolean).join(' ')||'آگهی خودرو';const chars=Array.from(value);return chars.length<=120?value:chars.slice(0,119).join('').trimEnd()+'…';}
  function shareMessage(row){return shareHeadline(row)+'\n'+shareUrl(row);}
@@ -3968,13 +3968,15 @@ body.pelak-quick-edit-open{overflow:hidden}
    retryButton?.remove();retryButton=document.createElement('button');retryButton.type='button';retryButton.className='btn outline mini';retryButton.style.cssText='position:absolute;z-index:7;bottom:8px;left:8px';retryButton.textContent='دریافت دوباره عکس';retryButton.onclick=e=>{e.stopPropagation();e.preventDefault();show(true);};photo.append(retryButton);}
   updateCounter();if(priority&&photo.getBoundingClientRect().top<innerHeight+450)show();else deferPhoto(photo,()=>show());
  }
- function addShareToolbar(card,row,{detail=false}={}){if(!shareableListing(row))return;const bar=document.createElement('div');bar.className='pelak-share-actions card-actions';
+ function addShareToolbar(card,row,{detail=false}={}){if(!row.id||row.listing_status!=='published')return;const sharing=shareableListing(row);if(!sharing&&!detail)return;const bar=document.createElement('div');bar.className='pelak-share-actions card-actions';
   function button(text,cb,extra=''){const b=document.createElement('button');b.type='button';b.className=extra;b.textContent=text;b.addEventListener('click',e=>{e.stopPropagation();cb();});bar.append(b);return b;}
+  if(sharing){
   button('↗ اشتراک‌گذاری',()=>nativeShare(row));
   button('✉️ ارسال لینک با پیامک',()=>{if(!shareableListing(row))return;const body=shareMessage(row);
     const onIOS=/iPad|iPhone|iPod/.test(navigator.userAgent);window.location.href=(onIOS?'sms:&body=':'sms:?body=')+encodeURIComponent(body);
   });
   button('🔗 کپی لینک',()=>pelakCopyLink(row));
+  }
   if(detail&&adminRole==='super_admin'){
    button('🗑 حذف دائمی — مدیر',()=>deleteListingAsOwner(row.id),'pelak-owner-remove-admin');
   }
@@ -4034,7 +4036,7 @@ body.pelak-quick-edit-open{overflow:hidden}
   const slot=document.createElement('div');slot.className='pelak-feed-social-slot';
   const skeleton=document.createElement('span');skeleton.className='pelak-social-skeleton';skeleton.setAttribute('aria-hidden','true');skeleton.innerHTML='<i></i><i></i><i></i>';slot.append(skeleton);
   const share=document.createElement('button');share.type='button';share.className='pelak-feed-share';share.setAttribute('aria-label',({fa:'اشتراک‌گذاری',en:'Share',ar:'مشاركة',ka:'გაზიარება'})[document.documentElement.lang]||'Share');share.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10"/></svg>';share.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void nativeShare(row)});
-  host.append(slot,share);card.append(host);const state={host,slot,row,started:false,instance:null};feedStates.set(host,state);if(feedObserver)feedObserver.observe(host);else enqueueFeed(state);
+  host.append(slot);if(shareableListing(row))host.append(share);card.append(host);const state={host,slot,row,started:false,instance:null};feedStates.set(host,state);if(feedObserver)feedObserver.observe(host);else enqueueFeed(state);
   if(card.getBoundingClientRect().top<innerHeight+450){void loadFeedSocial().catch(()=>{});enqueueFeed(state);}
   const old=card.querySelector('button.pelak-heart');if(old)host.append(old);
  }
@@ -4325,7 +4327,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  function updateSelection(){const n=selected.size;$('pelakFavSelected').textContent=n?'تعداد انتخاب‌شده برای مقایسه: '+digits(n)+' از ۴':'برای مقایسه، حداقل دو خودرو را انتخاب کن';$('pelakFavCompare').disabled=n<2;
   $('pelakFavCards').querySelectorAll('input[data-fav-compare]').forEach(c=>{c.checked=selected.has(c.dataset.favCompare);c.disabled=n>=4&&!c.checked;});}
  async function fetchPublished(ids){let result=[];if(!ids.length)return result;
-  for(let i=0;i<ids.length;i+=45){const batch=ids.slice(i,i+45);const {data,error}=await db.from('listings').select('id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,vehicle_status,engine_cc,engine_power_hp,image_paths,created_at,published_at,listing_status').in('id',batch).eq('listing_status','published');if(error)throw error;result.push(...(data||[]));}
+  for(let i=0;i<ids.length;i+=45){const batch=ids.slice(i,i+45);const {data,error}=await db.from('listings').select('id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,vehicle_status,engine_cc,engine_power_hp,image_paths,created_at,published_at,listing_status,expires_at').in('id',batch).eq('listing_status','published');if(error)throw error;result.push(...(data||[]));}
   return result;
  }
  async function loadPanel(){if(!active)return;const ticket=++epoch;const host=$('pelakFavCards');const status=$('pelakFavInfo');$('pelakFavComparison').hidden=true;
