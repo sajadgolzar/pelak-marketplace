@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 44,
-    "versionName": "0.4.37-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.37-preview.apk",
+    "versionCode": 45,
+    "versionName": "0.4.38-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.38-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "ثبت منبع ورود از اپ اندروید برای گزارش مدیریتی پلاک. ارسال آگهی با ایمیل و نمایش عکس‌ها مثل نسخهٔ قبل باقی مانده‌اند."
+    "notes": "چت خصوصی آگهی‌ها حذف شد؛ دیدگاه‌های عمومی، تماس با فروشنده و پشتیبانی همچنان در دسترس‌اند."
   },
   "web": {
     "version": "2026-12-08.34",
