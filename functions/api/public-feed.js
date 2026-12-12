@@ -1,0 +1,45 @@
+const ORIGIN = 'https://wzhnkciopeqdbnbknwun.supabase.co';
+const KEY = 'sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d';
+const PAGE = 9;
+const PUBLIC_ORIGINS = new Set(['https://pelakauto.ir','https://pelakauto.com']);
+const FIELDS = (
+ 'id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,' +
+ 'engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,seller_phone,seller_whatsapp,seller_contact_consent,expires_at'
+).split(',');
+const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+
+export async function publicFeed(request, upstream = fetch, now = new Date()) {
+  const requestOrigin = request.headers.get('Origin');
+  const headers = {
+    'Content-Type': 'application/json; charset=utf-8',
+    'Cache-Control': 'no-store',
+    'X-Content-Type-Options': 'nosniff',
+    'X-Robots-Tag': 'noindex',
+    'Vary': 'Origin',
+  };
+  if (PUBLIC_ORIGINS.has(requestOrigin)) headers['Access-Control-Allow-Origin'] = requestOrigin;
+  const reply = (data,status=200)=>new Response(JSON.stringify(data),{status,headers});
+  if(request.method!=='GET')return reply({error:'method'},405);
+  const snapshot = now.toISOString();
+  const endpoint = new URL('/rest/v1/listings', ORIGIN);
+  endpoint.search = new URLSearchParams({
+    select:FIELDS.join(','), listing_status:'eq.published', order:'created_at.desc,id.desc', limit:String(PAGE+1),
+    or:'(expires_at.is.null,expires_at.gt.'+snapshot+')',
+  });
+  try {
+    // Deliberately anonymous. Never forward a caller cookie, token, filters, or arbitrary path.
+    const res = await upstream(endpoint.toString(),{
+      method:'GET', redirect:'error', signal:AbortSignal.timeout(3400),
+      headers:{apikey:KEY,Accept:'application/json'},
+    });
+    if(!res.ok)return reply({error:'unavailable'},503);
+    const rows = await res.json();
+    if(!Array.isArray(rows)||rows.length>PAGE+1||rows.some(row=>!row||!UUID.test(String(row.id))||row.listing_status!=='published'||
+      (row.expires_at!=null&&(!Number.isFinite(Date.parse(row.expires_at))||Date.parse(row.expires_at)<=now.getTime())))) {
+      return reply({error:'bad_source'},503);
+    }
+    const clean = rows.slice(0,PAGE).map(row=>Object.fromEntries(FIELDS.filter(f=>Object.hasOwn(row,f)).map(f=>[f,row[f]])));
+    return reply({v:1,snapshot,hasMore:rows.length>PAGE,rows:clean});
+  }catch{return reply({error:'unavailable'},503);}
+}
+export const onRequestGet = ({request})=>publicFeed(request);

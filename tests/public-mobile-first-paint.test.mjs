@@ -1,0 +1,60 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const root=new URL('../',import.meta.url);
+const file=name=>readFileSync(new URL(name,root),'utf8');
+const code=file('functions/api/public-feed.js');
+const {publicFeed}=await import('data:text/javascript;base64,'+Buffer.from(code).toString('base64'));
+const at=new Date('2026-12-12T02:55:00Z');
+const rows=Array.from({length:10},(_,i)=>({id:'c1111111-2222-4333-8444-55555555555'+i,listing_status:'published',expires_at:'2026-12-25T02:55:00Z',image_paths:[],title:'test listing '+i,unlisted_private_property:'not passed'}));
+test('early feed uses only fixed anonymous first-page query and never passes identity headers or private fields',async()=>{
+ const req=new Request('https://pelakauto.ir/api/public-feed?limit=999&listing_status=eq.draft',{headers:{authorization:'Bearer blocked',cookie:'a=b',origin:'https://pelakauto.com'}});
+ const res=await publicFeed(req,async (u,o)=>{
+  const url=new URL(u);assert.equal(url.hostname,'wzhnkciopeqdbnbknwun.supabase.co');assert.equal(url.pathname,'/rest/v1/listings');
+  assert.equal(url.searchParams.get('limit'),'10');assert.equal(url.searchParams.get('listing_status'),'eq.published');
+  assert.equal(url.searchParams.get('order'),'created_at.desc,id.desc');
+  assert.match(url.searchParams.get('or'),/expires_at\.gt\.2026-12-12T02:55:00\.000Z/);
+  assert.ok(o.headers.apikey);assert.equal(o.headers.authorization,undefined);assert.equal(o.headers.cookie,undefined);assert.equal(o.redirect,'error');
+  return Response.json(rows);
+ },at);
+ assert.equal(res.status,200);assert.equal(res.headers.get('cache-control'),'no-store');assert.equal(res.headers.get('access-control-allow-origin'),'https://pelakauto.com');
+ const out=await res.json();assert.equal(out.v,1);assert.equal(out.rows.length,9);assert.equal(out.hasMore,true);assert.equal(out.rows[0].unlisted_private_property,undefined);
+});
+test('private or expired payloads and upstream errors fail closed without an empty success cache', async()=>{
+ const req=new Request('https://pelakauto.ir/api/public-feed',{headers:{origin:'https://other.invalid'}});
+ for(const result of [Response.json([{...rows[0],listing_status:'draft'}]),Response.json([{...rows[0],expires_at:'2026-12-01'}]),new Response('error',{status:500}),Response.json({not:'an array'})]){
+  const r=await publicFeed(req,async()=>result,at);assert.equal(r.status,503);assert.equal(r.headers.get('access-control-allow-origin'),null);assert.equal(r.headers.get('cache-control'),'no-store');
+ }
+ const empty=await publicFeed(req,async()=>Response.json([]),at);assert.deepEqual((await empty.json()).rows,[]);
+});
+const html=file('index.html');
+test('first input shell, search RPC, guest thumbnails and exact fallback remain wired',()=>{
+ assert.match(html,/id="pelak-fast-home-bootstrap"/);
+ assert.ok(html.indexOf('id="pelak-fast-home-bootstrap"')<html.indexOf('async function pelakLoadSdk'));
+ assert.match(html,/if\(edge\)\{window\.pelakPublicFetchColumns/);
+ assert.match(html,/\.limit\(PELAK_PAGE_SIZE\+1\)/);
+ assert.match(html,/rpc\('pelak_search_public_v1'/);
+ assert.match(html,/\.range\(offset,offset\+PELAK_PAGE_SIZE\)/);
+ assert.match(html,/publicGallery\?paintPublicImages\(r\):paintImages\(urls\)/);
+ assert.match(html,/const \{urls,fail\}=publicGallery\?\{urls:\[\],fail:\[\]\}:await signedPhotos\(r\)/);
+ assert.match(html,/preview\?\{transform:\{width:640,quality:68,resize:'contain'\}\}:undefined/);
+ assert.match(html,/catch\(_\)\{await original\(\);\}/);
+ assert.doesNotMatch(html,/<script[^>]+src="[^"]*pelak-admin-plate-editor/);
+ assert.match(html,/pelakLoadScreenScript\('\/pelak-admin-plate-editor/);
+ assert.ok(JSON.parse(file('_routes.json')).include.includes('/api/public-feed'));
+ assert.doesNotMatch(file('pelak-sw.js'),/api\/public-feed/);
+});
+test('startup request skips protected/non-home entry points and never forwards browser credentials',async()=>{
+ const src=html.match(/<script id="pelak-fast-home-bootstrap">([\s\S]*?)<\/script>/)[1];
+ for(const [host,query,dest] of [
+  ['pelakauto.ir','','/api/public-feed'],['pelakauto.com','','https://pelakauto.ir/api/public-feed'],
+  ['pelakauto.ir','?pelakView=admin',null],['pelakauto.ir','?listing=one',null],
+  ['pelakauto.ir','?q=p',null]
+ ]){
+  const calls=[];const ctx={window:{},location:{hostname:host,pathname:'/',search:query},URLSearchParams,AbortController,setTimeout,clearTimeout,fetch:async(url,options)=>{calls.push({url,options});return Response.json({v:1,snapshot:at.toISOString(),rows:rows.slice(0,9),hasMore:true});}};
+  vm.runInNewContext(src,ctx);
+  if(dest){assert.ok(await ctx.window.pelakStartedPublicFeed);assert.equal(calls.length,1);assert.equal(calls[0].url,dest);assert.equal(calls[0].options.credentials,'omit');}
+  else {assert.equal(calls.length,0);assert.equal(ctx.window.pelakStartedPublicFeed,undefined);}
+ }
+});

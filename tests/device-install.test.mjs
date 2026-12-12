@@ -252,7 +252,7 @@ test('brand histories cover every original tile and logos are same-origin',()=>{
  assert.match(html,/#brands \.brand-history-card \.brand-symbol\{display:flex!important/);
  for(const mark of marks)assert.ok(logos.includes('[data-brand-logo="'+mark+'"]'));
  assert.doesNotMatch(gallery,/cdn\.jsdelivr\.net/);
- assert.ok(html.includes('window.pelakOpenVipAssistant=openVIP;'));
+ assert.ok(html.includes("window.pelakOpenVipAssistant=pelakOpenVipLazily;"));assert.ok(readFileSync('pelak-vip-voice-photo.js','utf8').includes('window.pelakOpenVipAssistant=openVIP;'));
  assert.doesNotMatch(html,/menu\.className='pvai-menu-btn'/);
 });
 test('dealer invitations give explicit guest, empty, error and acceptance feedback',async()=>{
