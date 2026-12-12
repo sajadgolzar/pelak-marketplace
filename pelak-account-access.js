@@ -1,0 +1,84 @@
+(function (root) {
+  'use strict';
+  const labels = Object.freeze({website: 'سایت', pwa: 'وب‌اپ نصب‌شده', android: 'اندروید'});
+  const client = () => typeof db === 'undefined' ? null : db;
+  const channel = () => root.navigator?.standalone === true ||
+    root.matchMedia?.('(display-mode: standalone)')?.matches ? 'pwa' : 'website';
+  root.pelakRecordAccountSignIn = function (api) {
+    try {
+      void Promise.resolve((api || client())?.rpc('pelak_record_account_sign_in', {p_channel: channel()})).catch(() => {});
+    } catch (_) { /* Monitoring never interrupts sign-in. */ }
+  };
+
+  let isOwner = false;
+  const date = new Intl.DateTimeFormat('fa-IR', {dateStyle: 'medium', timeStyle: 'short', timeZone: 'Asia/Tehran'});
+  root.pelakMountAccountActivity = function (container) {
+    if (!container || container.dataset.accountActivityMounted) return;
+    container.dataset.accountActivityMounted = 'true';
+    const node = (tag, text) => {
+      const el = document.createElement(tag);
+      if (text) el.textContent = text;
+      return el;
+    };
+    const title = node('h3', 'ورود حساب‌ها');
+    const note = node('p', 'آخرین ورود هر حساب به تفکیک مسیر، تا ۹۰ روز. مسیر از برنامه گزارش می‌شود و سابقهٔ پیش از فعال‌سازی ثبت نشده است.');
+    note.className = 'muted';
+    const select = node('select');
+    select.setAttribute('aria-label', 'مسیر ورود');
+    for (const [value, label] of [['', 'همهٔ مسیرها'], ...Object.entries(labels)]) {
+      const opt = node('option', label); opt.value = value; select.append(opt);
+    }
+    const makeButton = (text) => {
+      const el = node('button', text); el.type = 'button'; el.className = 'btn outline mini'; return el;
+    };
+    const refresh = makeButton('به‌روزرسانی');
+    const previous = makeButton('قبلی'), next = makeButton('بعدی');
+    const controls = node('div'); controls.className = 'actions'; controls.append(select, refresh);
+    const status = node('p'); status.className = 'muted'; status.setAttribute('role','status');
+    const list = node('ul'); list.style.paddingInlineStart = '1.25em';
+    const paging = node('div'); paging.className = 'actions'; paging.append(previous, next);
+    container.append(title, note, controls, status, list, paging);
+    let offset = 0, generation = 0, opened = false, maybeMore = false;
+    function clear() {
+      generation++; list.replaceChildren(); status.textContent = ''; paging.hidden = true;
+    }
+    async function load() {
+      clear();
+      if (!opened || !isOwner) return;
+      const myRequest = generation, api = client();
+      status.textContent = 'در حال بارگذاری…';
+      try {
+        if (!api) throw Error();
+        const {data, error} = await api.rpc('pelak_owner_account_sign_ins', {p_channel: select.value || null, p_offset: offset});
+        if (error || !Array.isArray(data)) throw Error();
+        if (myRequest !== generation) return;
+        maybeMore = data.length > 50;
+        status.textContent = data.length ? '' : 'ورودی ثبت نشده است.';
+        for (const row of data.slice(0, 50)) {
+          const line = node('li');
+          const identifier = node('bdi', row.email || row.account_id);
+          identifier.dir = 'ltr'; identifier.style.overflowWrap = 'anywhere';
+          const value = new Date(row.signed_in_at);
+          const time = Number.isFinite(value.getTime()) ? date.format(value) : '';
+          line.append(identifier, document.createTextNode(' | ' + (labels[row.channel] || '') + ' | ' + time));
+          list.append(line);
+        }
+        paging.hidden = !offset && !maybeMore;
+        previous.disabled = !offset; next.disabled = !maybeMore;
+      } catch (_) {
+        if (myRequest === generation) status.textContent = 'بارگذاری انجام نشد. دوباره تلاش کن.';
+      }
+    }
+    select.addEventListener('change', () => {offset = 0; void load();});
+    refresh.addEventListener('click', () => void load());
+    previous.addEventListener('click', () => {offset = Math.max(0, offset - 50); void load();});
+    next.addEventListener('click', () => {if (maybeMore) {offset += 50; void load();}});
+    root.addEventListener('pelak:admin-section', (event) => {
+      opened = event.detail?.section === 'accounts';
+      if (opened) {offset = 0; void load();} else clear();
+    });
+    root.addEventListener('pelak:admin-role', () => { if (!isOwner) clear(); else if (opened) {offset = 0; void load();} });
+    clear();
+  };
+  root.addEventListener('pelak:admin-role', (event) => { isOwner = event.detail?.role === 'super_admin'; });
+})(window);

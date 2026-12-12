@@ -1,0 +1,18 @@
+name: PELAK account sign-in activity QA
+on:
+  push:
+    branches: ['qa/account-sign-in-20261212']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: node --test tests/account-sign-in-web.test.mjs
+      - run: |
+          sudo systemctl start postgresql
+          sudo -u postgres createdb pelak_signin_test
+          sudo -u postgres psql -d pelak_signin_test -v ON_ERROR_STOP=1 -f tests/account-sign-in-fixture.sql -f supabase/staged/account-sign-in-activity.sql -f tests/account-sign-in-assert.sql
