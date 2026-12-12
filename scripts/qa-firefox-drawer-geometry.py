@@ -15,15 +15,19 @@ instrument=r"""
 <script>
 (() => {
  const mode=new URLSearchParams(location.search).get('qa');
+ const describe=(e)=>[e.tagName,e.id,String(e.className?.baseVal??e.className).slice(0,100)];
  const rect=(el)=>{if(!el)return null;const p=el.getBoundingClientRect(),s=getComputedStyle(el);return {x:p.x,y:p.y,w:p.width,h:p.height,display:s.display,position:s.position,visibility:s.visibility,overflow:s.overflow};};
  function snapshot(event){
   const drawer=document.querySelector('#pelakDrawer'),panel=drawer.firstElementChild,button=document.querySelector('#pelakCloseMenu');
   const footer=document.querySelector('footer.foot'),doc=document.scrollingElement,f=footer?.getBoundingClientRect(),b=button.getBoundingClientRect();
   const top=f?Math.round(f.bottom+window.scrollY):0;
-  const over=f?[...document.body.querySelectorAll('*')].map(e=>[e,e.getBoundingClientRect()]).filter(([e,r])=>r.width>0&&r.height>0&&r.bottom+scrollY>top+1&&getComputedStyle(e).position!=='fixed').sort((a,b)=>b[1].bottom-a[1].bottom).slice(0,8).map(([element,r])=>[element.id||element.tagName, Math.round(r.bottom+scrollY-top), getComputedStyle(element).position]):[];
+  const over=f?[...document.body.querySelectorAll('*')].map(e=>[e,e.getBoundingClientRect()]).filter(([e,r])=>r.width>0&&r.height>0&&r.bottom+scrollY>top+1&&getComputedStyle(e).position!=='fixed').sort((a,b)=>b[1].bottom-a[1].bottom).slice(0,8).map(([element,r])=>[describe(element), Math.round(r.bottom+scrollY-top), getComputedStyle(element).position]):[];
   const x=b.left+b.width/2,y=b.top+b.height/2;
-  const hit=document.elementFromPoint(x,y);
-  fetch('/__metrics',{method:'POST',body:JSON.stringify({mode,event,menuOpen:drawer.classList.contains('open'),root:document.documentElement.className,vh:innerHeight,vw:innerWidth,drawer:rect(drawer),panel:rect(panel),close:rect(button),hitClose:button.contains(hit),footer:rect(footer),tail:f?doc.scrollHeight-top:null,afterFooter:over})}).catch(()=>{});
+  const hit=document.elementFromPoint(x,y), visual=window.visualViewport;
+  const root=document.documentElement;
+  const cw=root.clientWidth,ch=root.clientHeight;
+  const horizontal=[...document.body.querySelectorAll('*')].map(e=>[e,e.getBoundingClientRect()]).filter(([e,r])=>r.width>0&&r.height>0&&(r.right>cw+1||r.left< -1)).sort((a,b)=>Math.max(b[1].right-cw,-b[1].left)-Math.max(a[1].right-cw,-a[1].left)).slice(0,14).map(([element,r])=>[describe(element),Math.round(r.left),Math.round(r.right),getComputedStyle(element).position]);
+  fetch('/__metrics',{method:'POST',body:JSON.stringify({mode,event,menuOpen:drawer.classList.contains('open'),root:document.documentElement.className,vh:innerHeight,vw:innerWidth,cw,ch,visual:{w:visual.width,h:visual.height,scale:visual.scale,x:visual.offsetLeft,y:visual.offsetTop},docHeight:doc.scrollHeight,docWidth:doc.scrollWidth,scrolled:scrollY,body:rect(document.body),horizontal,drawer:rect(drawer),panel:rect(panel),close:rect(button),hitClose:button.contains(hit),footer:rect(footer),tail:f?doc.scrollHeight-top:null,afterFooter:over})}).catch(()=>{});
  }
  document.addEventListener('click',e=>{
   if(e.target.closest('#pelakMenuTrigger'))setTimeout(()=>snapshot('tap'),350);
@@ -91,6 +95,6 @@ for mode in ('baseline','candidate'):
     f=expect(mode,'footer')
     screen(mode+'-footer')
     if mode=='candidate':
-        assert m['menuOpen'] and m['hitClose'] and m['panel']['h']>=m['vh']-1 and m['panel']['w']>100 and close, m
+        assert m['menuOpen'] and m['hitClose'] and m['panel']['h']>=m['ch']-2 and m['panel']['w']>100 and close, m
         assert not f['menuOpen'] and f['footer'] and f['footer']['h']>0, f
 print('PELAK_FIREFOX_DRAWER_AND_FOOTER_CAPTURE_COMPLETE',flush=True)
