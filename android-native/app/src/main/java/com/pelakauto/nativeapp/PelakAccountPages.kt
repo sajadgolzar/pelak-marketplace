@@ -187,10 +187,12 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
 }
 
 @Composable
-internal fun PelakShowroomPage(api: PelakApi, session: PelakSession) {
-    key(session.userId) {
+internal fun PelakShowroomPage(api: PelakApi, session: PelakSession, destination: ShowroomDestination,
+    onOtherShowroom: (ShowroomDestination) -> Unit, onMyListings: () -> Unit) {
+    key(session.userId, destination) {
         ShowroomProfileForm(session.accessToken, loadProfile = { api.myShowroom(session) },
-            saveProfile = { api.saveShowroom(session, it) })
+            saveProfile = { api.saveShowroom(session, it) }, destination = destination,
+            onOtherShowroom = onOtherShowroom, onMyListings = onMyListings)
     }
 }
 
@@ -198,7 +200,10 @@ internal fun PelakShowroomPage(api: PelakApi, session: PelakSession) {
 internal fun ShowroomProfileForm(
     sessionKey: String,
     loadProfile: suspend () -> ShowroomProfile?,
-    saveProfile: suspend (ShowroomProfile) -> Unit
+    saveProfile: suspend (ShowroomProfile) -> Unit,
+    destination: ShowroomDestination = ShowroomDestination.REGISTER,
+    onOtherShowroom: (ShowroomDestination) -> Unit = {},
+    onMyListings: () -> Unit = {}
 ) {
     val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf<ShowroomProfile?>(null) }
@@ -223,12 +228,21 @@ internal fun ShowroomProfileForm(
     }
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        if (destination == ShowroomDestination.MANAGE) {
+            OutlinedButton(onClick = onMyListings, modifier = Modifier.fillMaxWidth()) { Text("مدیریت همهٔ آگهی‌ها") }
+        }
         if (loading || saving) LinearProgressIndicator(Modifier.fillMaxWidth())
         if (info.isNotEmpty()) Text(info)
         val value = profile
         if (value == null && !loading) TextButton(onClick = { info = ""; reload++ }) { Text("تلاش دوباره") }
-        if (value != null) {
-            if (value.status == "rejected") Text("پروفایل نمایشگاه نیاز به بررسی پشتیبانی دارد.")
+        if (value != null && !loading) {
+            if (destination == ShowroomDestination.REGISTER && existing) {
+                Text("این حساب قبلاً نمایشگاه دارد.")
+                OutlinedButton(onClick = { onOtherShowroom(ShowroomDestination.MANAGE) }) { Text("رفتن به مدیریت نمایشگاه") }
+            } else if (destination == ShowroomDestination.MANAGE && !existing) {
+                Text("هنوز برای این حساب نمایشگاهی ثبت نشده است.")
+                OutlinedButton(onClick = { onOtherShowroom(ShowroomDestination.REGISTER) }) { Text("ثبت رایگان نمایشگاه") }
+            } else if (value.status == "rejected") Text("پروفایل نمایشگاه نیاز به بررسی پشتیبانی دارد.")
             else {
                 Text(if (existing) "مدیریت نمایشگاه مجازی" else "ساخت رایگان نمایشگاه مجازی", style = MaterialTheme.typography.titleLarge)
                 Text("با ذخیره، نام و شهر نمایشگاه و اطلاعات اختیاری واردشده در پروفایل عمومی نمایش داده می‌شوند.")
