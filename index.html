@@ -1099,6 +1099,7 @@ reveal();
 <small id="pelakOwnerPhoneMessage" role="status" aria-live="polite"></small>
 <button type="button" class="btn outline mini" id="pelakOwnerPhoneClose">بستن</button>
 </dialog><form class="form-grid" id="listingForm">
+  <details class="hint" style="grid-column:1/-1"><summary>راهنمای ثبت و حریم خصوصی</summary><p>برای پیشنهاد کمک، شروع ثبت و آخرین زمان فعالیت فرم برای حساب واردشده تا حدود هفت روز قابل پیگیری است. متن و عکس‌ها جزو این گزارش نیستند و این پیگیری پیام خودکار نمی‌فرستد. <a href="/legal/#privacy">حریم خصوصی</a></p></details>
 <input id="editingId" type="hidden"/>
 <div class="pelak-step-header span-all" aria-label="مراحل ثبت آگهی">
   <div class="pelak-step-tabs" role="list">
@@ -1924,6 +1925,7 @@ try{
  }else{
   const {data,error}=await db.from('listings').insert({...payload,user_id:owner,listing_status:'draft'}).select('id').single();
   if(error)throw error;savedId=data.id;
+  void window.pelakListingHelp?.saved(savedId);
   // If photo 1 fails, Retry edits this same draft rather than creating a duplicate listing.
   $('editingId').value=savedId;
  }
@@ -2551,6 +2553,7 @@ function show(view, options={}){
  else if(view==='auth')setTimeout(()=>$('authPanel')?.scrollIntoView({behavior:'smooth',block:'start'}),60);
  else {const signedIn=(typeof user!=='undefined'&&!!user);const target=view==='sell'?(signedIn?$('sellerPanel'):$('authPanel')):visible[view]?.map(id=>$(id)).find(Boolean);setTimeout(()=>target?.scrollIntoView({behavior:'smooth',block:'start'}),80);}}
  if(document.documentElement.classList.contains('pelak-pwa-mode'))window.dispatchEvent(new CustomEvent('pelak:pwa-route',{detail:{view}}));
+ window.pelakListingHelp?.onView(view);
  return true;
 }
 function back(){const prior=history.length?history.pop():'listings';show(prior,{noHistory:true});}
@@ -5662,13 +5665,14 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 <script src="./pelak-owner-health.js"></script>
 <script src="/pelak-account-access.js?v=1"></script>
+<script src="/pelak-listing-followup.js?v=1"></script>
 <script id="pelak-admin-sections-script-v1">
 (function(){'use strict';
  const titles={
-  fa:{accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 نمایشگاه‌ها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
-  en:{accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
-  ar:{accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 المعارض',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
-  ka:{accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ავტოსალონები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
+  fa:{followup:'✎ ثبت‌های ناتمام',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 نمایشگاه‌ها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
+  en:{followup:'✎ Unfinished listings',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
+  ar:{followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 المعارض',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
+  ka:{followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ავტოსალონები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
  };
  function init(){
   const root=document.getElementById('adminPanel');
@@ -5682,7 +5686,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   const nav=document.createElement('div');nav.id='pelakAdminTabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','بخش‌های مدیریت');
   const panes={},tabs={},headings={},closers={};
   const adminRefresh=document.getElementById('adminRefresh');
-  const sections=['listings','stats','accounts','showrooms','reports','support','bugs','access'];
+  const sections=['listings','stats','accounts','followup','showrooms','reports','support','bugs','access'];
   for(const id of sections){
    const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.hidden=true;panes[id]=pane;
    const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-expanded','false');tabs[id]=tab;nav.append(tab);
@@ -5916,6 +5920,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   if(adminNotice)main.append(adminNotice);
   main.append(...sections.map(id=>panes[id]));
   window.pelakMountAccountActivity?.(panes.accounts);
+  if(window.pelakMountListingFollowup)void window.pelakMountListingFollowup(panes.followup);
   const siteHeader=document.querySelector('header.nav.pelak-premium-header');
   if(siteHeader){
    const syncHeader=()=>root.style.setProperty('--pelak-admin-header-offset',Math.ceil(siteHeader.getBoundingClientRect().height)+'px');
@@ -5950,7 +5955,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     tabs[key].setAttribute('aria-expanded',String(on));
    }
    if(id==='showrooms')void loadShowrooms();
-   window.dispatchEvent(new CustomEvent('pelak:admin-section',{detail:{section:id}}));
+   window.dispatchEvent(new CustomEvent('pelak:admin-section',{detail:{section:id==='followup'?'listing-followup':id}}));
   }
   function closeActive(restoreFocus=false){
    const previous=active;
@@ -5985,6 +5990,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
    tabs.access.hidden=hidden;
    tabs.showrooms.hidden=hidden;
    tabs.accounts.hidden=hidden||!panes.accounts.dataset.accountActivityMounted;
+   tabs.followup.hidden=hidden||typeof window.pelakMountListingFollowup!=='function';
    for(const [id,panelId,toggleId] of [['stats','pelakAnalyticsPanel','pelakAnalyticsToggle'],['reports','pelakOwnerReportsPanel','pelakOwnerReportsToggle']]){
     const panel=document.getElementById(panelId),toggle=document.getElementById(toggleId);
     const ready=!!(panel?.dataset.adminPaneReady&&toggle);
