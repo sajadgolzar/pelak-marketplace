@@ -1197,8 +1197,10 @@ reveal();
  <div class="wrap">
 <div class="p526-head">
  <div class="p526-brand"><span class="p526-mark" aria-hidden="true">♛</span><div><strong>پلاک | نمایشگاه مجازی</strong><small>مدیریت هوشمند کسب‌وکار خودرویی، یک‌جا</small></div></div>
- <div style="display:flex;align-items:center;gap:8px"><span class="p526-tier">عضویت رایگان</span><button class="p526-head-exit" type="button" data-pelak-close>✕ بازگشت</button></div>
+ <div style="display:flex;align-items:center;gap:8px"><button class="btn primary mini" id="pelakDealerSignupCta" type="button">ثبت رایگان نمایشگاه</button><button class="p526-head-exit" type="button" data-pelak-close>✕ بازگشت</button></div>
 </div>
+<p id="pelakDealerModeNotice" role="status" hidden></p>
+<button class="btn outline" id="pelakDealerAllListings" type="button" hidden>مدیریت همهٔ آگهی‌ها</button>
 <div class="p526-showcase">
  <div class="p526-showcase-head"><div><h2>♛ جایگاه ویژه نمایشگاه‌های پلاک</h2><p>یک ویترین لوکس برای آگهی‌ها؛ همراه با مدیریت واقعی اطلاعات و درخواست‌های مشتریان.</p></div><span class="p526-tier">ویژه نمایشگاه‌داران</span></div>
  <div class="p526-showcase-main">
@@ -1584,7 +1586,7 @@ async function loadMine(){if(!db||!user)return;const grid=$('myGrid');grid.inner
  else{const g=document.createElement('div');g.className='cards';archives.forEach(r=>g.append(card(r,true)));history.append(g);}
  if(myRows.length===archives.length){const t=document.createElement('div');t.className='empty span-all';t.textContent='آگهی فعالی ندارید؛ سوابق پایین این قسمت موجود است.';grid.append(t);}
  pelakLifeNotices();}
-function updateAuth(){const logged=!!user;pelakRefreshOwnerPhoneControls();$('authPanel').classList.toggle('hidden',logged);$('sellerPanel').classList.toggle('hidden',!logged);$('who').textContent=logged?(user.email||user.phone||'وارد شده'):'';$('who').title=logged?(user.email||user.phone||''):'';$('authBtn').textContent=logged?'خروج':'ورود / عضویت';if(logged){loadMine();}else{myRows=[];$('myGrid')?.replaceChildren();$('pelakMinePager')?.replaceChildren();$('pelakLifeHistory')?.replaceChildren();}if(publicRows.length)renderPublic();}
+function updateAuth(){const logged=!!user;pelakRefreshOwnerPhoneControls();window.pelakRefreshShowroomAccount?.();$('authPanel').classList.toggle('hidden',logged);$('sellerPanel').classList.toggle('hidden',!logged);$('who').textContent=logged?(user.email||user.phone||'وارد شده'):'';$('who').title=logged?(user.email||user.phone||''):'';$('authBtn').textContent=logged?'خروج':'ورود / عضویت';if(logged){loadMine();}else{myRows=[];$('myGrid')?.replaceChildren();$('pelakMinePager')?.replaceChildren();$('pelakLifeHistory')?.replaceChildren();}if(publicRows.length)renderPublic();}
 // 5.26: email signup verification happens inside PELAK, with an email OTP.
 let pelakPendingEmail='',pelakEmailResendUntil=0,pelakEmailTimer=null;
 function pelakNormalizeCode(v){return String(v||'').replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[^0-9]/g,'').slice(0,6);}
@@ -1593,8 +1595,18 @@ function pelakEmailCooldown(seconds=60){pelakEmailResendUntil=Date.now()+seconds
 function pelakEmailShowCode(email,restore=false){pelakPendingEmail=String(email||'').trim().toLowerCase();if(!pelakPendingEmail)return;$('pelakEmailOtpAddress').textContent=pelakPendingEmail;$('pelakEmailOtpPanel').hidden=false;$('pelakEmailOtpPanel').classList.remove('hidden');$('authForm').classList.add('hidden');$('pelakEmailLoginHelp').classList.add('hidden');setAuthTab('email');if(!restore){pelakEmailCooldown(60);pelakEmailFeedback('کد را از ایمیلت بردار و همین‌جا وارد کن. دوباره ثبت‌نام نکن.');}else{pelakEmailFeedback('اگر کد قبلی هنوز معتبر است واردش کن؛ در غیر این صورت «ارسال مجدد کد» را بزن.');}try{sessionStorage.setItem('pelak_email_otp_pending',JSON.stringify({email:pelakPendingEmail,time:Date.now()}));}catch(_){}setTimeout(()=>{try{$('pelakEmailOtpCode').focus({preventScroll:true});}catch(_){}},120);}
 function pelakEmailCloseCode(){pelakPendingEmail='';$('pelakEmailOtpPanel').hidden=true;$('pelakEmailOtpPanel').classList.add('hidden');$('pelakEmailOtpCode').value='';$('authForm').classList.remove('hidden');$('pelakEmailLoginHelp').classList.remove('hidden');try{sessionStorage.removeItem('pelak_email_otp_pending');}catch(_){}if(pelakEmailTimer)clearInterval(pelakEmailTimer);pelakEmailTimer=null;}
 function pelakEmailRestorePending(){try{const o=JSON.parse(sessionStorage.getItem('pelak_email_otp_pending')||'null');if(o?.email&&Date.now()-o.time<24*60*60*1000){$('email').value=o.email;pelakEmailShowCode(o.email,true);}else sessionStorage.removeItem('pelak_email_otp_pending');}catch(_){} }
-let pelakAfterLoginDealer=false;
-function pelakReturnHomeAfterLogin(){const dealer=pelakAfterLoginDealer;pelakAfterLoginDealer=false;if(typeof window.pelakNavigate==='function')window.pelakNavigate(dealer?'dealer':'listings',{noHistory:true,scroll:dealer});if(!dealer)window.scrollTo(0,0);}
+let pelakAfterLoginDealer='',pelakDealerIntent='register';
+function pelakRememberDealerLogin(route){
+ pelakAfterLoginDealer=route;
+ try{if(route)sessionStorage.setItem('pelak_dealer_login',JSON.stringify({route,t:Date.now()}));else sessionStorage.removeItem('pelak_dealer_login');}catch{}
+}
+function pelakReturnHomeAfterLogin(){
+ let dealer=pelakAfterLoginDealer;
+ try{if(!dealer){const saved=JSON.parse(sessionStorage.getItem('pelak_dealer_login')||'null');if(saved&&Date.now()-saved.t<3600000&&['dealer-register','dealer-manage'].includes(saved.route))dealer=saved.route;}}catch{}
+ pelakRememberDealerLogin('');
+ if(typeof window.pelakNavigate==='function')window.pelakNavigate(dealer||'listings',{noHistory:true,scroll:!!dealer});
+ if(!dealer)window.scrollTo(0,0);
+}
  function pelakFinishLogin(u,verified=false){user=u;pelakEmailCloseCode();$('password').value='';updateAuth();msg('sellerMessage',verified?'✅ ایمیلت تأیید شد و وارد پلاک شدی. خوش آمدی!':'✅ با موفقیت وارد پلاک شدی.','success');pelakReturnHomeAfterLogin();}
 /* PELAK: exact common domain typos only; never change an address silently. */
 function pelakSuggestedEmail(email){
@@ -2644,13 +2656,14 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
 const $=id=>document.getElementById(id);
 const buttons=[...document.querySelectorAll('[data-pelak-view]')];
 const drawer=$('pelakDrawer'),trigger=$('pelakMenuTrigger'),items=$('pelakMenuItems');
-const routes=[['صفحه اصلی','listings'],['آگهی‌های فروش','listings'],['ثبت آگهی فروش','sell'],['آگهی‌های من','mine'],['جست‌وجوی پیشرفته','search'],['تاریخچه برندها','brands'],['مقایسه خودروها','compare'],['مجله و راهنمای خرید','journal'],['دریافت اپلیکیشن','apps'],['ارتباط با پشتیبانی','support'],['درباره پلاک','about'],['ساخت یا مدیریت نمایشگاه مجازی','dealer'],['مدیریت سایت','admin']];
+const routes=[['صفحه اصلی','listings'],['آگهی‌های فروش','listings'],['ثبت آگهی فروش','sell'],['آگهی‌های من','mine'],['جست‌وجوی پیشرفته','search'],['تاریخچه برندها','brands'],['مقایسه خودروها','compare'],['مجله و راهنمای خرید','journal'],['دریافت اپلیکیشن','apps'],['ارتباط با پشتیبانی','support'],['درباره پلاک','about'],['ثبت نمایشگاه','dealer-register'],['مدیریت نمایشگاه','dealer-manage'],['مدیریت سایت','admin']];
 const visible={discover:['pelakPwaDiscover'],account:['pelakPwaAccount'],listings:['cars'],search:['cars'],sell:['sell'],mine:['pelakMineSection'],auth:['sell'],brands:['brands'],compare:['compare'],journal:['journal'],apps:['apps'],support:['pelakSupport'],report:['pelakBugReportSection'],about:['pelakAbout'],dealer:['pelakDealerPanel'],admin:['adminPanel'],how:['how']};
 const ids=['pelakPwaDiscover','pelakPwaAccount','pelakMineSection','cars','brands','vehicle-types','compare','journal','apps','how','sell','adminPanel','pelakDealerPanel','pelakSupport','pelakBugReportSection','pelakAbout'];
 let adminAllowed=false,viewNow='listings';const history=[];
 function closeDrawer(){window.pelakSetMenuOpen(false);}
 function show(view, options={}){
- if(view!=='auth')pelakAfterLoginDealer=false;
+ if(view!=='auth'&&options.noHistory!==true)pelakRememberDealerLogin('');
+ if(view==='dealer-register'||view==='dealer-manage'){pelakDealerIntent=view==='dealer-manage'?'manage':'register';view='dealer';}
  if(!visible[view]||(view==='admin'&&!adminAllowed)||(view==='account'&&!document.documentElement.classList.contains('pelak-pwa-mode')))return false;
  if(view==='mine'&&(typeof user==='undefined'||!user))view='auth';
  if(view==='auth'&&typeof user!=='undefined'&&user&&!window.pelakPasswordRecoveryPending)view='listings';
@@ -3370,7 +3383,7 @@ window.pelakSellerReset();
  const note=(message,bad=false)=>{const n=$('pelakDealerNotice');n.textContent=message;n.className='notice '+(bad?'error':'success');};
  const groups=['pelakDealerGuest','pelakDealerPending','pelakDealerDashboard'];
  function reveal(id){groups.forEach(k=>$(k).classList.toggle('hidden',k!==id));}
- let inFlight=false;
+ let inFlight=false,rerun=false;
  async function fetchProfile(){
   let result=await db.rpc('pelak_free_showroom_me');
   if(result.error && /PGRST202|42883|not.*found|schema cache/i.test(result.error.code+' '+result.error.message))result=await db.rpc('pelak_my_dealer_profile');
@@ -3378,11 +3391,13 @@ window.pelakSellerReset();
   const row=Array.isArray(result.data)?result.data[0]:result.data;
   return row?.profile||row||null;
  }
- async function refreshDashboard(){
-  const {data,error}=await db.from('listings').select('id,title,listing_status,created_at,expires_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);
+ async function refreshDashboard(owner){
+  const {data,error}=await db.from('listings').select('id,title,listing_status,created_at,expires_at').eq('user_id',owner).order('created_at',{ascending:false}).limit(100);
   // Gracefully support an installation where the optional expiration migration is not yet applied.
+  if(user?.id!==owner)return;
   let rows=data||[];
-  if(error){const fallback=await db.from('listings').select('id,title,listing_status,created_at').eq('user_id',user.id).order('created_at',{ascending:false}).limit(100);if(fallback.error)throw fallback.error;rows=fallback.data||[];}
+  if(error){const fallback=await db.from('listings').select('id,title,listing_status,created_at').eq('user_id',owner).order('created_at',{ascending:false}).limit(100);if(fallback.error)throw fallback.error;rows=fallback.data||[];}
+  if(user?.id!==owner)return;
   $('pelakDealerTotal').textContent='کل: '+rows.length;
   $('pelakDealerLive').textContent='منتشرشده: '+rows.filter(x=>x.listing_status==='published').length;
   $('pelakDealerDraft').textContent='پیش‌نویس: '+rows.filter(x=>x.listing_status==='draft').length;
@@ -3398,11 +3413,13 @@ window.pelakSellerReset();
   }
  }
  async function loadDealer(){
-  if(inFlight)return;inFlight=true;
+  if(inFlight){rerun=true;return;}inFlight=true;
+  const owner=user?.id;
   try{
    if(typeof db==='undefined'||!db){note('اتصال سایت هنوز آماده نیست. چند لحظه بعد دوباره وارد این بخش شو.',true);return;}
    if(typeof user==='undefined'||!user){reveal('pelakDealerGuest');$('pelakDealerNotice').classList.add('hidden');return;}
    const profile=await fetchProfile();
+   if(user?.id!==owner)return;
    $('pelakDealerNotice').classList.add('hidden');
        if(!profile || profile.free_profile_public!==true){
      reveal('pelakDealerPending');
@@ -3412,13 +3429,14 @@ window.pelakSellerReset();
     }
     reveal('pelakDealerDashboard');
     $('pelakDealerBrandTitle').textContent='✓ '+profile.business_name+' — عضویت رایگان فعال';
-    await refreshDashboard();
+    await refreshDashboard(owner);
   }catch(err){
+   if(user?.id!==owner)return;
    reveal('pelakDealerPending');$('pelakDealerStatusTitle').textContent='تنظیمات پنل آماده نیست';$('pelakDealerStatusText').textContent='برای فعال‌شدن درخواست‌های نمایشگاهی باید SQL مربوط به نسخه جدید در Supabase اجرا شود.';
    note('دریافت وضعیت نمایشگاه ناموفق: '+(err?.message||err),true);
-  }finally{inFlight=false;}
+  }finally{inFlight=false;if(rerun){rerun=false;void loadDealer();}}
  }
- $('pelakDealerLogin').onclick=()=>{pelakAfterLoginDealer=true;window.pelakNavigate?.('auth');};
+ $('pelakDealerLogin').onclick=()=>{pelakRememberDealerLogin(pelakDealerIntent==='manage'?'dealer-manage':'dealer-register');window.pelakNavigate?.('auth');};
  $('pelakDealerNewListing').onclick=()=>window.pelakNavigate?.('sell');
  $('pelakDealerMyListings').onclick=()=>window.pelakNavigate?.('mine');
  $('pelakDealerRefresh').onclick=loadDealer;
@@ -3427,7 +3445,6 @@ window.pelakSellerReset();
  $('pelakMenuItems').addEventListener('click',e=>{if(e.target?.dataset?.target==='dealer')setTimeout(loadDealer,100);});
  // v5.36: Listen to unified navigation; otherwise every onboarding panel stays hidden.
  window.addEventListener('pelak:dealer-panel-open',()=>{
-   if(inFlight)return;
    reveal('pelakDealerPending');
    $('pelakDealerStatusTitle').textContent='در حال بررسی وضعیت نمایشگاه';
    $('pelakDealerStatusText').textContent='چند لحظه صبر کنید تا وضعیت عضویت دریافت شود.';
@@ -4207,10 +4224,31 @@ body.pelak-quick-edit-open{overflow:hidden}
  <label class="wide">درباره نمایشگاه<textarea id="pelakProfileBio" maxlength="700" placeholder="در چند خط درباره خودت یا نمایشگاهت بگو..."></textarea></label>
  <label>لوگو / عکس پروفایل<input id="pelakProfileAvatarFile" type="file" accept="image/*"></label>
  <label>عکس کاور نمایشگاه<input id="pelakProfileCoverFile" type="file" accept="image/*"></label>
- <div class="wide"><button class="btn primary" type="submit" id="pelakProfileSave">💾 ذخیره پروفایل نمایشگاه و فعال‌سازی رایگان</button></div>
+ <div class="wide"><button class="btn primary" type="submit" id="pelakProfileSave">ثبت رایگان نمایشگاه</button></div>
  <p id="pelakProfileNotice" class="wide pelak-profile-note" role="status">پروفایل را تکمیل و ذخیره کن؛ عضویت رایگان بدون فرم درخواست جدا فعال می‌شود.</p></form><div class="pelak-free-ai-box"><p>✨ دستیار هوش مصنوعی اختیاری است و به‌صورت پیش‌فرض خاموش می‌ماند. <b>فقط فعال‌سازی آن پولی است.</b></p><button type="button" class="btn outline" id="pelakFreeAiActivate">بررسی و فعال‌سازی دستیار (پولی)</button><p class="hint">فعال‌سازی تنها پس از تأیید اشتراک در Supabase انجام می‌شود؛ ذخیره پروفایل هیچ پرداختی ایجاد نمی‌کند.</p></div>`;
  if(dealer){const head=dealer.querySelector('.p526-head');if(head)head.insertAdjacentElement('afterend',profileEl);else dealer.prepend(profileEl);}
- let lastProfile=null, profileOwner=null;
+ const avatarPlaceholder=$('pelakProfileAvatar').getAttribute('src');
+ let lastProfile=null, profileOwner=null, profileRequest=0, profileKnown=false;
+ function showroomLabels(){
+  const existing=!!lastProfile, manage=pelakDealerIntent==='manage', header=$('pelakDealerSignupCta'), notice=$('pelakDealerModeNotice');
+  header.textContent=user?(existing?'مدیریت نمایشگاه':'ثبت رایگان نمایشگاه'):(manage?'ورود برای مدیریت نمایشگاه':'ثبت رایگان نمایشگاه');
+  $('pelakProfileSave').textContent=existing?'ذخیره تغییرات':'ثبت رایگان نمایشگاه';
+  profileEl.hidden=!(user&&profileKnown&&(!manage||existing));
+  notice.hidden=true;
+  if(user&&!profileKnown){notice.textContent='در حال بررسی وضعیت نمایشگاه…';notice.hidden=false;}
+  if(user&&profileKnown&&manage&&!existing){notice.textContent='هنوز نمایشگاهی برای این حساب ثبت نشده است. برای شروع روی «ثبت رایگان نمایشگاه» بزن.';notice.hidden=false;}
+  if(user&&profileKnown&&!manage&&existing){
+   pelakDealerIntent='manage';notice.textContent='این حساب قبلاً نمایشگاه دارد. به‌جای ثبت دوباره، می‌توانی همین نمایشگاه را مدیریت کنی.';notice.hidden=false;
+  }
+  $('pelakDealerAllListings').hidden=!(user&&pelakDealerIntent==='manage');
+ }
+ function resetShowroomOwner(owner){
+  if(profileOwner===owner)return;
+  profileOwner=owner;profileRequest++;profileKnown=false;lastProfile=null;$('pelakProfileForm').reset();profilePaint({});showroomLabels();
+ }
+ function dealerPageVisible(){
+  const section=$('pelakDealerPanel');return !!section&&!section.hidden&&!section.classList.contains('hidden');
+ }
  const profNotice=t=>{const n=$('pelakProfileNotice');if(n)n.textContent=t;};
 
  function profilePaint(r){
@@ -4222,29 +4260,45 @@ body.pelak-quick-edit-open{overflow:hidden}
   $('pelakProfileBio').value=r.bio||'';
   $('pelakProfilePhone').value=r.public_phone||r.contact_phone||'';
   const avatar=r.free_avatar_path?db.storage.from('pelak-showrooms').getPublicUrl(r.free_avatar_path).data.publicUrl:r.logo_url;
-  if(avatar&&/^https:\/\//i.test(avatar))$('pelakProfileAvatar').src=avatar;
+  $('pelakProfileAvatar').src=avatar&&/^https:\/\//i.test(avatar)?avatar:avatarPlaceholder;
   if(r.free_cover_path){
    const cover=db.storage.from('pelak-showrooms').getPublicUrl(r.free_cover_path).data.publicUrl;
    $('pelakProfilePreview').style.backgroundImage='url("'+cover+'")';
-  }
+  }else $('pelakProfilePreview').style.backgroundImage='';
  }
  async function getMyProfile(){
   const owner=user?.id||null;
-  if(profileOwner!==owner){profileOwner=owner;lastProfile=null;$('pelakProfileForm')?.reset();profilePaint({});}
-  profileEl.hidden=!owner;
+  resetShowroomOwner(owner);
+  showroomLabels();
+  const request=++profileRequest;
   if(!db||!user){profNotice('برای ساخت نمایشگاه مجازی وارد حسابت شو.');return;}
   try{
    let result=await db.rpc('pelak_free_showroom_me');
    if(result.error && /PGRST202|42883|not.*found|schema cache/i.test(result.error.code+' '+result.error.message))result=await db.rpc('pelak_my_dealer_profile');
    if(result.error)throw result.error;
-   if(user?.id!==owner)return;
+   if(user?.id!==owner||profileRequest!==request)return;
    const row=Array.isArray(result.data)?result.data[0]:result.data;
-   lastProfile=row?.profile||row||null;
+   lastProfile=row?.profile||row||null;profileKnown=true;
    if(lastProfile)profilePaint(lastProfile);
+   showroomLabels();
    profNotice(lastProfile?(lastProfile.free_profile_public?'پروفایل رایگان فعال است و قابل ویرایش.':'برای فعال‌کردن نمایشگاه رایگان، پروفایل موجود را ذخیره کن.'):'نام نمایشگاه و شهر را وارد کن و ذخیره بزن.');
-  }catch(e){profNotice('دریافت پروفایل ممکن نشد: '+e.message);}
+  }catch(e){if(user?.id===owner&&profileRequest===request){const notice=$('pelakDealerModeNotice');notice.textContent='بررسی وضعیت نمایشگاه ممکن نشد. دوباره تلاش کن.';notice.hidden=false;}}
  }
- window.addEventListener('pelak:dealer-panel-open',()=>{setTimeout(getMyProfile,150);});
+ window.addEventListener('pelak:dealer-panel-open',()=>{setTimeout(()=>{if(dealerPageVisible())void getMyProfile();},150);});
+ window.pelakRefreshShowroomAccount=()=>{
+  const owner=user?.id||null,changed=owner!==profileOwner;
+  resetShowroomOwner(owner);showroomLabels();
+  if(changed){$('pelakDealerRecent').replaceChildren();$('pelakDealerDashboard').classList.add('hidden');}
+  if(changed&&dealerPageVisible())window.dispatchEvent(new Event('pelak:dealer-panel-open'));
+ };
+ $('pelakDealerAllListings').onclick=()=>{if(user)window.pelakNavigate?.('mine');};
+ $('pelakDealerSignupCta').onclick=async()=>{
+  if(!user){$('pelakDealerLogin').click();return;}
+  if(!profileKnown){await getMyProfile();if(!profileKnown)return;}
+  pelakDealerIntent=lastProfile?'manage':'register';showroomLabels();
+  profileEl.scrollIntoView({behavior:'smooth',block:'start'});
+  $('pelakProfileName').focus({preventScroll:true});
+ };
  async function jpegOf(file,limit=1200){if(!file)return null;if(file.size>15*1024*1024)throw Error('حجم تصویر انتخابی بالای ۱۵ مگابایت است.');
   const url=URL.createObjectURL(file);try{const im=new Image();await new Promise((res,rej)=>{im.onload=res;im.onerror=rej;im.src=url;});
    const scale=Math.min(1,limit/Math.max(im.naturalWidth,im.naturalHeight));const canvas=document.createElement('canvas');canvas.width=Math.round(im.naturalWidth*scale);canvas.height=Math.round(im.naturalHeight*scale);if(!canvas.width||!canvas.height)throw Error('ابعاد عکس معتبر نیست.');
@@ -4253,7 +4307,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  }
 
  async function saveProfile(e){
-  e.preventDefault();if(!user){profNotice('اول وارد حساب شو.');return;}
+  e.preventDefault();const owner=user?.id;if(!owner){profNotice('اول وارد حساب شو.');return;}
   const submit=$('pelakProfileSave');submit.disabled=true;
   profNotice('در حال ذخیره پروفایل رایگان…');
   let mainSaved=false;
@@ -4265,6 +4319,7 @@ body.pelak-quick-edit-open{overflow:hidden}
     p_bio:$('pelakProfileBio').value.trim()||null
    });
    if(error)throw error;
+   if(user?.id!==owner)return;
    mainSaved=true;
    const avatar=$('pelakProfileAvatarFile').files[0],cover=$('pelakProfileCoverFile').files[0];
    let mediaNotice='';
@@ -4278,11 +4333,13 @@ body.pelak-quick-edit-open{overflow:hidden}
       if(!file)continue;
       const blob=await jpegOf(file,kind==='avatar'?650:1400);
       if(blob.size>5*1024*1024)throw Error('عکس بیش از ۵ مگابایت است.');
-      const path=user.id+'/'+kind+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
+      if(user?.id!==owner)return;
+      const path=owner+'/'+kind+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
       const {error:uploadError}=await db.storage.from('pelak-showrooms').upload(path,blob,{contentType:'image/jpeg',upsert:false});
       if(uploadError)throw uploadError;
       uploaded[kind]=path;
      }
+     if(user?.id!==owner)return;
      const saved=await db.rpc('pelak_free_showroom_media_save',{
       p_avatar_path:uploaded.avatar||null,p_cover_path:uploaded.cover||null
      });
@@ -4292,6 +4349,7 @@ body.pelak-quick-edit-open{overflow:hidden}
      mediaNotice=' متن پروفایل ذخیره شد اما عکس ذخیره نشد: '+mediaError.message+' (SQL تکمیلی تصاویر را بررسی کن).';
     }
    }
+   if(user?.id!==owner)return;
    lastProfile={...(lastProfile||{}),business_name:name,city,
     bio:$('pelakProfileBio').value.trim(),public_phone:$('pelakProfilePhone').value.trim(),
     free_profile_public:true,slug:data?.slug||lastProfile?.slug};
@@ -4570,7 +4628,7 @@ const favorites=document.createElement('button');favorites.type='button';favorit
 favorites.addEventListener('click',()=>{document.getElementById('pelakCloseMenu')?.click();shortcuts?.querySelector('.pelak-fav-launch')?.click();});menu.append(favorites);
 const groups=[
  ['دسترسی‌های اصلی',['صفحه اصلی','آگهی‌های فروش','ثبت آگهی فروش','جست‌وجوی پیشرفته','آگهی‌های من','علاقه‌مندی‌ها' ]],
- ['نمایشگاه‌ها',['نمایشگاه‌های آنلاین','نمایشگاه مجازی','پیام‌های نمایشگاه‌ها']],
+ ['نمایشگاه‌ها',['نمایشگاه‌های آنلاین','ثبت نمایشگاه','مدیریت نمایشگاه','پیام‌های نمایشگاه‌ها']],
  ['شناخت خودرو',['تاریخچه برندها','مقایسه خودروها','مجله و راهنمای خرید']],
  ['خدمات و اطلاعات',['دریافت اپلیکیشن','ارتباط با پشتیبانی','گزارش مشکل','دعوت به همکاری','اشتراک‌گذاری با دوستان','درباره پلاک']],
  ['مدیریت',['مدیریت سایت']]
@@ -5160,7 +5218,7 @@ html body #pelakDrawer #pelakPushToggle{box-sizing:border-box;display:flex;align
   warmUpWorker();
   refresh().catch(()=>{});
   const url=new URL(location.href);const legacyView=url.searchParams.get('pelakView');const go=legacyView==='messages'?'listings':legacyView;
-  if(go&&['admin','listings','support','sell','dealer'].includes(go)){
+  if(go&&['admin','listings','support','sell','dealer','dealer-register','dealer-manage'].includes(go)){
    const attempt=()=>{if(typeof window.pelakNavigate==='function'){
     window.pelakNavigate(go);url.searchParams.delete('pelakView');history.replaceState(null,'',url.pathname+url.search+url.hash);return true;}return false;};
    if(!attempt())setTimeout(attempt,1600);
@@ -5974,9 +6032,8 @@ html.pelak-pwa-mode #pelakPwaAccount .pwa-account-language{display:flex;align-it
 html.pelak-pwa-mode #pelakPwaAccount .pwa-account-language select{min-height:44px;max-width:60%;font-size:16px}
 /* Installed feed: bookmark at physical top-left of the card, away from the photo. */
 html.pelak-pwa-mode #carsGrid .car-card{position:relative!important}
-/* Showroom stays available on the ordinary website, not the installed mobile shell. */
+/* Keep website-only showroom promos hidden, but showroom registration stays in the installed drawer. */
 html.pelak-pwa-mode #pelakV526ShowroomHome,
-html.pelak-pwa-mode #pelakMenuItems button[data-target="dealer"],
 html.pelak-pwa-mode footer a[href="/showrooms/"]{display:none!important}
 /* Installed app uses its five-tab navigation, not the website footer. */
 html.pelak-pwa-mode footer.foot{display:none!important}
@@ -6015,7 +6072,7 @@ const updateEntry=makeButton(updateLabel,()=>{if(typeof window.pelakCheckWebUpda
 updateEntry.id='pelakPwaCheckUpdate';const updateState=node('span','');updateState.id='pelakPwaUpdateState';updateState.setAttribute('aria-live','polite');updateEntry.append(updateState);menu.append(updateEntry);
 window.pelakRenderWebUpdateState?.(updateState);
 const profileLabel=({fa:'پروفایل من',en:'My profile',ar:'ملفي الشخصي',ka:'ჩემი პროფილი'})[root.lang]||'پروفایل من';const profileEntry=makeButton(profileLabel,async()=>{if(!accountUser()){navigate('auth');return}if(profileEntry.disabled)return;profileEntry.disabled=true;try{if(!window.PelakListingSocial?.openProfile)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/pelak-listing-social.js?v=33';script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('load'))};document.head.append(script)});await window.PelakListingSocial.openProfile({db,onLogin:()=>navigate('auth')})}catch(_){alert(tr(24))}finally{profileEntry.disabled=false}});profileEntry.id='pelakPwaSocialProfile';profileEntry.append(node('span','›'));menu.append(profileEntry);
-const showroomLabel=({fa:'ساخت یا مدیریت نمایشگاه مجازی',en:'Create or manage a virtual showroom',ar:'إنشاء أو إدارة معرض افتراضي',ka:'ვირტუალური ავტოსალონის შექმნა ან მართვა'})[root.lang]||'ساخت یا مدیریت نمایشگاه مجازی';
+const showroomLabel=({fa:'مدیریت نمایشگاه',en:'Register or manage a virtual showroom',ar:'إنشاء أو إدارة معرض افتراضي',ka:'ვირტუალური ავტოსალონის შექმნა ან მართვა'})[root.lang]||'مدیریت نمایشگاه';
 const showroomEntry=makeButton(showroomLabel,()=>navigate('dealer'));showroomEntry.id='pelakPwaShowroomEntry';showroomEntry.append(node('span','›'));menu.append(showroomEntry);
 entry(6,()=>navigate('mine'));entry(7,()=>{if(!accountUser()){navigate('auth');return;}insightsOpen=true;showInsights();});
 entry(9,()=>$('pelakMenuTrigger')?.click());entry(10,()=>navigate('support'));

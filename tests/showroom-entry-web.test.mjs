@@ -7,15 +7,15 @@ test('PWA Account, My Listings and web drawer all point to the existing free sho
  assert.match(account,/makeButton\(showroomLabel,\(\)=>navigate\('dealer'\)\)/);
  assert.match(html,/id="pelakMyShowroomEntry"/);
  assert.match(html,/'pelakMyShowroomEntry'\)\?\.addEventListener\('click',\(\)=>show\('dealer'\)/);
- assert.match(html,/\['ساخت یا مدیریت نمایشگاه مجازی','dealer'\]/);
+ assert.match(html,/\['ثبت نمایشگاه','dealer-register'\],\['مدیریت نمایشگاه','dealer-manage'\]/);
  assert.match(html,/pelak_free_showroom_save/);
 });
 test('guest entering showroom can resume that route after signing in',()=>{
- const fn=html.slice(html.indexOf('let pelakAfterLoginDealer'),html.indexOf('\n',html.indexOf('function pelakReturnHomeAfterLogin')));
- const routes=[];const window={pelakNavigate:(name)=>routes.push(name),scrollTo(){}};
- Function('window',fn+';pelakReturnHomeAfterLogin();pelakAfterLoginDealer=true;pelakReturnHomeAfterLogin();pelakReturnHomeAfterLogin();')(window);
- assert.deepEqual(routes,['listings','dealer','listings']);
- assert.match(html,/'pelakDealerLogin'\)\.onclick=\(\)=>\{pelakAfterLoginDealer=true;window.pelakNavigate\?\.\('auth'\)/);
+ const fn=html.slice(html.indexOf('let pelakAfterLoginDealer'),html.indexOf('function pelakFinishLogin'));
+ const routes=[];const window={pelakNavigate:name=>routes.push(name),scrollTo(){}};
+ Function('window',fn+';pelakReturnHomeAfterLogin();pelakRememberDealerLogin("dealer-manage");pelakReturnHomeAfterLogin();pelakReturnHomeAfterLogin();')(window);
+ assert.deepEqual(routes,['listings','dealer-manage','listings']);
+ assert.match(html,/pelakRememberDealerLogin\(pelakDealerIntent==='manage'\?'dealer-manage':'dealer-register'\)/);
 });
 
 test('one owner draft edit starts at step one, restores saved form and clears unsaved photos and prior text',()=>{
