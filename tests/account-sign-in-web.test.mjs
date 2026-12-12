@@ -12,7 +12,7 @@ test('real web recorder distinguishes site, Android PWA and iOS PWA without bloc
     assert.deepEqual(seen,[['pelak_record_account_sign_in',channel]]);
     assert.doesNotThrow(()=>window.pelakRecordAccountSignIn({rpc:()=>{throw Error()}}));
   }
-  await Promise.resolve();
+  await new Promise(setImmediate);
 });
 test('owner management entry fetches only on section open, clears on close and demotion', async () => {
   const events={};
@@ -35,7 +35,7 @@ test('owner management entry fetches only on section open, clears on close and d
   emit('pelak:admin-section',{section:'accounts'});
   assert.equal(calls.length,0);
   emit('pelak:admin-role',{role:'super_admin'});
-  await Promise.resolve();
+  await new Promise(setImmediate);
   const list=container.children[4];
   assert.equal(calls[0][0],'pelak_owner_account_sign_ins');
   assert.equal(list.children[0].children[0].textContent,row.email);
@@ -43,6 +43,6 @@ test('owner management entry fetches only on section open, clears on close and d
   assert.equal(list.children.length,0);
   emit('pelak:admin-section',{section:'accounts'});
   emit('pelak:admin-role',{role:'moderator'});
-  await Promise.resolve();
+  await new Promise(setImmediate);
   assert.equal(list.children.length,0);
 });
