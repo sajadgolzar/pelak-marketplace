@@ -1,0 +1,44 @@
+name: PELAK on actual Firefox for Android
+on:
+  push:
+    branches: ['qa/firefox-android-device-20261212']
+permissions:
+  contents: read
+jobs:
+  geckoview:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch upstream Firefox for Android and geckodriver
+        run: |
+          set -euxo pipefail
+          curl -fsSL --retry 2 --max-time 150 'https://archive.mozilla.org/pub/fenix/releases/161.0/android/fenix-161.0-android-x86_64/fenix-161.0.multi.android-x86_64.apk' -o /tmp/fenix-qa.apk
+          curl -fsSL --retry 2 --max-time 80 'https://github.com/mozilla/geckodriver/releases/download/v0.37.1/geckodriver-v0.37.1-linux64.tar.gz' -o /tmp/geckodriver-qa.tar.gz
+          tar -xzf /tmp/geckodriver-qa.tar.gz -C /tmp geckodriver
+          unzip -tq /tmp/fenix-qa.apk
+          /tmp/geckodriver --version
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Measure normal, classic, and missing-assets paths in GeckoView Android
+        uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 30
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          emulator-options: -no-window -gpu swiftshader_indirect -noaudio -no-boot-anim -camera-back none
+          script: |
+            adb install /tmp/fenix-qa.apk
+            adb shell wm size 720x1480
+            adb shell wm density 320
+            adb shell pm path org.mozilla.firefox
+            adb reverse tcp:8765 tcp:8765
+            python3 scripts/qa-real-firefox-android.py
+      - name: Preserve diagnostic log on failure
+        if: failure()
+        run: |
+          test ! -f /tmp/gecko-android-qa.log || tail -90 /tmp/gecko-android-qa.log
