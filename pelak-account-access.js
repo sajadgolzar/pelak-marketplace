@@ -20,7 +20,7 @@
       if (text) el.textContent = text;
       return el;
     };
-    const note = node('p', 'هر حساب یک‌بار در فهرست می‌آید. فقط اولین ورود ثبت‌شده، آخرین ورود و مسیرهای گزارش‌شده را می‌بینی؛ نه تک‌تک ورودها.');
+    const note = node('p', 'هر حساب یک‌بار دیده می‌شود؛ ترتیب از تازه‌ترین آخرین ورود است. اگر ایمیل ثبت نشده باشد، فقط شمارهٔ تأییدشده نشان داده می‌شود.');
     note.className = 'muted';
     note.style.cssText = 'font-size:13px;line-height:1.75;color:#52637a';
     const select = node('select');
@@ -50,15 +50,17 @@
       status.textContent = 'در حال بارگذاری…';
       try {
         if (!api) throw Error();
-        const {data, error} = await api.rpc('pelak_owner_known_accounts', {p_channel: select.value || null, p_offset: offset});
+        const {data, error} = await api.rpc('pelak_owner_account_directory', {p_channel: select.value || null, p_offset: offset});
         if (error || !Array.isArray(data)) throw Error();
         if (myRequest !== generation) return;
         maybeMore = data.length > 50;
         status.textContent = data.length ? '' : 'ورودی ثبت نشده است.';
         for (const row of data.slice(0, 50)) {
           const line = node('li');
-          const identifier = node('bdi', row.email || row.account_id);
-          identifier.dir = 'ltr'; identifier.style.overflowWrap = 'anywhere';
+          const value = row.email || row.phone;
+          const identifier = value ? node('bdi', value) : node('strong', 'ایمیل یا شمارهٔ تأییدشده ندارد');
+          if (value) identifier.dir = 'ltr';
+          identifier.style.overflowWrap = 'anywhere';
           const stamp = (value) => {
             const time = value ? new Date(value) : null;
             return time && Number.isFinite(time.getTime()) ? date.format(time) : 'ثبت نشده';
