@@ -147,7 +147,7 @@ test('public feed stays compact; full detail preserves conditional seller and co
  assert.match(html,/window\.pelakShowFreeShowroom\(data\.showroom_slug\)/);
  assert.doesNotMatch(html,/viewShowroom\(row\.user_id\)/);
  assert.match(html,/tel:\s*'\+phone|href='tel:'\+phone/);
- assert.match(html,/window\.pelakOpenChat\?\.\(r\)/);
+ assert.doesNotMatch(html,/window\.pelakOpenChat\?\.\(r\)/);
 });
 
 test('full listing header holds bookmark and contact precedes secondary actions',()=>{
@@ -165,7 +165,7 @@ test('full listing uses RTL descriptions, private-in-button phone presentation a
  assert.match(html,/call\.href='tel:'\+phone/);
  assert.match(html,/sms\.href='sms:'\+phone/);
  assert.match(html,/pelak-detail-call\{background:#15803d!important/);
- assert.match(html,/pelak-detail-chat\{background:#087eb5!important/);
+ assert.doesNotMatch(html,/pelak-detail-chat\{background:#087eb5!important/);
  assert.match(html,/note\('پیش از بررسی خودرو و مدارک، بیعانه پرداخت نکنید\.'\)/);
 });
 
