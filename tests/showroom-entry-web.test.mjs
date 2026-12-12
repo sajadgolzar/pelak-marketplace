@@ -24,7 +24,7 @@ test('one owner draft edit starts at step one, restores saved form and clears un
  const $=id=>fields[id]||=( {value:'',textContent:'',scrollIntoView(){}} );
  const rows=[{id:'one',user_id:'owner',listing_status:'draft',description:'توضیحات قبلی\nخط دوم',title:'عنوان اول',city:'رشت',year:2024,engine_cc:1500,image_paths:['owner/one/a.jpg']}, {id:'two',user_id:'owner',listing_status:'draft',description:null,title:'عنوان دوم',city:'شیراز',image_paths:[]},{id:'foreign',user_id:'other',listing_status:'draft',description:'خصوصی'},{id:'public',user_id:'owner',listing_status:'published',description:'عمومی'}];
  const win={pelakShowListingStep:n=>steps.push(n),pelakRefreshSavedPhotos:()=>photos.push($('editingId').value),pelakSellerLoadListing:r=>advanced.push(r.engine_cc),pelakResetEarlyPhotos:()=>{}};
- const edit=Function('myRows','user','window','$','pelakUploadedPhotoKeys','smartGallery','let smartShots=[1];'+src+';return id=>{editListing(id);return smartShots.length;};')(rows,{id:'owner'},win,$,new Map(),()=>{});
+ const edit=Function('myRows','user','window','$','pelakUploadedPhotoKeys','smartGallery','let smartShots=[1],pelakRevisionOpenSeq=0,pelakPublishedRevision=null;'+src+';return id=>{editListing(id);return smartShots.length;};')(rows,{id:'owner'},win,$,new Map(),()=>{});
  edit('foreign');edit('public');assert.equal($('description').value,'');
  assert.equal(edit('one'),0);assert.equal($('description').value,'توضیحات قبلی\nخط دوم');assert.equal($('city').value,'رشت');assert.equal($('year').value,2024);
  edit('two');assert.equal($('description').value,'');assert.equal($('city').value,'شیراز');assert.equal($('year').value,'');assert.deepEqual(steps,[1,1]);assert.deepEqual(photos,['one','two']);assert.deepEqual(advanced,[1500,undefined]);
