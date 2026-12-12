@@ -58,3 +58,27 @@ test('startup request skips protected/non-home entry points and never forwards b
   else {assert.equal(calls.length,0);assert.equal(ctx.window.pelakStartedPublicFeed,undefined);}
  }
 });
+test('late edge response stays eligible once direct fallback starts',async()=>{
+ const source=html.slice(html.indexOf('function pelakRaceFirstFeed('),html.indexOf('async function loadPublic()'));
+ let timer=null,cleared=false,started=0,edgeDone,directDone;
+ const ctx=vm.createContext({setTimeout:f=>{timer=f;return 1},clearTimeout:()=>{cleared=true}});
+ vm.runInContext(source,ctx);
+ const edgeTask=new Promise(resolve=>{edgeDone=resolve});
+ const direct=()=>{started++;return new Promise(resolve=>{directDone=resolve});};
+ const load=ctx.pelakRaceFirstFeed(edgeTask,direct);
+ timer();await Promise.resolve();assert.equal(started,1);
+ edgeDone({rows:[rows[0]]});
+ const resolved=await load;assert.equal(resolved.edge.rows[0].id,rows[0].id);assert.equal(cleared,true);
+ directDone({data:[]});
+});
+test('healthy edge avoids a redundant direct call; absent edge falls back',async()=>{
+ const code=html.slice(html.indexOf('function pelakRaceFirstFeed('),html.indexOf('async function loadPublic()'));
+ const ctx=vm.createContext({setTimeout,clearTimeout});vm.runInContext(code,ctx);
+ let n=0;
+ const direct=()=>{n++;return {data:[]};};
+ const edge=await ctx.pelakRaceFirstFeed(Promise.resolve({rows}),direct);
+ assert.equal(edge.edge.rows,rows);assert.equal(n,0);
+ assert.equal((await ctx.pelakRaceFirstFeed(Promise.reject(Error('offline')),direct)).edge,null);
+ assert.equal((await ctx.pelakRaceFirstFeed(null,direct)).edge,null);
+ assert.equal(n,2);
+});
