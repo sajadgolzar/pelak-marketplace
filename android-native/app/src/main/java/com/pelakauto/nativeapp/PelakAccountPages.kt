@@ -188,16 +188,31 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
 
 @Composable
 internal fun PelakShowroomPage(api: PelakApi, session: PelakSession) {
+    key(session.userId) {
+        ShowroomProfileForm(session.accessToken, loadProfile = { api.myShowroom(session) },
+            saveProfile = { api.saveShowroom(session, it) })
+    }
+}
+
+@Composable
+internal fun ShowroomProfileForm(
+    sessionKey: String,
+    loadProfile: suspend () -> ShowroomProfile?,
+    saveProfile: suspend (ShowroomProfile) -> Unit
+) {
     val scope = rememberCoroutineScope()
     var profile by remember { mutableStateOf<ShowroomProfile?>(null) }
+    var existing by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
     var saving by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf("") }
     var reload by remember { mutableIntStateOf(0) }
-    LaunchedEffect(reload) {
+    LaunchedEffect(sessionKey, reload) {
         loading = true
         try {
-            profile = api.myShowroom(session) ?: ShowroomProfile()
+            val stored = loadProfile()
+            existing = stored != null
+            profile = stored ?: ShowroomProfile()
         } catch (cancel: CancellationException) {
             throw cancel
         } catch (_: Exception) {
@@ -215,6 +230,7 @@ internal fun PelakShowroomPage(api: PelakApi, session: PelakSession) {
         if (value != null) {
             if (value.status == "rejected") Text("پروفایل نمایشگاه نیاز به بررسی پشتیبانی دارد.")
             else {
+                Text(if (existing) "مدیریت نمایشگاه مجازی" else "ساخت رایگان نمایشگاه مجازی", style = MaterialTheme.typography.titleLarge)
                 Text("با ذخیره، نام و شهر نمایشگاه و اطلاعات اختیاری واردشده در پروفایل عمومی نمایش داده می‌شوند.")
                 ShowroomField(value.name, { profile = value.copy(name = it.take(100)) }, "نام نمایشگاه", !saving)
                 ShowroomField(value.city, { profile = value.copy(city = it.take(80)) }, "شهر", !saving)
@@ -227,8 +243,9 @@ internal fun PelakShowroomPage(api: PelakApi, session: PelakSession) {
                             saving = true
                             scope.launch {
                                 try {
-                                    api.saveShowroom(session, value)
-                                    info = "مشخصات نمایشگاه ذخیره شد."
+                                    saveProfile(value)
+                                    info = if (existing) "مشخصات نمایشگاه ذخیره شد." else "نمایشگاه مجازی ساخته شد."
+                                    existing = true
                                 } catch (cancel: CancellationException) {
                                     throw cancel
                                 } catch (_: Exception) {
@@ -238,7 +255,7 @@ internal fun PelakShowroomPage(api: PelakApi, session: PelakSession) {
                                 }
                             }
                         }
-                    }) { Text("ذخیرهٔ پروفایل نمایشگاه") }
+                    }) { Text(if (existing) "ذخیرهٔ تغییرات نمایشگاه" else "ساخت نمایشگاه مجازی") }
             }
         }
     }
