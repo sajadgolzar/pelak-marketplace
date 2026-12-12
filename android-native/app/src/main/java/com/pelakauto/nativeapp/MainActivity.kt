@@ -58,6 +58,7 @@ import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.text.font.FontWeight
@@ -826,14 +827,15 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 2 -> {
                     val current = session
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
-                    else DraftPanel(api = api, session = current, editing = editing,
-                        startAtReview = editing?.id?.let { it == openReviewFor } == true,
-                        onSaved = {
-                        editing = null
-                        openReviewFor = null
-                        tab = 3
-                        refreshMine(current)
-                    })
+                    else key(current.userId, editing?.id) {
+                        DraftPanel(api = api, session = current, editing = editing,
+                            startAtReview = editing?.id?.let { it == openReviewFor } == true, onSaved = {
+                                editing = null
+                                openReviewFor = null
+                                tab = 3
+                                refreshMine(current)
+                            })
+                    }
                 }
                 3 -> {
                     if (session == null) LoginRequired(onGoToLogin = { tab = 4 })
@@ -1714,8 +1716,8 @@ private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> U
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, startAtReview: Boolean,
-    onSaved: () -> Unit) {
+internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, startAtReview: Boolean,
+    onSaved: () -> Unit, loadVerifiedPhone: suspend () -> String? = { api.verifiedListingPhone(session) }) {
     val keyboardVisible = WindowInsets.isImeVisible
     val formScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val context = LocalContext.current
@@ -1747,17 +1749,15 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
         contactError = false
         verifiedPhone = null
         try {
-            verifiedPhone = api.verifiedListingPhone(session)
+            verifiedPhone = loadVerifiedPhone()
         } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
         catch (_: Exception) { contactError = true }
         finally { contactLoading = false }
     }
+    val currency = editing?.currency?.takeIf { it.isNotBlank() } ?: "IRR"
     var price by rememberSaveable(editing?.id) {
-        mutableStateOf(
-            if (editing?.currency == "IRR" && editing.price != null)
-                runCatching { BigDecimal(editing.price).divide(BigDecimal.TEN).toPlainString() }.getOrDefault("")
-            else ""
-        )
+        mutableStateOf(editing?.price?.toBigDecimalOrNull()
+            ?.let { if (currency == "IRR") it.divide(BigDecimal.TEN) else it }?.toPlainString().orEmpty())
     }
     var negotiable by rememberSaveable(editing?.id) { mutableStateOf(editing?.priceNegotiable ?: false) }
     val photoCheckpoint = remember(context, session.userId) { DraftPhotoCheckpoint(context, session.userId) }
@@ -1769,7 +1769,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
     }
     var photoErrors by remember(editing?.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var draftId by rememberSaveable(editing?.id) { mutableStateOf(editing?.id) }
-    var step by rememberSaveable(editing?.id, startAtReview) { mutableIntStateOf(if (startAtReview || restoredPhotos != null) 2 else 0) }
+    var step by rememberSaveable(editing?.id, startAtReview) { mutableIntStateOf(if (startAtReview) 2 else 0) }
     var working by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(if (restoredPhotos != null) "صف عکس‌های ذخیره‌شده روی این گوشی بازیابی شد؛ برای ادامه، ذخیره را بزن." else "") }
     var uploadProgress by remember { mutableStateOf("") }
@@ -1792,8 +1792,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
                         info = "برای ارسال آگهی دست‌کم یک عکس خودرو اضافه کن."
                     } else if (!validVehicleNumbers(engineCc, powerHp)) {
                         info = "حجم و قدرت موتور را بررسی کن."; step = 0
-                    } else if (!negotiable && listingPriceExceedsStorage(p)) {
-                        info = ListingPriceLimitMessage
+                    } else if (!negotiable && listingPriceExceedsStorage(p, currency)) {
+                        info = listingPriceLimitMessage(currency)
                     } else if (title.isBlank() || make.isBlank() || model.isBlank() ||
                         y == null || y !in 1950..2100 || country.isBlank() || city.isBlank() ||
                         (mileage.isNotBlank() && mileage.toIntOrNull() == null) || (!negotiable && (p == null || p <= BigDecimal.ZERO))) {
@@ -1805,16 +1805,16 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
                         uploadProgress = "در حال ذخیره اطلاعات آگهی…"
                         scope.launch {
                             try {
-                                val rials = if (negotiable) null else
-                                    p!!.multiply(BigDecimal.TEN).toPlainString()
+                                val storedPrice = if (negotiable) null else
+                                    (if (currency == "IRR") p!!.multiply(BigDecimal.TEN) else p!!).toPlainString()
                                 val savedId = draftId
                                 var lastKnownAttached = emptyList<String>()
                                 val id = if (savedId == null) {
-                                    api.createDraft(session, title, make, model, y, rials, country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
+                                    api.createDraft(session, title, make, model, y, storedPrice, country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
                                         .also { draftId = it }
                                 } else {
-                                    lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, rials,
-                                        country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition)
+                                    lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, storedPrice,
+                                        country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
                                     savedId
                                 }
                                 photoErrors = emptyMap()
@@ -1921,7 +1921,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
     LaunchedEffect(step) { formScroll.scrollToItem(0) }
     LazyColumn(
         state = formScroll,
-        modifier = Modifier.fillMaxSize(),
+        modifier = Modifier.fillMaxSize().testTag("listing-editor"),
         contentPadding = PaddingValues(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)
     ) {
@@ -1988,7 +1988,8 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
             }
         }
         if (!negotiable) item {
-            ListingGuide(R.string.listing_guide_price) { NativeField("قیمت به تومان", price, KeyboardType.Decimal, ListingPriceGrouping) {
+            ListingGuide(if (currency == "IRR") R.string.listing_guide_price else null) { NativeField(
+                if (currency == "IRR") "قیمت به تومان" else "قیمت به $currency", price, KeyboardType.Decimal, ListingPriceGrouping) {
                 normalizeListingPrice(it)?.let { normalized -> price = normalized }
             } }
         }
@@ -2021,7 +2022,7 @@ private fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, star
                             y == null || y !in 1950..2100 || (mileage.isNotBlank() && mileage.toIntOrNull() == null)) ->
                             "عنوان، برند، مدل و سال ساخت معتبر را وارد کن."
                         step == 0 && !validVehicleNumbers(engineCc, powerHp) -> "حجم و قدرت موتور را به صورت عدد معتبر وارد کن."
-                        step == 1 && !negotiable && listingPriceExceedsStorage(p) -> ListingPriceLimitMessage
+                        step == 1 && !negotiable && listingPriceExceedsStorage(p, currency) -> listingPriceLimitMessage(currency)
                         step == 1 && (country.isBlank() || city.isBlank() ||
                             (!negotiable && (p == null || p <= BigDecimal.ZERO))) ->
                             "کشور، شهر و قیمت را وارد کن."
@@ -2090,10 +2091,10 @@ private fun ListingGuideText(resId: Int) {
 }
 
 @Composable
-private fun ListingGuide(resId: Int, content: @Composable () -> Unit) {
+private fun ListingGuide(resId: Int?, content: @Composable () -> Unit) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
         content()
-        ListingGuideText(resId)
+        resId?.let { ListingGuideText(it) }
     }
 }
 

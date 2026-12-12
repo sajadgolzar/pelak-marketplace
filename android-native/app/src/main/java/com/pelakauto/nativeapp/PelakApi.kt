@@ -491,10 +491,10 @@ internal class PelakApi {
     private fun listingPayload(
         title: String, make: String, model: String, year: Int, priceRials: String?,
         country: String, city: String, consentedPhone: String?, trim: String = "", mileageKm: Int? = null,
-        description: String = "", vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
+        description: String = "", vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition(), currency: String = "IRR"
     ): JSONObject = condition.applyTo(JSONObject()
         .put("title", title.trim()).put("make", make.trim()).put("model", model.trim())
-        .put("year", year).put("currency", "IRR")
+        .put("year", year).put("currency", currency)
         .put("trim", trim.trim()).put("mileage_km", mileageKm ?: JSONObject.NULL)
         .put("description", description.trim())
         .put("country", country.trim()).put("city", city.trim())
@@ -506,10 +506,10 @@ internal class PelakApi {
         session: PelakSession, title: String, make: String, model: String,
         year: Int, priceRials: String?, country: String, city: String, consentedPhone: String?,
         trim: String = "", mileageKm: Int? = null, description: String = "",
-        vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
+        vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition(), currency: String = "IRR"
     ): String = withContext(Dispatchers.IO) {
         val payload = listingPayload(title, make, model, year, priceRials, country, city, consentedPhone,
-            trim, mileageKm, description, vehicleStatus, condition)
+            trim, mileageKm, description, vehicleStatus, condition, currency)
             .put("user_id", session.userId).put("listing_status", "draft")
         val row = JSONArray(perform("/rest/v1/listings", "POST", payload, session.accessToken))
         if (row.length() == 0) throw IllegalStateException("پیش‌نویس ذخیره نشد")
@@ -519,10 +519,10 @@ internal class PelakApi {
         session: PelakSession, id: String, title: String, make: String,
         model: String, year: Int, priceRials: String?, country: String, city: String, consentedPhone: String?,
         trim: String = "", mileageKm: Int? = null, description: String = "",
-        vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition()
+        vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition(), currency: String = "IRR"
     ) = withContext(Dispatchers.IO) {
         val payload = listingPayload(title, make, model, year, priceRials, country, city, consentedPhone,
-            trim, mileageKm, description, vehicleStatus, condition)
+            trim, mileageKm, description, vehicleStatus, condition, currency)
         payload.put("updated_at", java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", java.util.Locale.US).apply { timeZone = java.util.TimeZone.getTimeZone("UTC") }.format(java.util.Date()))
         val result = JSONArray(perform("/rest/v1/listings?id=eq." + Uri.encode(id) +
             "&user_id=eq." + session.userId + "&listing_status=eq.draft",
