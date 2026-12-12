@@ -1,0 +1,9 @@
+# Published listing revision rollout
+
+Run only after both branch-specific QA workflows pass and a maintainer reviews the pinned file. Apply `supabase/staged/published-listing-revisions.sql` once as the database owner; the file opens a single transaction. Refresh PostgREST schema and verify presence + function ACLs without touching any listing records. Release the matching web client and signed Android afterward. Leave the existing cleanup job and private Storage bucket policies unchanged. This branch is not configured to deploy anything.
+
+Calendar: numeric DB years are Gregorian. The web and native client display Iranian models using Gregorian minus 621 (e.g. 2022 -> ۱۴۰۱), and display foreign models in Gregorian. New choices 1950–2027; a valid stored legacy year unchanged by the seller can be preserved.
+
+Emergency pause: revoke EXECUTE on public.pelak_open_published_listing_revision(uuid), public.pelak_submit_published_listing_revision(uuid,jsonb,text[]), public.pelak_admin_published_listing_revisions(integer), and public.pelak_admin_review_published_listing_revision(uuid,uuid,boolean,text[],text) from authenticated in a transaction. Hide the UI/restore prior web and native release pointers; do not drop pending rows, revert approved user data, or remove Storage assets as rollback. No task changes public rows unless a qualified staff member approves a pending proposal.
+
+Retention: the current Edge archive cleanup does not delete media outside the seller/listing prefix, already including historical staff-corrected photos. Extra staged staff-corrected copies therefore remain private after archive rather than being auto-purged. Do not promise archive media deletion until a provenance-aware cleanup rollout uses explicit review assets, lifecycle gates and reference rechecks; no cleanup or deletion is included in this migration.
