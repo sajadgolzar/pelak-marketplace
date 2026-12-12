@@ -2,7 +2,7 @@
 self.addEventListener('install', () => self.skipWaiting());
 
 // Only cache public site assets. Never cache Supabase API, private photos or auth.
-const PELAK_CACHE = 'pelak-public-shell-v13';
+const PELAK_CACHE = 'pelak-public-shell-v14';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
@@ -73,9 +73,10 @@ self.addEventListener('push', event => {
     data = event.data?.json() || {};
   } catch (_) {}
 
+  if (data.kind === 'listing_message') return;
+
   const kind = [
     'new_draft',
-    'listing_message',
     'support_message', 'radar_new_listing', 'radar_price_drop'
   ].includes(data.kind) ? data.kind : 'message';
 
@@ -85,9 +86,7 @@ self.addEventListener('push', event => {
     kind === 'radar_price_drop' ? 'پلاک | کاهش قیمت خودرو' :
     kind === 'new_draft'
       ? 'پلاک | آگهی جدید'
-      : kind === 'listing_message'
-        ? 'پلاک | پیام جدید'
-        : 'پلاک | پیام پشتیبانی';
+      : 'پلاک | پیام پشتیبانی';
 
   const body =
     radar ? 'برای مشاهده جزئیات به رادار من مراجعه کنید.' :
@@ -101,7 +100,7 @@ self.addEventListener('push', event => {
       ? 'admin'
       : kind === 'support_message'
         ? 'support'
-        : 'messages';
+        : 'listings';
 
   event.waitUntil(
     self.registration.showNotification(title, {
@@ -118,8 +117,8 @@ self.addEventListener('push', event => {
 self.addEventListener('notificationclick', event => {
   event.notification.close();
 
-  const target =
-    event.notification.data?.target || 'messages';
+  const savedTarget = event.notification.data?.target;
+  const target = savedTarget && savedTarget !== 'messages' ? savedTarget : 'listings';
 
   const url = new URL(target === 'radar' ? './radar.html' : './', self.registration.scope);
   if (target !== 'radar') url.searchParams.set('pelakView', target);

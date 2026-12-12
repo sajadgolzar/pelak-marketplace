@@ -842,12 +842,9 @@ header.nav.pelak-premium-header .pelak-big-wordmark img{width:min(275px,100%)!im
 .pelak-listing-heading{display:flex!important;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .pelak-list-refresh{font-size:13px!important;white-space:nowrap}
 #pelakV526ShowroomHome{margin-top:32px!important;margin-bottom:40px!important}
-#pelakMineSection,#pelakMessagesSection{padding-top:26px}
+#pelakMineSection{padding-top:26px}
 .pelak-step-navigation:not(.pelak-step-visible){display:none!important}
 .pelak-step-navigation.pelak-step-visible{display:flex!important}
-#pelakMessagesSection .pelak-inbox-panel{margin:0 auto;max-width:980px}
-#pelakMessagesSection .pelak-section-close{margin:12px 3px}
-.pelak-shortcuts .pelak-shortcut-message{display:flex;align-items:center;justify-content:center;gap:8px;font-weight:800;cursor:pointer;color:#0c2644;border:1px solid #d4dfe9;border-radius:18px;background:#fff;min-height:72px;padding:12px;font:inherit}
 #pelakMenuItems .pelak-menu-group-title{padding:12px 15px 5px;color:#967441;background:#f5f7fb;font-weight:900;font-size:.86rem;border-bottom:1px solid #dae2eb}
 #pelakMenuItems .pelak-menu-group-title:not(:first-child){margin-top:10px}
 @media(max-width:720px){header.nav.pelak-premium-header .navin{padding:8px 10px!important}header.nav.pelak-premium-header .pelak-header-brand-stack{gap:6px!important}header.nav.pelak-premium-header .pelak-big-wordmark img{width:min(205px,100%)!important}header.nav.pelak-premium-header .brand .pelak-brand-icon{width:49px!important;height:49px!important}.pelak-list-refresh{font-size:11px!important}}
@@ -1163,12 +1160,6 @@ reveal();
 </div>
 </form><div class="notice hidden" id="sellerMessage" role="status"></div></div></div></section>
 <section id="pelakMineSection" class="section hidden" aria-label="آگهی‌های من"><div class="wrap"><div class="section-head"><h2>آگهی‌های من</h2><div class="row"><button class="btn outline mini" id="myRefresh" type="button">به‌روزرسانی</button><button type="button" class="pelak-close pelak-section-close" data-pelak-close aria-label="بستن آگهی‌های من">×</button></div></div><div class="cards" id="myGrid"></div></div></section>
-<section id="pelakMessagesSection" class="section hidden" aria-label="پیام‌های پلاک"><div class="wrap"><div id="pelakMessageInbox" class="pelak-inbox-panel panel" aria-label="پیام‌های پلاک">
-<div class="row" style="justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap"><h3>💬 پیام‌های پلاک</h3><button type="button" class="btn outline mini" id="pelakInboxRefresh">به‌روزرسانی پیام‌ها</button></div>
-<p class="hint">گفتگوهای خریداران و فروشندگان در اینجا نمایش داده می‌شود؛ فقط اعضای همان گفتگو به پیام‌ها دسترسی دارند.</p>
-<div id="pelakInboxList" aria-live="polite">برای دریافت گفتگوها، وارد حساب خود شوید.</div>
-<button type="button" id="pelakMessagesLogin" class="btn primary" hidden>ورود برای مشاهده پیام‌ها</button>
-</div><button type="button" class="pelak-close pelak-section-close" data-pelak-close aria-label="بستن پیام‌ها">×</button></div></section>
 
 <section class="section hidden" id="pelakDealerPanel" aria-label="نمایشگاه مجازی پلاک">
  <div class="wrap">
@@ -1318,8 +1309,6 @@ function pelakMakePublicContact(row){
   const tel=document.createElement('a');tel.className='btn primary';tel.href='tel:'+raw;tel.textContent='📞 تماس';acts.append(tel);
   const sms=document.createElement('a');sms.className='btn outline';sms.href='sms:'+raw;sms.textContent='✉️ ارسال پیامک';acts.append(sms);
  }else{acts.classList.add('pelak-contact-links-solo');}
- const chat=document.createElement('button');chat.type='button';chat.className='btn outline';chat.textContent='💬 چت پلاک';
- chat.addEventListener('click',()=>window.pelakOpenChat?.(row));acts.append(chat);
  content.append(acts);
  if(!valid){const hint=document.createElement('small');hint.className='hint';hint.textContent='مالک آگهی باید شماره تماس را تکمیل کند.';content.append(hint);}
  wrap.append(content);
@@ -1548,7 +1537,7 @@ async function loadMine(){if(!db||!user)return;const grid=$('myGrid');grid.inner
  else{const g=document.createElement('div');g.className='cards';archives.forEach(r=>g.append(card(r,true)));history.append(g);}
  if(myRows.length===archives.length){const t=document.createElement('div');t.className='empty span-all';t.textContent='آگهی فعالی ندارید؛ سوابق پایین این قسمت موجود است.';grid.append(t);}
  pelakLifeNotices();}
-function updateAuth(){const logged=!!user;pelakRefreshOwnerPhoneControls();$('authPanel').classList.toggle('hidden',logged);$('sellerPanel').classList.toggle('hidden',!logged);$('who').textContent=logged?(user.email||user.phone||'وارد شده'):'';$('who').title=logged?(user.email||user.phone||''):'';$('authBtn').textContent=logged?'خروج':'ورود / عضویت';if(logged){loadMine();window.pelakLoadInbox?.();}else{myRows=[];$('myGrid')?.replaceChildren();$('pelakMinePager')?.replaceChildren();$('pelakLifeHistory')?.replaceChildren();const inbox=$('pelakInboxList');if(inbox)inbox.textContent='برای مشاهده پیام‌ها وارد حساب شوید.';}if(publicRows.length)renderPublic();}
+function updateAuth(){const logged=!!user;pelakRefreshOwnerPhoneControls();$('authPanel').classList.toggle('hidden',logged);$('sellerPanel').classList.toggle('hidden',!logged);$('who').textContent=logged?(user.email||user.phone||'وارد شده'):'';$('who').title=logged?(user.email||user.phone||''):'';$('authBtn').textContent=logged?'خروج':'ورود / عضویت';if(logged){loadMine();}else{myRows=[];$('myGrid')?.replaceChildren();$('pelakMinePager')?.replaceChildren();$('pelakLifeHistory')?.replaceChildren();}if(publicRows.length)renderPublic();}
 // 5.26: email signup verification happens inside PELAK, with an email OTP.
 let pelakPendingEmail='',pelakEmailResendUntil=0,pelakEmailTimer=null;
 function pelakNormalizeCode(v){return String(v||'').replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632)).replace(/[^0-9]/g,'').slice(0,6);}
@@ -2509,9 +2498,9 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
 const $=id=>document.getElementById(id);
 const buttons=[...document.querySelectorAll('[data-pelak-view]')];
 const drawer=$('pelakDrawer'),trigger=$('pelakMenuTrigger'),items=$('pelakMenuItems');
-const routes=[['صفحه اصلی','listings'],['آگهی‌های فروش','listings'],['ثبت آگهی فروش','sell'],['آگهی‌های من','mine'],['پیام‌های پلاک','messages'],['جست‌وجوی پیشرفته','search'],['تاریخچه برندها','brands'],['مقایسه خودروها','compare'],['مجله و راهنمای خرید','journal'],['دریافت اپلیکیشن','apps'],['ارتباط با پشتیبانی','support'],['درباره پلاک','about'],['نمایشگاه مجازی','dealer'],['مدیریت سایت','admin']];
-const visible={discover:['pelakPwaDiscover'],account:['pelakPwaAccount'],listings:['cars'],search:['cars'],sell:['sell'],mine:['pelakMineSection'],messages:['pelakMessagesSection'],auth:['sell'],brands:['brands'],compare:['compare'],journal:['journal'],apps:['apps'],support:['pelakSupport'],report:['pelakBugReportSection'],about:['pelakAbout'],dealer:['pelakDealerPanel'],admin:['adminPanel'],how:['how']};
-const ids=['pelakPwaDiscover','pelakPwaAccount','pelakMineSection','pelakMessagesSection','cars','brands','vehicle-types','compare','journal','apps','how','sell','adminPanel','pelakDealerPanel','pelakSupport','pelakBugReportSection','pelakAbout'];
+const routes=[['صفحه اصلی','listings'],['آگهی‌های فروش','listings'],['ثبت آگهی فروش','sell'],['آگهی‌های من','mine'],['جست‌وجوی پیشرفته','search'],['تاریخچه برندها','brands'],['مقایسه خودروها','compare'],['مجله و راهنمای خرید','journal'],['دریافت اپلیکیشن','apps'],['ارتباط با پشتیبانی','support'],['درباره پلاک','about'],['نمایشگاه مجازی','dealer'],['مدیریت سایت','admin']];
+const visible={discover:['pelakPwaDiscover'],account:['pelakPwaAccount'],listings:['cars'],search:['cars'],sell:['sell'],mine:['pelakMineSection'],auth:['sell'],brands:['brands'],compare:['compare'],journal:['journal'],apps:['apps'],support:['pelakSupport'],report:['pelakBugReportSection'],about:['pelakAbout'],dealer:['pelakDealerPanel'],admin:['adminPanel'],how:['how']};
+const ids=['pelakPwaDiscover','pelakPwaAccount','pelakMineSection','cars','brands','vehicle-types','compare','journal','apps','how','sell','adminPanel','pelakDealerPanel','pelakSupport','pelakBugReportSection','pelakAbout'];
 let adminAllowed=false,viewNow='listings';const history=[];
 function closeDrawer(){window.pelakSetMenuOpen(false);}
 function show(view, options={}){
@@ -2541,9 +2530,7 @@ function show(view, options={}){
  box?.classList.toggle('hidden',view!=='search');
  if(wrap&&wrap.classList.contains('wrap'))wrap.classList.toggle('hidden',view!=='search');
  buttons.forEach(b=>b.classList.toggle('active',b.dataset.pelakView===view));
- const chatLogin=$('pelakMessagesLogin');if(chatLogin)chatLogin.hidden=!!(typeof user!=='undefined'&&user);
  const stepNav=document.querySelector('.pelak-step-navigation');if(stepNav)stepNav.classList.toggle('pelak-step-visible',view==='sell'&&typeof user!=='undefined'&&!!user);
- if(view==='messages'&&typeof window.pelakLoadInbox==='function'&&typeof user!=='undefined'&&user)window.pelakLoadInbox();
  closeDrawer();
  // v5.36: Every navigation route must refresh dealer onboarding and PRO status,
  // including the hero button and shortcut buttons (not just the drawer menu).
@@ -2560,7 +2547,7 @@ function show(view, options={}){
  return true;
 }
 function back(){const prior=history.length?history.pop():'listings';show(prior,{noHistory:true});}
-window.pelakNavigate=show;window.pelakGoBack=back;$('pelakMessagesLogin')?.addEventListener('click',()=>show('auth'));
+window.pelakNavigate=show;window.pelakGoBack=back;
 routes.forEach(([name,view])=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.dataset.target=view;if(view==='admin'){b.id='pelakAdminMenuItem';b.hidden=true;}b.addEventListener('click',()=>{show(view);if(name==='آگهی‌های فروش'||name==='صفحه اصلی')window.pelakResetPublicFilters?.();});items.appendChild(b);});
 
 // Native share sheet on iPhone/Android, with a clipboard fallback.
@@ -3050,12 +3037,11 @@ window.pelakSellerReset();
     if(r.seller_whatsapp===true){const wa=document.createElement('a');wa.className='btn outline pelak-contact-action';wa.href='https://wa.me/'+phone.slice(1);wa.rel='noopener noreferrer';wa.target='_blank';wa.textContent='💬 واتساپ فروشنده';actions.append(wa);}
     const shown=note('پیش از بررسی خودرو و مدارک، بیعانه پرداخت نکنید.');shown.classList.add('pelak-detail-safety');body.append(shown);
    }else{body.append(note('این آگهی قدیمی هنوز شماره تماس ثبت‌شده ندارد؛ مالک باید آن را تکمیل کند.'));}
-   act('💬 چت پلاک',()=>window.pelakOpenChat?.(r),'outline pelak-detail-chat');
    const contact=document.createElement('details');contact.className='pelak-detail-contact-group';
     const contactTitle=document.createElement('summary');contactTitle.className='btn primary pelak-detail-call';contactTitle.textContent='تماس با فروشنده';
     const choices=document.createElement('div');choices.className='pelak-detail-contact-choices';
-    for(const node of Array.from(actions.children)){if(node.classList.contains('pelak-contact-action')||node.classList.contains('pelak-detail-chat'))choices.append(node);}
-    contact.append(contactTitle,choices);actions.append(contact);
+    for(const node of Array.from(actions.children)){if(node.classList.contains('pelak-contact-action'))choices.append(node);}
+    if(choices.childElementCount){contact.append(contactTitle,choices);actions.append(contact);}
     choices.addEventListener('click',()=>{contact.open=false;});
     secondary.hidden=false;window.pelakPublicDetailExtras?.(r,secondary);
     const share=secondary.querySelector('.pelak-share-actions');
@@ -3860,100 +3846,10 @@ body.pelak-quick-edit-open{overflow:hidden}
 .pelak-contact-links.pelak-contact-links-solo{grid-template-columns:1fr}
 .pelak-contact-links .btn{display:flex;min-height:42px;align-items:center;justify-content:center;font-size:12px;padding:7px 3px;line-height:1.35;white-space:normal;text-align:center;text-decoration:none}
 .pelak-contact-card button{cursor:pointer}
-.pelak-inbox-panel{margin:20px 0;border-radius:16px}.pelak-chat-thread-list{display:grid;gap:9px;margin-top:14px}
 .pelak-thread-item{display:flex;align-items:center;justify-content:space-between;text-align:right;gap:12px;width:100%;background:#f6f9fc;border:1px solid #dfe8f1;padding:13px;border-radius:11px;cursor:pointer;color:#1a3855;font-size:14px}
 .pelak-thread-item small{display:block;color:#64748b;font-size:11px;line-height:1.9}
-.pelak-chat-shade[hidden]{display:none!important}.pelak-chat-shade{position:fixed;inset:0;z-index:11000;background:#071b30bd;display:flex;align-items:center;justify-content:center;padding:12px}
-.pelak-chat-box{position:relative;background:white;color:#183451;border-radius:18px;width:min(500px,100%);height:min(640px,calc(100dvh - 24px));display:flex;flex-direction:column;padding:16px;box-shadow:0 22px 80px #001a3070;direction:rtl}
-.pelak-chat-box h3{margin:0 42px 4px 0;color:#142f4c;font-size:18px}.pelak-chat-box>.hint{margin:0 42px 7px 0;font-size:11px}
-.pelak-chat-close{position:absolute;top:10px;left:11px;background:#fff;border:1px solid #d4dfe9;border-radius:9px;font-size:23px;min-height:37px;min-width:37px;cursor:pointer}
-.pelak-chat-messages{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;border:1px solid #e1e8ef;border-radius:12px;background:#f7fafc;padding:12px;display:flex;flex-direction:column;gap:9px}
-.pelak-chat-message{max-width:86%;border-radius:12px;padding:9px 11px;background:white;border:1px solid #e4ecf3;align-self:flex-start;overflow-wrap:anywhere;white-space:pre-wrap;font-size:13px}
-.pelak-chat-message.mine{background:#e7f2fd;align-self:flex-end;border-color:#bcd5f0}.pelak-chat-message small{display:block;font-size:10px;color:#6f7e8b;margin-top:4px;white-space:nowrap}
-.pelak-chat-form{margin-top:10px;display:grid;gap:8px}.pelak-chat-form textarea{width:100%;min-height:54px;max-height:110px;resize:vertical;border:1px solid #c9d6e2;border-radius:10px;padding:11px;font-family:inherit;font-size:16px;color:#12263b;direction:rtl}
-.pelak-chat-form button{min-height:42px}.pelak-chat-note{font-size:12px;min-height:16px;color:#9a302c}
-@media(max-width:390px){.pelak-contact-links .btn{font-size:11px}.pelak-chat-box{padding:11px}}
+@media(max-width:390px){.pelak-contact-links .btn{font-size:11px}}
 </style>
-<script id="pelak-v532-chat">
-(function(){'use strict';
-const byId=id=>document.getElementById(id);
-let active=null,refreshTimer=null,lastFocus=null,seq=0;
-const shade=document.createElement('div');shade.className='pelak-chat-shade';shade.hidden=true;
-shade.innerHTML=`<section class="pelak-chat-box" role="dialog" aria-modal="true" aria-labelledby="pelakChatTitle">
-<button type="button" class="pelak-chat-close" aria-label="بستن چت">×</button>
-<h3 id="pelakChatTitle">💬 چت پلاک</h3><p class="hint">پیام‌ها فقط برای شما و طرف گفتگو قابل مشاهده‌اند.</p>
-<div class="pelak-chat-messages" id="pelakChatMessages" aria-live="polite"></div>
-<form class="pelak-chat-form" id="pelakChatForm"><textarea id="pelakChatText" maxlength="1500" placeholder="پیام خود را درباره این خودرو بنویسید…" required></textarea>
-<div class="row" style="gap:8px;justify-content:space-between;align-items:center;flex-wrap:wrap"><button type="button" class="btn outline mini" id="pelakChatRefresh">↻ دریافت پیام‌های جدید</button><button class="btn primary" type="submit" id="pelakChatSend">ارسال پیام</button></div>
-<div class="pelak-chat-note" role="status" id="pelakChatStatus"></div></form></section>`;
-document.body.append(shade);
-const msgBox=byId('pelakChatMessages'),status=byId('pelakChatStatus'),sendBtn=byId('pelakChatSend');
-function close(){seq++;if(refreshTimer){clearInterval(refreshTimer);refreshTimer=null;}shade.hidden=true;active=null;lastFocus?.focus?.();}
-shade.querySelector('.pelak-chat-close').onclick=close;
-shade.addEventListener('click',e=>{if(e.target===shade)close();});
-document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!shade.hidden)close();});
-function safeTime(value){try{return new Date(value).toLocaleString('fa-IR',{hour:'2-digit',minute:'2-digit',month:'short',day:'numeric'});}catch(_){return '';}}
-function makeMessage(row){const m=document.createElement('div');m.className='pelak-chat-message'+(row.sender_id===user?.id?' mine':'');
- const body=document.createElement('div');body.textContent=row.body;const time=document.createElement('small');time.textContent=safeTime(row.created_at);m.append(body,time);return m;}
-async function fetchThread(silent=false){if(!db||!user||!active||(silent&&document.hidden))return;const version=seq, ctx=active, uid=user.id;
- if(ctx.fetching){if(!silent)ctx.refreshAgain=true;return;}
- ctx.fetching=true;
- try{let q=db.from('pelak_listing_messages').select('id,listing_id,sender_id,recipient_id,body,created_at').eq('listing_id',ctx.listingId);
-  if(!/^[0-9a-f-]{36}$/i.test(uid)||! /^[0-9a-f-]{36}$/i.test(ctx.otherId||''))throw Error('طرف گفتگو مشخص نیست.');
-  q=q.or('and(sender_id.eq.'+uid+',recipient_id.eq.'+ctx.otherId+'),and(sender_id.eq.'+ctx.otherId+',recipient_id.eq.'+uid+')');
-  const {data,error}=await q.order('created_at',{ascending:false}).order('id',{ascending:false}).limit(200);
-  if(error)throw error;if(version!==seq||active!==ctx||user?.id!==uid)return;
-  const messages=(data||[]).reverse();
-  const atBottom=msgBox.scrollHeight-msgBox.scrollTop-msgBox.clientHeight<60;
-  const signature=messages.map(x=>x.id).join('|');if(signature!==ctx.lastSignature){ctx.lastSignature=signature;msgBox.replaceChildren();
-   if(!messages.length){const p=document.createElement('p');p.className='hint';p.textContent='هنوز پیامی ردوبدل نشده. اولین پیام را ارسال کنید.';msgBox.append(p);}
-   else messages.forEach(r=>msgBox.append(makeMessage(r)));if(atBottom||!silent)msgBox.scrollTop=msgBox.scrollHeight;
-  }
-  if(!silent)status.textContent='';
- }catch(err){if(version===seq&&active===ctx&&user?.id===uid)status.textContent='دریافت گفتگو ممکن نشد: '+(err.message||err);}
- finally{ctx.fetching=false;if(ctx.refreshAgain&&version===seq&&active===ctx&&user?.id===uid){ctx.refreshAgain=false;void fetchThread();}}
-}
-window.pelakOpenChat=async function(row,otherUserId=null){
- if(!row?.id)return;
- if(!user){document.querySelector('.pelak-detail-close')?.click();alert('برای چت پلاک ابتدا وارد حساب خود شوید.');window.pelakNavigate?.('auth');return;}
- document.querySelector('.pelak-detail-close')?.click();
- lastFocus=document.activeElement;seq++;active={listingId:row.id,otherId:otherUserId||(row.user_id!==user.id?row.user_id:null),lastSignature:null};shade.hidden=false;
- byId('pelakChatTitle').textContent='💬 گفتگو درباره '+(row.title||'آگهی خودرو');byId('pelakChatText').value='';
- status.textContent='';msgBox.textContent='در حال دریافت پیام‌ها…';await fetchThread();
- if(!active||shade.hidden)return;
- if(refreshTimer)clearInterval(refreshTimer);refreshTimer=setInterval(()=>{if(!document.hidden&&!shade.hidden&&active)fetchThread(true);},12000);
- byId('pelakChatText').focus({preventScroll:true});
-};
-document.addEventListener('visibilitychange',()=>{if(!document.hidden&&!shade.hidden&&active)void fetchThread();});
-byId('pelakChatRefresh').onclick=()=>fetchThread();
-byId('pelakChatForm').addEventListener('submit',async e=>{
- e.preventDefault();if(!db||!user||!active)return;const body=byId('pelakChatText').value.trim();if(!body||body.length>1500)return;
- const ctx=active;sendBtn.disabled=true;status.textContent='در حال ارسال…';
- try{const {error}=await db.rpc('pelak_send_listing_message',{p_listing_id:ctx.listingId,p_recipient_id:ctx.otherId,p_body:body});if(error)throw error;
-  byId('pelakChatText').value='';status.textContent='پیام ارسال شد.';await fetchThread();window.pelakLoadInbox?.();
- }catch(err){status.textContent='ارسال ناموفق: '+(err.message||err)+' — ابتدا SQL نسخه ۵.۳۲ را اجرا کنید.';}
- finally{sendBtn.disabled=false;}
-});
-window.pelakLoadInbox=async function(){const container=byId('pelakInboxList');if(!container||!db||!user)return;
- container.textContent='در حال دریافت گفتگوها…';
- try{const {data,error}=await db.from('pelak_listing_messages').select('id,listing_id,sender_id,recipient_id,body,created_at').or('sender_id.eq.'+user.id+',recipient_id.eq.'+user.id).order('created_at',{ascending:false}).limit(200);if(error)throw error;
-  const groups=new Map();for(const m of data||[]){const other=m.sender_id===user.id?m.recipient_id:m.sender_id;const key=m.listing_id+'|'+other;
-   if(!groups.has(key))groups.set(key,{...m,otherId:other});}
-  container.replaceChildren();if(!groups.size){container.textContent='هنوز پیامی ندارید. برای گفتگو، از دکمه «چت پلاک» زیر آگهی استفاده کنید.';return;}
-  const list=document.createElement('div');list.className='pelak-chat-thread-list';for(const g of groups.values()){
-   const listing=[...myRows,...publicRows].find(r=>r.id===g.listing_id)||{id:g.listing_id,title:'آگهی خودرو'};
-   const button=document.createElement('button');button.type='button';button.className='pelak-thread-item';
-   const info=document.createElement('span'),name=document.createElement('strong'),preview=document.createElement('small');name.textContent=listing.title||'آگهی خودرو';preview.textContent=(g.body||'').slice(0,100);info.append(name,preview);
-   const time=document.createElement('small');time.textContent=safeTime(g.created_at)+' ←';button.append(info,time);
-   button.onclick=()=>window.pelakOpenChat(listing,g.otherId);list.append(button);
-  }container.append(list);
- }catch(err){container.textContent='بارگذاری پیام‌ها ناموفق: '+(err.message||err)+' — SQL نسخه ۵.۳۲ باید در Supabase اجرا شود.';}
-};
-byId('pelakInboxRefresh')?.addEventListener('click',()=>window.pelakLoadInbox());
-// In the unlikely case session initialization finished before this script registered.
-if(typeof user!=='undefined'&&user)setTimeout(()=>window.pelakLoadInbox?.(),300);
-})();
-</script>
 <script id="pelak-v535-admin-photo-editor">
 (function(){'use strict';
 let busy=false;
@@ -4745,10 +4641,6 @@ window.pelakAdminEditPlate=async function({listingId,photoPath},afterSave){
 <script id="pelak-v541-menu-and-shortcuts">/* PELAK 5.41 - preserve existing handlers, only move existing menu buttons */
 (()=>{'use strict';
 const menu=document.getElementById('pelakMenuItems'),shortcuts=document.querySelector('.pelak-shortcuts');
-if(shortcuts&&!shortcuts.querySelector('.pelak-shortcut-message')){
- const b=document.createElement('button');b.type='button';b.className='pelak-shortcut-message pv-shortcut';b.innerHTML='<span class="pv-shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><path d="M21 11.5a8.5 8.5 0 0 1-8.5 8.5 8.9 8.9 0 0 1-4-.9L3 21l1.9-5.4a8.5 8.5 0 1 1 16.1-4.1Z"/><path d="M8 11.5h8m-8 3h5"/></svg></span>پیام‌های پلاک';
- b.addEventListener('click',()=>window.pelakNavigate?.('messages'));shortcuts.append(b);
-}
 if(!menu)return;
 const report=document.createElement('button');report.type='button';report.textContent='گزارش مشکل';
 report.addEventListener('click',()=>{window.pelakNavigate?.('report');setTimeout(()=>document.getElementById('pelakBugDescription')?.focus({preventScroll:true}),180);});
@@ -4756,7 +4648,7 @@ menu.append(report);
 const favorites=document.createElement('button');favorites.type='button';favorites.textContent='علاقه‌مندی‌ها';
 favorites.addEventListener('click',()=>{document.getElementById('pelakCloseMenu')?.click();shortcuts?.querySelector('.pelak-fav-launch')?.click();});menu.append(favorites);
 const groups=[
- ['دسترسی‌های اصلی',['صفحه اصلی','آگهی‌های فروش','ثبت آگهی فروش','جست‌وجوی پیشرفته','آگهی‌های من','علاقه‌مندی‌ها','پیام‌های پلاک']],
+ ['دسترسی‌های اصلی',['صفحه اصلی','آگهی‌های فروش','ثبت آگهی فروش','جست‌وجوی پیشرفته','آگهی‌های من','علاقه‌مندی‌ها' ]],
  ['نمایشگاه‌ها',['نمایشگاه‌های آنلاین','نمایشگاه مجازی','پیام‌های نمایشگاه‌ها']],
  ['شناخت خودرو',['تاریخچه برندها','مقایسه خودروها','مجله و راهنمای خرید']],
  ['خدمات و اطلاعات',['دریافت اپلیکیشن','ارتباط با پشتیبانی','گزارش مشکل','دعوت به همکاری','اشتراک‌گذاری با دوستان','درباره پلاک']],
@@ -5346,8 +5238,8 @@ html body #pelakDrawer #pelakPushToggle{box-sizing:border-box;display:flex;align
  window.addEventListener('load',()=>{
   warmUpWorker();
   refresh().catch(()=>{});
-  const url=new URL(location.href);const go=url.searchParams.get('pelakView');
-  if(go&&['admin','messages','support','sell','dealer'].includes(go)){
+  const url=new URL(location.href);const legacyView=url.searchParams.get('pelakView');const go=legacyView==='messages'?'listings':legacyView;
+  if(go&&['admin','listings','support','sell','dealer'].includes(go)){
    const attempt=()=>{if(typeof window.pelakNavigate==='function'){
     window.pelakNavigate(go);url.searchParams.delete('pelakView');history.replaceState(null,'',url.pathname+url.search+url.hash);return true;}return false;};
    if(!attempt())setTimeout(attempt,1600);
@@ -5540,7 +5432,7 @@ html body #pelakDrawer #pelakPushToggle{box-sizing:border-box;display:flex;align
    if(one('#sell')&&!one('#sell').classList.contains('hidden'))return;
    if(document.activeElement?.matches('input,textarea,select,[contenteditable=true]'))return;
    if([...document.querySelectorAll('.pelak-drawer.open,dialog[open],[role="dialog"][aria-modal="true"]:not(#pelakInstallLayer .pelak-install-card)')].some(el=>el.getClientRects().length&&!el.closest('[hidden],.hidden')))return;
-   if(['pelakMineSection','pelakMessagesSection','admin','support','dealer','search','brands','compare','journal'].some(id=>{const el=document.getElementById(id);return el&&el.getClientRects().length&&!el.closest('[hidden],.hidden');}))return;
+   if(['pelakMineSection','admin','support','dealer','search','brands','compare','journal'].some(id=>{const el=document.getElementById(id);return el&&el.getClientRects().length&&!el.closest('[hidden],.hidden');}))return;
    if(new URLSearchParams(location.search).has('listing')||new URLSearchParams(location.search).has('pelakView'))return;
    let until=0;try{until=Number(localStorage.getItem(suppressKey)||0);}catch(_){}
    if(until>Date.now())return;
@@ -6266,11 +6158,9 @@ html.pelak-pwa-mode #carsGrid .pelak-card-bottom{padding:5px 0 0!important;gap:6
 .pelak-detail-dialog .pelak-detail-description{direction:rtl!important;text-align:right!important;unicode-bidi:isolate;line-height:1.9!important}
 .pelak-detail-dialog .pelak-detail-safety{background:transparent!important;color:#64748b!important;text-align:right;direction:rtl;padding:4px 2px!important;margin:6px 0!important;font-size:12px!important;line-height:1.7}
 .pelak-public-detail-view .pelak-detail-actions .pelak-detail-call{background:#15803d!important;border-color:#15803d!important;color:#fff!important}
-.pelak-public-detail-view .pelak-detail-actions .pelak-detail-chat{background:#087eb5!important;border-color:#087eb5!important;color:#fff!important}
 .pelak-public-detail-view .pelak-detail-actions .pelak-detail-call:hover{background:#116b33!important;border-color:#116b33!important}
-.pelak-public-detail-view .pelak-detail-actions .pelak-detail-chat:hover{background:#076c9c!important;border-color:#076c9c!important}
-.pelak-public-detail-view .pelak-detail-actions .pelak-detail-call:focus-visible,.pelak-public-detail-view .pelak-detail-actions .pelak-detail-chat:focus-visible{outline:2px solid #142b43;outline-offset:3px}
-.pelak-public-detail-view .pelak-detail-actions>.pelak-contact-action,.pelak-public-detail-view .pelak-detail-actions>.pelak-detail-chat{display:flex;align-items:center;justify-content:center;line-height:1.5;min-height:48px!important;padding:9px 5px!important;border-radius:11px}
+.pelak-public-detail-view .pelak-detail-actions .pelak-detail-call:focus-visible{outline:2px solid #142b43;outline-offset:3px}
+.pelak-public-detail-view .pelak-detail-actions>.pelak-contact-action{display:flex;align-items:center;justify-content:center;line-height:1.5;min-height:48px!important;padding:9px 5px!important;border-radius:11px}
 </style>
 <style id="pelak-email-typo-v13">
 .pelak-email-typo{border:1px solid #e6ce93;background:#fffaf0;color:#624719;border-radius:12px;padding:12px;margin:6px 0;display:grid;gap:8px;font-size:13px;line-height:1.75}
