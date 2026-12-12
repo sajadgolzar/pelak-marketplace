@@ -184,6 +184,8 @@
       });
       options.appendChild(button);
     });
+    var instagram = footer.querySelector('a.pelak-footer-instagram');
+    if (instagram) options.appendChild(instagram);
     menu.appendChild(options);
     var downloads = footer.querySelector('#pelakPlatformFooter');
     footer.insertBefore(menu, downloads || null);
@@ -227,6 +229,11 @@
       var terms = footerText[getLang()];
       if (moreSummary) moreSummary.textContent = moreText[getLang()] || moreText.fa;
       heading.textContent = terms[0];
+      if (instagram) {
+        var label = {fa:'اینستاگرام پلاک',en:'PELAK on Instagram',ar:'بلاك على إنستغرام',ka:'PELAK ინსტაგრამზე'}[getLang()] || 'PELAK on Instagram';
+        instagram.setAttribute('aria-label', label);
+        instagram.title = label;
+      }
       options.querySelectorAll('button').forEach(function (button, index) {
         button.textContent = terms[index + 1];
       });
