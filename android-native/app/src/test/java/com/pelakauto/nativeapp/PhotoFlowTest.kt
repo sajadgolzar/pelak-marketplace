@@ -149,17 +149,6 @@ class PhotoFlowTest {
         assertNull(reopened.restore(draft, listOf(previous)))
     }
 
-    @Test fun threadRequestFiltersBothParticipantsBeforeLatestLimit() {
-        val user = "11111111-1111-1111-1111-111111111111"
-        val peer = "22222222-2222-2222-2222-222222222222"
-        val listing = "33333333-3333-3333-3333-333333333333"
-        val path = listingThreadPath(user, listing, peer)
-        assertTrue(path.contains("and(sender_id.eq.$user,recipient_id.eq.$peer)"))
-        assertTrue(path.contains("and(sender_id.eq.$peer,recipient_id.eq.$user)"))
-        assertTrue(path.endsWith("&order=created_at.desc,id.desc&limit=200"))
-        assertThrows(IllegalArgumentException::class.java) { listingThreadPath("invalid",listing,peer) }
-    }
-
     @Test fun specFiltersMatchServerAndLocalConditions() {
         val f = VehicleSpecFilters(minCc="۱۶۰۰", maxHp="200", body="clean", thirdParty="valid")
         assertTrue(f.parameters().contains("&engine_cc=gte.1600"))

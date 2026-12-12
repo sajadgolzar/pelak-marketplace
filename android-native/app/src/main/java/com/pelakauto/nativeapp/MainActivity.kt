@@ -1,4 +1,5 @@
-package com.pelakauto.nativeapp
+���z��
+�)�֧u�ݢ�i��k�G��*^package com.pelakauto.nativeapp
 
 import android.content.ActivityNotFoundException
 import android.widget.Toast
@@ -44,7 +45,6 @@ import androidx.compose.material3.*
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Phone
 import androidx.compose.material.icons.filled.Email
-import androidx.compose.material.icons.filled.Chat
 import androidx.compose.material.icons.filled.Flag
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -187,7 +187,7 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, onO
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true,
-                onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
+ ���               onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
         }
         Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
             Text("نمایش کامل عکس", color = Color.White, fontSize = 11.sp, modifier = Modifier.clickable { onOpen(pager.currentPage) }.padding(9.dp))
@@ -333,7 +333,9 @@ class MainActivity : ComponentActivity() {
                         background = Pale,
                         surface = Color.White,
                         onPrimary = Color.White,
-                        onSurface = Ink
+            z��
+�)�֧u�ݢ�i��k�G��*^���z��
+�)�֧u�ݢ�i��k�G��*^            onSurface = Ink
                     )
                 ) { PelakNativeApp(notification, showStartupIntro) }
             }
@@ -348,7 +350,6 @@ private fun revisionDeadlineMillis(raw: String?): Long? {
         .getOrNull()
 }
 
-private data class ChatTarget(val listingId: String, val peerId: String, val title: String)
 
 // Visible navigation is five tabs; internal routes 1, 3 and 7 remain accessible.
 private val nav = listOf(
@@ -415,7 +416,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     LaunchedEffect(social) { try { social.activate() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {} }
     var editing by remember { mutableStateOf<Car?>(null) }
     var openReviewFor by remember { mutableStateOf<String?>(null) }
-    var chatTarget by remember { mutableStateOf<ChatTarget?>(null) }
     var searched by remember { mutableStateOf<List<Car>>(emptyList()) }
     var searchLoading by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
@@ -509,7 +509,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
             if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) {
                 val current = session
-                if (current != null && reauthUser == null) {
+                if (current != null && reauthU���z��
+�)�֧u�ݢ�i��k�G��*^ser == null) {
                     scope.launch {
                         try { sessionRecovery.fresh(current.userId) }
                         catch (_: PelakReauthRequired) { /* The same-account recovery dialog is shown. */ }
@@ -691,29 +692,23 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var supportMessage by remember { mutableStateOf<String?>(null) }
     LaunchedEffect(notification?.event, session?.userId) {
         val route = notification ?: return@LaunchedEffect
-        val active = session ?: return@LaunchedEffect
+        if (session == null) return@LaunchedEffect
         when (route.kind) {
-            "listing_message" -> {
-                tab = 5
-                runCatching { api.messageById(active, route.sourceId) }.getOrNull()?.let { message ->
-                    val peer = if (message.senderId == active.userId) message.recipientId else message.senderId
-                    chatTarget = ChatTarget(message.listingId, peer, "گفتگوی آگهی")
-                }
-            }
             "support_message" -> { supportMessage = route.sourceId; tab = 4 }
             "listing_needs_revision", "listing_published" -> tab = 3
-            "radar_new_listing", "radar_price_drop" -> { selected = null; expandedPhoto = null; chatTarget = null; tab = 8 }
+            "radar_new_listing", "radar_price_drop" -> { selected = null; expandedPhoto = null; tab = 8 }
         }
     }
 
-    BackHandler(enabled = tab != 0 && selected == null && expandedPhoto == null && chatTarget == null) {
-        tab = if (tab in listOf(3, 5, 6, 7, 8)) 4 else 0
+    BackHandler(enabled = tab != 0 && selected == null && expandedPhoto == null) {
+        tab = if (tab in listOf(3, 6, 7, 8)) 4 else 0
     }
 
     // Keep the actual home screen composed and its original loading effects active.
     // Never re-arm the intro on refresh, notification navigation, or return to the app.
     LaunchedEffect(notification?.event, tab, showReauth) {
-        if (notification != null || tab != 0 || showReauth) introPending = false
+        if (notification���z��
+�)�֧u�ݢ�i��k�G��*^ != null || tab != 0 || showReauth) introPending = false
     }
     LaunchedEffect(introMinimumElapsed, loading) {
         if (introMinimumElapsed && !loading) introPending = false
@@ -861,7 +856,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                 try {
                                     val next = sessionRecovery.read(active.userId) { api.mine(it, mine.size) }
                                     if (session?.userId == active.userId) {
-                                        mine = (mine + next).distinctBy { it.id }
+    ���z��
+�)�֧u�ݢ�i��k�G��*^                                    mine = (mine + next).distinctBy { it.id }
                                         mineHasMore = next.size == 100
                                         mineMoreError = null
                                     }
@@ -939,8 +935,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
                     else key(current.userId) { RadarPanel(api, current, sessionRecovery, onBack = { tab = 4 }, onListing = { selected = it }) }
                 }
-                else -> if (session == null) LoginRequired(onGoToLogin = { tab = 4 })
-                else ChatInbox(api, session!!, onThread = { chatTarget = it })
+                else -> LaunchedEffect(tab) { tab = 4 }
             }
         }
     }
@@ -1005,7 +1000,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         }
                         Button(modifier = Modifier.fillMaxWidth(), enabled = car.imagePaths.isNotEmpty(), onClick = {
                             openReviewFor = car.id; editing = car; selected = null; tab = 2
-                        }) { Text("ارسال برای بررسی") }
+                        }) { ���z��
+�)�֧u�ݢ�i��k�G��*^Text("ارسال برای بررسی") }
                     }
                     if (car.userId == session?.userId) {
                         if (car.listingStatus == "draft" && car.review?.state == "needs_revision") {
@@ -1062,8 +1058,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     }
                     }
                     }
-                    if (car.listingStatus == "published" &&
-                        (car.sellerPhone.isNotBlank() || (session != null && car.userId != session?.userId))) {
+                    if (car.listingStatus == "published" && car.sellerPhone.isNotBlank()) {
                         HorizontalDivider(color = ListingLine)
                         Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { contactExpanded = !contactExpanded }, modifier = Modifier.fillMaxWidth()) {
@@ -1089,12 +1084,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                         }
                                     })
                                 }
-                            }
-                            if (contactExpanded && session != null && car.userId != session?.userId) {
-                                ListingAction(Modifier.fillMaxWidth(), "چت پلاک", Icons.Filled.Chat, primary = car.sellerPhone.isBlank(), onClick = {
-                                    chatTarget = ChatTarget(car.id, car.userId, car.title)
-                                    selected = null
-                                })
                             }
                         }
                     }
@@ -1152,9 +1141,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     reporting?.let { car ->
         val current = session
         if (current != null) ReportListingDialog(api, current, car, onClose = { reporting = null })
-    }
-    if (chatTarget != null && session != null) {
-        ChatDialog(api, session!!, chatTarget!!, sessionRecovery, onClose = { chatTarget = null })
     }
     val reauth = session?.takeIf { it.userId == reauthUser }
     if (reauth != null && showReauth) {
@@ -2229,162 +2215,3 @@ internal fun CarPhoto(
         else if (!loaded && quickPreview == null && thumbnail) Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(ListingLine))
     }
 }
-
-@Composable
-private fun rememberChatForeground(): Boolean {
-    val context = LocalContext.current
-    val lifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
-    var foreground by remember(lifecycle) {
-        mutableStateOf(lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED) ?: true)
-    }
-    DisposableEffect(lifecycle) {
-        val observer = androidx.lifecycle.LifecycleEventObserver { source, _ ->
-            foreground = source.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)
-        }
-        lifecycle?.addObserver(observer)
-        onDispose { lifecycle?.removeObserver(observer) }
-    }
-    return foreground
-}
-
-@Composable
-private fun ChatInbox(api: PelakApi, session: PelakSession, onThread: (ChatTarget) -> Unit) {
-    var messages by remember(session.userId) { mutableStateOf<List<ChatMessage>>(emptyList()) }
-    var inboxSearch by rememberSaveable(session.userId) { mutableStateOf("") }
-    var busy by remember(session.userId) { mutableStateOf(true) }
-    var error by remember(session.userId) { mutableStateOf<String?>(null) }
-    var reload by remember(session.userId) { mutableIntStateOf(0) }
-    val foreground = rememberChatForeground()
-    // Schedule the next read after the previous one completes; no background polling.
-    LaunchedEffect(session.userId, session.accessToken, reload, foreground) {
-        if (!foreground) return@LaunchedEffect
-        var failures = 0
-        while (true) {
-            if (messages.isEmpty()) busy = true
-            try { messages = api.inbox(session); error = null; failures = 0 }
-            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-            catch (_: Exception) { error = "دریافت پیام‌ها ممکن نشد"; failures++ }
-            finally { busy = false }
-            delay(if (failures > 0) 60000L else 20000L)
-        }
-    }
-    Column(Modifier.fillMaxSize().padding(16.dp)) {
-        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-            Text("پیام‌های پلاک", color = Navy, fontWeight = FontWeight.Bold, fontSize = 20.sp)
-            TextButton(onClick = { reload++ }) { Text("تازه‌سازی") }
-        }
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (error != null) Text(error.orEmpty(), color = Color.Gray)
-        OutlinedTextField(
-            value = inboxSearch,
-            onValueChange = { inboxSearch = it.take(100) },
-            label = { Text("جست‌وجو در پیام‌ها یا شناسه آگهی") },
-            singleLine = true,
-            modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)
-        )
-        // The API returns newest messages first. Group once to avoid scanning all messages
-        // for every conversation during each recomposition.
-        val conversations = messages.groupBy { msg ->
-            msg.listingId + ":" + if (msg.senderId == session.userId) msg.recipientId else msg.senderId
-        }
-        val threads = conversations.values.mapNotNull { it.firstOrNull() }
-        val term = inboxSearch.trim()
-        val visibleThreads = if (term.isEmpty()) threads else threads.filter { msg ->
-            val peer = if (msg.senderId == session.userId) msg.recipientId else msg.senderId
-            val key = msg.listingId + ":" + peer
-            msg.listingId.contains(term, ignoreCase = true) ||
-                conversations[key].orEmpty().any { it.body.contains(term, ignoreCase = true) }
-        }
-        if (!busy && threads.isEmpty()) Text("هنوز گفت‌وگویی نداری.", color = Color.Gray)
-        else if (!busy && visibleThreads.isEmpty()) Text("گفت‌وگوی مطابق جست‌وجو پیدا نشد.", color = Color.Gray)
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(9.dp)) {
-            items(visibleThreads, key = { it.id }) { msg ->
-                val peer = if (msg.senderId == session.userId) msg.recipientId else msg.senderId
-                Card(
-                    modifier = Modifier.fillMaxWidth().clickable {
-                        onThread(ChatTarget(msg.listingId, peer, "گفت‌وگوی آگهی"))
-                    },
-                    colors = CardDefaults.cardColors(containerColor = Color.White)
-                ) {
-                    Column(Modifier.padding(15.dp)) {
-                        Text("گفت‌وگوی آگهی • " + msg.listingId.take(8),
-                            color = Navy, fontWeight = FontWeight.Bold)
-                        Text(msg.body, maxLines = 2, color = Color.Gray, fontSize = 13.sp)
-                    }
-                }
-            }
-        }
-    }
-}
-
-@Composable
-private fun ChatDialog(api: PelakApi, session: PelakSession, target: ChatTarget, recovery: PelakSessionRecovery, onClose: () -> Unit) {
-    var messages by remember(target.listingId, target.peerId) { mutableStateOf<List<ChatMessage>>(emptyList()) }
-    var body by remember(target.listingId, target.peerId) { mutableStateOf("") }
-    var working by remember { mutableStateOf(false) }
-    var error by remember { mutableStateOf<String?>(null) }
-    var reload by remember { mutableIntStateOf(0) }
-    val scope = rememberCoroutineScope()
-    val messageScroll = rememberScrollState()
-    LaunchedEffect(messages.lastOrNull()?.id) {
-        messageScroll.animateScrollTo(messageScroll.maxValue)
-    }
-    val foreground = rememberChatForeground()
-    LaunchedEffect(target.listingId, target.peerId, session.accessToken, reload, foreground) {
-        if (!foreground) return@LaunchedEffect
-        var failures = 0
-        while (true) {
-            try { messages = api.thread(session, target.listingId, target.peerId); error = null; failures = 0 }
-            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-            catch (_: Exception) { error = "خواندن پیام‌ها ممکن نشد."; failures++ }
-            delay(if (failures > 0) 60000L else 12000L)
-        }
-    }
-    AlertDialog(
-        onDismissRequest = onClose,
-        title = { Text(target.title, maxLines = 1, color = Navy) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Column(Modifier.fillMaxWidth().heightIn(max = 310.dp).verticalScroll(messageScroll),
-                    verticalArrangement = Arrangement.spacedBy(7.dp)) {
-                    if (messages.isEmpty()) Text("برای شروع گفت‌وگو پیام بنویس.", color = Color.Gray)
-                    messages.forEach { msg ->
-                        Text(
-                            (if (msg.senderId == session.userId) "من: " else "طرف مقابل: ") + msg.body,
-                            color = Ink,
-                            modifier = Modifier.fillMaxWidth().background(
-                                if (msg.senderId == session.userId) Pale else Color.White,
-                                RoundedCornerShape(9.dp)).padding(8.dp),
-                            fontSize = 13.sp
-                        )
-                    }
-                }
-                OutlinedTextField(body, { body = it.take(1500) },
-                    modifier = Modifier.fillMaxWidth(), label = { Text("متن پیام") },
-                    maxLines = 4)
-                if (error != null) Text(error.orEmpty(), color = Color.Red, fontSize = 12.sp)
-            }
-        },
-        confirmButton = {
-            Button(onClick = {
-                scope.launch {
-                    working = true
-                    try {
-                        val fresh = recovery.fresh(session.userId)
-                        api.sendMessage(fresh, target.listingId, target.peerId, body)
-                        body = ""; reload++
-                    } catch (_: Exception) { error = "ارسال انجام نشد؛ دسترسی یا اینترنت را بررسی کن." }
-                    finally { working = false }
-                }
-            }, enabled = !working && body.trim().isNotEmpty()) {
-                Text(if (working) "در حال ارسال…" else "ارسال پیام")
-            }
-        },
-        dismissButton = {
-            TextButton(onClick = { reload++ }) { Text("↻ تازه‌سازی") }
-            TextButton(onClick = onClose) { Text("بستن") }
-        }
-    )
-}
-
-

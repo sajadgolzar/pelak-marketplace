@@ -63,11 +63,6 @@ internal data class PelakSession(
     val refreshToken: String,
     val expiresAtMs: Long
 )
-internal data class ChatMessage(
-    val id: String, val listingId: String, val senderId: String,
-    val recipientId: String, val body: String, val createdAt: String
-)
-
 internal fun matchesUploadedPhoto(body: String, filename: String, bytes: Int): Boolean = runCatching {
     val rows = JSONArray(body)
     (0 until rows.length()).any { i ->
@@ -672,34 +667,6 @@ internal class PelakApi {
             Unit
         }
 
-    suspend fun inbox(session: PelakSession): List<ChatMessage> = withContext(Dispatchers.IO) {
-        val resp = perform("/rest/v1/pelak_listing_messages?select=id,listing_id,sender_id,recipient_id,body,created_at" +
-            "&or=(sender_id.eq." + session.userId + ",recipient_id.eq." + session.userId +
-            ")&order=created_at.desc&limit=100", jwt = session.accessToken)
-        parseMessages(resp)
-    }
-    suspend fun thread(session: PelakSession, listingId: String, peerId: String): List<ChatMessage> =
-        withContext(Dispatchers.IO) {
-            parseMessages(perform(listingThreadPath(session.userId, listingId, peerId), jwt = session.accessToken))
-                .filter { (it.senderId == session.userId && it.recipientId == peerId) ||
-                    (it.senderId == peerId && it.recipientId == session.userId) }.asReversed()
-        }
-    private fun parseMessages(response: String): List<ChatMessage> {
-        val array = JSONArray(response)
-        return (0 until array.length()).map { i ->
-            val item = array.getJSONObject(i)
-            ChatMessage(item.optString("id"), item.optString("listing_id"),
-                item.optString("sender_id"), item.optString("recipient_id"),
-                item.optString("body"), item.optString("created_at"))
-        }
-    }
-    suspend fun sendMessage(session: PelakSession, listingId: String, recipientId: String, body: String) =
-        withContext(Dispatchers.IO) {
-            perform("/rest/v1/rpc/pelak_send_listing_message", "POST",
-                JSONObject().put("p_listing_id", listingId)
-                    .put("p_recipient_id", recipientId).put("p_body", body.trim()), session.accessToken)
-            Unit
-        }
     suspend fun reportListing(session: PelakSession, listingId: String, category: String, details: String) =
         withContext(Dispatchers.IO) {
             require(category in setOf("fraud", "incorrect", "wrong_photos", "duplicate", "suspicious_contact", "other"))
@@ -755,12 +722,6 @@ internal class PelakApi {
                 throw IllegalStateException("ارسال مجدد آگهی تأیید نشد")
             Unit
         }
-
-    suspend fun messageById(session: PelakSession, id: String): ChatMessage? = withContext(Dispatchers.IO) {
-        if (!id.matches(Regex("[a-fA-F0-9-]{36}"))) return@withContext null
-        parseMessages(perform("/rest/v1/pelak_listing_messages?select=id,listing_id,sender_id,recipient_id,body,created_at&id=eq.$id",
-            jwt = session.accessToken)).firstOrNull()
-    }
 
     suspend fun supportThreadForMessage(session: PelakSession, id: String): SupportThread? = withContext(Dispatchers.IO) {
         if (!id.matches(Regex("[a-fA-F0-9-]{36}"))) return@withContext null
@@ -871,14 +832,4 @@ internal class PelakApi {
             JSONObject().put("p_token", token), session.accessToken)
         Unit
     }
-}
-
-
-internal fun listingThreadPath(user: String, listing: String, peer: String): String {
-    val uuid = Regex("[0-9a-fA-F-]{36}")
-    require(listOf(user, listing, peer).all { uuid.matches(it) })
-    return "/rest/v1/pelak_listing_messages?select=id,listing_id,sender_id,recipient_id,body,created_at" +
-        "&listing_id=eq." + listing +
-        "&or=(and(sender_id.eq.$user,recipient_id.eq.$peer),and(sender_id.eq.$peer,recipient_id.eq.$user))" +
-        "&order=created_at.desc,id.desc&limit=200"
 }
