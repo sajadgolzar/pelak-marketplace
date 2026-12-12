@@ -17,7 +17,7 @@ test('real web recorder distinguishes site, Android PWA and iOS PWA without bloc
 test('owner management entry fetches only on section open, clears on close and demotion', async () => {
   const events={};
   const calls=[];
-  const row={email:'mail@example.invalid',channel:'pwa',signed_in_at:'2026-12-12T00:01:00Z'};
+  const row={email:'mail@example.invalid',channels:['pwa'],first_sign_in_at:'2026-12-10T00:01:00Z',signed_in_at:'2026-12-12T00:01:00Z'};
   class Node {
     constructor(){this.children=[];this.dataset={};this.style={};}
     append(...items){this.children.push(...items);}
@@ -37,7 +37,7 @@ test('owner management entry fetches only on section open, clears on close and d
   emit('pelak:admin-role',{role:'super_admin'});
   await new Promise(setImmediate);
   const list=container.children[3];
-  assert.equal(calls[0][0],'pelak_owner_account_sign_ins');
+  assert.equal(calls[0][0],'pelak_owner_known_accounts');
   assert.equal(list.children[0].children[0].textContent,row.email);
   emit('pelak:admin-section',{section:null});
   assert.equal(list.children.length,0);

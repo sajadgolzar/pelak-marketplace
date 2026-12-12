@@ -20,7 +20,7 @@
       if (text) el.textContent = text;
       return el;
     };
-    const note = node('p', 'آخرین ورود هر حساب به تفکیک مسیر، تا ۹۰ روز. مسیر از برنامه گزارش می‌شود و سابقهٔ پیش از فعال‌سازی ثبت نشده است.');
+    const note = node('p', 'هر حساب یک‌بار در فهرست می‌آید. فقط اولین ورود ثبت‌شده، آخرین ورود و مسیرهای گزارش‌شده را می‌بینی؛ نه تک‌تک ورودها.');
     note.className = 'muted';
     note.style.cssText = 'font-size:13px;line-height:1.75;color:#52637a';
     const select = node('select');
@@ -50,7 +50,7 @@
       status.textContent = 'در حال بارگذاری…';
       try {
         if (!api) throw Error();
-        const {data, error} = await api.rpc('pelak_owner_account_sign_ins', {p_channel: select.value || null, p_offset: offset});
+        const {data, error} = await api.rpc('pelak_owner_known_accounts', {p_channel: select.value || null, p_offset: offset});
         if (error || !Array.isArray(data)) throw Error();
         if (myRequest !== generation) return;
         maybeMore = data.length > 50;
@@ -59,11 +59,16 @@
           const line = node('li');
           const identifier = node('bdi', row.email || row.account_id);
           identifier.dir = 'ltr'; identifier.style.overflowWrap = 'anywhere';
-          const value = new Date(row.signed_in_at);
-          const time = Number.isFinite(value.getTime()) ? date.format(value) : '';
+          const stamp = (value) => {
+            const time = value ? new Date(value) : null;
+            return time && Number.isFinite(time.getTime()) ? date.format(time) : 'ثبت نشده';
+          };
+          const routes = Array.isArray(row.channels) ? row.channels.map(k => labels[k]).filter(Boolean) : [];
           line.style.cssText = 'padding:9px 10px;border:1px solid #e0e7ef;border-radius:10px;background:#f8fafc;display:grid;gap:4px';
-          const detail = node('small', (labels[row.channel] || '') + ' · ' + time);
-          line.append(identifier, detail);
+          const first = node('small', 'اولین ورود ثبت‌شده: ' + stamp(row.first_sign_in_at));
+          const last = node('small', 'آخرین ورود: ' + stamp(row.signed_in_at));
+          const detail = node('small', 'مسیرهای ثبت‌شده: ' + (routes.length ? routes.join('، ') : 'نامشخص'));
+          line.append(identifier, first, last, detail);
           list.append(line);
         }
         paging.hidden = !offset && !maybeMore;
