@@ -1,3 +1,4 @@
+import {listingShareTitle} from "../pelak-listing-share-title.mjs";
 import {publicListingPreview} from "../pelak-listing-preview.mjs";
 
 const supabase = "https://wzhnkciopeqdbnbknwun.supabase.co";
@@ -15,21 +16,23 @@ export async function onRequestGet({ request, next }) {
       [...url.searchParams.keys()].length === 1) {
     return Response.redirect("https://pelakauto.ir/showrooms/", 301);
   }
-  const id = url.searchParams.get("listing");
-  if (!uuid.test(id ?? "")) return next();
+  const ids = url.searchParams.getAll("listing");
+  if (ids.length !== 1 || !uuid.test(ids[0])) return next();
+  const id = ids[0].toLowerCase();
   try {
     const endpoint = new URL("/rest/v1/listings", supabase);
     endpoint.search = new URLSearchParams({
       id: "eq." + id, listing_status: "eq.published",
-      select: "make,model,city,image_paths,expires_at", limit: "1",
+      select: "id,title,make,model,city,image_paths,listing_status,expires_at", limit: "1",
     });
     const headers = { apikey: publicKey };
     const response = await fetch(endpoint, { headers, signal: AbortSignal.timeout(2500) });
     if (!response.ok) return next();
     const [listing] = await response.json();
-    if (!listing || (listing.expires_at && Date.parse(listing.expires_at) <= Date.now())) return next();
+    if (!listing || listing.id?.toLowerCase() !== id || listing.listing_status !== "published" ||
+        (listing.expires_at != null && !(Date.parse(listing.expires_at) > Date.now()))) return next();
 
-    const title = [listing.make, listing.model].filter(Boolean).join(" ") || "آگهی خودرو";
+    const title = listingShareTitle(listing);
     const tags = [
       ["og:title", title + " | پلاک"],
       ["og:description", listing.city ? "آگهی خودرو در " + listing.city : "مشاهدهٔ آگهی خودرو در پلاک"],
