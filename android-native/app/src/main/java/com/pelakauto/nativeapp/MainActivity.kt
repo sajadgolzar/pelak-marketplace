@@ -414,6 +414,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     LaunchedEffect(social) { try { social.activate() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {} }
     var editing by remember { mutableStateOf<Car?>(null) }
     var openReviewFor by remember { mutableStateOf<String?>(null) }
+    var editingRevision by remember { mutableStateOf<PublishedListingRevision?>(null) }
+    var revisionOpening by remember { mutableStateOf<String?>(null) }
+    var revisionNotice by remember { mutableStateOf<Pair<String, String>?>(null) }
     var searched by remember { mutableStateOf<List<Car>>(emptyList()) }
     var searchLoading by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
@@ -737,7 +740,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             (tab == 3 && item.third == 4) ||
                             (tab in listOf(5, 7, 8) && item.third == 4),
                         onClick = {
-                            if (item.third == 2 && tab != 2) editing = null
+                            if (item.third == 2 && tab != 2) { editing = null; editingRevision = null }
                             tab = item.third
                         },
                         icon = { PelakGlyph(item.second, Navy, Modifier.size(24.dp)) },
@@ -821,16 +824,17 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             }
                         },
                         onSelect = { selected = it },
-                        onPost = { editing = null; tab = 2 }
+                        onPost = { editing = null; editingRevision = null; tab = 2 }
                     )
                 }
                 2 -> {
                     val current = session
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
-                    else key(current.userId, editing?.id) {
+                    else key(current.userId, editing?.id, editingRevision?.id) {
                         DraftPanel(api = api, session = current, editing = editing,
-                            startAtReview = editing?.id?.let { it == openReviewFor } == true, onSaved = {
+                            startAtReview = editing?.id?.let { it == openReviewFor } == true, revision = editingRevision, onSaved = {
                                 editing = null
+                                editingRevision = null
                                 openReviewFor = null
                                 tab = 3
                                 refreshMine(current)
@@ -862,7 +866,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                 } finally { mineMoreLoading = false }
                             }
                         },
-                        onSelect = { selected = it }, onPost = { editing = null; tab = 2 },
+                        onSelect = { selected = it }, onPost = { editing = null; editingRevision = null; tab = 2 },
                         title = "آگهی‌های من"
                     )
                 }
@@ -979,6 +983,37 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         Text("موقعیت خودرو", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(location, color = Ink, fontSize = 15.sp)
                     }
+                    val editAccount = session?.takeIf { canOpenPublishedEdit(car, it.userId) }
+                    if (editAccount != null) {
+                        OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = revisionOpening == null,
+                            onClick = {
+                                if (revisionOpening == null) {
+                                    revisionOpening = car.id
+                                    revisionNotice = null
+                                    scope.launch {
+                                        try {
+                                            val edit = api.openPublishedRevision(editAccount, car.id)
+                                            if (session?.userId == editAccount.userId && selected?.id == car.id) {
+                                                if (edit.editable) {
+                                                    editingRevision = edit
+                                                    editing = edit.snapshot
+                                                    openReviewFor = null
+                                                    selected = null
+                                                    tab = 2
+                                                } else revisionNotice = car.id to if (edit.status == "pending")
+                                                    "ویرایش این آگهی در انتظار بررسی مدیر است."
+                                                else "درخواست ویرایش فعلاً قابل باز شدن نیست."
+                                            }
+                                        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                        catch (_: Exception) {
+                                            if (session?.userId == editAccount.userId && selected?.id == car.id)
+                                                revisionNotice = car.id to "فرم ویرایش باز نشد. آگهی فعلی تغییری نکرده است."
+                                        } finally { revisionOpening = null }
+                                    }
+                                }
+                            }) { Text(if (revisionOpening == car.id) "در حال باز کردن…" else "ویرایش آگهی") }
+                        revisionNotice?.takeIf { it.first == car.id }?.second?.let { Text(it, color = Navy) }
+                    }
                     if (car.description.isNotBlank()) {
                         HorizontalDivider(color = Color(0xFFE2E8F0))
                         Text("توضیحات", fontWeight = FontWeight.Bold, color = Navy)
@@ -991,11 +1026,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     if (car.userId == session?.userId && car.listingStatus == "draft" &&
                         car.review == null && !car.submitted) {
-                        Button(modifier = Modifier.fillMaxWidth(), onClick = { openReviewFor = null; editing = car; selected = null; tab = 2 }) {
+                        Button(modifier = Modifier.fillMaxWidth(), onClick = { editingRevision = null; openReviewFor = null; editing = car; selected = null; tab = 2 }) {
                             Text("ویرایش پیش‌نویس")
                         }
                         Button(modifier = Modifier.fillMaxWidth(), enabled = car.imagePaths.isNotEmpty(), onClick = {
-                            openReviewFor = car.id; editing = car; selected = null; tab = 2
+                            editingRevision = null; openReviewFor = car.id; editing = car; selected = null; tab = 2
                         }) { Text("ارسال برای بررسی") }
                     }
                     if (car.userId == session?.userId) {
@@ -1016,7 +1051,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                     Text("آخرین مهلت اصلاح: $deadline", fontSize = 12.sp)
                                 }
                             }
-                            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { openReviewFor = null; editing = car; selected = null; tab = 2 }) {
+                            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { editingRevision = null; openReviewFor = null; editing = car; selected = null; tab = 2 }) {
                                 Text("اصلاح آگهی")
                             }
                             val deadlinePassed = revisionDeadlineMillis(notice.deleteAfter)
@@ -1024,7 +1059,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             if (!deadlinePassed) {
                                 if (car.imagePaths.isNotEmpty()) {
                                     TextButton(onClick = {
-                                        openReviewFor = car.id; editing = car; selected = null; tab = 2
+                                        editingRevision = null; openReviewFor = car.id; editing = car; selected = null; tab = 2
                                     }) {
                                         Text("ارسال مجدد برای بررسی")
                                     }
@@ -1717,7 +1752,8 @@ private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> U
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, startAtReview: Boolean,
-    onSaved: () -> Unit, loadVerifiedPhone: suspend () -> String? = { api.verifiedListingPhone(session) }) {
+    onSaved: () -> Unit, revision: PublishedListingRevision? = null,
+    loadVerifiedPhone: suspend () -> String? = { api.verifiedListingPhone(session) }) {
     val keyboardVisible = WindowInsets.isImeVisible
     val formScroll = androidx.compose.foundation.lazy.rememberLazyListState()
     val context = LocalContext.current
@@ -1744,7 +1780,8 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
     var contactLoading by remember(session.accessToken) { mutableStateOf(true) }
     var contactError by remember(session.accessToken) { mutableStateOf(false) }
     var contactRefresh by remember { mutableIntStateOf(0) }
-    LaunchedEffect(session.userId, session.accessToken, contactRefresh) {
+    LaunchedEffect(session.userId, session.accessToken, contactRefresh, revision?.id) {
+        if (revision != null) return@LaunchedEffect
         contactLoading = true
         contactError = false
         verifiedPhone = null
@@ -1761,8 +1798,9 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
     }
     var negotiable by rememberSaveable(editing?.id) { mutableStateOf(editing?.priceNegotiable ?: false) }
     val photoCheckpoint = remember(context, session.userId) { DraftPhotoCheckpoint(context, session.userId) }
-    val restoredPhotos = remember(editing?.id, session.userId) {
-        editing?.id?.let { photoCheckpoint.restore(it, editing.imagePaths) }
+    val checkpointKey = revision?.id?.let { "revision:$it" } ?: editing?.id
+    val restoredPhotos = remember(checkpointKey, session.userId) {
+        if (checkpointKey != null && editing != null) photoCheckpoint.restore(checkpointKey, editing.imagePaths) else null
     }
     var photos by rememberSaveable(editing?.id, stateSaver = DraftPhotoListSaver) {
         mutableStateOf(restoredPhotos ?: editing?.imagePaths.orEmpty().map { DraftPhoto(path = it) })
@@ -1782,11 +1820,13 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
             editing?.submitted ?: false, revisionDeadlineMillis(editing?.review?.deleteAfter), System.currentTimeMillis())
                     val y = year.toIntOrNull()
                     val p = price.toBigDecimalOrNull()
-                    if (send && reviewAction == null) {
+                    if (revision != null && (!send || !revision.editable)) {
+                        info = "این درخواست ویرایش قابل تغییر نیست."
+                    } else if (revision == null && send && reviewAction == null) {
                         info = "این آگهی در وضعیت قابل ارسال نیست."
-                    } else if (send && contactLoading) {
+                    } else if (revision == null && send && contactLoading) {
                         info = "در حال بررسی اطلاعات تماس حساب…"
-                    } else if (send && contactAssertion == null && session.email.isBlank()) {
+                    } else if (revision == null && send && contactAssertion == null && session.email.isBlank()) {
                         info = "برای ارسال آگهی بدون شماره، با حساب ایمیلی وارد شو."
                     } else if (send && photos.isEmpty()) {
                         info = "برای ارسال آگهی دست‌کم یک عکس خودرو اضافه کن."
@@ -1807,6 +1847,36 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                             try {
                                 val storedPrice = if (negotiable) null else
                                     (if (currency == "IRR") p!!.multiply(BigDecimal.TEN) else p!!).toPlainString()
+                                if (revision != null) {
+                                    val key = requireNotNull(checkpointKey)
+                                    val pending = photos.filter { it.path == null }
+                                    photoErrors = emptyMap()
+                                    processedPhotos = 0
+                                    totalUploadPhotos = pending.size
+                                    photoCheckpoint.save(key, photos, revision.snapshot.imagePaths)
+                                    for (photo in pending) {
+                                        uploadProgress = "در حال ارسال عکس ${processedPhotos + 1} از ${pending.size}…"
+                                        try {
+                                            val path = api.uploadPublishedRevisionPhoto(session, revision, context.contentResolver,
+                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
+                                            photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
+                                            photoCheckpoint.save(key, photos, revision.snapshot.imagePaths)
+                                        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                        catch (_: Exception) { photoErrors = photoErrors + (photo.id to "ارسال عکس ناموفق؛ دوباره تلاش کن.") }
+                                        processedPhotos++
+                                    }
+                                    if (photos.any { it.path == null }) {
+                                        info = "بعضی عکس‌ها ارسال نشدند. آگهی فعلی تغییری نکرده است."
+                                        return@launch
+                                    }
+                                    val fields = api.sellerListingFields(title, make, model, y, storedPrice, country, city,
+                                        trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
+                                    api.submitPublishedRevision(session, revision, fields, photos.mapNotNull { it.path })
+                                    photoCheckpoint.clear(key)
+                                    Toast.makeText(context, "ویرایش برای بررسی ارسال شد. آگهی فعلی بدون تغییر می‌ماند.", Toast.LENGTH_LONG).show()
+                                    onSaved()
+                                    return@launch
+                                }
                                 val savedId = draftId
                                 var lastKnownAttached = emptyList<String>()
                                 val id = if (savedId == null) {
@@ -1907,7 +1977,9 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                 throw cancel
                             } catch (_: Exception) {
                                 val pendingPhotos = photos.count { it.path == null }
-                                info = if (draftId == null) {
+                                info = if (revision != null) {
+                                    "ارسال تغییرات تأیید نشد. آگهی فعلی همچنان بدون تغییر است."
+                                } else if (draftId == null) {
                                     "ثبت پیش‌نویس انجام نشد؛ اتصال اینترنت و اطلاعات آگهی را بررسی کن و دوباره تلاش کن."
                                 } else if (pendingPhotos > 0) {
                                     "پیش‌نویس با شناسه ${draftId} ذخیره شده، اما ${pendingPhotos} عکس هنوز متصل نشده است. دوباره ذخیره را بزن؛ عکس‌های قبلی تکراری بارگذاری نمی‌شوند."
@@ -1928,7 +2000,9 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         item {
             Text(if (editing == null) "ثبت آگهی خودرو" else "ویرایش آگهی",
                 fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
-            if (!keyboardVisible) Text("در مرحله آخر آگهی را برای بررسی ارسال کن یا به‌صورت پیش‌نویس نگه دار.",
+            if (revision?.rejectionReason?.isNotBlank() == true) Text("علت بازگشت: " + revision.rejectionReason)
+            if (!keyboardVisible) Text(if (revision != null) "آگهی فعلی تا تأیید مدیر بدون تغییر می‌ماند."
+                else "در مرحله آخر آگهی را برای بررسی ارسال کن یا به‌صورت پیش‌نویس نگه دار.",
                 fontSize = 12.sp, color = Color.Gray)
         }
         item {
@@ -2038,7 +2112,13 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         if (step == 2) item {
             val reviewAction = listingFormReviewAction(editing?.listingStatus, editing?.review?.state,
                 editing?.submitted ?: false, revisionDeadlineMillis(editing?.review?.deleteAfter), System.currentTimeMillis())
-            if (reviewAction != null) {
+            if (revision != null) {
+                Text("تغییرات فقط پس از تأیید مدیر در آگهی منتشر می‌شوند.")
+                Button(modifier = Modifier.fillMaxWidth(), enabled = !working && revision.editable,
+                    onClick = { saveListing(true) }) {
+                    Text(if (working) "در حال انجام…" else "ارسال تغییرات برای بررسی")
+                }
+            } else if (reviewAction != null) {
                 ListingAccountContact(verifiedPhone, contactLoading, contactError, emailAvailable = session.email.isNotBlank(),
                     enabled = !working, onRetry = { contactRefresh++ })
                 Button(modifier = Modifier.fillMaxWidth(), enabled = !working && !contactLoading && (verifiedPhone != null || session.email.isNotBlank()),
@@ -2048,7 +2128,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                 }
                 if (photos.isEmpty()) Text("برای ارسال حداقل یک عکس لازم است.", color = Color.Gray, fontSize = 12.sp)
             }
-            OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !working,
+            if (revision == null) OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = !working,
                 onClick = { saveListing(false) }) { Text("ذخیره پیش‌نویس و عکس‌ها") }
             if (working && uploadProgress.isNotBlank()) {
                 if (totalUploadPhotos > 0) LinearProgressIndicator(progress = { processedPhotos.toFloat() / totalUploadPhotos }, modifier = Modifier.fillMaxWidth())
@@ -2059,7 +2139,8 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         }
         item { if (info.isNotBlank()) Text(info, color = Navy) }
         item {
-            Text("آگهی پس از بررسی و تأیید مدیر منتشر می‌شود.",
+            Text(if (revision == null) "آگهی پس از بررسی و تأیید مدیر منتشر می‌شود."
+                else "تا تأیید تغییرات، نسخهٔ فعلی آگهی نمایش داده می‌شود.",
                 color = Color.Gray, fontSize = 12.sp)
         }
     }
