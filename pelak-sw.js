@@ -2,7 +2,7 @@
 self.addEventListener('install', () => self.skipWaiting());
 
 // Only cache public site assets. Never cache Supabase API, private photos or auth.
-const PELAK_CACHE = 'pelak-public-shell-v14';
+const PELAK_CACHE = 'pelak-public-shell-v15';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
@@ -32,12 +32,17 @@ self.addEventListener('fetch', event => {
   if (url.origin !== self.location.origin) return;
 
   const isHome = url.pathname === '/' || url.pathname === '/index.html';
-  const isStatic = PELAK_STATIC.has(url.pathname);
+  const pinnedSdk = url.pathname === '/vendor/supabase.js' && url.search === '?v=2.120.0';
+  const isStatic = PELAK_STATIC.has(url.pathname) || pinnedSdk;
   if (!(isStatic || (isHome && request.mode === 'navigate'))) return;
 
   event.respondWith((async () => {
     const key = isHome ? new URL('/', self.registration.scope).href : request;
     try {
+      // A pinned public library is immutable. The existing retry URL deliberately bypasses this cache.
+      if(pinnedSdk){
+        try{const saved=await (await caches.open(PELAK_CACHE)).match(key);if(saved)return saved;}catch(_){}
+      }
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 9000);
       let response;
