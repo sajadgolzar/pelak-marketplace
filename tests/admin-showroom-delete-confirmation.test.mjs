@@ -21,3 +21,12 @@ test('blocked deletion explains uploaded media, owner listings, and dependent hi
  assert.doesNotMatch(message({message:'Showroom has dependent records in internal_sensitive_table'}),/internal_sensitive_table/);
  assert.match(html,/const matches=\(\)=>\['حذف','DELETE'\]\.includes\(field.value.trim\(\)\)/);
 });
+
+test('confirmation and warning promise the showroom-only operation; old server guard remains visible',()=>{
+ const intro='فقط پروفایل نمایشگاه حذف می‌شود؛ آگهی‌های حساب حذف نمی‌شوند.';
+ assert.equal(html.split(intro).length-1,2);
+ assert.doesNotMatch(html,/حذف دائمی فقط زمانی ممکن است که نمایشگاه هیچ آگهی/);
+ const src=html.slice(html.indexOf('function showroomDeleteBlocker('),html.indexOf('function requestShowroomDelete('));
+ const message=Function(src+';return showroomDeleteBlocker;')();
+ assert.match(message({message:'Showroom owner has listings: permanent deletion blocked to protect ads'}),/هیچ آگهی‌ای حذف نشده است/);
+});
