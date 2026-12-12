@@ -23,8 +23,8 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in $(seq 1 120); do
-            gh api repos/"$GITHUB_REPOSITORY"/actions/runs/48919659478 > "$RUNNER_TEMP/qa.json"
-            python3 -c 'import json,sys;r=json.load(open(sys.argv[1]));assert r["head_sha"]=="a48caf50876831e3fb12373df157642d8c5304ed" and r["workflow_id"]==450625665' "$RUNNER_TEMP/qa.json"
+            gh api repos/"$GITHUB_REPOSITORY"/actions/runs/48920005048 > "$RUNNER_TEMP/qa.json"
+            python3 -c 'import json,sys;r=json.load(open(sys.argv[1]));assert r["head_sha"]=="a84422ad7d11e2e21eb2472e539a670bc35e0289" and r["workflow_id"]==450625665' "$RUNNER_TEMP/qa.json"
             status=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["status"])' "$RUNNER_TEMP/qa.json")
             if [ "$status" = completed ]; then break; fi
             sleep 15
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 48919659478
+          run-id: 48920005048
           name: pelak-native-0438-signed-device-qa
           path: ${{ runner.temp }}/pelak-0438
       - name: Verify APK integrity, version and original signing certificate
