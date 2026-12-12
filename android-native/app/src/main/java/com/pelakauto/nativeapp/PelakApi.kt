@@ -403,6 +403,12 @@ internal class PelakApi {
         all
     }
 
+    suspend fun recordAccountSignIn(session: PelakSession): Unit = withContext(Dispatchers.IO) {
+        perform("/rest/v1/rpc/pelak_record_account_sign_in", "POST",
+            JSONObject().put("p_channel", "android"), session.accessToken)
+        Unit
+    }
+
     suspend fun signInWithPassword(email: String, password: String): PelakSession = withContext(Dispatchers.IO) {
         val raw = JSONObject(perform("/auth/v1/token?grant_type=password", "POST",
             JSONObject().put("email", email.trim()).put("password", password)))

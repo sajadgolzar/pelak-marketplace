@@ -450,6 +450,14 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         store.save(value)
         session = value
     }
+    fun completeSignIn(value: PelakSession) {
+        saveSession(value)
+        scope.launch {
+            try { api.recordAccountSignIn(value) }
+            catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) { /* Observability never blocks sign-in. */ }
+        }
+    }
     var reauthUser by remember { mutableStateOf<String?>(null) }
     var showReauth by remember { mutableStateOf(false) }
     val sessionRecovery = remember {
@@ -908,7 +916,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 4 -> AccountPanel(
                     api = api,
                     session = session,
-                    onLogin = { saveSession(it); tab = 4; refreshMine(it) },
+                    onLogin = { completeSignIn(it); tab = 4; refreshMine(it) },
                     sessionRecovery = sessionRecovery,
                     onNavigate = { tab = it },
                     supportMessage = supportMessage,
@@ -1160,7 +1168,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         PelakAuthPanel(api, onLogin = { renewed ->
                             if (renewed.userId != reauth.userId || session?.userId != reauth.userId)
                                 throw IllegalStateException("different account")
-                            saveSession(renewed)
+                            completeSignIn(renewed)
                             reauthUser = null
                             showReauth = false
                         }, lockedEmail = reauth.email)
