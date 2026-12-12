@@ -1191,7 +1191,7 @@ reveal();
   <p class="pelak-step-error" id="pelakStepError" role="status" aria-live="polite"></p>
 </div>
 </form><div class="notice hidden" id="sellerMessage" role="status"></div></div></div></section>
-<section id="pelakMineSection" class="section hidden" aria-label="آگهی‌های من"><div class="wrap"><div class="section-head"><h2>آگهی‌های من</h2><div class="row"><button class="btn outline mini" id="myRefresh" type="button">به‌روزرسانی</button><button type="button" class="pelak-close pelak-section-close" data-pelak-close aria-label="بستن آگهی‌های من">×</button></div></div><div class="cards" id="myGrid"></div></div></section>
+<section id="pelakMineSection" class="section hidden" aria-label="آگهی‌های من"><div class="wrap"><div class="section-head"><h2>آگهی‌های من</h2><div class="row"><button type="button" class="btn outline mini" id="pelakMyShowroomEntry">ساخت یا مدیریت نمایشگاه مجازی</button><button class="btn outline mini" id="myRefresh" type="button">به‌روزرسانی</button><button type="button" class="pelak-close pelak-section-close" data-pelak-close aria-label="بستن آگهی‌های من">×</button></div></div><div class="cards" id="myGrid"></div></div></section>
 
 <section class="section hidden" id="pelakDealerPanel" aria-label="نمایشگاه مجازی پلاک">
  <div class="wrap">
@@ -1593,7 +1593,8 @@ function pelakEmailCooldown(seconds=60){pelakEmailResendUntil=Date.now()+seconds
 function pelakEmailShowCode(email,restore=false){pelakPendingEmail=String(email||'').trim().toLowerCase();if(!pelakPendingEmail)return;$('pelakEmailOtpAddress').textContent=pelakPendingEmail;$('pelakEmailOtpPanel').hidden=false;$('pelakEmailOtpPanel').classList.remove('hidden');$('authForm').classList.add('hidden');$('pelakEmailLoginHelp').classList.add('hidden');setAuthTab('email');if(!restore){pelakEmailCooldown(60);pelakEmailFeedback('کد را از ایمیلت بردار و همین‌جا وارد کن. دوباره ثبت‌نام نکن.');}else{pelakEmailFeedback('اگر کد قبلی هنوز معتبر است واردش کن؛ در غیر این صورت «ارسال مجدد کد» را بزن.');}try{sessionStorage.setItem('pelak_email_otp_pending',JSON.stringify({email:pelakPendingEmail,time:Date.now()}));}catch(_){}setTimeout(()=>{try{$('pelakEmailOtpCode').focus({preventScroll:true});}catch(_){}},120);}
 function pelakEmailCloseCode(){pelakPendingEmail='';$('pelakEmailOtpPanel').hidden=true;$('pelakEmailOtpPanel').classList.add('hidden');$('pelakEmailOtpCode').value='';$('authForm').classList.remove('hidden');$('pelakEmailLoginHelp').classList.remove('hidden');try{sessionStorage.removeItem('pelak_email_otp_pending');}catch(_){}if(pelakEmailTimer)clearInterval(pelakEmailTimer);pelakEmailTimer=null;}
 function pelakEmailRestorePending(){try{const o=JSON.parse(sessionStorage.getItem('pelak_email_otp_pending')||'null');if(o?.email&&Date.now()-o.time<24*60*60*1000){$('email').value=o.email;pelakEmailShowCode(o.email,true);}else sessionStorage.removeItem('pelak_email_otp_pending');}catch(_){} }
-function pelakReturnHomeAfterLogin(){if(typeof window.pelakNavigate==='function')window.pelakNavigate('listings',{noHistory:true,scroll:false});window.scrollTo(0,0);}
+let pelakAfterLoginDealer=false;
+function pelakReturnHomeAfterLogin(){const dealer=pelakAfterLoginDealer;pelakAfterLoginDealer=false;if(typeof window.pelakNavigate==='function')window.pelakNavigate(dealer?'dealer':'listings',{noHistory:true,scroll:dealer});if(!dealer)window.scrollTo(0,0);}
  function pelakFinishLogin(u,verified=false){user=u;pelakEmailCloseCode();$('password').value='';updateAuth();msg('sellerMessage',verified?'✅ ایمیلت تأیید شد و وارد پلاک شدی. خوش آمدی!':'✅ با موفقیت وارد پلاک شدی.','success');pelakReturnHomeAfterLogin();}
 /* PELAK: exact common domain typos only; never change an address silently. */
 function pelakSuggestedEmail(email){
@@ -1665,7 +1666,7 @@ async function pelakEmailResendCode(){
 }
 
 function clearForm(){window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();$('listingForm').reset();$('pelakPhotoStatus').textContent='هنوز عکس جدیدی انتخاب نشده است.';if(window.pelakSellerReset)window.pelakSellerReset();$('editingId').value='';window.pelakRefreshSavedPhotos?.();$('saveBtn').textContent='ذخیرهٔ پیش‌نویس';$('sellerMessage').classList.add('hidden');}
-function editListing(id){const r=myRows.find(x=>x.id===id);if(!r||r.listing_status!=='draft')return;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();const mapping={title:'title',make:'make',model:'model',trim:'trim',year:'year',mileage_km:'mileage',price:'price',currency:'currency',country:'country',city:'city',vehicle_status:'vehicleStatus',description:'description'};for(const [key,input] of Object.entries(mapping))$(input).value=r[key]??'';if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){const unit=$('priceEntryUnit');if(unit)unit.value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}$('editingId').value=r.id;window.pelakRefreshSavedPhotos?.();$('photos').value='';$('pelakPhotoStatus').textContent=`${Array.isArray(r.image_paths)?r.image_paths.length:0} عکس قبلاً ذخیره شده است. عکس‌های جدید را می‌توانی اضافه کنی.`;$('saveBtn').textContent='ذخیرهٔ تغییرات';if(window.pelakNavigate)window.pelakNavigate('sell');window.pelakShowListingStep?.(1);$('sell').scrollIntoView({behavior:'smooth'});}
+function editListing(id){const r=myRows.find(x=>x.id===id);if(!r||r.user_id!==user?.id||r.listing_status!=='draft')return;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();const mapping={title:'title',make:'make',model:'model',trim:'trim',year:'year',mileage_km:'mileage',price:'price',currency:'currency',country:'country',city:'city',vehicle_status:'vehicleStatus',description:'description'};for(const [key,input] of Object.entries(mapping))$(input).value=r[key]??'';if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){const unit=$('priceEntryUnit');if(unit)unit.value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}$('editingId').value=r.id;window.pelakRefreshSavedPhotos?.();$('photos').value='';$('pelakPhotoStatus').textContent=`${Array.isArray(r.image_paths)?r.image_paths.length:0} عکس قبلاً ذخیره شده است. عکس‌های جدید را می‌توانی اضافه کنی.`;$('saveBtn').textContent='ذخیرهٔ تغییرات';if(window.pelakNavigate)window.pelakNavigate('sell');window.pelakShowListingStep?.(1);$('sell').scrollIntoView({behavior:'smooth'});}
 
 function openQuickSaleEditor(id){
  const r=myRows.find(x=>x.id===id);
@@ -2545,12 +2546,13 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
 const $=id=>document.getElementById(id);
 const buttons=[...document.querySelectorAll('[data-pelak-view]')];
 const drawer=$('pelakDrawer'),trigger=$('pelakMenuTrigger'),items=$('pelakMenuItems');
-const routes=[['صفحه اصلی','listings'],['آگهی‌های فروش','listings'],['ثبت آگهی فروش','sell'],['آگهی‌های من','mine'],['جست‌وجوی پیشرفته','search'],['تاریخچه برندها','brands'],['مقایسه خودروها','compare'],['مجله و راهنمای خرید','journal'],['دریافت اپلیکیشن','apps'],['ارتباط با پشتیبانی','support'],['درباره پلاک','about'],['نمایشگاه مجازی','dealer'],['مدیریت سایت','admin']];
+const routes=[['صفحه اصلی','listings'],['آگهی‌های فروش','listings'],['ثبت آگهی فروش','sell'],['آگهی‌های من','mine'],['جست‌وجوی پیشرفته','search'],['تاریخچه برندها','brands'],['مقایسه خودروها','compare'],['مجله و راهنمای خرید','journal'],['دریافت اپلیکیشن','apps'],['ارتباط با پشتیبانی','support'],['درباره پلاک','about'],['ساخت یا مدیریت نمایشگاه مجازی','dealer'],['مدیریت سایت','admin']];
 const visible={discover:['pelakPwaDiscover'],account:['pelakPwaAccount'],listings:['cars'],search:['cars'],sell:['sell'],mine:['pelakMineSection'],auth:['sell'],brands:['brands'],compare:['compare'],journal:['journal'],apps:['apps'],support:['pelakSupport'],report:['pelakBugReportSection'],about:['pelakAbout'],dealer:['pelakDealerPanel'],admin:['adminPanel'],how:['how']};
 const ids=['pelakPwaDiscover','pelakPwaAccount','pelakMineSection','cars','brands','vehicle-types','compare','journal','apps','how','sell','adminPanel','pelakDealerPanel','pelakSupport','pelakBugReportSection','pelakAbout'];
 let adminAllowed=false,viewNow='listings';const history=[];
 function closeDrawer(){window.pelakSetMenuOpen(false);}
 function show(view, options={}){
+ if(view!=='auth')pelakAfterLoginDealer=false;
  if(!visible[view]||(view==='admin'&&!adminAllowed)||(view==='account'&&!document.documentElement.classList.contains('pelak-pwa-mode')))return false;
  if(view==='mine'&&(typeof user==='undefined'||!user))view='auth';
  if(view==='auth'&&typeof user!=='undefined'&&user&&!window.pelakPasswordRecoveryPending)view='listings';
@@ -2594,7 +2596,7 @@ function show(view, options={}){
  return true;
 }
 function back(){const prior=history.length?history.pop():'listings';show(prior,{noHistory:true});}
-window.pelakNavigate=show;window.pelakGoBack=back;
+window.pelakNavigate=show;window.pelakGoBack=back;$('pelakMyShowroomEntry')?.addEventListener('click',()=>show('dealer'));
 routes.forEach(([name,view])=>{const b=document.createElement('button');b.type='button';b.textContent=name;b.dataset.target=view;if(view==='admin'){b.id='pelakAdminMenuItem';b.hidden=true;}b.addEventListener('click',()=>{show(view);if(name==='آگهی‌های فروش'||name==='صفحه اصلی')window.pelakResetPublicFilters?.();});items.appendChild(b);});
 
 // Native share sheet on iPhone/Android, with a clipboard fallback.
@@ -2792,7 +2794,7 @@ const brands=["آئودی", "آرین پارس موتور", "آستون مارت
 const aliases={"مرسدس بنز": "Mercedes Benz Mercedes-Benz", "بی‌ام‌و": "BMW", "ایران خودرو": "IKCO Iran Khodro", "سایپا": "Saipa", "تویوتا": "Toyota", "مزدا": "Mazda", "پژو": "Peugeot", "هیوندای": "Hyundai", "کیا": "Kia", "مدیران خودرو": "MVM Chery Fownix", "کرمان موتور": "KMC JAC", "بهمن موتور": "Bahman Motor", "بی‌وای‌دی": "BYD", "فولکس‌واگن": "Volkswagen VW", "آئودی": "Audi", "نیسان": "Nissan", "رنو": "Renault"};
 const canon=value=>String(value||'').toLocaleLowerCase('fa').replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[آأإ]/g,'ا').replace(/[\s\u200c-]/g,'');
 const catalog=()=>window.pelakVehicleCatalog||{};
-const getModels=make=>{const key=Object.keys(catalog()).find(x=>canon(x)===canon(make));return key?catalog()[key]:{};};
+const getModels=make=>{const resolved=normalizeToBrand(make)||make;const key=Object.keys(catalog()).find(x=>canon(x)===canon(resolved));return key?catalog()[key]:{};};
 const brandInput=$('make'),modelInput=$('model'),trimInput=$('trim');
 const brandLabel=$('pelakSellerBrandLabel'),modal=$('pelakSellerBrandDialog');
 const search=$('pelakSellerBrandSearch'),list=$('pelakSellerBrandList'),count=$('pelakSellerBrandCount');
@@ -2801,7 +2803,13 @@ const otherModel=$('pelakSellerOtherModel'),otherTrim=$('pelakSellerOtherTrim');
 const price=$('price'),neg=$('priceNegotiable'),priceHint=$('pelakPriceHint');
 if(!brandInput||!modal||!price)return;
 // Base brand list is static. Listings may add a new catalog entry only after manual review.
-const normalizeToBrand=v=>brands.find(n=>canon(n)===canon(v))||'';
+const normalizeToBrand=v=>{
+ const key=canon(v);if(!key)return '';
+ return brands.find(n=>canon(n)===key)
+  ||brands.find(n=>String(aliases[n]||'').split(/\s+/).some(a=>canon(a)===key))
+  ||brands.find(n=>canon(String(aliases[n]||''))===key)||'';
+};
+let persistedBrand='';
 const unique=a=>[...new Set(a.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa'));
 function fillSelect(select,items,placeholder,allowOther){select.replaceChildren(new Option(placeholder,''),...unique(items).map(v=>new Option(v,v)));
  if(allowOther)select.add(new Option('مدل / تیپ دیگر (در فهرست نیست)','__other__'));
@@ -2830,7 +2838,7 @@ function refreshModels(selectedModel='',selectedTrim=''){
  else{modelChoice.value='';modelInput.value='';}
  refreshTrims(selectedTrim);
 }
-function chooseBrand(name){if(!brands.includes(name))return;const changed=brandInput.value!==name;brandInput.value=name;brandLabel.textContent=name;refreshModels(changed?'':modelInput.value,changed?'':trimInput.value);window.pelakSyncModelYearPicker?.(name);hide();}
+function chooseBrand(name){if(!brands.includes(name))return;const changed=(normalizeToBrand(brandInput.value)||brandInput.value)!==name;persistedBrand='';brandInput.value=name;brandLabel.textContent=name;refreshModels(changed?'':modelInput.value,changed?'':trimInput.value);window.pelakSyncModelYearPicker?.(name);hide();}
 // Cache normalized labels and reuse existing buttons instead of rebuilding on every keystroke.
 const searchableBrands=brands.map(name=>({name,key:canon(name+' '+(aliases[name]||'')),button:(()=>{const b=document.createElement('button');b.type='button';b.dataset.brand=name;b.textContent=name;return b;})()}));
 const INITIAL_BATCH=36;
@@ -2878,10 +2886,10 @@ function updatePrice(){if(neg.checked){price.value='';price.disabled=true;price.
  priceHint.textContent=Number.isFinite(val)&&val>0?'قیمت: '+val.toLocaleString('fa-IR',{maximumFractionDigits:2})+' '+($('currency').value==='IRR'&&$('priceEntryUnit')?.value==='toman'?'تومان':$('currency').selectedOptions[0].textContent):'مبلغ را وارد کن و واحد آن را مشخص کن.';}
 neg.addEventListener('change',updatePrice);price.addEventListener('input',updatePrice);$('currency').addEventListener('change',updatePrice);
 price.addEventListener('blur',()=>{if(!neg.checked){const val=window.pelakPriceNumber(price.value);if(Number.isFinite(val)&&val>0)price.value=val.toLocaleString('en-US',{useGrouping:true,maximumFractionDigits:2});updatePrice();}});
-window.pelakSellerReset=()=>{brandInput.value='';brandLabel.textContent='انتخاب برند از فهرست';modelInput.value='';trimInput.value='';modelChoice.replaceChildren(new Option('ابتدا برند را انتخاب کنید',''));modelChoice.disabled=true;trimChoice.replaceChildren(new Option('ابتدا مدل را انتخاب کنید',''));trimChoice.disabled=true;otherModel.value='';otherTrim.value='';otherModel.classList.add('hidden');otherTrim.classList.add('hidden');neg.checked=false;price.value='';window.pelakSyncModelYearPicker?.('');updatePrice();};
-window.pelakSellerLoadListing=r=>{const b=normalizeToBrand(r.make);brandInput.value=b;brandLabel.textContent=b||'انتخاب برند از فهرست';refreshModels(r.model||'',r.trim||'');window.pelakSyncModelYearPicker?.(b);neg.checked=!!r.price_negotiable;price.value=r.price_negotiable?'':String(r.price??'');updatePrice();};
+window.pelakSellerReset=()=>{persistedBrand='';brandInput.value='';brandLabel.textContent='انتخاب برند از فهرست';modelInput.value='';trimInput.value='';modelChoice.replaceChildren(new Option('ابتدا برند را انتخاب کنید',''));modelChoice.disabled=true;trimChoice.replaceChildren(new Option('ابتدا مدل را انتخاب کنید',''));trimChoice.disabled=true;otherModel.value='';otherTrim.value='';otherModel.classList.add('hidden');otherTrim.classList.add('hidden');neg.checked=false;price.value='';window.pelakSyncModelYearPicker?.('');updatePrice();};
+window.pelakSellerLoadListing=r=>{const b=normalizeToBrand(r.make);persistedBrand=String(r.make||'');brandInput.value=persistedBrand;brandLabel.textContent=b||persistedBrand||'انتخاب برند از فهرست';refreshModels(r.model||'',r.trim||'');window.pelakSyncModelYearPicker?.(b||persistedBrand);neg.checked=!!r.price_negotiable;price.value=r.price_negotiable?'':String(r.price??'');updatePrice();};
 window.pelakSellerValidate=()=>{
- if(!brands.includes(brandInput.value)){brandLabel.textContent='لطفاً برند را از فهرست انتخاب کن';return false;}
+ if(!brands.includes(brandInput.value)&&(!persistedBrand||brandInput.value!==persistedBrand)){brandLabel.textContent='لطفاً برند را از فهرست انتخاب کن';return false;}
  if(!modelInput.value.trim()||modelChoice.value===''){modelChoice.focus();return false;}
  if(modelChoice.value==='__other__'&&!otherModel.value.trim()){otherModel.focus();return false;}
  if(trimChoice.value==='__other__'&&!otherTrim.value.trim()){otherTrim.focus();return false;}
@@ -3312,7 +3320,7 @@ window.pelakSellerReset();
    note('دریافت وضعیت نمایشگاه ناموفق: '+(err?.message||err),true);
   }finally{inFlight=false;}
  }
- $('pelakDealerLogin').onclick=()=>window.pelakNavigate?.('auth');
+ $('pelakDealerLogin').onclick=()=>{pelakAfterLoginDealer=true;window.pelakNavigate?.('auth');};
  $('pelakDealerNewListing').onclick=()=>window.pelakNavigate?.('sell');
  $('pelakDealerMyListings').onclick=()=>window.pelakNavigate?.('mine');
  $('pelakDealerRefresh').onclick=loadDealer;
@@ -4090,7 +4098,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  window.addEventListener('pelak:public-loaded',checkDeepLink);
  // SHOWROOM PROFILE — authenticated storage, visible publicly only after running companion SQL.
  const dealer=$('pelakDealerPanel')?.querySelector('.wrap');
- const profileEl=document.createElement('section');profileEl.id='pelakShowroomProfileArea';profileEl.className='pelak-showroom-profile';
+ const profileEl=document.createElement('section');profileEl.id='pelakShowroomProfileArea';profileEl.hidden=true;profileEl.className='pelak-showroom-profile';
  profileEl.innerHTML=`<div class="pelak-profile-preview" id="pelakProfilePreview"><img class="pelak-profile-avatar" id="pelakProfileAvatar" alt="تصویر پروفایل نمایشگاه" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Crect width='200' height='200' rx='35' fill='%231b4b71'/%3E%3Ctext x='100' y='118' text-anchor='middle' font-size='65' fill='white'%3EP%3C/text%3E%3C/svg%3E"><div class="pelak-profile-preview-label"><strong id="pelakProfilePreviewName">ویترین شخصی شما در پلاک</strong><small id="pelakProfilePreviewCity">برای افراد و نمایشگاه‌های واقعی</small></div></div>
  <h3 style="color:white;margin:2px 0 6px">🏬 پروفایل نمایشگاه مجازی من</h3><p class="pelak-profile-note">عضویت و ثبت آگهی نمایشگاه رایگان است؛ با ذخیره پروفایل، عضویت فعال می‌شود. دستیار هوش مصنوعی اختیاری و پولی است.</p>
  <form id="pelakProfileForm" class="pelak-profile-editor">
@@ -4104,7 +4112,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  <div class="wide"><button class="btn primary" type="submit" id="pelakProfileSave">💾 ذخیره پروفایل نمایشگاه و فعال‌سازی رایگان</button></div>
  <p id="pelakProfileNotice" class="wide pelak-profile-note" role="status">پروفایل را تکمیل و ذخیره کن؛ عضویت رایگان بدون فرم درخواست جدا فعال می‌شود.</p></form><div class="pelak-free-ai-box"><p>✨ دستیار هوش مصنوعی اختیاری است و به‌صورت پیش‌فرض خاموش می‌ماند. <b>فقط فعال‌سازی آن پولی است.</b></p><button type="button" class="btn outline" id="pelakFreeAiActivate">بررسی و فعال‌سازی دستیار (پولی)</button><p class="hint">فعال‌سازی تنها پس از تأیید اشتراک در Supabase انجام می‌شود؛ ذخیره پروفایل هیچ پرداختی ایجاد نمی‌کند.</p></div>`;
  if(dealer){const head=dealer.querySelector('.p526-head');if(head)head.insertAdjacentElement('afterend',profileEl);else dealer.prepend(profileEl);}
- let lastProfile=null;
+ let lastProfile=null, profileOwner=null;
  const profNotice=t=>{const n=$('pelakProfileNotice');if(n)n.textContent=t;};
 
  function profilePaint(r){
@@ -4123,11 +4131,15 @@ body.pelak-quick-edit-open{overflow:hidden}
   }
  }
  async function getMyProfile(){
+  const owner=user?.id||null;
+  if(profileOwner!==owner){profileOwner=owner;lastProfile=null;$('pelakProfileForm')?.reset();profilePaint({});}
+  profileEl.hidden=!owner;
   if(!db||!user){profNotice('برای ساخت نمایشگاه مجازی وارد حسابت شو.');return;}
   try{
    let result=await db.rpc('pelak_free_showroom_me');
    if(result.error && /PGRST202|42883|not.*found|schema cache/i.test(result.error.code+' '+result.error.message))result=await db.rpc('pelak_my_dealer_profile');
    if(result.error)throw result.error;
+   if(user?.id!==owner)return;
    const row=Array.isArray(result.data)?result.data[0]:result.data;
    lastProfile=row?.profile||row||null;
    if(lastProfile)profilePaint(lastProfile);
@@ -5904,6 +5916,8 @@ const updateEntry=makeButton(updateLabel,()=>{if(typeof window.pelakCheckWebUpda
 updateEntry.id='pelakPwaCheckUpdate';const updateState=node('span','');updateState.id='pelakPwaUpdateState';updateState.setAttribute('aria-live','polite');updateEntry.append(updateState);menu.append(updateEntry);
 window.pelakRenderWebUpdateState?.(updateState);
 const profileLabel=({fa:'پروفایل من',en:'My profile',ar:'ملفي الشخصي',ka:'ჩემი პროფილი'})[root.lang]||'پروفایل من';const profileEntry=makeButton(profileLabel,async()=>{if(!accountUser()){navigate('auth');return}if(profileEntry.disabled)return;profileEntry.disabled=true;try{if(!window.PelakListingSocial?.openProfile)await new Promise((resolve,reject)=>{const script=document.createElement('script');script.src='/pelak-listing-social.js?v=33';script.onload=resolve;script.onerror=()=>{script.remove();reject(Error('load'))};document.head.append(script)});await window.PelakListingSocial.openProfile({db,onLogin:()=>navigate('auth')})}catch(_){alert(tr(24))}finally{profileEntry.disabled=false}});profileEntry.id='pelakPwaSocialProfile';profileEntry.append(node('span','›'));menu.append(profileEntry);
+const showroomLabel=({fa:'ساخت یا مدیریت نمایشگاه مجازی',en:'Create or manage a virtual showroom',ar:'إنشاء أو إدارة معرض افتراضي',ka:'ვირტუალური ავტოსალონის შექმნა ან მართვა'})[root.lang]||'ساخت یا مدیریت نمایشگاه مجازی';
+const showroomEntry=makeButton(showroomLabel,()=>navigate('dealer'));showroomEntry.id='pelakPwaShowroomEntry';showroomEntry.append(node('span','›'));menu.append(showroomEntry);
 entry(6,()=>navigate('mine'));entry(7,()=>{if(!accountUser()){navigate('auth');return;}insightsOpen=true;showInsights();});
 entry(9,()=>$('pelakMenuTrigger')?.click());entry(10,()=>navigate('support'));
 entry(11,()=>location.assign('/prices/'));entry(12,()=>location.assign('/car-price'));entry(13,()=>location.assign('/comparisons/'));entry(14,()=>location.assign('/import-cost/'));wrap.append(menu);const info=node('div','');info.className='pwa-account-info';const copy=({fa:['درباره پلاک','پیش از معامله، مدارک و وضعیت خودرو را مستقلاً بررسی کنید.'],en:['About PELAK','Independently verify vehicle condition and documents before a transaction.'],ar:['عن بلاك','تحقق من وثائق السيارة وحالتها بشكل مستقل قبل المعاملة.'],ka:['PELAK-ის შესახებ','გარიგებამდე დამოუკიდებლად შეამოწმეთ ავტომობილის მდგომარეობა და დოკუმენტები.']})[root.lang]||['درباره پلاک','پیش از معامله، مدارک و وضعیت خودرو را مستقلاً بررسی کنید.'];const about=node('a',copy[0]);about.href='/about/';const legal=node('a',({fa:'قوانین و حریم خصوصی',en:'Terms and privacy (Persian)',ar:'الشروط والخصوصية (بالفارسية)',ka:'წესები და კონფიდენციალურობა (სპარსულად)'})[root.lang]||'قوانین و حریم خصوصی');legal.href='/legal/';const legalRow=node('p','');legalRow.append(legal);info.append(about,legalRow,node('p',copy[1]));wrap.append(info);}
