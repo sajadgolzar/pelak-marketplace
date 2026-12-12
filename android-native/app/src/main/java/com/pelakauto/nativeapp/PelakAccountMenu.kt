@@ -81,7 +81,7 @@ internal fun PelakAccountMenu(
         AccountEntry("آگهی‌های من", Icons.Outlined.ListAlt, "mine"),
         AccountEntry("رادار خودرو (آزمایشی)", Icons.Outlined.Search, "radar"),
         AccountEntry("آمار آگهی‌های من", Icons.Outlined.BarChart, "insights"),
-        AccountEntry("نمایشگاه مجازی", Icons.Outlined.Storefront, "dealer"),
+        AccountEntry("ساخت یا مدیریت نمایشگاه مجازی", Icons.Outlined.Storefront, "dealer"),
         AccountEntry("نشان‌ها", Icons.Outlined.BookmarkBorder, "favorites"),
         AccountEntry("بازدیدهای اخیر", Icons.Outlined.History, "recent"),
         AccountEntry("اشتراک‌گذاری پلاک", Icons.Outlined.Share, "share"),
@@ -131,6 +131,8 @@ internal fun PelakAccountMenu(
             Text(email, style = MaterialTheme.typography.bodyMedium,
                 modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
             HorizontalDivider()
+            AccountQuickActions(onShowroom = { page = "dealer" }, onSupport = { page = "help" })
+            HorizontalDivider()
         }
         item {
             Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
@@ -153,8 +155,9 @@ internal fun PelakAccountMenu(
             }
             HorizontalDivider()
         }
-        items(entries.size) { index ->
-            val entry = entries[index]
+        val menuEntries = entries.filterNot { it.action == "dealer" || it.action == "help" }
+        items(menuEntries.size) { index ->
+            val entry = menuEntries[index]
             Row(
                 Modifier.fillMaxWidth().clickable {
                     when (entry.action) {
@@ -233,5 +236,14 @@ internal fun PelakAccountMenu(
             text = { Text("پلاک؛ خودروی بعدی تو، اینجاست.\nنسخهٔ اندروید " + BuildConfig.VERSION_NAME) },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text("بستن") } }
         )
+    }
+}
+
+@Composable
+internal fun AccountQuickActions(onShowroom: () -> Unit, onSupport: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        OutlinedButton(onClick = onShowroom, modifier = Modifier.fillMaxWidth()) { Text("ساخت یا مدیریت نمایشگاه مجازی") }
+        TextButton(onClick = onSupport, modifier = Modifier.fillMaxWidth()) { Text("پشتیبانی پلاک") }
     }
 }

@@ -25,6 +25,24 @@ class NativeUiRegressionTest {
     private val session = PelakSession("fixture-token","fixture-user","fixture@example.invalid","fixture-refresh",Long.MAX_VALUE)
     private fun comment(id: String, body: String, replies: Int = 0) = JSONObject().put("id",id).put("body",body)
         .put("display_name","کاربر نمونه").put("created_at","2026-12-05T12:00:00Z").put("likes",0).put("replies",replies)
+    @Test fun showroomShortcutOpensCreateFormAndSupportIsVisible() {
+        var open by mutableStateOf(false)
+        var saved: ShowroomProfile? = null
+        compose.setContent {
+            MaterialTheme {
+                if (open) ShowroomProfileForm("fixture-owner", loadProfile = { null }, saveProfile = { saved = it })
+                else AccountQuickActions(onShowroom = { open = true }, onSupport = {})
+            }
+        }
+        compose.onNodeWithText("پشتیبانی پلاک").assertIsDisplayed()
+        compose.onNodeWithText("ساخت یا مدیریت نمایشگاه مجازی").assertIsDisplayed().performClick()
+        compose.onNodeWithText("نام نمایشگاه").performTextInput("نمایشگاه نمونه")
+        compose.onNodeWithText("شهر").performTextInput("رشت")
+        compose.onNodeWithText("ساخت نمایشگاه مجازی").performScrollTo().performClick()
+        compose.runOnIdle { check(saved?.name == "نمایشگاه نمونه" && saved?.city == "رشت") }
+        compose.onNodeWithText("نمایشگاه مجازی ساخته شد.").performScrollTo().assertIsDisplayed()
+    }
+
     @Test fun contactNoticeCoversEmailOnlyAndVerifiedPhoneWithoutCheckboxOrManualField() {
         var phone by mutableStateOf<String?>(null)
         compose.setContent {
