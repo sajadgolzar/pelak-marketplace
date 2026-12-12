@@ -33,7 +33,16 @@ with open('/tmp/gecko-android-qa.log','w') as log:
   for i in range(24):
    try:w('GET','/status');break
    except (RuntimeError,URLError):time.sleep(.5)
-  session=w('POST','/session',{'capabilities':{'alwaysMatch':{'browserName':'firefox','platformName':'android','pageLoadStrategy':'eager','moz:firefoxOptions':{'androidPackage':'org.mozilla.firefox','androidIntentArguments':['-a','android.intent.action.VIEW','-d','about:blank','--ez','automationtest','true']}}}})
+  # Recent desktop host capability negotiation may reject the explicit Android platform selector;
+  # androidPackage/deviceSerial are what actually select Firefox on the attached emulator.
+  serial=subprocess.check_output(['adb','get-serialno'],text=True).strip()
+  fx={'androidPackage':'org.mozilla.firefox','androidDeviceSerial':serial,'androidIntentArguments':['-a','android.intent.action.VIEW','-d','about:blank','--ez','automationtest','true']}
+  session=None
+  for caps in [{'pageLoadStrategy':'eager','moz:firefoxOptions':fx},{'browserName':'firefox','pageLoadStrategy':'eager','moz:firefoxOptions':fx}]:
+   try:
+    session=w('POST','/session',{'capabilities':{'alwaysMatch':caps,'firstMatch':[{}]}});break
+   except RuntimeError as err: print('GECKOVIEW_SESSION',str(err)[:900],flush=True)
+  if not session:raise RuntimeError('No GeckoView Android WebDriver session')
   key='/session/'+session['sessionId']
   def js(s):return w('POST',key+'/execute/sync',{'script':s,'args':[]})
   def tap(selector):
