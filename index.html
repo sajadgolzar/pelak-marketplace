@@ -3901,10 +3901,13 @@ body.pelak-quick-edit-open{overflow:hidden}
  const imgPaths=r=>Array.isArray(r.image_paths)?r.image_paths.filter(p=>typeof p==='string'&&p.trim()):[];
  function lookupRow(card){let r=null;const id=card.dataset.listingId;if(!id)return null;
   try{r=(card.closest('#carsGrid')?(window.pelakVisiblePublicRows||publicRows):myRows).find(x=>String(x.id)===String(id));}catch(_){}return r;}
- function shareUrl(row){const url=new URL('/', 'https://pelakauto.ir');url.searchParams.set('listing',String(row.id));const model=[row.make,row.model].filter(Boolean).join(' ').trim();if(model&&model.length<=80)url.searchParams.set('model',model);url.searchParams.set('src','share');url.hash='';return url.toString();}
- async function pelakCopyLink(url){try{await navigator.clipboard.writeText(url);alert('لینک همین آگهی کپی شد.');}catch(_){prompt('لینک را کپی کن:',url);}}
- async function nativeShare(row){const url=shareUrl(row);try{if(navigator.share){await navigator.share({title:row.title||'آگهی پلاک',text:'این آگهی خودرو را در پلاک ببین:',url});return;}}catch(e){if(e?.name==='AbortError')return;}
-  await pelakCopyLink(url);
+ function shareableListing(row){return isUUID(row?.id)&&row.listing_status==='published'&&(row.expires_at==null||Date.parse(row.expires_at)>Date.now());}
+ function shareUrl(row){const url=new URL('/', 'https://pelakauto.ir');url.searchParams.set('listing',String(row.id).toLowerCase());url.searchParams.set('src','share');return url.toString();}
+ function shareHeadline(row){const clean=value=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim():'';const value=clean(row.title)||[clean(row.make),clean(row.model)].filter(Boolean).join(' ')||'آگهی خودرو';const chars=Array.from(value);return chars.length<=120?value:chars.slice(0,119).join('').trimEnd()+'…';}
+ function shareMessage(row){return shareHeadline(row)+'\n'+shareUrl(row);}
+ async function pelakCopyLink(row){if(!shareableListing(row))return;const message=shareMessage(row);try{await navigator.clipboard.writeText(message);alert('عنوان و لینک آگهی کپی شد.');}catch(_){prompt('عنوان و لینک را کپی کن:',message);}}
+ async function nativeShare(row){if(!shareableListing(row))return;try{if(navigator.share){await navigator.share({text:shareHeadline(row),url:shareUrl(row)});return;}}catch(e){if(e?.name==='AbortError')return;}
+  await pelakCopyLink(row);
  }
  function publishLabel(r){const raw=r.published_at||null, fallback=r.created_at;const date=new Date(raw||fallback||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';
   const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});
@@ -3965,13 +3968,13 @@ body.pelak-quick-edit-open{overflow:hidden}
    retryButton?.remove();retryButton=document.createElement('button');retryButton.type='button';retryButton.className='btn outline mini';retryButton.style.cssText='position:absolute;z-index:7;bottom:8px;left:8px';retryButton.textContent='دریافت دوباره عکس';retryButton.onclick=e=>{e.stopPropagation();e.preventDefault();show(true);};photo.append(retryButton);}
   updateCounter();if(priority&&photo.getBoundingClientRect().top<innerHeight+450)show();else deferPhoto(photo,()=>show());
  }
- function addShareToolbar(card,row,{detail=false}={}){if(!row.id||row.listing_status!=='published')return;const bar=document.createElement('div');bar.className='pelak-share-actions card-actions';
+ function addShareToolbar(card,row,{detail=false}={}){if(!shareableListing(row))return;const bar=document.createElement('div');bar.className='pelak-share-actions card-actions';
   function button(text,cb,extra=''){const b=document.createElement('button');b.type='button';b.className=extra;b.textContent=text;b.addEventListener('click',e=>{e.stopPropagation();cb();});bar.append(b);return b;}
   button('↗ اشتراک‌گذاری',()=>nativeShare(row));
-  button('✉️ ارسال لینک با پیامک',()=>{const body='آگهی خودرو در پلاک: '+(row.title||'')+'\n'+shareUrl(row);
+  button('✉️ ارسال لینک با پیامک',()=>{if(!shareableListing(row))return;const body=shareMessage(row);
     const onIOS=/iPad|iPhone|iPod/.test(navigator.userAgent);window.location.href=(onIOS?'sms:&body=':'sms:?body=')+encodeURIComponent(body);
   });
-  button('🔗 کپی لینک',()=>pelakCopyLink(shareUrl(row)));
+  button('🔗 کپی لینک',()=>pelakCopyLink(row));
   if(detail&&adminRole==='super_admin'){
    button('🗑 حذف دائمی — مدیر',()=>deleteListingAsOwner(row.id),'pelak-owner-remove-admin');
   }

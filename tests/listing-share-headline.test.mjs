@@ -1,0 +1,72 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { runInNewContext } from 'node:vm';
+import { onRequestGet } from '../functions/index.js';
+import { detail } from '../pelak-public-ads.mjs';
+import { listingShareTitle } from '../pelak-listing-share-title.mjs';
+
+const id='03683def-d8c6-46b8-8c25-0618e089b610', origin='https://pelakauto.ir';
+const row={id,title:'عنوان ویژهٔ فروشنده & "ب", <>',make:'هوندا',model:'سیویک',year:2017,listing_status:'published',image_paths:['demo/photo.jpg']};
+const escaped='عنوان ویژهٔ فروشنده &amp; &quot;ب&quot;, &lt;&gt; | پلاک';
+function upstream(data,calls){
+ return async (u)=>{const url=new URL(u);calls.push(url);
+  return new Response(JSON.stringify(url.pathname.startsWith('/storage/')?
+    {signedURL:'/object/sign/car-images/demo/photo.jpg?token=synthetic'}:[data]),{headers:{'Content-Type':'application/json'}});
+ };
+}
+test('canonical detail preserves search metadata, secure escaping and signed image; ignores query headline',async()=>{
+ const calls=[];const rsp=await detail(new Request(origin+'/ads/'+id+'/?title=BAD'),id,upstream(row,calls));
+ const page=await rsp.text();
+ assert.equal(rsp.status,200);
+ assert.ok(page.includes('<meta property="og:title" content="'+escaped+'">'));
+ assert.ok(page.includes('<title>هوندا سیویک 2017 | خرید خودرو در پلاک</title>'));
+ assert.ok(page.includes('<link rel="canonical" href="'+origin+'/ads/'+id+'/">'));
+ assert.ok(page.includes('synthetic'));assert.ok(!page.includes('BAD'));
+ assert.equal(calls[0].searchParams.get('listing_status'),'eq.published');
+ assert.match(calls[0].searchParams.get('select'),/\btitle\b/);
+});
+test('legacy query rewrites actual title; homepage, expired and non-public rows are not rewritten',async()=>{
+ const originalFetch=globalThis.fetch, savedRewriter=globalThis.HTMLRewriter, calls=[];
+ let html='', canonical=null;
+ class TestRewriter {
+  constructor(){this.handlers={}}
+  on(name,handler){this.handlers[name]=handler;return this}
+  transform(page){this.handlers.head.element({prepend:value=>html=value});
+   this.handlers['link[rel=canonical]'].element({setAttribute:(prop,value)=>canonical=value});return page;}
+ }
+ const next=()=>new Response('normal',{headers:{'Content-Type':'text/html'}});
+ globalThis.HTMLRewriter=TestRewriter;
+ try {
+  globalThis.fetch=upstream(row,calls);
+  await onRequestGet({request:new Request(origin+'/?listing='+id+'&model=BAD&title=BAD'),next});
+  assert.ok(html.includes('<meta property="og:title" content="'+escaped+'">'));
+  assert.ok(!html.includes('BAD'));assert.ok(html.includes('synthetic'));
+  assert.equal(canonical,origin+'/ads/'+id+'/');
+  const count=calls.length;
+  await onRequestGet({request:new Request(origin+'/'),next});
+  await onRequestGet({request:new Request(origin+'/?listing='+id+'&listing='+id),next});
+  assert.equal(calls.length,count);
+  for(const changed of [{listing_status:'draft'},{expires_at:'2000-01-01'},{expires_at:'invalid'}]){
+   html='';globalThis.fetch=upstream({...row,...changed},calls);
+   await onRequestGet({request:new Request(origin+'/?listing='+id),next});assert.equal(html,'');
+  }
+ } finally {globalThis.fetch=originalFetch;globalThis.HTMLRewriter=savedRewriter;}
+});
+test('frontend share and clipboard contain one clean link, with the headline above it',async()=>{
+ const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const block=source.match(/ function shareableListing[\s\S]*?(?= function publishLabel)/)[0];
+ const calls=[],writes=[];
+ const context={ URL,isUUID:value=>value===id,navigator:{share: async x=>calls.push(x),clipboard:{writeText:async x=>writes.push(x)}},alert(){} };
+ runInNewContext(block,context);
+ await context.nativeShare(row); await context.pelakCopyLink(row);
+ assert.equal(calls[0].text,row.title);assert.equal(calls[0].url,origin+'/?listing='+id+'&src=share');
+ assert.equal(writes[0],row.title+'\n'+calls[0].url);
+ await context.nativeShare({...row,listing_status:'draft'});
+ await context.pelakCopyLink({...row,expires_at:'2000-01-01'});
+ assert.equal(calls.length,1);assert.equal(writes.length,1);
+});
+test('headline fallback and safe Unicode truncation',()=>{
+ assert.equal(listingShareTitle({title:'\n\u202e',make:'Honda',model:'Civic'}),'Honda Civic');
+ assert.equal(Array.from(listingShareTitle({title:'🚗'.repeat(250)})).length,120);
+});
