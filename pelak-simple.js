@@ -73,7 +73,6 @@
     ['listings','⌂','آگهی‌ها'],
     ['search','⌕','جست‌وجو'],
     ['sell','+','ثبت آگهی'],
-    ['messages','♧','پیام‌ها'],
     ['mine','♙','آگهی‌های من']
   ];
   const nav=create('nav','pelak-simple-bottom');
@@ -91,8 +90,7 @@
       const target=key==='listings'?$('cars'):
         key==='mine'?$('pelakMineSection'):
         key==='search'?document.querySelector('.searchbox'):
-        key==='sell'?$('sell'):
-        $('pelakMessagesSection');
+        key==='sell'?$('sell'):null;
       if(target)setTimeout(()=>target.scrollIntoView({block:'start',behavior:'smooth'}),60);
     });
     nav.append(b);
@@ -104,7 +102,6 @@
   // Reflect existing navigation even if it originates from the site menu.
   const viewSections=[
     ['mine',$('pelakMineSection')],
-    ['messages',$('pelakMessagesSection')],
     ['sell',$('sell')],
     ['listings',$('cars')]
   ];
