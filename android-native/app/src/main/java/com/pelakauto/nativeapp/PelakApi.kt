@@ -800,6 +800,25 @@ internal class PelakApi {
                 session.accessToken, "resolution=ignore-duplicates,return=minimal")
         }
 
+    private fun publishedDescriptionRevision(value: JSONObject): PublishedDescriptionRevision =
+        PublishedDescriptionRevision(
+            description = if (value.isNull("current_description")) "" else value.getString("current_description"),
+            proposedDescription = if (value.isNull("proposed_description")) null else value.getString("proposed_description"),
+            status = value.getString("status"),
+            rejectionReason = if (value.isNull("rejection_reason")) null else value.getString("rejection_reason"))
+
+    suspend fun myPublishedDescriptionRevision(session: PelakSession, id: String): PublishedDescriptionRevision =
+        withContext(Dispatchers.IO) {
+            publishedDescriptionRevision(JSONObject(perform("/rest/v1/rpc/pelak_my_listing_description_revision", "POST",
+                JSONObject().put("p_listing_id", id), session.accessToken)))
+        }
+
+    suspend fun requestPublishedDescriptionRevision(session: PelakSession, id: String, description: String): PublishedDescriptionRevision =
+        withContext(Dispatchers.IO) {
+            publishedDescriptionRevision(JSONObject(perform("/rest/v1/rpc/pelak_submit_listing_description_revision", "POST",
+                JSONObject().put("p_listing_id", id).put("p_description", description), session.accessToken)))
+        }
+
     suspend fun myShowroom(session: PelakSession): ShowroomProfile? = withContext(Dispatchers.IO) {
         val body = perform("/rest/v1/rpc/pelak_free_showroom_me", "POST", JSONObject(), session.accessToken)
         if (body.trim() == "null") return@withContext null

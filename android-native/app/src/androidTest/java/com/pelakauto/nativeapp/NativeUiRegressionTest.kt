@@ -25,6 +25,30 @@ class NativeUiRegressionTest {
     private val session = PelakSession("fixture-token","fixture-user","fixture@example.invalid","fixture-refresh",Long.MAX_VALUE)
     private fun comment(id: String, body: String, replies: Int = 0) = JSONObject().put("id",id).put("body",body)
         .put("display_name","کاربر نمونه").put("created_at","2026-12-05T12:00:00Z").put("likes",0).put("replies",replies)
+    @Test fun publishedDescriptionEditLoadsExistingTextAndOnlyRequestsReview() {
+        val listing = car().copy(userId = "fixture-owner", listingStatus = "published")
+        check(canRequestPublishedDescription(listing, "fixture-owner"))
+        check(!canRequestPublishedDescription(listing, "another-account"))
+        check(!canRequestPublishedDescription(listing.copy(listingStatus = "draft"), "fixture-owner"))
+        var proposed: String? = null
+        compose.setContent {
+            MaterialTheme {
+                PublishedDescriptionAction(listing.id, listing.userId, "توضیحات قبلی",
+                    load = { PublishedDescriptionRevision("توضیحات قبلی", null, "none") },
+                    submit = { text ->
+                        proposed = text
+                        PublishedDescriptionRevision("توضیحات قبلی", text, "pending")
+                    })
+            }
+        }
+        compose.onNodeWithText("ویرایش توضیحات").performClick()
+        compose.onNodeWithText("توضیحات قبلی").assertIsDisplayed().performTextReplacement("توضیحات جدید")
+        compose.onNodeWithText("ارسال برای بررسی").performClick()
+        compose.runOnIdle { check(proposed == "توضیحات جدید") }
+        compose.onNodeWithText("درخواست ویرایش در انتظار بررسی است.").assertIsDisplayed()
+        compose.onNodeWithText("توضیحات فعلی تا تأیید مدیر در آگهی می‌ماند.").assertIsDisplayed()
+    }
+
     @Test fun showroomShortcutOpensCreateFormAndSupportIsVisible() {
         var open by mutableStateOf(false)
         var saved: ShowroomProfile? = null

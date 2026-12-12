@@ -977,6 +977,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         Text("موقعیت خودرو", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(location, color = Ink, fontSize = 15.sp)
                     }
+                    session?.takeIf { canRequestPublishedDescription(car, it.userId) }?.let { activeAccount ->
+                        PublishedDescriptionAction(car.id, activeAccount.userId, car.description,
+                            load = { api.myPublishedDescriptionRevision(activeAccount, car.id) },
+                            submit = { api.requestPublishedDescriptionRevision(activeAccount, car.id, it) })
+                    }
                     if (car.description.isNotBlank()) {
                         HorizontalDivider(color = Color(0xFFE2E8F0))
                         Text("توضیحات", fontWeight = FontWeight.Bold, color = Navy)
