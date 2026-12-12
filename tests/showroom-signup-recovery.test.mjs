@@ -5,7 +5,7 @@ const html=readFileSync('index.html','utf8');
 test('dealer header and actual submit use newcomer registration wording and active editing wording',()=>{
  assert.match(html,/id="pelakDealerSignupCta"[^>]*>ثبت رایگان نمایشگاه/);
  assert.match(html,/id="pelakProfileSave"[^>]*>ثبت رایگان نمایشگاه/);
- assert.match(html,/active\?'ذخیره تغییرات':'ثبت رایگان نمایشگاه'/);
+ assert.match(html,/existing\?'ذخیره تغییرات':'ثبت رایگان نمایشگاه'/);
  assert.match(html,/if\(!user\)\{\$\('pelakDealerLogin'\)\.click\(\);return;\}/);
 });
 test('restoring local session while dealer route is open refreshes the hidden form and invalidates prior owner response',()=>{
@@ -23,5 +23,5 @@ test('installed drawer keeps separate register/manage and retains public directo
  assert.doesNotMatch(html,/html\.pelak-pwa-mode #pelakMenuItems button\[data-target="dealer"\]/);
  assert.match(html,/این حساب قبلاً نمایشگاه دارد/);
  assert.match(html,/هنوز نمایشگاهی برای این حساب ثبت نشده است/);
- assert.match(html,/'pelakDealerAllListings'\)\.onclick=\(\)=>\{if\(user\)window\.pelakNavigate\?\.\('mine'\)/);
+ assert.match(html,/'pelakDealerAllListings'\)\.onclick=\(\)=>\{if\(user\)window\.pelakOpenAllMine\(\)/);
 });
