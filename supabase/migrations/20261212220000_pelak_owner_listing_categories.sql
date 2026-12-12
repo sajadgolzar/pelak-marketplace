@@ -1,5 +1,5 @@
 -- Owner-scoped cursor page for the single My Listings screen. No staff/global access.
-create index if not exists pelak_listings_owner_created_id_page on public.listings(user_id,created_at desc,id desc);
+create index if not exists listings_owner_recent_idx on public.listings(user_id,created_at desc,id desc);
 
 create function public.pelak_my_listing_management_page(
  p_category text default 'all',
