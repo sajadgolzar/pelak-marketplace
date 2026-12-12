@@ -23,7 +23,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules
           sudo udevadm trigger --name-match=kvm
-      - name: Measure normal, classic, and missing-assets paths in GeckoView Android
+      - name: Measure drawer hit targets and footer in Firefox Android
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 30
@@ -37,7 +37,7 @@ jobs:
             adb shell wm density 320
             adb shell pm path org.mozilla.firefox
             adb reverse tcp:8765 tcp:8765
-            python3 scripts/qa-native-firefox-ui.py
+            python3 scripts/qa-firefox-drawer-geometry.py
       - name: Save real Android screenshots and accessibility state
         if: always()
         uses: actions/upload-artifact@v4

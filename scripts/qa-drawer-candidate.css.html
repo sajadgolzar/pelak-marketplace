@@ -1,0 +1,11 @@
+<style id="pelak-mobile-drawer-viewport">
+/* Fill the fixed overlay independently of percentage-height resolution on mobile. */
+@media(max-width:760px){
+ #pelakDrawer.open>.pelak-drawer-inner{
+  position:absolute;display:block;top:0;bottom:0;right:0;left:auto;
+  width:85%;max-width:340px;height:auto;max-height:none;min-height:0;
+  overflow-x:hidden;overflow-y:auto;box-sizing:border-box
+ }
+ html[dir=ltr] #pelakDrawer.open>.pelak-drawer-inner{left:0;right:auto}
+}
+</style>
