@@ -5855,7 +5855,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     deleteBtn.classList.add('pelak-admin-showroom-danger');
     manageActions.append(deleteBtn);
     manage.append(manageActions);
-    const warning=el('p','hint','حذف دائمی فقط زمانی ممکن است که نمایشگاه هیچ آگهی، عکس آپلودشده یا سوابق وابسته‌ای نداشته باشد. برای غیرفعال‌کردن بدون حذف اطلاعات، از تغییر وضعیت یا نمایش عمومی استفاده کن.');
+    const warning=el('p','hint','فقط پروفایل نمایشگاه حذف می‌شود؛ آگهی‌های حساب حذف نمی‌شوند. عکس‌های آپلودشده یا سوابق وابسته ممکن است مانع حذف شوند. برای پنهان‌کردن بدون حذف، نمایش عمومی را خاموش کن.');
     manage.append(warning);
     card.append(header,city,email,publicFlag,slug,actions,detailBox,manage,report);
     showroomList.append(card);
@@ -5864,7 +5864,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   function showroomDeleteBlocker(error){
    const code=String(error?.code||''),message=String(error?.message||'');
    if(/has uploaded photos/i.test(message))return 'نمایشگاه عکس آپلودشده دارد. برای پنهان‌کردن بدون حذف عکس‌ها، نمایش عمومی را خاموش کن.';
-   if(/owner has listings/i.test(message))return 'این حساب آگهی یا سابقهٔ آگهی دارد. برای حفظ آن‌ها، حذف دائمی ممکن نیست؛ نمایش عمومی را خاموش کن.';
+   if(/owner has listings/i.test(message))return 'نسخهٔ فعلی سرور به‌خاطر آگهی یا سابقهٔ آگهی این حساب، حذف نمایشگاه را متوقف کرد. هیچ آگهی‌ای حذف نشده است.';
    if(/linked records|dependent records|complex relationship/i.test(message))return 'نمایشگاه سابقهٔ وابسته دارد. برای حفظ اطلاعات، حذف دائمی ممکن نیست؛ نمایش عمومی را خاموش کن.';
    if(code==='42501')return 'فقط مدیر اصلی با دسترسی معتبر می‌تواند نمایشگاه را حذف کند.';
    if(code==='P0002')return 'پروفایل نمایشگاه پیدا نشد؛ فهرست را به‌روزرسانی کن.';
@@ -5876,7 +5876,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
     dlg.style.cssText='max-width:min(90vw,540px);padding:16px;border:1px solid #dfe4ec;border-radius:12px;color:#10233f;background:#fff';
     dlg.setAttribute('aria-labelledby','pelakShowroomDeleteHeading');
     const heading=el('h3','','حذف دائمی «'+name+'»');heading.id='pelakShowroomDeleteHeading';
-    const detail=el('p','','فقط پروفایل نمایشگاه حذف می‌شود، نه حساب یا آگهی‌های کاربر. وجود عکس، آگهی یا سابقهٔ وابسته مانع حذف است.');
+    const detail=el('p','','فقط پروفایل نمایشگاه حذف می‌شود؛ آگهی‌های حساب حذف نمی‌شوند. حساب کاربر هم محفوظ است. عکس‌های آپلودشده یا سوابق وابسته ممکن است مانع حذف شوند.');
     const form=el('form',''),label=el('label','','برای تأیید، «حذف» یا DELETE را بنویس.');label.htmlFor='pelakShowroomDeleteWord';
     const field=el('input','');field.id='pelakShowroomDeleteWord';field.type='text';field.autocomplete='off';field.spellcheck=false;field.style.cssText='display:block;width:100%;margin:8px 0';
     const apply=el('button','btn outline pelak-admin-showroom-danger','حذف دائمی');apply.type='submit';apply.disabled=true;
