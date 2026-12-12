@@ -8,7 +8,7 @@ const FIELDS = (
 ).split(',');
 const UUID = /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 
-export async function publicFeed(request, upstream = fetch, now = new Date()) {
+export async function publicFeed(request, upstream = (url, opts) => fetch(url, opts), now = new Date()) {
   const requestOrigin = request.headers.get('Origin');
   const headers = {
     'Content-Type': 'application/json; charset=utf-8',
@@ -26,13 +26,15 @@ export async function publicFeed(request, upstream = fetch, now = new Date()) {
     select:FIELDS.join(','), listing_status:'eq.published', order:'created_at.desc,id.desc', limit:String(PAGE+1),
     or:'(expires_at.is.null,expires_at.gt.'+snapshot+')',
   });
+  const controller = new AbortController();
+  const timer = setTimeout(()=>controller.abort(),3400);
   try {
     // Deliberately anonymous. Never forward a caller cookie, token, filters, or arbitrary path.
     const res = await upstream(endpoint.toString(),{
-      method:'GET', redirect:'error', signal:AbortSignal.timeout(3400),
+      method:'GET', redirect:'error', signal:controller.signal,
       headers:{apikey:KEY,Accept:'application/json'},
     });
-    if(!res.ok)return reply({error:'unavailable'},503);
+    if(!res.ok)return reply({error:'unavailable',reason:'upstream_http'},503);
     const rows = await res.json();
     if(!Array.isArray(rows)||rows.length>PAGE+1||rows.some(row=>!row||!UUID.test(String(row.id))||row.listing_status!=='published'||
       (row.expires_at!=null&&(!Number.isFinite(Date.parse(row.expires_at))||Date.parse(row.expires_at)<=now.getTime())))) {
@@ -40,6 +42,7 @@ export async function publicFeed(request, upstream = fetch, now = new Date()) {
     }
     const clean = rows.slice(0,PAGE).map(row=>Object.fromEntries(FIELDS.filter(f=>Object.hasOwn(row,f)).map(f=>[f,row[f]])));
     return reply({v:1,snapshot,hasMore:rows.length>PAGE,rows:clean});
-  }catch{return reply({error:'unavailable'},503);}
+  }catch{return reply({error:'unavailable',reason:controller.signal.aborted?'timeout':'network'},503);}
+  finally{clearTimeout(timer);}
 }
 export const onRequestGet = ({request})=>publicFeed(request);
