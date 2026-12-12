@@ -120,7 +120,7 @@ class NativeUiRegressionTest {
         compose.onNodeWithText("ورود برای ثبت نمایشگاه").assertIsDisplayed()
     }
 
-    @Test fun ownerCategoriesIncludeOlderPagesAndRejectMixedOwners() = kotlinx.coroutines.runBlocking {
+    @Test fun ownerCategoriesIncludeOlderPagesAndRejectMixedOwners() {
         val owner = session.userId
         val records = (205 downTo 1).map { number ->
             car(number).copy(userId = owner, createdAt = "2026-12-12T00:00:00Z",
@@ -128,17 +128,24 @@ class NativeUiRegressionTest {
                 submitted = number == 2 || number == 3,
                 review = if (number == 3) PelakApi.RevisionNotice("fixture", null, "needs_revision") else null)
         }
-        val cursors = mutableListOf<OwnerListingCursor?>()
-        val actual = loadAllOwnerListings(owner) { cursor, size ->
-            cursors += cursor
-            records.drop(if (cursor == null) 0 else records.indexOfFirst { it.id == cursor.id } + 1).take(size)
-        }
-        check(cursors.size == 3 && actual.size == 205)
+        var cursor: OwnerListingCursor? = null
+        val actual = mutableListOf<Car>()
+        var pages = 0
+        do {
+            val start = cursor?.let { previous -> records.indexOfFirst { it.id == previous.id } + 1 } ?: 0
+            val window = ownerListingWindow(owner, records.drop(start).take(21), 20)
+            cursor = window.next
+            actual += window.rows
+            pages++
+        } while (cursor != null && pages <= 11)
+        check(pages == 11 && actual.size == 205)
         check(ownerListingCategory(actual.last()) == OwnerListingCategory.ARCHIVED)
         check(ownerListingCategory(actual[203]) == OwnerListingCategory.PENDING)
         check(ownerListingCategory(actual[202]) == OwnerListingCategory.NEEDS_REVISION)
         check(ownerListingCategory(records[202].copy(listingStatus = "published")) == OwnerListingCategory.PUBLISHED)
-        check(runCatching { loadAllOwnerListings(owner) { _, _ -> listOf(car()) } }.isFailure)
+        check(runCatching { ownerListingWindow(owner, listOf(car()), 20) }.isFailure)
+        val firstArchived = ownerListingWindow(owner, records.take(21), 20, OwnerListingCategory.ARCHIVED)
+        check(firstArchived.rows.isEmpty() && firstArchived.next != null)
     }
 
     @Test fun showroomShortcutOpensCreateFormAndSupportIsVisible() {

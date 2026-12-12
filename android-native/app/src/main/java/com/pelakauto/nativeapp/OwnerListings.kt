@@ -27,23 +27,18 @@ internal fun ownerListingCategory(car: Car): OwnerListingCategory = when (car.li
 
 internal data class OwnerListingCursor(val at: String, val id: String)
 
-internal suspend fun loadAllOwnerListings(
-    owner: String, pageSize: Int = 100, fetch: suspend (OwnerListingCursor?, Int) -> List<Car>
-): List<Car> {
-    require(owner.isNotBlank() && pageSize in 1..100)
-    val rows = LinkedHashMap<String, Car>()
-    val seenCursors = mutableSetOf<OwnerListingCursor>()
-    var cursor: OwnerListingCursor? = null
-    while (true) {
-        val page = fetch(cursor, pageSize)
-        check(page.all { it.userId == owner && it.id.isNotBlank() })
-        page.forEach { rows[it.id] = it }
-        if (page.size < pageSize) return rows.values.toList()
-        val last = page.last()
-        val next = OwnerListingCursor(requireNotNull(last.createdAt), last.id)
-        check(next.at.isNotBlank() && seenCursors.add(next)) { "صفحه‌بندی آگهی‌های من تکرار شد" }
-        cursor = next
-    }
+internal data class OwnerListingPage(val rows: List<Car>, val next: OwnerListingCursor?)
+
+internal fun Car.ownerListingCursor(): OwnerListingCursor = OwnerListingCursor(requireNotNull(createdAt), id)
+
+internal fun ownerListingWindow(owner: String, raw: List<Car>, pageSize: Int,
+    filter: OwnerListingCategory = OwnerListingCategory.ALL): OwnerListingPage {
+    require(owner.isNotBlank() && pageSize in 1..30 && raw.size <= pageSize + 1)
+    check(raw.all { it.userId == owner && it.id.isNotBlank() })
+    val displayed = raw.take(pageSize)
+    val next = if (raw.size > pageSize) displayed.last().ownerListingCursor() else null
+    val rows = if (filter == OwnerListingCategory.ALL) displayed else displayed.filter { ownerListingCategory(it) == filter }
+    return OwnerListingPage(rows, next)
 }
 
 @Composable
