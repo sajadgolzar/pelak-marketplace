@@ -25,6 +25,32 @@ class NativeUiRegressionTest {
     private val session = PelakSession("fixture-token","fixture-user","fixture@example.invalid","fixture-refresh",Long.MAX_VALUE)
     private fun comment(id: String, body: String, replies: Int = 0) = JSONObject().put("id",id).put("body",body)
         .put("display_name","کاربر نمونه").put("created_at","2026-12-05T12:00:00Z").put("likes",0).put("replies",replies)
+    @Test fun publishedRevisionUsesSameFormFromStepOneAndRequiresModeration() {
+        val listing = car(43).copy(userId = session.userId, description = "متن فعلی آگهی")
+        val revision = PublishedListingRevision("fixture-revision", "editing", listing)
+        check(canOpenPublishedEdit(listing, session.userId))
+        check(!canOpenPublishedEdit(listing, "other-owner"))
+        check(!canOpenPublishedEdit(listing.copy(listingStatus = "draft"), session.userId))
+        check(!revision.copy(status = "pending").editable)
+        compose.setContent {
+            MaterialTheme {
+                DraftPanel(PelakApi(), session, listing, false, onSaved = {}, revision = revision,
+                    loadVerifiedPhone = { error("Published edit must not access account phone") })
+            }
+        }
+        compose.onNodeWithText(listing.title).assertIsDisplayed()
+        val form = compose.onNodeWithTag("listing-editor")
+        form.performScrollToNode(hasText("مرحله بعد"))
+        compose.onNodeWithText("مرحله بعد").performClick()
+        form.performScrollToNode(hasText("مرحله بعد"))
+        compose.onNodeWithText("مرحله بعد").performClick()
+        form.performScrollToNode(hasText(listing.description))
+        compose.onNodeWithText(listing.description).assertIsDisplayed().performTextReplacement("ویرایش پیشنهادی")
+        form.performScrollToNode(hasText("ارسال تغییرات برای بررسی"))
+        compose.onNodeWithText("ارسال تغییرات برای بررسی").assertIsDisplayed()
+        compose.onNodeWithText("ذخیره پیش‌نویس و عکس‌ها").assertDoesNotExist()
+    }
+
     @Test fun draftEditStartsAtStepOneEvenWithCheckpointAndSwitchesToTheOtherListingsValues() {
         val first = car(41).copy(userId = session.userId, listingStatus = "draft", description = "توضیحات آگهی اول")
         val second = car(42).copy(userId = session.userId, listingStatus = "draft", description = "توضیحات آگهی دوم")
