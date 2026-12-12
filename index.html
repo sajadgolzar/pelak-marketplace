@@ -108,7 +108,7 @@ window.pelakStartedPublicFeed=fetch(endpoint,{credentials:'omit',cache:'no-store
 <link rel="preload" as="script" href="./vendor/supabase.js?v=2.120.0">
 <link rel="preload" as="style" href="/pelak-approved-ui.css?v=34">
 <link rel="preload" as="style" href="./pelak-visual-polish.css?v=34">
-<link rel="preload" as="script" href="/pelak-approved-ui.js?v=35">
+<link rel="preload" as="script" href="/pelak-approved-ui.js?v=36">
 <meta content="پلاک (PELAK)، بازار آنلاین خرید و فروش خودروهای داخلی و وارداتی، ثبت آگهی خودرو، تخمین قیمت، راهنمای خرید و نمایشگاه مجازی خودرو." name="description"/><title>پلاک | خرید و فروش خودروهای داخلی و وارداتی | PELAK</title>
 <link rel="canonical" href="https://pelakauto.ir/"/>
 <meta property="og:site_name" content="پلاک | PELAK"/><meta property="og:type" content="website"/><meta property="og:title" content="پلاک | خرید و فروش خودروهای داخلی و وارداتی | PELAK"/><meta property="og:description" content="پلاک (PELAK)، بازار آنلاین خرید و فروش خودروهای داخلی و وارداتی، ثبت آگهی خودرو، تخمین قیمت، راهنمای خرید و نمایشگاه مجازی خودرو."/><meta property="og:url" content="https://pelakauto.ir/"/><meta property="og:image" content="https://pelakauto.ir/pelak-icon-512.png"/><meta property="og:locale" content="fa_IR"/>
@@ -3493,8 +3493,32 @@ window.pelakSellerReset();
   // Manual membership approvals retired. Admin moderation of public listings remains unchanged.
 })();
 </script>
-<div id="pelakProOverlay" hidden aria-label="پنجره نمایشگاه" role="dialog" aria-modal="true"><div class="pelak-pro-dialog">
-<div class="pelak-pro-dialog-head"><h2 id="pelakProOverlayTitle">نمایشگاه‌های پلاک</h2><button type="button" class="pelak-pro-close" id="pelakProOverlayClose" aria-label="بستن">×</button></div>
+<style id="pelak-public-showroom-modal-style">
+body.pelak-showroom-modal-open{overflow:hidden}
+#pelakProOverlay.is-public-showroom{overflow:hidden;padding:max(8px,env(safe-area-inset-top)) max(8px,env(safe-area-inset-right)) max(8px,env(safe-area-inset-bottom)) max(8px,env(safe-area-inset-left))}
+#pelakProOverlay.is-public-showroom .pelak-pro-dialog{display:flex;flex-direction:column;width:min(680px,100%);max-height:min(90vh,100%);max-height:min(90dvh,100%);min-height:0;overflow:hidden;padding:0}
+.is-public-showroom .pelak-pro-dialog-head{flex:0 0 auto;gap:8px;padding:10px 12px;border-bottom:1px solid #e5eaf0}
+.is-public-showroom .pelak-showroom-heading{display:flex;align-items:center;gap:9px;min-width:0}
+.is-public-showroom .pelak-showroom-heading-copy{min-width:0}
+.is-public-showroom .pelak-pro-dialog-head h2{margin:0;font-size:clamp(15px,4vw,21px);line-height:1.55;overflow-wrap:anywhere}
+#pelakPublicShowroomAvatar{inline-size:42px;block-size:42px;flex-shrink:0;object-fit:contain;border-radius:10px;background:#172333;border:1px solid #e6ebf0}
+#pelakPublicShowroomAvatar[hidden],#pelakPublicShowroomIdentity[hidden]{display:none}
+#pelakPublicShowroomIdentity:not([hidden]){display:flex;align-items:center;flex-wrap:wrap;gap:4px 8px;color:#516179;font-size:11px;line-height:1.5;margin-top:3px}
+#pelakPublicShowroomIdentity .pelak-showroom-verified{background:#e7f5ef;color:#176044;border-radius:999px;padding:1px 5px}
+.is-public-showroom #pelakProOverlayClose{min-width:44px;min-height:44px;flex-shrink:0;margin:0}
+.is-public-showroom #pelakProOverlayBody{min-height:0;overflow:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding:10px 12px 12px}
+.is-public-showroom .pelak-pro-showroom{display:grid;gap:8px;margin:0;padding:0;border:0;border-radius:0;background:transparent}
+.is-public-showroom .pelak-showroom-hero{margin:0;border-radius:10px;background:#172333;overflow:hidden}
+.is-public-showroom .pelak-showroom-hero img{display:block;width:100%;height:auto;max-height:clamp(96px,32vw,200px);object-fit:contain;object-position:center}
+.is-public-showroom .pelak-showroom-summary{display:grid;gap:5px}
+.is-public-showroom .pelak-showroom-summary p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere;color:#33465e;font-size:13px;line-height:1.7}
+.is-public-showroom .pelak-showroom-actions{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.is-public-showroom .pelak-showroom-actions .btn{min-height:44px;white-space:normal}
+.is-public-showroom #pelakProOverlayBody>h3{margin:12px 0 6px}
+@media(min-width:700px){.is-public-showroom .pelak-pro-dialog-head{padding:12px 16px}.is-public-showroom #pelakProOverlayBody{padding:12px 16px}.is-public-showroom .pelak-showroom-hero img{max-height:220px}}
+</style>
+<div id="pelakProOverlay" hidden aria-labelledby="pelakProOverlayTitle" role="dialog" aria-modal="true"><div class="pelak-pro-dialog">
+<div class="pelak-pro-dialog-head"><div class="pelak-showroom-heading"><img id="pelakPublicShowroomAvatar" alt="" hidden><div class="pelak-showroom-heading-copy"><h2 id="pelakProOverlayTitle">نمایشگاه‌های پلاک</h2><div id="pelakPublicShowroomIdentity" hidden></div></div></div><button type="button" class="pelak-pro-close" id="pelakProOverlayClose" aria-label="بستن پنجره نمایشگاه">×</button></div>
 <div id="pelakProOverlayBody"></div></div></div>
 <!-- PELAK v5.37.2: dealer PRO panel safe DOM lookup; no feature removal -->
 <script id="pelak-v525-pro">
@@ -3509,8 +3533,22 @@ window.pelakSellerReset();
  function button(label,fn,kind='outline'){const b=document.createElement('button');b.type='button';b.className='btn '+kind+' mini';b.textContent=label;b.addEventListener('click',fn);return b;}
  function html(id,value){$(id).innerHTML=value;}
  async function rpc(name,args={}){if(typeof db==='undefined'||!db)throw Error('اتصال به Supabase برقرار نیست.');const {data,error}=await db.rpc(name,args);if(error)throw error;return data;}
- function openModal(title,markup){$('pelakProOverlayTitle').textContent=title;overlayBody.innerHTML=markup;overlay.hidden=false;document.body.classList.add('pelak-pro-modal-open');}
- function closeModal(){overlay.hidden=true;document.body.classList.remove('pelak-pro-modal-open');overlayBody.replaceChildren();}
+ let showroomModalSequence=0,showroomFocusReturn=null;
+function resetPublicShowroom(){
+ overlay.classList.remove('is-public-showroom');
+ document.body.classList.remove('pelak-showroom-modal-open');
+ const avatar=$('pelakPublicShowroomAvatar'),identity=$('pelakPublicShowroomIdentity');
+ avatar.hidden=true;avatar.removeAttribute('src');identity.hidden=true;identity.replaceChildren();
+}
+ function openModal(title,markup){showroomModalSequence++;resetPublicShowroom();if(overlay.hidden)showroomFocusReturn=document.activeElement;$('pelakProOverlayTitle').textContent=title;overlayBody.innerHTML=markup;overlay.hidden=false;document.body.classList.add('pelak-pro-modal-open');}
+ overlay.addEventListener('keydown',e=>{
+  if(e.key!=='Tab'||overlay.hidden||!overlay.classList.contains('is-public-showroom'))return;
+  const nodes=[...overlay.querySelectorAll('button:not(:disabled),a[href]')].filter(n=>n.getClientRects().length);
+  if(!nodes.length)return;
+  const first=nodes[0],last=nodes[nodes.length-1];
+  if((e.shiftKey&&document.activeElement===first)||(!e.shiftKey&&document.activeElement===last)){e.preventDefault();(e.shiftKey?last:first).focus();}
+ });
+ function closeModal(){showroomModalSequence++;const restore=overlay.classList.contains('is-public-showroom');overlay.hidden=true;resetPublicShowroom();document.body.classList.remove('pelak-pro-modal-open');overlayBody.replaceChildren();if(restore&&showroomFocusReturn?.isConnected)showroomFocusReturn.focus({preventScroll:true});showroomFocusReturn=null;}
  $('pelakProOverlayClose').onclick=closeModal;overlay.addEventListener('click',e=>{if(e.target===overlay)closeModal();});document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!overlay.hidden)closeModal();});
  const currencies={IRR:'تومان',USD:'دلار',AED:'درهم',OMR:'ریال عمان',GEL:'لاری',EUR:'یورو'};
  function price(p,c,neg){if(neg)return 'قیمت توافقی';if(p==null)return 'استعلام قیمت';return (Number(c==='IRR'?p/10:p)).toLocaleString('en-US')+' '+(currencies[c]||c);}
@@ -3618,7 +3656,10 @@ window.pelakSellerReset();
  }
  async function showFreePublic(slug){
   if(!slug||!/^[a-z0-9-]{4,100}$/i.test(slug))return;
-  openModal('نمایشگاه پلاک','<p>در حال دریافت صفحه عمومی نمایشگاه…</p>');
+  openModal('نمایشگاه پلاک','<p role="status">در حال دریافت صفحه عمومی نمایشگاه…</p>');
+  const request=showroomModalSequence,live=()=>request===showroomModalSequence&&!overlay.hidden&&overlay.classList.contains('is-public-showroom');
+  overlay.classList.add('is-public-showroom');document.body.classList.add('pelak-showroom-modal-open');
+  overlayBody.scrollTop=0;$('pelakProOverlayClose').focus({preventScroll:true});
   try{
    let p=null;
    try{p=await rpc('pelak_free_showroom_public',{p_slug:slug});}
@@ -3628,25 +3669,40 @@ window.pelakSellerReset();
     p=Array.isArray(list)?list.find(x=>x.slug===slug):null;
     if(!p)throw err;
    }
+   if(!live())return;
    if(!p){overlayBody.textContent='این نمایشگاه عمومی نیست یا پیدا نشد.';return;}
    $('pelakProOverlayTitle').textContent=p.name||'نمایشگاه پلاک';
    overlayBody.replaceChildren();
    const intro=document.createElement('div');intro.className='pelak-pro-showroom';
+   const avatar=$('pelakPublicShowroomAvatar'),identity=$('pelakPublicShowroomIdentity');
    const logo=p.avatar_path?db.storage.from('pelak-showrooms').getPublicUrl(p.avatar_path).data.publicUrl:p.logo;
-   if(logo&&/^https:\/\//i.test(logo)){const img=document.createElement('img');img.className='pelak-pro-logo';img.alt='لوگوی نمایشگاه';img.src=logo;intro.append(img);}
-   if(p.cover_path&&db?.storage){
-    const img=document.createElement('img');img.alt='کاور نمایشگاه';img.loading='lazy';
-    img.src=db.storage.from('pelak-showrooms').getPublicUrl(p.cover_path).data.publicUrl;
-    img.style.cssText='width:100%;max-height:180px;object-fit:cover;border-radius:12px';intro.append(img);
+   if(logo&&/^https:\/\//i.test(logo)){
+    avatar.onerror=()=>{if(live())avatar.hidden=true;};
+    avatar.src=logo;avatar.hidden=false;
    }
-   const name=document.createElement('h3');name.textContent=p.name||'نمایشگاه پلاک';intro.append(name);
-   const identity=document.createElement('p');identity.textContent=p.verified?'✓ نمایشگاه تأییدشده توسط پلاک':'پروفایل نمایشگاه (بدون نشان تأیید مدیریت)';intro.append(identity);
-   const city=document.createElement('p');city.textContent='📍 '+(p.city||'');intro.append(city);
-   if(p.bio){const bio=document.createElement('p');bio.textContent=p.bio;bio.style.whiteSpace='pre-wrap';intro.append(bio);}
-   if(p.address){const address=document.createElement('p');address.textContent='آدرس: '+p.address;intro.append(address);}
-   if(p.phone){const contact=document.createElement('a');contact.className='btn outline';contact.textContent='📞 تماس با نمایشگاه';contact.href='tel:'+String(p.phone).replace(/[^0-9+]/g,'');intro.append(contact);}
-   if(p.map&&/^https:\/\//i.test(p.map)){const a=document.createElement('a');a.className='btn outline';a.href=p.map;a.target='_blank';a.rel='noopener noreferrer';a.textContent='موقعیت روی نقشه';intro.append(a);}
-   overlayBody.append(intro);
+   if(p.verified){const badge=document.createElement('span');badge.className='pelak-showroom-verified';badge.textContent='✓ تأییدشده توسط پلاک';identity.append(badge);}
+   if(p.city){const city=document.createElement('span');city.textContent='📍 '+p.city;identity.append(city);}
+   identity.hidden=!identity.childElementCount;
+   if(p.cover_path&&db?.storage){
+    const src=db.storage.from('pelak-showrooms').getPublicUrl(p.cover_path).data.publicUrl;
+    if(/^https:\/\//i.test(src||'')){
+     const figure=document.createElement('figure');figure.className='pelak-showroom-hero';
+     const img=document.createElement('img');img.alt='تصویر نمایشگاه '+(p.name||'پلاک');img.decoding='async';
+     figure.hidden=true;
+     img.onload=()=>{if(live())figure.hidden=false;};img.onerror=()=>figure.remove();
+     img.src=src;figure.append(img);intro.append(figure);
+    }
+   }
+   const summary=document.createElement('div');summary.className='pelak-showroom-summary';
+   if(p.bio){const bio=document.createElement('p');bio.textContent=p.bio;summary.append(bio);}
+   if(p.address){const address=document.createElement('p');address.textContent='آدرس: '+p.address;summary.append(address);}
+   if(summary.childElementCount)intro.append(summary);
+   const actions=document.createElement('div');actions.className='pelak-showroom-actions';
+   const phone=String(p.phone||'').replace(/[^0-9+]/g,'');
+   if(/^\+?\d{3,15}$/.test(phone)){const contact=document.createElement('a');contact.className='btn outline';contact.textContent='تماس با نمایشگاه';contact.href='tel:'+phone;actions.append(contact);}
+   if(p.map&&/^https:\/\//i.test(p.map)){const link=document.createElement('a');link.className='btn outline';link.href=p.map;link.target='_blank';link.rel='noopener noreferrer';link.textContent='موقعیت روی نقشه';actions.append(link);}
+   actions.append(button('کپی لینک نمایشگاه',()=>copy(base+'?showroom='+slug),'outline'));
+   intro.append(actions);overlayBody.append(intro);
    const listings=Array.isArray(p.listings)?p.listings:[];
    const sub=document.createElement('h3');sub.textContent='آگهی‌های منتشرشده';overlayBody.append(sub);
    if(!listings.length){
@@ -3668,8 +3724,7 @@ window.pelakSellerReset();
     },'outline'));
     overlayBody.append(card);
    }
-   overlayBody.append(button('کپی لینک نمایشگاه',()=>copy(base+'?showroom='+slug),'outline'));
-  }catch(e){overlayBody.textContent='صفحه نمایشگاه بارگذاری نشد: '+e.message;}
+  }catch(e){if(live())overlayBody.textContent='صفحه نمایشگاه بارگذاری نشد. دوباره تلاش کن.';}
  }
  window.pelakShowFreeShowroom=showFreePublic;
  async function showPublic(slug){openModal('نمایشگاه پلاک','<p>در حال دریافت ویترین خودروها…</p>');try{const p=await rpc('pelak_pro_public_showroom',{p_slug:slug});if(!p){overlayBody.textContent='نمایشگاه پیدا نشد یا اشتراکش فعال نیست.';return;}
@@ -6221,7 +6276,7 @@ html.pelak-pwa-mode #carsGrid .pelak-card-bottom{padding:5px 0 0!important;gap:6
 .pelak-email-typo-actions{display:flex;flex-wrap:wrap;gap:6px}.pelak-email-typo-actions button{flex:1 1 130px;min-height:44px;white-space:normal}
 </style>
 <link rel="stylesheet" href="/pelak-approved-ui.css?v=34">
-<script src="/pelak-approved-ui.js?v=35" defer></script>
+<script src="/pelak-approved-ui.js?v=36" defer></script>
 <!-- Startup cover is released by actual UI readiness; no timeout reveals legacy controls. -->
 <style id="pelak-compact-detail-iran-preview">
 .pelak-public-detail-view .pelak-detail-specs,html.pelak-pwa-mode .pelak-public-detail-view .pelak-detail-specs{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;margin:10px 0!important}
