@@ -544,13 +544,19 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         val active = session ?: return@LaunchedEffect
         if (reauthUser != null) return@LaunchedEffect
         repeat(3) { attempt ->
-            val token = kotlinx.coroutines.withTimeoutOrNull(15000L) {
+            val token = if (!PelakPush.alertsEnabled(context)) {
+                PelakPush.lastToken(context) ?: return@LaunchedEffect
+            } else kotlinx.coroutines.withTimeoutOrNull(15000L) {
                 kotlinx.coroutines.suspendCancellableCoroutine<String?> { cont ->
                     PelakPush.token(context) { value -> if (cont.isActive) cont.resumeWith(Result.success(value)) }
                 }
             }
             if (!token.isNullOrBlank() && session?.userId == active.userId) {
-                try { val fresh = sessionRecovery.fresh(active.userId); api.registerPush(fresh, token); return@LaunchedEffect }
+                try {
+                    val fresh = sessionRecovery.fresh(active.userId)
+                    PelakPush.syncRegistration(context, api, fresh, token)
+                    return@LaunchedEffect
+                }
                 catch (_: PelakReauthRequired) { return@LaunchedEffect }
                 catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                 catch (_: Exception) { android.util.Log.w("PelakPush", "Device registration failed") }
@@ -960,7 +966,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         mineCategory = OwnerListingCategory.ALL; mineError = null; mineMoreError = null; tab = 0
                         if (current != null) scope.launch {
                             val token = PelakPush.lastToken(context)
-                            if (!token.isNullOrBlank()) runCatching { api.unregisterPush(current, token) }
+                            if (!token.isNullOrBlank()) runCatching { PelakPush.unregisterOnLogout(api, current, token) }
                             PelakPush.discardLocalToken(context)
                         }
                     }
@@ -982,6 +988,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
 
     selected?.let { car ->
+        val ownerId = session?.userId
+        val isOwner = canManageOwnerListing(car, ownerId)
         var contactExpanded by remember(car.id) { mutableStateOf(false) }
         val context = LocalContext.current
         Dialog(onDismissRequest = { selected = null },
@@ -989,7 +997,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             Surface(modifier = Modifier.fillMaxSize(), color = Color.White) {
                 Column(Modifier.fillMaxSize()) {
                     Row(Modifier.fillMaxWidth().background(Navy).padding(horizontal = 16.dp, vertical = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text("جزئیات آگهی", fontWeight = FontWeight.Bold, fontSize = 18.sp,
+                        Text(if (isOwner) "مدیریت آگهی" else "جزئیات آگهی", fontWeight = FontWeight.Bold, fontSize = 18.sp,
                             color = Color.White, modifier = Modifier.weight(1f))
                         ListingClose(onClose = { selected = null }, light = true)
                     }
@@ -1004,10 +1012,46 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     Text(car.title, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = Ink)
                     if (vehicleName.isNotBlank()) Text(vehicleName, fontSize = 15.sp, color = ListingMuted)
                     if ((car.priceNegotiable || listingHasValue(car.price)) && listingHasValue(car.priceLabel())) Text(listingDisplayNumber(car.priceLabel()), color = Navy, fontWeight = FontWeight.Bold, fontSize = 25.sp)
-                    if (car.listingStatus != "published")
+                    if (isOwner || car.listingStatus != "published")
                         Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted),
                             color = Navy, fontWeight = FontWeight.Medium,
                             modifier = Modifier.background(Pale, RoundedCornerShape(8.dp)).padding(horizontal = 10.dp, vertical = 5.dp))
+                    val editAccount = session?.takeIf { canOpenPublishedEdit(car, it.userId) }
+                    OwnerListingManagement(
+                        car = car, ownerId = ownerId,
+                        busy = revisionOpening != null || ownerActionBusy,
+                        opening = revisionOpening == car.id,
+                        onEdit = { if (editAccount != null) {
+                            if (revisionOpening == null) {
+                                revisionOpening = car.id
+                                revisionNotice = null
+                                scope.launch {
+                                    try {
+                                        val edit = api.openPublishedRevision(editAccount, car.id)
+                                        if (session?.userId == editAccount.userId && selected?.id == car.id) {
+                                            if (edit.editable) {
+                                                editingRevision = edit
+                                                editing = edit.snapshot
+                                                openReviewFor = null
+                                                selected = null
+                                                tab = 2
+                                            } else revisionNotice = car.id to if (edit.status == "pending")
+                                                "ویرایش این آگهی در انتظار بررسی مدیر است."
+                                            else "درخواست ویرایش فعلاً قابل باز شدن نیست."
+                                        }
+                                    } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                    catch (_: Exception) {
+                                        if (session?.userId == editAccount.userId && selected?.id == car.id)
+                                            revisionNotice = car.id to "فرم ویرایش باز نشد. آگهی فعلی تغییری نکرده است."
+                                    } finally { revisionOpening = null }
+                                }
+                            }
+                        } },
+                        onRenew = { ownerActionConfirm = car to "renew"; selected = null },
+                        onCancel = { ownerActionConfirm = car to "cancel"; selected = null }
+                    )
+                    if (editAccount != null)
+                        revisionNotice?.takeIf { it.first == car.id }?.second?.let { Text(it, color = Navy) }
                     HorizontalDivider(color = Color(0xFFE2E8F0))
                     val visibleSpecs = visibleListingSpecs(car)
                     if (visibleSpecs.isNotEmpty()) {
@@ -1019,37 +1063,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         Text("موقعیت خودرو", color = Navy, fontSize = 15.sp, fontWeight = FontWeight.Bold)
                         Text(location, color = Ink, fontSize = 15.sp)
                     }
-                    val editAccount = session?.takeIf { canOpenPublishedEdit(car, it.userId) }
-                    if (editAccount != null) {
-                        OutlinedButton(modifier = Modifier.fillMaxWidth(), enabled = revisionOpening == null,
-                            onClick = {
-                                if (revisionOpening == null) {
-                                    revisionOpening = car.id
-                                    revisionNotice = null
-                                    scope.launch {
-                                        try {
-                                            val edit = api.openPublishedRevision(editAccount, car.id)
-                                            if (session?.userId == editAccount.userId && selected?.id == car.id) {
-                                                if (edit.editable) {
-                                                    editingRevision = edit
-                                                    editing = edit.snapshot
-                                                    openReviewFor = null
-                                                    selected = null
-                                                    tab = 2
-                                                } else revisionNotice = car.id to if (edit.status == "pending")
-                                                    "ویرایش این آگهی در انتظار بررسی مدیر است."
-                                                else "درخواست ویرایش فعلاً قابل باز شدن نیست."
-                                            }
-                                        } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-                                        catch (_: Exception) {
-                                            if (session?.userId == editAccount.userId && selected?.id == car.id)
-                                                revisionNotice = car.id to "فرم ویرایش باز نشد. آگهی فعلی تغییری نکرده است."
-                                        } finally { revisionOpening = null }
-                                    }
-                                }
-                            }) { Text(if (revisionOpening == car.id) "در حال باز کردن…" else "ویرایش آگهی") }
-                        revisionNotice?.takeIf { it.first == car.id }?.second?.let { Text(it, color = Navy) }
-                    }
                     if (car.description.isNotBlank()) {
                         HorizontalDivider(color = Color(0xFFE2E8F0))
                         Text("توضیحات", fontWeight = FontWeight.Bold, color = Navy)
@@ -1058,73 +1071,62 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     if (car.listingStatus == "published" && session != null && car.userId != session?.userId) {
                         ListingAction(Modifier.fillMaxWidth(), "گزارش", Icons.Filled.Flag, onClick = { reporting = car; selected = null })
                     }
-                    HorizontalDivider(color = Color(0xFFE2E8F0))
-                    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                    if (car.userId == session?.userId && car.listingStatus == "draft" &&
-                        car.review == null && !car.submitted) {
-                        Button(modifier = Modifier.fillMaxWidth(), onClick = { editingRevision = null; openReviewFor = null; editing = car; selected = null; tab = 2 }) {
-                            Text("ویرایش پیش‌نویس")
-                        }
-                        Button(modifier = Modifier.fillMaxWidth(), enabled = car.imagePaths.isNotEmpty(), onClick = {
-                            editingRevision = null; openReviewFor = car.id; editing = car; selected = null; tab = 2
-                        }) { Text("ارسال برای بررسی") }
-                    }
-                    if (car.userId == session?.userId) {
-                        if (car.listingStatus == "draft" && car.review?.state == "needs_revision") {
-                            val notice = requireNotNull(car.review)
-                            Text("علت بازگشت: " + notice.reason, color = Navy)
-                            notice.deleteAfter?.let { deadline ->
-                                val deadlineMs = revisionDeadlineMillis(deadline)
-                                if (deadlineMs != null) {
-                                    val days = kotlin.math.ceil(
-                                        (deadlineMs - System.currentTimeMillis()) / 86400000.0
-                                    ).toInt()
-                                    Text(if (days > 0) "مهلت اصلاح: $days روز باقی مانده" else
-                                        "مهلت اصلاح به پایان رسیده؛ ارسال مجدد ممکن نیست.",
-                                        color = if (days > 0) Navy else MaterialTheme.colorScheme.error,
-                                        fontSize = 12.sp)
-                                } else {
-                                    Text("آخرین مهلت اصلاح: $deadline", fontSize = 12.sp)
+                    if (isOwner && car.listingStatus == "draft") {
+                        HorizontalDivider(color = Color(0xFFE2E8F0))
+                        Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                            if (car.review == null && !car.submitted) {
+                                Button(modifier = Modifier.fillMaxWidth(), onClick = {
+                                    editingRevision = null; openReviewFor = null; editing = car; selected = null; tab = 2
+                                }) { Text("ویرایش پیش‌نویس") }
+                                Button(modifier = Modifier.fillMaxWidth(), enabled = car.imagePaths.isNotEmpty(), onClick = {
+                                    editingRevision = null; openReviewFor = car.id; editing = car; selected = null; tab = 2
+                                }) { Text("ارسال برای بررسی") }
+                            }
+                            if (car.review?.state == "needs_revision") {
+                                val notice = requireNotNull(car.review)
+                                Text("علت بازگشت: " + notice.reason, color = Navy)
+                                notice.deleteAfter?.let { deadline ->
+                                    val deadlineMs = revisionDeadlineMillis(deadline)
+                                    if (deadlineMs != null) {
+                                        val days = kotlin.math.ceil(
+                                            (deadlineMs - System.currentTimeMillis()) / 86400000.0
+                                        ).toInt()
+                                        Text(if (days > 0) "مهلت اصلاح: $days روز باقی مانده" else
+                                            "مهلت اصلاح به پایان رسیده؛ ارسال مجدد ممکن نیست.",
+                                            color = if (days > 0) Navy else MaterialTheme.colorScheme.error,
+                                            fontSize = 12.sp)
+                                    } else {
+                                        Text("آخرین مهلت اصلاح: $deadline", fontSize = 12.sp)
+                                    }
                                 }
-                            }
-                            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { editingRevision = null; openReviewFor = null; editing = car; selected = null; tab = 2 }) {
-                                Text("اصلاح آگهی")
-                            }
-                            val deadlinePassed = revisionDeadlineMillis(notice.deleteAfter)
-                                ?.let { it <= System.currentTimeMillis() } ?: true
-                            if (!deadlinePassed) {
-                                if (car.imagePaths.isNotEmpty()) {
-                                    TextButton(onClick = {
-                                        editingRevision = null; openReviewFor = car.id; editing = car; selected = null; tab = 2
-                                    }) {
-                                        Text("ارسال مجدد برای بررسی")
+                                OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { editingRevision = null; openReviewFor = null; editing = car; selected = null; tab = 2 }) {
+                                    Text("اصلاح آگهی")
+                                }
+                                val deadlinePassed = revisionDeadlineMillis(notice.deleteAfter)
+                                    ?.let { it <= System.currentTimeMillis() } ?: true
+                                if (!deadlinePassed) {
+                                    if (car.imagePaths.isNotEmpty()) {
+                                        TextButton(onClick = {
+                                            editingRevision = null; openReviewFor = car.id; editing = car; selected = null; tab = 2
+                                        }) {
+                                            Text("ارسال مجدد برای بررسی")
+                                        }
+                                    } else {
+                                        Text("برای ارسال مجدد، ابتدا دست‌کم یک عکس خودرو ذخیره کن.",
+                                            fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                                     }
                                 } else {
-                                    Text("برای ارسال مجدد، ابتدا دست‌کم یک عکس خودرو ذخیره کن.",
+                                    Text("مهلت تمام شده؛ آگهی و تصاویر آن در صف حذف خودکار هستند.",
                                         fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                                 }
-                            } else {
-                                Text("مهلت تمام شده؛ آگهی و تصاویر آن در صف حذف خودکار هستند.",
-                                    fontSize = 12.sp, color = MaterialTheme.colorScheme.error)
                             }
-                        }
-                        if (car.listingStatus == "draft" && (car.review?.state == "resubmitted" || (car.review == null && car.submitted))) {
-                            Text("آگهی برای بررسی مدیر ارسال شده است.", color = Navy, fontSize = 13.sp)
-                        }
-                        if (car.listingStatus == "published" || car.listingStatus == "archived") {
-                            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { ownerActionConfirm = car to "renew"; selected = null }) {
-                                Text("تمدید آگهی")
-                            }
-                        }
-                        if (car.listingStatus in listOf("draft", "published", "archived")) {
-                            OutlinedButton(modifier = Modifier.fillMaxWidth(), onClick = { ownerActionConfirm = car to "cancel"; selected = null }) {
-                                Text("لغو آگهی", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Medium)
+                            if (car.review?.state == "resubmitted" || (car.review == null && car.submitted)) {
+                                Text("آگهی برای بررسی مدیر ارسال شده است.", color = Navy, fontSize = 13.sp)
                             }
                         }
                     }
                     }
-                    }
-                    if (car.listingStatus == "published" && car.sellerPhone.isNotBlank()) {
+                    if (showListingSellerContact(car, ownerId)) {
                         HorizontalDivider(color = ListingLine)
                         Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                             Button(onClick = { contactExpanded = !contactExpanded }, modifier = Modifier.fillMaxWidth()) {
@@ -1163,7 +1165,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             if (photoCar.userId == session?.userId) session?.accessToken else null) { expandedPhoto = null }
     }
     ownerActionConfirm?.let { (car, action) ->
-        val current = session
+        val current = session?.takeIf { canManageOwnerListing(car, it.userId) }
         AlertDialog(
             onDismissRequest = { if (!ownerActionBusy) ownerActionConfirm = null },
             title = { Text(when (action) {
@@ -1571,7 +1573,8 @@ private fun ListingsPanel(
                     if (fullWidth) NativeFeedCard(car, session, cachedPreview, car.id in favoriteIds, favoriteBusy,
                         onFavorite?.let { action -> { action(car) } }, social, onSocialLogin, { onComments(car) }, { onSelect(car) })
                     else CarRow(car = car, session = session, cachedPreview = cachedPreview, saved = car.id in favoriteIds,
-                        favoriteBusy = favoriteBusy, onFavorite = onFavorite?.let { action -> { action(car) } }, onClick = { onSelect(car) })
+                        favoriteBusy = favoriteBusy, onFavorite = onFavorite?.let { action -> { action(car) } },
+                        ownerPreview = ownerCategory != null && canManageOwnerListing(car, session?.userId), onClick = { onSelect(car) })
                     }
                 }
                 if (hasMore) item(key = "listing-more") {
@@ -1599,8 +1602,9 @@ internal fun listingPublicationLabel(car: Car): String? {
 }
 
 @Composable
-private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = false, saved: Boolean = false,
-    favoriteBusy: Boolean = false, onFavorite: (() -> Unit)? = null, onClick: () -> Unit) {
+internal fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = false, saved: Boolean = false,
+    favoriteBusy: Boolean = false, onFavorite: (() -> Unit)? = null, ownerPreview: Boolean = false, onClick: () -> Unit) {
+    val coverSize = if (ownerPreview) 90.dp else 124.dp
     val context = LocalContext.current
     val photoCount = car.imagePaths.size
     Card(
@@ -1612,7 +1616,7 @@ private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = fa
         Row(Modifier.fillMaxWidth().padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
             if (photoCount > 0) {
                 val pager = rememberPagerState(pageCount = { photoCount })
-                Box(Modifier.size(124.dp).clip(RoundedCornerShape(12.dp)).background(Pale)) {
+                Box(Modifier.size(coverSize).clip(RoundedCornerShape(12.dp)).background(Pale)) {
                     HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
                         CarPhoto(car.imagePaths.getOrNull(page), car.title,
                             session?.takeIf { !cachedPreview && it.userId == car.userId }?.accessToken,
@@ -1624,7 +1628,7 @@ private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = fa
                         Modifier.align(Alignment.BottomEnd).padding(5.dp))
                 }
             } else {
-                CarPhoto(null, car.title, null, Modifier.size(124.dp))
+                CarPhoto(null, car.title, null, Modifier.size(coverSize))
             }
             Spacer(Modifier.width(11.dp))
             Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(5.dp)) {
@@ -1650,12 +1654,16 @@ private fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = fa
                 listingPublicationLabel(car)?.let { label ->
                     Text(label, color = ListingMuted, fontSize = 11.sp, lineHeight = 17.sp)
                 }
-                if (car.listingStatus != "published")
+                if (ownerPreview || car.listingStatus != "published")
                     Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted), color = Navy, fontSize = 12.sp, fontWeight = FontWeight.Medium)
 
             }
         }
-        if (car.listingStatus == "published" && !cachedPreview) {
+        if (ownerPreview) {
+            HorizontalDivider(color = ListingLine)
+            TextButton(onClick = onClick, modifier = Modifier.fillMaxWidth()) { Text("مدیریت آگهی") }
+        }
+        if (!ownerPreview && car.listingStatus == "published" && !cachedPreview) {
             HorizontalDivider(color = ListingLine)
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {

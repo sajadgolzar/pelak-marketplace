@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 51,
-    "versionName": "0.4.44-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.44-preview.apk",
+    "versionCode": 52,
+    "versionName": "0.4.45-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.45-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "صفحهٔ پلاک من، اعلان‌ها و پروفایل اجتماعی مرتب و خلوت‌تر شدند."
+    "notes": "فرم نمایشگاه یکدست شد، کلید اعلان اضافه شد و کارت آگهی‌های من و واکنش‌ها بهبود یافتند."
   },
   "web": {
     "version": "2026-12-13.36",

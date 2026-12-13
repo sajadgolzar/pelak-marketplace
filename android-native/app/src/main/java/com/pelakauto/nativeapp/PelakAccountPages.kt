@@ -15,6 +15,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.Alignment
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -24,8 +28,20 @@ internal data class SupportThread(val id: String, val subject: String, val statu
 internal data class SupportMessage(val mine: Boolean, val body: String, val attachments: List<String> = emptyList())
 internal data class ShowroomProfile(
     val name: String = "", val city: String = "", val phone: String = "",
-    val bio: String = "", val status: String = ""
+    val bio: String = "", val status: String = "",
+    val avatarPath: String = "", val coverPath: String = ""
 )
+
+internal enum class ShowroomImageKind(val prefix: String, val label: String) {
+    AVATAR("avatar", "لوگو / عکس پروفایل"), COVER("cover", "عکس کاور نمایشگاه")
+}
+internal fun checkedShowroomImagePath(owner: String, kind: ShowroomImageKind, path: String): String? {
+    if (runCatching { UUID.fromString(owner).toString().equals(owner, ignoreCase = true) }.getOrNull() != true) return null
+    if (!path.startsWith("$owner/")) return null
+    return path.takeIf { it.substringAfter('/').matches(Regex(kind.prefix + "-[A-Za-z0-9-]{1,90}\\.jpg")) }
+}
+private data class ShowroomSelection(val uri: Uri, val uploadedPath: String? = null)
+
 
 @Composable
 internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: String? = null) {
@@ -190,9 +206,13 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
 internal fun PelakShowroomPage(api: PelakApi, session: PelakSession, destination: ShowroomDestination,
     onOtherShowroom: (ShowroomDestination) -> Unit, onMyListings: () -> Unit) {
     key(session.userId, destination) {
-        ShowroomProfileForm(session.accessToken, loadProfile = { api.myShowroom(session) },
+        val resolver = LocalContext.current.contentResolver
+        ShowroomProfileForm(session.userId, loadProfile = { api.myShowroom(session) },
             saveProfile = { api.saveShowroom(session, it) }, destination = destination,
-            onOtherShowroom = onOtherShowroom, onMyListings = onMyListings)
+            onOtherShowroom = onOtherShowroom, onMyListings = onMyListings,
+            mediaUrl = { kind, path -> api.showroomMediaUrl(session, kind, path) },
+            uploadImage = { kind, uri -> api.uploadShowroomImage(session, resolver, uri, kind) },
+            attachImages = { avatar, cover -> api.attachShowroomImages(session, avatar, cover) })
     }
 }
 
@@ -203,15 +223,28 @@ internal fun ShowroomProfileForm(
     saveProfile: suspend (ShowroomProfile) -> Unit,
     destination: ShowroomDestination = ShowroomDestination.REGISTER,
     onOtherShowroom: (ShowroomDestination) -> Unit = {},
-    onMyListings: () -> Unit = {}
+    onMyListings: () -> Unit = {},
+    mediaUrl: (ShowroomImageKind, String) -> String? = { _, _ -> null },
+    uploadImage: (suspend (ShowroomImageKind, Uri) -> String)? = null,
+    attachImages: (suspend (String?, String?) -> Unit)? = null
 ) {
     val scope = rememberCoroutineScope()
-    var profile by remember { mutableStateOf<ShowroomProfile?>(null) }
-    var existing by remember { mutableStateOf(false) }
-    var loading by remember { mutableStateOf(true) }
-    var saving by remember { mutableStateOf(false) }
-    var info by remember { mutableStateOf("") }
-    var reload by remember { mutableIntStateOf(0) }
+    var profile by remember(sessionKey) { mutableStateOf<ShowroomProfile?>(null) }
+    var existing by remember(sessionKey) { mutableStateOf(false) }
+    var loading by remember(sessionKey) { mutableStateOf(true) }
+    var saving by remember(sessionKey) { mutableStateOf(false) }
+    var info by remember(sessionKey) { mutableStateOf("") }
+    var reload by remember(sessionKey) { mutableIntStateOf(0) }
+    var avatar by remember(sessionKey) { mutableStateOf<ShowroomSelection?>(null) }
+    var cover by remember(sessionKey) { mutableStateOf<ShowroomSelection?>(null) }
+    var retryMedia by remember(sessionKey) { mutableStateOf(false) }
+    val supportsMedia = uploadImage != null && attachImages != null
+    val pickAvatar = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
+        if (it != null && !saving) avatar = ShowroomSelection(it)
+    }
+    val pickCover = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) {
+        if (it != null && !saving) cover = ShowroomSelection(it)
+    }
     LaunchedEffect(sessionKey, reload) {
         loading = true
         try {
@@ -226,59 +259,113 @@ internal fun ShowroomProfileForm(
             loading = false
         }
     }
-    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(16.dp),
+    Column(Modifier.fillMaxSize().testTag("showroom-profile-form").imePadding()
+        .verticalScroll(rememberScrollState()).padding(horizontal = 16.dp, vertical = 12.dp),
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (destination == ShowroomDestination.MANAGE) {
             OutlinedButton(onClick = onMyListings, modifier = Modifier.fillMaxWidth()) { Text("مدیریت همهٔ آگهی‌ها") }
         }
         if (loading || saving) LinearProgressIndicator(Modifier.fillMaxWidth())
-        if (info.isNotEmpty()) Text(info)
+        if (info.isNotEmpty()) Text(info, style = MaterialTheme.typography.bodyMedium)
         val value = profile
         if (value == null && !loading) TextButton(onClick = { info = ""; reload++ }) { Text("تلاش دوباره") }
         if (value != null && !loading) {
-            if (destination == ShowroomDestination.REGISTER && existing) {
-                Text("این حساب قبلاً نمایشگاه دارد.")
+            if (destination == ShowroomDestination.REGISTER && existing && !retryMedia) {
+                if (info.isEmpty()) Text("این حساب قبلاً نمایشگاه دارد.")
                 OutlinedButton(onClick = { onOtherShowroom(ShowroomDestination.MANAGE) }) { Text("رفتن به مدیریت نمایشگاه") }
             } else if (destination == ShowroomDestination.MANAGE && !existing) {
                 Text("هنوز برای این حساب نمایشگاهی ثبت نشده است.")
                 OutlinedButton(onClick = { onOtherShowroom(ShowroomDestination.REGISTER) }) { Text("ثبت رایگان نمایشگاه") }
             } else if (value.status == "rejected") Text("پروفایل نمایشگاه نیاز به بررسی پشتیبانی دارد.")
             else {
-                Text(if (existing) "مدیریت نمایشگاه مجازی" else "ساخت رایگان نمایشگاه مجازی", style = MaterialTheme.typography.titleLarge)
-                Text("با ذخیره، نام و شهر نمایشگاه و اطلاعات اختیاری واردشده در پروفایل عمومی نمایش داده می‌شوند.")
-                ShowroomField(value.name, { profile = value.copy(name = it.take(100)) }, "نام نمایشگاه", !saving)
-                ShowroomField(value.city, { profile = value.copy(city = it.take(80)) }, "شهر", !saving)
-                ShowroomField(value.phone, { profile = value.copy(phone = it.take(22)) }, "شماره تماس عمومی (اختیاری)", !saving)
+                Text("نام، شهر و موارد اختیاریِ ذخیره‌شده در صفحهٔ عمومی نمایشگاه دیده می‌شوند.",
+                    style = MaterialTheme.typography.bodySmall)
+                ShowroomField(value.name, { profile = value.copy(name = it.take(100)) }, "نام نمایشی", !saving)
+                ShowroomField(value.city, { profile = value.copy(city = it.take(80)) }, "شهر فعالیت", !saving)
+                ShowroomField(value.phone, { profile = value.copy(phone = it.take(22)) },
+                    "شماره کاری (اختیاری، عمومی)", !saving, KeyboardType.Phone)
                 OutlinedTextField(value.bio, { profile = value.copy(bio = it.take(700)) }, enabled = !saving,
-                    label = { Text("معرفی (اختیاری)") }, minLines = 3, modifier = Modifier.fillMaxWidth())
-                Button(enabled = !saving && value.name.trim().length >= 2 && value.city.trim().length >= 2,
+                    label = { Text("درباره نمایشگاه (اختیاری)") }, minLines = 2, modifier = Modifier.fillMaxWidth())
+                if (supportsMedia) {
+                    ShowroomImageRow(ShowroomImageKind.AVATAR, avatar?.uri ?: mediaUrl(ShowroomImageKind.AVATAR, value.avatarPath),
+                        enabled = !saving, selected = avatar != null, onPick = { pickAvatar.launch("image/*") },
+                        onCancel = { avatar = null })
+                    ShowroomImageRow(ShowroomImageKind.COVER, cover?.uri ?: mediaUrl(ShowroomImageKind.COVER, value.coverPath),
+                        enabled = !saving, selected = cover != null, onPick = { pickCover.launch("image/*") },
+                        onCancel = { cover = null })
+                }
+                Button(modifier = Modifier.fillMaxWidth(), enabled = !saving && value.name.trim().length >= 2 && value.city.trim().length >= 2,
                     onClick = {
                         if (!saving) {
                             saving = true
+                            info = ""
                             scope.launch {
+                                var textSaved = false
                                 try {
+                                    val wasExisting = existing && !retryMedia
                                     saveProfile(value)
-                                    info = if (existing) "مشخصات نمایشگاه ذخیره شد." else "نمایشگاه مجازی ساخته شد."
+                                    textSaved = true
                                     existing = true
+                                    if (attachImages != null && uploadImage != null && (avatar != null || cover != null)) {
+                                        // Check availability before sending bytes. Keep successful uploads for a retry.
+                                        if (avatar?.uploadedPath == null && cover?.uploadedPath == null) attachImages(null, null)
+                                        avatar?.let { if (it.uploadedPath == null) avatar = it.copy(uploadedPath = uploadImage(ShowroomImageKind.AVATAR, it.uri)) }
+                                        cover?.let { if (it.uploadedPath == null) cover = it.copy(uploadedPath = uploadImage(ShowroomImageKind.COVER, it.uri)) }
+                                        val avatarPath = avatar?.uploadedPath
+                                        val coverPath = cover?.uploadedPath
+                                        attachImages(avatarPath, coverPath)
+                                        profile = value.copy(avatarPath = avatarPath ?: value.avatarPath, coverPath = coverPath ?: value.coverPath)
+                                        avatar = null
+                                        cover = null
+                                    }
+                                    retryMedia = false
+                                    info = if (wasExisting) "مشخصات نمایشگاه ذخیره شد." else "نمایشگاه مجازی ساخته شد."
                                 } catch (cancel: CancellationException) {
                                     throw cancel
                                 } catch (_: Exception) {
-                                    info = "ذخیرهٔ مشخصات نمایشگاه انجام نشد."
+                                    if (textSaved) {
+                                        retryMedia = true
+                                        info = "مشخصات ذخیره شد؛ ذخیرهٔ عکس‌ها انجام نشد. دوباره تلاش کن."
+                                    } else {
+                                        info = "ذخیرهٔ مشخصات نمایشگاه انجام نشد."
+                                    }
                                 } finally {
                                     saving = false
                                 }
                             }
                         }
-                    }) { Text(if (existing) "ذخیرهٔ تغییرات نمایشگاه" else "ساخت نمایشگاه مجازی") }
+                    }) { Text(if (saving) "در حال ذخیره…" else if (existing) "ذخیره تغییرات" else "ثبت رایگان نمایشگاه") }
             }
         }
     }
 }
 
 @Composable
-private fun ShowroomField(value: String, onChange: (String) -> Unit, label: String, enabled: Boolean) {
+private fun ShowroomField(value: String, onChange: (String) -> Unit, label: String, enabled: Boolean,
+    keyboard: KeyboardType = KeyboardType.Text) {
     OutlinedTextField(value, onChange, enabled = enabled, singleLine = true, label = { Text(label) },
-        modifier = Modifier.fillMaxWidth())
+        keyboardOptions = KeyboardOptions(keyboardType = keyboard), modifier = Modifier.fillMaxWidth())
+}
+
+@Composable
+private fun ShowroomImageRow(kind: ShowroomImageKind, preview: Any?, enabled: Boolean, selected: Boolean,
+    onPick: () -> Unit, onCancel: () -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (preview != null && kind == ShowroomImageKind.COVER) {
+                AsyncImage(preview, kind.label, Modifier.fillMaxWidth().height(100.dp), contentScale = ContentScale.Fit)
+            }
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (preview != null && kind == ShowroomImageKind.AVATAR) {
+                    AsyncImage(preview, kind.label, Modifier.size(44.dp), contentScale = ContentScale.Fit)
+                }
+                Text(kind.label, Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                TextButton(onClick = onPick, enabled = enabled) { Text(if (preview == null) "انتخاب" else "تغییر") }
+            }
+            if (selected) TextButton(onClick = onCancel, enabled = enabled) { Text("لغو انتخاب") }
+        }
+    }
 }
 
 @Composable

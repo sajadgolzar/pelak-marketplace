@@ -31,28 +31,73 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.window.Dialog
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.sync.withPermit
 import org.json.JSONObject
 import org.json.JSONArray
 
+private fun visibleListingSocialCount(count: Long?): String? = count?.takeIf { it > 0 }?.toString()
+
 internal class NativeSocialState(val api: PelakApi,
     private val transport: suspend (String, JSONObject, PelakSession?) -> Any = { action, data, session -> api.social(action,data,session) }) {
     suspend fun call(action: String, data: JSONObject = JSONObject(), session: PelakSession? = null): Any = transport(action,data,session)
     var enabled by mutableStateOf(false)
+    // The host remembers this state per signed-in user; feed and details share it.
     val stats = mutableStateMapOf<String, JSONObject>()
+    private val pending = mutableStateMapOf<String, Boolean>()
+    private val reading = mutableMapOf<String, Any>()
     private val slots = Semaphore(3)
+    fun votePending(id: String): Boolean = pending.containsKey(id)
     suspend fun activate() { enabled = (call("status") as JSONObject).optBoolean("enabled") }
-    suspend fun refresh(id: String, session: PelakSession?) {
-        if (!enabled) return
-        slots.withPermit {
-            val result = call("stats", JSONObject().put("listing_id", id), session) as JSONObject
-            if (result.has("likes")) {
-                if (stats.size >= 100 && !stats.containsKey(id)) stats.keys.firstOrNull()?.let { stats.remove(it) }
-                stats[id] = result
-            }
+    private fun store(id: String, value: JSONObject) {
+        if (stats.size >= 100 && !stats.containsKey(id)) {
+            stats.keys.firstOrNull { !votePending(it) }?.let { stats.remove(it) }
         }
+        stats[id] = value
+    }
+    suspend fun refresh(id: String, session: PelakSession?) {
+        if (!enabled || votePending(id)) return
+        val ticket = Any()
+        reading[id] = ticket
+        try {
+            slots.withPermit {
+                if (reading[id] !== ticket) return@withPermit
+                val result = call("stats", JSONObject().put("listing_id", id), session) as JSONObject
+                if (reading[id] === ticket && result.has("likes")) store(id, result)
+            }
+        } catch (c: CancellationException) { throw c }
+        catch (error: Exception) { if (reading[id] === ticket) throw error }
+        finally { if (reading[id] === ticket) reading.remove(id) }
+    }
+
+    /** Apply one intent synchronously, before the first suspending RPC. */
+    suspend fun vote(id: String, intent: Int, session: PelakSession) {
+        val before = stats[id] ?: return
+        if (!enabled || votePending(id) || before.optBoolean("is_owner") || (intent != -1 && intent != 1)) return
+        val current = before.optInt("my_vote")
+        val next = if (current == intent) 0 else intent
+        fun Int.mark(value: Int) = if (this == value) 1 else 0
+        fun total(field: String, kind: Int) =
+            (before.optLong(field).coerceAtLeast(0L) + next.mark(kind) - current.mark(kind)).coerceAtLeast(0L)
+        val optimistic = JSONObject(before.toString())
+            .put("my_vote", next).put("likes", total("likes", 1)).put("dislikes", total("dislikes", -1))
+        pending[id] = true
+        // Reads begun before this write must not overwrite the projected result.
+        reading.remove(id)
+        store(id, optimistic)
+        var accepted = false
+        try {
+            val ack = call("vote", JSONObject().put("listing_id", id).put("vote", next), session) as? JSONObject
+            check(ack?.optInt("vote", Int.MIN_VALUE) == next) { "Vote not acknowledged" }
+            accepted = true
+        } finally {
+            if (!accepted) store(id, before)
+            pending.remove(id)
+        }
+        // A confirmed vote stays visible even if refreshing the exact totals fails.
+        refresh(id, session)
     }
 }
 
@@ -60,9 +105,9 @@ internal class NativeSocialState(val api: PelakApi,
 internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakSession?, onLogin: () -> Unit, onComments: () -> Unit, onShare: (() -> Unit)? = null, onFavorite: (() -> Unit)? = null, saved: Boolean = false, favoriteBusy: Boolean = false) {
     if (car.listingStatus != "published") return
     val scope = rememberCoroutineScope()
-    var busy by remember(car.id) { mutableStateOf(false) }
-    var error by remember(car.id) { mutableStateOf(false) }
+    var error by remember(state, car.id, session?.userId) { mutableStateOf(false) }
     val stats = state.stats[car.id]
+    val canVote = state.enabled && !state.votePending(car.id) && (session == null || (stats != null && !stats.optBoolean("is_owner")))
     LaunchedEffect(state, state.enabled, car.id, session?.userId) {
         if (!state.enabled) return@LaunchedEffect
         try { state.refresh(car.id, session); error = false }
@@ -71,22 +116,19 @@ internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakS
     }
     fun vote(n: Int) {
         if (session == null) { onLogin(); return }
-        if (busy || stats == null || stats.optBoolean("is_owner")) return
-        busy = true
-        scope.launch {
-            try {
-                state.call("vote", JSONObject().put("listing_id", car.id).put("vote", if (stats.optInt("my_vote") == n) 0 else n), session)
-                state.refresh(car.id, session); error = false
-            } catch (c: CancellationException) { throw c }
+        if (!canVote) return
+        scope.launch(start = CoroutineStart.UNDISPATCHED) {
+            error = false
+            try { state.vote(car.id, n, session) }
+            catch (c: CancellationException) { throw c }
             catch (_: Exception) { error = true }
-            finally { busy = false }
         }
     }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            PelakFeedAction("like", "لایک", stats?.optInt("likes")?.let(::nativeSocialCount) ?: "–", stats?.optInt("my_vote") == 1, state.enabled && !busy && (session == null || (stats != null && !stats.optBoolean("is_owner"))), modifier = Modifier.weight(1f)) { vote(1) }
-            PelakFeedAction("dislike", "دیسلایک", stats?.optInt("dislikes")?.let(::nativeSocialCount) ?: "–", stats?.optInt("my_vote") == -1, state.enabled && !busy && (session == null || (stats != null && !stats.optBoolean("is_owner"))), modifier = Modifier.weight(1f)) { vote(-1) }
-            PelakFeedAction("comments", "دیدگاه‌ها", stats?.optInt("comments")?.let(::nativeSocialCount) ?: "–", modifier = Modifier.weight(1f), onClick = onComments)
+            PelakFeedAction("like", "لایک", visibleListingSocialCount(stats?.optLong("likes")), stats?.optInt("my_vote") == 1, canVote, modifier = Modifier.weight(1f)) { vote(1) }
+            PelakFeedAction("dislike", "دیسلایک", visibleListingSocialCount(stats?.optLong("dislikes")), stats?.optInt("my_vote") == -1, canVote, modifier = Modifier.weight(1f)) { vote(-1) }
+            PelakFeedAction("comments", "دیدگاه‌ها", visibleListingSocialCount(stats?.optLong("comments")), modifier = Modifier.weight(1f), onClick = onComments)
             if (onShare != null) PelakFeedAction("share", "اشتراک‌گذاری", onClick = onShare)
             Spacer(Modifier.weight(0.3f))
             if (onFavorite != null) PelakFeedAction("bookmark", if (saved) "حذف نشان" else "نشان", selected = saved, enabled = !favoriteBusy, onClick = onFavorite)
