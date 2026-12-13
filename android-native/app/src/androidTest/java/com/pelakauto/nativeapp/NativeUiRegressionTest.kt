@@ -90,7 +90,7 @@ class NativeUiRegressionTest {
         }
         compose.onNodeWithText("مدیریت همهٔ آگهی‌ها").assertIsDisplayed().performClick()
         compose.runOnIdle { check(route == 2) }
-        compose.onNodeWithText("نام نمایشگاه").assertDoesNotExist()
+        compose.onNodeWithText("نام نمایشی").assertDoesNotExist()
         compose.onNodeWithText("ثبت رایگان نمایشگاه").assertIsDisplayed().performClick()
         compose.runOnIdle { check(route == 1) }
     }
@@ -105,7 +105,7 @@ class NativeUiRegressionTest {
             }
         }
         compose.onNodeWithText("این حساب قبلاً نمایشگاه دارد.").assertIsDisplayed()
-        compose.onNodeWithText("نام نمایشگاه").assertDoesNotExist()
+        compose.onNodeWithText("نام نمایشی").assertDoesNotExist()
         compose.onNodeWithText("رفتن به مدیریت نمایشگاه").performClick()
         compose.runOnIdle { check(manage) }
     }
@@ -166,12 +166,23 @@ class NativeUiRegressionTest {
         menu.performScrollToNode(hasText("مدیریت نمایشگاه"))
         compose.onNodeWithText("مدیریت نمایشگاه").assertIsDisplayed()
         menu.performScrollToNode(hasText("اعلان‌های پلاک"))
-        compose.onNodeWithText("وضعیت اتصال دستگاه بررسی نشده است.").assertDoesNotExist()
+        compose.onNodeWithTag("pelak-device-notifications-toggle").assertDoesNotExist()
         compose.onNodeWithText("اعلان‌های پلاک").performClick()
-        compose.onNodeWithText("وضعیت اتصال دستگاه بررسی نشده است.").assertIsDisplayed()
+        compose.onNodeWithTag("pelak-device-notifications-toggle").assertIsDisplayed()
         compose.onNodeWithContentDescription("بازگشت").performClick()
         menu.assertExists()
-        compose.onNodeWithText("وضعیت اتصال دستگاه بررسی نشده است.").assertDoesNotExist()
+        compose.onNodeWithTag("pelak-device-notifications-toggle").assertDoesNotExist()
+    }
+
+    @Test fun notificationSwitchCanTurnOffAndOn() {
+        var enabled by mutableStateOf(true)
+        compose.setContent {
+            MaterialTheme { PelakNotificationSwitch(checked = enabled, enabled = true, onChange = { enabled = it }) }
+        }
+        val toggle = compose.onNodeWithTag("pelak-device-notifications-toggle")
+        toggle.assertIsOn().performClick()
+        toggle.assertIsOff().performClick()
+        toggle.assertIsOn()
     }
 
     @Test fun compactProfileOpensOnePanelAndCanCloseItAgain() {
@@ -207,8 +218,8 @@ class NativeUiRegressionTest {
         }
         compose.onNodeWithText("پشتیبانی پلاک").assertIsDisplayed()
         compose.onNodeWithText("ثبت نمایشگاه").assertIsDisplayed().performClick()
-        compose.onNodeWithText("نام نمایشگاه").performTextInput("نمایشگاه نمونه")
-        compose.onNodeWithText("شهر").performTextInput("رشت")
+        compose.onNodeWithText("نام نمایشی").performTextInput("نمایشگاه نمونه")
+        compose.onNodeWithText("شهر فعالیت").performTextInput("رشت")
         compose.onNodeWithText("ساخت نمایشگاه مجازی").performScrollTo().performClick()
         compose.runOnIdle { check(saved?.name == "نمایشگاه نمونه" && saved?.city == "رشت") }
         compose.onNodeWithText("نمایشگاه مجازی ساخته شد.").performScrollTo().assertIsDisplayed()

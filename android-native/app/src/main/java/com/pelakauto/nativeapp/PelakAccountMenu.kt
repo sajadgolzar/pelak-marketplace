@@ -5,6 +5,7 @@ import android.Manifest
 import android.os.Build
 import android.content.pm.PackageManager
 import androidx.core.content.ContextCompat
+import androidx.core.app.NotificationManagerCompat
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import android.content.Intent
@@ -47,28 +48,61 @@ internal fun PelakAccountMenu(
     val context = LocalContext.current
     val email = session.email
     val pushScope = rememberCoroutineScope()
-    var pushStatus by remember(session.userId) { mutableStateOf("وضعیت اتصال دستگاه بررسی نشده است.") }
-    var pushBusy by remember { mutableStateOf(false) }
-    fun registerDevice() {
+    fun osAllowsAlerts() = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
+        (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
+            context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    var notificationAllowed by remember { mutableStateOf(osAllowsAlerts()) }
+    var waitingForSystemSettings by remember { mutableStateOf(false) }
+    var alertsWanted by remember { mutableStateOf(PelakPush.alertsEnabled(context)) }
+    var pushStatus by remember(session.userId) {
+        mutableStateOf(if (PelakPush.unsubscribePending(context)) "قطع اتصال به سرور هنوز تأیید نشده." else null)
+    }
+    var pushBusy by remember(session.userId) { mutableStateOf(false) }
+    val lifecycle = (context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+    DisposableEffect(lifecycle) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            if (event == androidx.lifecycle.Lifecycle.Event.ON_RESUME) notificationAllowed = osAllowsAlerts()
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+    fun openNotificationSettings() {
+        val settings = if (Build.VERSION.SDK_INT >= 26) {
+            Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE, context.packageName)
+        } else Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + context.packageName))
+        context.startActivity(settings)
+    }
+    fun updateAlerts(enabled: Boolean) {
         if (pushBusy) return
+        PelakPush.setAlertsEnabled(context, enabled)
+        alertsWanted = enabled
         pushBusy = true
-        pushStatus = "در حال اتصال دستگاه…"
+        pushStatus = if (enabled) "در حال اتصال…" else "در حال قطع اتصال اعلان‌ها…"
         pushScope.launch {
             try {
-                val token = kotlinx.coroutines.withTimeoutOrNull(15000L) {
+                val token = if (enabled) kotlinx.coroutines.withTimeoutOrNull(15000L) {
                     kotlinx.coroutines.suspendCancellableCoroutine<String?> { cont ->
                         PelakPush.token(context) { value -> if (cont.isActive) cont.resumeWith(Result.success(value)) }
                     }
-                }
+                } else PelakPush.lastToken(context)
                 if (token.isNullOrBlank()) {
-                    pushStatus = "دریافت شناسه اعلان ناموفق بود؛ اینترنت و سرویس‌های گوگل را بررسی کن."
-                } else if (PelakSessionStore(context).load()?.userId == session.userId) {
-                    api.registerPush(session, token)
-                    pushStatus = "دستگاه در پلاک ثبت شد؛ دریافت واقعی اعلان هنوز باید آزمایش شود."
+                    pushStatus = if (enabled) "اتصال برقرار نشد. اینترنت و سرویس‌های گوگل را بررسی کن." else null
+                } else {
+                    val fresh = sessionRecovery.fresh(session.userId)
+                    PelakPush.syncRegistration(context, api, fresh, token)
+                    pushStatus = null
                 }
             } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-            catch (_: Exception) { pushStatus = "ثبت دستگاه در سرور ناموفق بود؛ دوباره تلاش کن." }
-            finally { pushBusy = false }
+            catch (_: Exception) {
+                pushStatus = if (enabled) "اتصال برقرار نشد. دوباره تلاش کن."
+                    else "قطع اتصال به سرور تأیید نشد. برای قطع فوری، اعلان را در تنظیمات گوشی ببند."
+            } finally { pushBusy = false }
+        }
+    }
+    LaunchedEffect(notificationAllowed, waitingForSystemSettings) {
+        if (notificationAllowed && waitingForSystemSettings) {
+            waitingForSystemSettings = false
+            updateAlerts(true)
         }
     }
     var page by remember(session.userId) { mutableStateOf(initialShowroom?.page) }
@@ -80,13 +114,22 @@ internal fun PelakAccountMenu(
     }
     var dialog by remember { mutableStateOf<String?>(null) }
     var showSettings by remember { mutableStateOf(false) }
-    var notificationAllowed by remember {
-        mutableStateOf(Build.VERSION.SDK_INT < 33 ||
-            ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
+    val notificationPermission = rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+        notificationAllowed = osAllowsAlerts()
+        if (granted && notificationAllowed) updateAlerts(true)
+        else pushStatus = "برای فعال‌کردن اعلان، مجوز را در تنظیمات گوشی بده."
     }
-    val notificationPermission = rememberLauncherForActivityResult(
-        ActivityResultContracts.RequestPermission()
-    ) { granted -> notificationAllowed = granted; if (granted) registerDevice() }
+    fun chooseAlerts(enabled: Boolean) {
+        if (!enabled) { updateAlerts(false); return }
+        if (notificationAllowed) { updateAlerts(true); return }
+        if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(
+                context, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+            notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+        } else {
+            waitingForSystemSettings = true
+            openNotificationSettings()
+        }
+    }
     val entries = listOf(
         AccountEntry("اعلان‌های پلاک", Icons.Outlined.Notifications, "notifications"),
         AccountEntry("پروفایل اجتماعی", Icons.Outlined.Person, "social"),
@@ -120,23 +163,15 @@ internal fun PelakAccountMenu(
             Box(Modifier.weight(1f)) {
                 when (currentPage) {
                     "notifications" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
-                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                        Text(if (notificationAllowed) "مجوز اعلان گوشی فعال است."
-                            else "مجوز اعلان گوشی غیرفعال است.",
-                            style = MaterialTheme.typography.bodySmall)
-
-                        if (!notificationAllowed && Build.VERSION.SDK_INT >= 33) {
-                            OutlinedButton(onClick = {
-                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                            }) { Text("فعال‌کردن اعلان‌ها") }
-                            TextButton(onClick = {
-                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                                    Uri.parse("package:" + context.packageName)))
-                            }) { Text("تنظیمات اعلان در گوشی") }
-                        } else {
-                            OutlinedButton(enabled = !pushBusy, onClick = { registerDevice() }) { Text("بررسی و اتصال دستگاه") }
+                        verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        PelakNotificationSwitch(checked = alertsWanted && notificationAllowed, enabled = !pushBusy, onChange = ::chooseAlerts)
+                        if (!notificationAllowed || (!alertsWanted && pushStatus != null)) {
+                            TextButton(onClick = { waitingForSystemSettings = !notificationAllowed; openNotificationSettings() }) { Text("تنظیمات اعلان گوشی") }
                         }
-                        Text(pushStatus, style = MaterialTheme.typography.bodySmall)
+                        pushStatus?.let { status ->
+                            Text(status, style = MaterialTheme.typography.bodySmall)
+                            if (!pushBusy) TextButton(onClick = { chooseAlerts(alertsWanted) }) { Text("تلاش مجدد") }
+                        }
                     }
                     "social" -> NativeSocialProfile(api, session, onListing)
                     ShowroomDestination.REGISTER.page, ShowroomDestination.MANAGE.page -> PelakShowroomPage(api, session,
@@ -284,5 +319,21 @@ internal fun AccountQuickActions(onShowroom: (ShowroomDestination) -> Unit, onSu
             OutlinedButton(onClick = { onShowroom(destination) }, modifier = Modifier.fillMaxWidth()) { Text(destination.label) }
         }
         if (onSupport != null) TextButton(onClick = onSupport, modifier = Modifier.fillMaxWidth()) { Text("پشتیبانی پلاک") }
+    }
+}
+
+
+@Composable
+internal fun PelakNotificationSwitch(checked: Boolean, enabled: Boolean, onChange: (Boolean) -> Unit) {
+    OutlinedCard(Modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 6.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(10.dp)
+        ) {
+            Text("اعلان‌های گوشی", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+            Switch(checked = checked, onCheckedChange = onChange, enabled = enabled,
+                modifier = Modifier.testTag("pelak-device-notifications-toggle"))
+        }
     }
 }
