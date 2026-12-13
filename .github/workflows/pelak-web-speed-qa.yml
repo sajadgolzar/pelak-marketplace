@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 5
+          fetch-depth: 1
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -21,7 +21,8 @@ jobs:
         env:
           PELAK_BASELINE_HTML: /tmp/pelak-web-speed-baseline.html
         run: |
-          git show 1d83a7af8bf77badecf9db85aac80dd12cca44e4:index.html > "$PELAK_BASELINE_HTML"
+          git fetch --no-tags --depth=1 origin 1d83a7af8bf77badecf9db85aac80dd12cca44e4
+          git show FETCH_HEAD:index.html > "$PELAK_BASELINE_HTML"
           node --test tests/public-mobile-first-paint.test.mjs tests/web-photo-demand.test.mjs tests/web-photo-upload-recovery.test.mjs tests/photo-first-web.test.mjs
           python3 -m http.server 8766 --bind 127.0.0.1 >/tmp/pelak-web-speed-http.log 2>&1 &
           node scripts/qa-web-feed-gallery-speed.cjs
