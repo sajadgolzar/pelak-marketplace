@@ -1945,6 +1945,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                         country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
                                     savedId
                                 }
+                                val retryingPhotoUpload = photoErrors.isNotEmpty() || restoredPhotos != null
                                 photoErrors = emptyMap()
                                 val pending = photos.filter { it.path == null }
                                 processedPhotos = 0
@@ -1958,7 +1959,8 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                 for (group in pending.chunked(4)) {
                                     var offset = 0
                                     while (offset < group.size) {
-                                        val wave = group.drop(offset).take(draftPhotoUploadWidth(context))
+                                        val unresolved = retryingPhotoUpload || photoErrors.isNotEmpty() || uncertainAttachments.isNotEmpty()
+                                        val wave = group.drop(offset).take(draftPhotoUploadWidth(context, unresolved))
                                         uploadProgress = if (wave.size == 1) {
                                             "در حال ارسال عکس ${processedPhotos + 1} از ${pending.size}…"
                                         } else {

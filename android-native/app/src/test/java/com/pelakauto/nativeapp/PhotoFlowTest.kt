@@ -58,6 +58,15 @@ class PhotoFlowTest {
         assertEquals(photos[2].id, uploadPhotoPair(listOf(photos[2])) { it.id }.single().second.getOrThrow())
     }
 
+    @Test fun twoUploadsRequireFastUnmeteredWifiLargeHeapAndNoUnresolvedFailure() {
+        assertEquals(2, draftPhotoUploadWidth(false, 256, true, 5000, false))
+        assertEquals(1, draftPhotoUploadWidth(true, 512, true, 5000, false))
+        assertEquals(1, draftPhotoUploadWidth(false, 255, true, 5000, false))
+        assertEquals(1, draftPhotoUploadWidth(false, 512, false, 5000, false))
+        assertEquals(1, draftPhotoUploadWidth(false, 512, true, 4999, false))
+        assertEquals(1, draftPhotoUploadWidth(false, 512, true, 5000, true))
+    }
+
     @Test fun fasterPhotoIsCheckpointedWithoutWaitingForEarlierPhoto() = runBlocking {
         val (slow, fast) = List(2) { DraftPhoto() }
         val fastCheckpoint = kotlinx.coroutines.CompletableDeferred<Unit>()

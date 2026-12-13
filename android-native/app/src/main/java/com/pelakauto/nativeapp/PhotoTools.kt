@@ -27,18 +27,28 @@ import kotlinx.coroutines.withContext
 import java.io.ByteArrayOutputStream
 import java.util.UUID
 
-// On constrained or unmeasurable connections keep the existing one-photo-at-a-time path.
-internal fun draftPhotoUploadWidth(context: Context): Int = try {
-    val connectivity = context.getSystemService(ConnectivityManager::class.java)
-    val activity = context.getSystemService(ActivityManager::class.java)
-    val network = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
-    if (activity?.isLowRamDevice == false && network != null &&
-        network.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
-        network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-        network.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
-        network.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED) &&
-        network.linkUpstreamBandwidthKbps >= 5000) 2 else 1
-} catch (_: SecurityException) { 1 }
+// Two original gallery buffers may briefly coexist. Restrict this to larger app heaps.
+internal fun draftPhotoUploadWidth(
+    lowRam: Boolean, heapMiB: Int, validatedUnmeteredWifi: Boolean,
+    upstreamKbps: Int, unresolvedFailure: Boolean
+): Int = if (!lowRam && heapMiB >= 256 && validatedUnmeteredWifi &&
+    upstreamKbps >= 5000 && !unresolvedFailure) 2 else 1
+
+internal fun draftPhotoUploadWidth(context: Context, unresolvedFailure: Boolean): Int {
+    if (unresolvedFailure) return 1
+    return try {
+        val connectivity = context.getSystemService(ConnectivityManager::class.java)
+        val activity = context.getSystemService(ActivityManager::class.java)
+        val network = connectivity?.activeNetwork?.let { connectivity.getNetworkCapabilities(it) }
+        val fastWifi = network != null &&
+            network.hasTransport(NetworkCapabilities.TRANSPORT_WIFI) &&
+            network.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
+            network.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
+            network.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_METERED)
+        draftPhotoUploadWidth(activity?.isLowRamDevice ?: true, activity?.memoryClass ?: 0,
+            fastWifi, network?.linkUpstreamBandwidthKbps ?: 0, unresolvedFailure)
+    } catch (_: SecurityException) { 1 }
+}
 
 // Start no more than two transfers; checkpoint each result as soon as it arrives.
 // Return results in selected order for any caller that needs to assemble the final array.
