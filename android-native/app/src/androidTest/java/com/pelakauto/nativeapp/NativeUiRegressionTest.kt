@@ -220,7 +220,7 @@ class NativeUiRegressionTest {
         compose.onNodeWithText("ثبت نمایشگاه").assertIsDisplayed().performClick()
         compose.onNodeWithText("نام نمایشی").performTextInput("نمایشگاه نمونه")
         compose.onNodeWithText("شهر فعالیت").performTextInput("رشت")
-        compose.onNodeWithText("ساخت نمایشگاه مجازی").performScrollTo().performClick()
+        compose.onNodeWithText("ثبت رایگان نمایشگاه").performScrollTo().performClick()
         compose.runOnIdle { check(saved?.name == "نمایشگاه نمونه" && saved?.city == "رشت") }
         compose.onNodeWithText("نمایشگاه مجازی ساخته شد.").performScrollTo().assertIsDisplayed()
     }
