@@ -30,7 +30,7 @@ async function readCapped(req) {
   return new TextDecoder("utf-8", { fatal: true }).decode(buf.subarray(0, length));
 }
 
-export function createHandler({getEnv, verify, reserve, fetcher = fetch}) {
+export function createHandler({getEnv, verify, reserve, fetcher = fetch, report = () => {}}) {
   return async (req) => {
     if (req.method !== "POST") return answer(405, "Method not allowed");
     // Both routes authenticate the same Supabase Auth hook, so changing only the
@@ -78,15 +78,23 @@ export function createHandler({getEnv, verify, reserve, fetcher = fetch}) {
         redirect: "error",
         signal: AbortSignal.timeout(2600),
       });
-      const result = await upstream.json();
+      let result;
+      try { result = await upstream.json(); }
+      catch { report({kind:"non_json", status:upstream.status}); return answer(502, "SMS provider unavailable"); }
       const ids = result?.data?.message_outbox_ids;
       if (!upstream.ok || result?.meta?.status !== true || !Array.isArray(ids) || !ids.length ||
           !ids.every((id) => typeof id === "number" && Number.isSafeInteger(id) && id > 0 ||
                              typeof id === "string" && /^[0-9]+$/.test(id) && !/^0+$/.test(id))) {
+        const candidate = result?.meta?.message_code;
+        const code = typeof candidate === "string" && /^\d{3}-\d{1,4}$/.test(candidate) ? candidate : null;
+        report({kind:"rejected_or_unrecognized", status:upstream.status, code});
         return answer(502, "SMS provider did not accept the request");
       }
       // Provider acknowledgement is not proof of handset delivery. Never log the payload.
       return answer(200);
-    } catch { return answer(502, "SMS provider unavailable"); }
+    } catch (e) {
+      report({kind:e?.name === "TimeoutError" || e?.name === "AbortError" ? "timeout" : "transport"});
+      return answer(502, "SMS provider unavailable");
+    }
   };
 }
