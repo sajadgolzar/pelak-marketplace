@@ -15,6 +15,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
@@ -23,6 +24,8 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.launch
@@ -85,6 +88,7 @@ internal fun PelakAccountMenu(
         ActivityResultContracts.RequestPermission()
     ) { granted -> notificationAllowed = granted; if (granted) registerDevice() }
     val entries = listOf(
+        AccountEntry("اعلان‌های پلاک", Icons.Outlined.Notifications, "notifications"),
         AccountEntry("پروفایل اجتماعی", Icons.Outlined.Person, "social"),
         AccountEntry("آگهی‌های من", Icons.Outlined.ListAlt, "mine"),
         AccountEntry("رادار خودرو (آزمایشی)", Icons.Outlined.Search, "radar"),
@@ -101,6 +105,7 @@ internal fun PelakAccountMenu(
         AccountEntry("درباره پلاک", Icons.Outlined.Info, "about")
     )
     LaunchedEffect(supportMessage) { if (!supportMessage.isNullOrBlank()) page = "help" }
+    val menuState = key(session.userId) { rememberLazyListState() }
     val currentPage = page
     if (currentPage != null) {
         BackHandler { page = null }
@@ -109,11 +114,30 @@ internal fun PelakAccountMenu(
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                TextButton(onClick = { page = null }) { Text("بازگشت") }
+                IconButton(onClick = { page = null }) { Icon(Icons.Outlined.Close, contentDescription = "بازگشت") }
             }
             HorizontalDivider()
             Box(Modifier.weight(1f)) {
                 when (currentPage) {
+                    "notifications" -> Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+                        verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                        Text(if (notificationAllowed) "مجوز اعلان گوشی فعال است."
+                            else "مجوز اعلان گوشی غیرفعال است.",
+                            style = MaterialTheme.typography.bodySmall)
+
+                        if (!notificationAllowed && Build.VERSION.SDK_INT >= 33) {
+                            OutlinedButton(onClick = {
+                                notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+                            }) { Text("فعال‌کردن اعلان‌ها") }
+                            TextButton(onClick = {
+                                context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                                    Uri.parse("package:" + context.packageName)))
+                            }) { Text("تنظیمات اعلان در گوشی") }
+                        } else {
+                            OutlinedButton(enabled = !pushBusy, onClick = { registerDevice() }) { Text("بررسی و اتصال دستگاه") }
+                        }
+                        Text(pushStatus, style = MaterialTheme.typography.bodySmall)
+                    }
                     "social" -> NativeSocialProfile(api, session, onListing)
                     ShowroomDestination.REGISTER.page, ShowroomDestination.MANAGE.page -> PelakShowroomPage(api, session,
                         if (currentPage == ShowroomDestination.REGISTER.page) ShowroomDestination.REGISTER else ShowroomDestination.MANAGE,
@@ -132,77 +156,79 @@ internal fun PelakAccountMenu(
         }
         return
     }
-    LazyColumn(
-        modifier = Modifier.fillMaxSize(),
-        contentPadding = PaddingValues(vertical = 12.dp)
-    ) {
-        item {
-            Text("پلاک من", style = MaterialTheme.typography.headlineSmall,
-                fontWeight = FontWeight.Bold, modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-            Text(email, style = MaterialTheme.typography.bodyMedium,
-                modifier = Modifier.padding(horizontal = 18.dp, vertical = 8.dp))
-            HorizontalDivider()
-            AccountQuickActions(onShowroom = { page = it.page }, onSupport = { page = "help" })
-            HorizontalDivider()
+    fun openEntry(action: String) {
+        when (action) {
+            "mine" -> onNavigate(3)
+            "radar" -> onNavigate(8)
+            "favorites" -> onNavigate(6)
+            "recent" -> onNavigate(7)
+            "share" -> {
+                val message = "پلاک؛ خودروی بعدی تو، اینجاست.\nhttps://pelakauto.com"
+                context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
+                    type = "text/plain"
+                    putExtra(Intent.EXTRA_TEXT, message)
+                }, "اشتراک‌گذاری پلاک"))
+            }
+            "settings" -> showSettings = true
+            "about" -> dialog = action
+            else -> page = action
         }
-        item {
-            Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("اعلان‌های پلاک", style = MaterialTheme.typography.titleMedium)
-                Text(if (notificationAllowed) "مجوز نمایش اعلان‌ها فعال است."
-                    else "برای دیدن پیام‌ها و اطلاعیه‌ها، مجوز اعلان را فعال کن.",
-                    style = MaterialTheme.typography.bodySmall)
-                Text(pushStatus, style = MaterialTheme.typography.bodySmall)
-                OutlinedButton(enabled = !pushBusy, onClick = { registerDevice() }) { Text("بررسی و اتصال دستگاه") }
-                if (!notificationAllowed && Build.VERSION.SDK_INT >= 33) {
-                    OutlinedButton(onClick = {
-                        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
-                    }) { Text("فعال‌کردن اعلان‌ها") }
-                    TextButton(onClick = {
-                        context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
-                            Uri.parse("package:" + context.packageName)))
-                    }) { Text("تنظیمات اعلان در گوشی") }
+    }
+    val sections = listOf(
+        "حساب و آگهی‌ها" to listOf("social", "mine", "insights"),
+        "نمایشگاه" to listOf(ShowroomDestination.REGISTER.page, ShowroomDestination.MANAGE.page),
+        "ذخیره‌ها و جست‌وجو" to listOf("favorites", "recent", "radar"),
+        "تنظیمات و پشتیبانی" to listOf("notifications", "settings", "help", "safety", "news", "share", "about")
+    )
+    val indexed = entries.associateBy { it.action }
+    LazyColumn(
+        modifier = Modifier.fillMaxSize().testTag("pelak-account-menu"),
+        state = menuState,
+        contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 14.dp, bottom = 16.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp)
+    ) {
+        item("header") {
+            Surface(shape = MaterialTheme.shapes.large, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Row(Modifier.fillMaxWidth().padding(14.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                    Icon(Icons.Outlined.AccountCircle, contentDescription = null, modifier = Modifier.size(36.dp),
+                        tint = MaterialTheme.colorScheme.primary)
+                    Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                        Text("پلاک من", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
+                        Text(email, style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                            overflow = TextOverflow.Ellipsis)
+                    }
                 }
             }
-            HorizontalDivider()
         }
-        val menuEntries = entries.filterNot { it.action == ShowroomDestination.REGISTER.page || it.action == ShowroomDestination.MANAGE.page || it.action == "help" }
-        items(menuEntries.size) { index ->
-            val entry = menuEntries[index]
-            Row(
-                Modifier.fillMaxWidth().clickable {
-                    when (entry.action) {
-                        "mine" -> onNavigate(3)
-                        "radar" -> onNavigate(8)
-                        "favorites" -> onNavigate(6)
-                        "recent" -> onNavigate(7)
-                        "share" -> {
-                            val message = "پلاک؛ خودروی بعدی تو، اینجاست.\nhttps://pelakauto.com"
-                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, message)
-                            }, "اشتراک‌گذاری پلاک"))
+        sections.forEach { (title, keys) ->
+            item(title) {
+                Column(verticalArrangement = Arrangement.spacedBy(5.dp)) {
+                    Text(title, style = MaterialTheme.typography.labelLarge,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(horizontal = 4.dp))
+                    OutlinedCard(Modifier.fillMaxWidth()) {
+                        keys.forEachIndexed { index, key ->
+                            val entry = indexed.getValue(key)
+                            if (index != 0) HorizontalDivider(Modifier.padding(horizontal = 12.dp))
+                            Row(
+                                Modifier.fillMaxWidth().clickable { openEntry(entry.action) }
+                                    .heightIn(min = 50.dp).padding(horizontal = 13.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(11.dp)
+                            ) {
+                                Icon(entry.icon, contentDescription = null, modifier = Modifier.size(22.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                                Text(entry.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyMedium)
+                                Icon(Icons.Outlined.ChevronLeft, contentDescription = null, modifier = Modifier.size(18.dp),
+                                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                            }
                         }
-                        "settings" -> showSettings = true
-                        "help", "news", "safety", "insights", "social" -> page = entry.action
-                        "about" -> dialog = entry.action
                     }
-                }.padding(horizontal = 18.dp, vertical = 18.dp),
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(16.dp)
-            ) {
-                Icon(entry.icon, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text(entry.title, modifier = Modifier.weight(1f), style = MaterialTheme.typography.bodyLarge)
-                Icon(Icons.Outlined.ChevronLeft, contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant)
+                }
             }
-            HorizontalDivider()
         }
-        item {
-            TextButton(onClick = onLogout, modifier = Modifier.padding(14.dp)) {
-                Text("خروج از حساب")
-            }
-            Text("PELAK Android · نسخه آزمایشی", modifier = Modifier.padding(horizontal = 18.dp))
+        item("logout") {
+            TextButton(onClick = onLogout) { Text("خروج از حساب") }
         }
     }
     if (showSettings) {

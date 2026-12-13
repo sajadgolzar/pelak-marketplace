@@ -148,6 +148,54 @@ class NativeUiRegressionTest {
         check(firstArchived.rows.isEmpty() && firstArchived.next != null)
     }
 
+    @Test fun compactAccountKeepsShowroomActionsSeparateAndOpensNotificationsOnlyByTap() {
+        val recovery = PelakSessionRecovery(current = { session }, refresh = { it }, save = {})
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                Box(Modifier.width(320.dp).height(540.dp)) {
+                    MaterialTheme {
+                        PelakAccountMenu(PelakApi(), session, recovery, onNavigate = {}, onLogout = {})
+                    }
+                }
+            }
+        }
+        val menu = compose.onNodeWithTag("pelak-account-menu")
+        compose.onNodeWithText("پروفایل اجتماعی").assertIsDisplayed()
+        menu.performScrollToNode(hasText("ثبت نمایشگاه"))
+        compose.onNodeWithText("ثبت نمایشگاه").assertIsDisplayed()
+        menu.performScrollToNode(hasText("مدیریت نمایشگاه"))
+        compose.onNodeWithText("مدیریت نمایشگاه").assertIsDisplayed()
+        menu.performScrollToNode(hasText("اعلان‌های پلاک"))
+        compose.onNodeWithText("وضعیت اتصال دستگاه بررسی نشده است.").assertDoesNotExist()
+        compose.onNodeWithText("اعلان‌های پلاک").performClick()
+        compose.onNodeWithText("وضعیت اتصال دستگاه بررسی نشده است.").assertIsDisplayed()
+        compose.onNodeWithContentDescription("بازگشت").performClick()
+        menu.assertExists()
+        compose.onNodeWithText("وضعیت اتصال دستگاه بررسی نشده است.").assertDoesNotExist()
+    }
+
+    @Test fun compactProfileOpensOnePanelAndCanCloseItAgain() {
+        compose.setContent {
+            CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+                MaterialTheme {
+                    NativeSocialProfilePanels(
+                        activities = { androidx.compose.material3.Text("فعالیت نمونه") },
+                        blocks = { androidx.compose.material3.Text("کاربر نمونهٔ مسدودشده") }
+                    )
+                }
+            }
+        }
+        compose.onNodeWithText("فعالیت نمونه").assertDoesNotExist()
+        compose.onNodeWithText("کاربر نمونهٔ مسدودشده").assertDoesNotExist()
+        compose.onNodeWithText("فعالیت‌های اجتماعی").performClick()
+        compose.onNodeWithText("فعالیت نمونه").assertIsDisplayed()
+        compose.onNodeWithText("کاربران مسدودشده").performClick()
+        compose.onNodeWithText("کاربر نمونهٔ مسدودشده").assertIsDisplayed()
+        compose.onNodeWithText("فعالیت نمونه").assertDoesNotExist()
+        compose.onNodeWithText("کاربران مسدودشده").performClick()
+        compose.onNodeWithText("کاربر نمونهٔ مسدودشده").assertDoesNotExist()
+    }
+
     @Test fun showroomShortcutOpensCreateFormAndSupportIsVisible() {
         var open by mutableStateOf(false)
         var saved: ShowroomProfile? = null
