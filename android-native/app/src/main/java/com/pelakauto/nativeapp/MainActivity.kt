@@ -759,8 +759,10 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     LaunchedEffect(notification?.event, tab, showReauth) {
         if (notification != null || tab != 0 || showReauth) introPending = false
     }
-    LaunchedEffect(introMinimumElapsed, loading) {
-        if (introMinimumElapsed && !loading) introPending = false
+    LaunchedEffect(introMinimumElapsed) {
+        // App navigation becomes usable at the end of the animation even
+        // if the mobile network has not returned the first feed yet.
+        if (introMinimumElapsed) introPending = false
     }
     Box(Modifier.fillMaxSize()) {
     Scaffold(
@@ -982,7 +984,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         }
     }
 
-        if (pelakIntroVisible(introPending, loading, introMinimumElapsed, tab, notification != null, showReauth)) {
+        if (pelakIntroVisible(introPending, introMinimumElapsed, tab, notification != null, showReauth)) {
             PelakStartupIntro(onMinimumElapsed = { introMinimumElapsed = true })
         }
     }
