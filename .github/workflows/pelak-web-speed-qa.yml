@@ -1,0 +1,29 @@
+name: Pelak web feed and photo speed QA
+on:
+  push:
+    branches: ['perf/web-feed-gallery-upload-dec13']
+permissions:
+  contents: read
+jobs:
+  engines:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --package-lock=false playwright@1.56.1
+      - run: npx playwright install --with-deps chromium firefox webkit
+      - name: Feed, media and upload checks
+        env:
+          PELAK_BASELINE_HTML: /tmp/pelak-web-speed-baseline.html
+        run: |
+          git fetch --no-tags --depth=1 origin 1d83a7af8bf77badecf9db85aac80dd12cca44e4
+          git show FETCH_HEAD:index.html > "$PELAK_BASELINE_HTML"
+          node --test tests/public-mobile-first-paint.test.mjs tests/web-photo-demand.test.mjs tests/web-photo-upload-recovery.test.mjs tests/photo-first-web.test.mjs
+          python3 -m http.server 8766 --bind 127.0.0.1 >/tmp/pelak-web-speed-http.log 2>&1 &
+          node scripts/qa-web-feed-gallery-speed.cjs
+          PELAK_UPLOAD_TEST_HTML="$PELAK_BASELINE_HTML" node scripts/qa-web-photo-save.cjs
