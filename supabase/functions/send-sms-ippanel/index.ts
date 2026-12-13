@@ -7,4 +7,5 @@ Deno.serve(createHandler({
   verify: (secret: string, raw: string, headers: Headers) =>
     new Webhook(secret.replace(/^v1,whsec_/, "")).verify(raw, Object.fromEntries(headers)),
   reserve: reserveSms,
+  report: event => console.warn("pelak_ippanel_provider", JSON.stringify(event)),
 }));
