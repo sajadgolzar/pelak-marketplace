@@ -178,11 +178,11 @@ internal fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modi
 }
 
 @Composable
-private fun ListingGallery(paths: List<String>, title: String, jwt: String?, onOpen: (Int) -> Unit) {
+private fun ListingGallery(paths: List<String>, title: String, jwt: String?, preloadEnabled: Boolean, onOpen: (Int) -> Unit) {
     if (paths.isEmpty()) return
     val pager = rememberPagerState(pageCount = { paths.size })
     val displayed = remember(paths, jwt) { mutableStateMapOf<String, Boolean>() }
-    val warm = PrefetchAdjacentListingPhoto(paths, pager.settledPage, displayed.keys, jwt, ListingPhotoSize.GALLERY)
+    val warm = PrefetchAdjacentListingPhoto(paths, pager.settledPage, displayed.keys, jwt, ListingPhotoSize.GALLERY, enabled = preloadEnabled)
     Box(Modifier.fillMaxWidth().aspectRatio(1.12f).clip(RoundedCornerShape(16.dp)).background(ListingTint)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
@@ -200,10 +200,10 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, onO
 internal fun ListingDetailGalleryActions(
     car: Car, jwt: String?, social: NativeSocialState, session: PelakSession?,
     onLogin: () -> Unit, onComments: () -> Unit, onShare: () -> Unit, onFavorite: () -> Unit,
-    saved: Boolean, favoriteBusy: Boolean, onPhoto: (Int) -> Unit
+    saved: Boolean, favoriteBusy: Boolean, preloadEnabled: Boolean = true, onPhoto: (Int) -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ListingGallery(car.imagePaths, car.title, jwt, onPhoto)
+        ListingGallery(car.imagePaths, car.title, jwt, preloadEnabled, onPhoto)
         if (car.listingStatus == "published") {
             HorizontalDivider(color = ListingLine, modifier = Modifier.padding(horizontal = 10.dp))
             NativeSocialBar(social, car, session, onLogin, onComments, onShare, onFavorite, saved, favoriteBusy)
@@ -1007,7 +1007,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         social, session, { selected = null; tab = 4 }, { commentsCar = car },
                         { shareNativeListing(context, car) }, { toggleListingFavorite(car) },
                         saved = car.id in favoriteIds, favoriteBusy = favoriteBusy,
-                        onPhoto = { expandedPhoto = car to it })
+                        preloadEnabled = expandedPhoto == null, onPhoto = { expandedPhoto = car to it })
                     val vehicleName = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
                     Text(car.title, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = Ink)
                     if (vehicleName.isNotBlank()) Text(vehicleName, fontSize = 15.sp, color = ListingMuted)

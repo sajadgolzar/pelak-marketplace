@@ -4,6 +4,9 @@ import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.runBlocking
 import kotlinx.coroutines.sync.Semaphore
 import kotlinx.coroutines.yield
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeout
 import org.junit.Assert.*
 import org.junit.Test
 
@@ -46,5 +49,35 @@ class ListingPhotoWarmupTest {
         assertNotNull(atSwipe)
         assertNull(atSwipe!!.await())
         assertEquals(1, slots.availablePermits)
+    }
+
+    @Test fun afterCoverTheGalleryLoadsEveryRemainingPhotoEvenWithoutSwiping() = runBlocking {
+        withTimeout(3_000) {
+            val starts = Channel<String>(Channel.UNLIMITED)
+            val gates = (2..4).associate { it.toString() to CompletableDeferred<Unit>() }
+            val gallery = ListingPhotoWarmup(this, Semaphore(1)) { path ->
+                starts.send(path)
+                gates.getValue(path).await()
+                path
+            }
+            val all = listOf("1", "2", "3", "4")
+            val driver = launch { gallery.loadInOrder(galleryWarmupOrder(all, 0)) { it == "1" } }
+            for (path in all.drop(1)) {
+                assertEquals(path, starts.receive())
+                assertTrue(starts.tryReceive().isFailure)
+                assertFalse(gallery.pending(path)!!.isCompleted)
+                gates.getValue(path).complete(Unit)
+            }
+            driver.join()
+            gallery.loadInOrder(galleryWarmupOrder(all, 0)) { it == "1" }
+            assertTrue(starts.tryReceive().isFailure)
+        }
+    }
+
+    @Test fun enteringFullScreenMidwayPrioritizesForwardAndNeverQueuesTheCurrentPhoto() {
+        val all = listOf("1", "2", "3", "4")
+        assertEquals(listOf("4", "1", "2"), galleryWarmupOrder(all, 2))
+        assertEquals(listOf("2", "3"), galleryWarmupOrder(listOf("1", "2", "1", "3"), 0))
+        assertTrue(galleryWarmupOrder(all, 4).isEmpty())
     }
 }

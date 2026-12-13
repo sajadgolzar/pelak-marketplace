@@ -50,6 +50,13 @@ internal fun ImageRequest.Builder.listingPhotoCache(path: String, jwt: String?, 
     diskCacheKey(key)
 }
 
+// Opening at the beginning queues 2, 3, 4...; when opening full screen in
+// the middle, prioritize the forward direction before returning to earlier frames.
+internal fun galleryWarmupOrder(paths: List<String>, current: Int): List<String> {
+    val shown = paths.getOrNull(current) ?: return emptyList()
+    return (paths.drop(current + 1) + paths.take(current)).distinct().filterNot { it == shown }
+}
+
 // A gallery owns at most one speculative byte transfer. It is not tied to
 // settledPage (which changes on a swipe): the now-visible page can join it.
 internal class ListingPhotoWarmup<T>(
@@ -58,20 +65,52 @@ internal class ListingPhotoWarmup<T>(
     private val load: suspend (String) -> T?
 ) {
     private var running: Pair<String, Deferred<T?>>? = null
+    private val attempted = mutableSetOf<String>()
 
     fun pending(path: String): Deferred<T?>? = running?.takeIf { it.first == path }?.second
 
-    fun begin(path: String) {
+    fun begin(path: String): Deferred<T?>? {
         val active = running
-        if (active?.first == path || active?.second?.isCompleted == false || !slots.tryAcquire()) return
+        if (active?.first == path) return active.second
+        if (active?.second?.isCompleted == false || !slots.tryAcquire()) return null
         val task = scope.async(start = CoroutineStart.LAZY) {
-            try { load(path) }
+            val result = try { load(path) }
             catch (c: kotlinx.coroutines.CancellationException) { throw c }
             catch (_: Exception) { null }
+            attempted.add(path)
+            result
         }
         running = path to task
         task.invokeOnCompletion { slots.release() }
         task.start()
+        return task
+    }
+
+    suspend fun loadInOrder(paths: List<String>, isDisplayed: (String) -> Boolean) {
+        for (path in paths) {
+            while (path !in attempted && !isDisplayed(path)) {
+                if (scope.coroutineContext[kotlinx.coroutines.Job]?.isActive == false) return
+                val active = running?.second
+                if (active != null && !active.isCompleted) {
+                    active.join()
+                    continue
+                }
+                val next = begin(path)
+                if (next == null) {
+                    kotlinx.coroutines.delay(100L)
+                    continue
+                }
+                next.join()
+            }
+        }
+    }
+
+    fun pause() {
+        val active = running ?: return
+        if (!active.second.isCompleted) {
+            running = null
+            active.second.cancel()
+        }
     }
 }
 
@@ -80,7 +119,8 @@ private val photoSigningSlots = Semaphore(2)
 
 @Composable
 internal fun PrefetchAdjacentListingPhoto(
-    paths: List<String>, current: Int, displayed: Set<String>, jwt: String?, size: ListingPhotoSize
+    paths: List<String>, current: Int, displayed: Set<String>, jwt: String?, size: ListingPhotoSize,
+    enabled: Boolean = true
 ): ListingPhotoWarmup<ImageBitmap> {
     val context = LocalContext.current
     val api = remember { PelakApi() }
@@ -103,16 +143,19 @@ internal fun PrefetchAdjacentListingPhoto(
     val ready = shown != null && shown in displayed
     // Hide the signing round trip behind the visible image. Feed cards wait
     // until their image paints so scrolling a list does not flood the network.
-    LaunchedEffect(warm, next, if (size == ListingPhotoSize.CARD) ready else true) {
-        if (next != null && (size != ListingPhotoSize.CARD || ready)) {
+    LaunchedEffect(warm, next, enabled, if (size == ListingPhotoSize.CARD) ready else true) {
+        if (enabled && next != null && (size != ListingPhotoSize.CARD || ready)) {
             val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size))
             if (context.imageLoader.memoryCache?.get(key) == null && photoSigningSlots.tryAcquire()) {
                 try { api.signedPhoto(next, jwt) } finally { photoSigningSlots.release() }
             }
         }
     }
-    LaunchedEffect(warm, next, ready) {
-        if (next != null && ready) warm.begin(next)
+    LaunchedEffect(warm, next, current, ready, enabled) {
+        if (!enabled) warm.pause()
+        else if (ready && size != ListingPhotoSize.CARD)
+            warm.loadInOrder(galleryWarmupOrder(paths, current)) { it in displayed }
+        else if (next != null && ready) warm.begin(next)
     }
     return warm
 }
