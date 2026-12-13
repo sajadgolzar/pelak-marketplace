@@ -49,9 +49,9 @@ internal fun pelakIntroMotionAllowed(context: Context): Boolean {
             android.provider.Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
 }
 
-internal fun pelakIntroVisible(pending: Boolean, loading: Boolean, minimumElapsed: Boolean, tab: Int,
+internal fun pelakIntroVisible(pending: Boolean, minimumElapsed: Boolean, tab: Int,
     notification: Boolean, reauth: Boolean): Boolean =
-    pending && (!minimumElapsed || loading) && tab == 0 && !notification && !reauth
+    pending && !minimumElapsed && tab == 0 && !notification && !reauth
 
 /** Decorative only: no media decoder, network request, audio, or navigation dependency. */
 @Composable
@@ -59,7 +59,7 @@ internal fun PelakStartupIntro(onMinimumElapsed: () -> Unit) {
     val renderer = remember { NostalgicRoad() }
     val motion = remember { Animatable(0f) }
     val interaction = remember { MutableInteractionSource() }
-    BackHandler { /* Keep the cold-start scene until the minimum and loading result. */ }
+    BackHandler { /* Keep the cold-start scene only for its fixed duration. */ }
     LaunchedEffect(Unit) { motion.animateTo(1f, tween(PELAK_INTRO_MIN_MS.toInt(), easing = LinearEasing)) }
     LaunchedEffect(Unit) {
         androidx.compose.runtime.withFrameNanos { }

@@ -22,15 +22,13 @@ class PelakStartupIntroTest {
         assertFalse(gate.claim(false, false, true))
     }
 
-    @Test fun introWaitsForBothMinimumAndLoadingResult() {
-        assertTrue(pelakIntroVisible(true, true, false, 0, false, false))
-        assertTrue(pelakIntroVisible(true, false, false, 0, false, false))
-        assertTrue(pelakIntroVisible(true, true, true, 0, false, false))
-        assertFalse(pelakIntroVisible(true, false, true, 0, false, false))
-        assertFalse(pelakIntroVisible(false, true, false, 0, false, false))
-        assertFalse(pelakIntroVisible(true, true, false, 1, false, false))
-        assertFalse(pelakIntroVisible(true, true, false, 0, true, false))
-        assertFalse(pelakIntroVisible(true, true, false, 0, false, true))
+    @Test fun introReleasesNavigationAtItsFixedDurationIndependentOfNetwork() {
+        assertTrue(pelakIntroVisible(true, false, 0, false, false))
+        assertFalse(pelakIntroVisible(true, true, 0, false, false))
+        assertFalse(pelakIntroVisible(false, false, 0, false, false))
+        assertFalse(pelakIntroVisible(true, false, 1, false, false))
+        assertFalse(pelakIntroVisible(true, false, 0, true, false))
+        assertFalse(pelakIntroVisible(true, false, 0, false, true))
     }
 
     @Test fun minimumAnimationDurationIsTwoAndAHalfSeconds() {
