@@ -33,13 +33,14 @@ async function readCapped(req) {
 export function createHandler({getEnv, verify, reserve, fetcher = fetch}) {
   return async (req) => {
     if (req.method !== "POST") return answer(405, "Method not allowed");
-    const secret = getEnv("PELAK_IPPANEL_HOOK_SECRET");
-    // Match the existing shared SMS quota namespace. Don't silently create a fresh quota.
-    const hashSecret = getEnv("PELAK_SMSIR_HOOK_SECRET");
+    // Both routes authenticate the same Supabase Auth hook, so changing only the
+    // hook URL is reversible without rotating or exposing the current signing key.
+    const secret = getEnv("PELAK_SMSIR_HOOK_SECRET");
+    const hashSecret = secret;
     const apiKey = getEnv("IPPANEL_API_KEY")?.trim();
     const pattern = getEnv("IPPANEL_PATTERN_CODE")?.trim() ?? "";
     const from = getEnv("IPPANEL_FROM_NUMBER")?.trim() ?? "";
-    if (!secret || !hashSecret || !apiKey || !PATTERN_RE.test(pattern) || !SENDER_RE.test(from)) {
+    if (!secret || !apiKey || !PATTERN_RE.test(pattern) || !SENDER_RE.test(from)) {
       return answer(503, "SMS not configured");
     }
     const eventId = req.headers.get("webhook-id");
@@ -53,6 +54,12 @@ export function createHandler({getEnv, verify, reserve, fetcher = fetch}) {
     try { event = await verify(secret, raw, req.headers); } catch { return answer(401, "Invalid signature"); }
     if (getEnv("IPPANEL_SEND_ENABLED") !== "true") return answer(503, "SMS not enabled");
     const match = PHONE_RE.exec(String(event?.user?.phone ?? "").trim());
+    // This rollout is for sign-in only. Do not send phone-change or ambiguous OTPs.
+    if (event?.user?.new_phone) return answer(400, "Phone change is not enabled");
+    if (event?.sms && Object.hasOwn(event.sms, "phone")) {
+      const explicit = typeof event.sms.phone === "string" ? PHONE_RE.exec(event.sms.phone.trim()) : null;
+      if (!match || !explicit || explicit[1] !== match[1]) return answer(400, "Invalid destination");
+    }
     const otp = event?.sms?.otp;
     if (!match || typeof otp !== "string" || !OTP_RE.test(otp)) return answer(400, "Invalid phone or OTP");
     const phone = "+98" + match[1];
