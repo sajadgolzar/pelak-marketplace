@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import {createHandler} from './handler.mjs';
 import {reserveSms} from './rate-guard.mjs';
 
-const env={PELAK_IPPANEL_HOOK_SECRET:'fixture-signing',PELAK_SMSIR_HOOK_SECRET:'same-as-existing-quota',IPPANEL_FROM_NUMBER:'+983000505',IPPANEL_PATTERN_CODE:'fixture_PATTERN',IPPANEL_API_KEY:'synthetic-only',IPPANEL_SEND_ENABLED:'true',SUPABASE_URL:'https://fixture.invalid',SUPABASE_SERVICE_ROLE_KEY:'never-a-real-key'};
+const env={PELAK_SMSIR_HOOK_SECRET:'same-as-existing-quota',IPPANEL_FROM_NUMBER:'+983000505',IPPANEL_PATTERN_CODE:'fixture_PATTERN',IPPANEL_API_KEY:'synthetic-only',IPPANEL_SEND_ENABLED:'true',SUPABASE_URL:'https://fixture.invalid',SUPABASE_SERVICE_ROLE_KEY:'never-a-real-key'};
 const valid={user:{phone:'00989120000000'},sms:{otp:'012345'}};
 function req(data=valid,add={},method='POST',asRaw=false){
  return new Request('https://fixture.invalid/functions/v1/send-sms-ippanel',{method,headers:{'webhook-id':'event-fixture','webhook-timestamp':'1700000000','webhook-signature':'fixture-good',...add},...(method==='POST'?{body:asRaw?data:JSON.stringify(data)}:{})});
@@ -11,7 +11,7 @@ function req(data=valid,add={},method='POST',asRaw=false){
 function fixture(opts={}){
  const calls=[];
  const handler=createHandler({getEnv:k=>({...env,...opts.env})[k],
-  verify:(secret,raw,headers)=>{calls.push('verify');assert.equal(secret,env.PELAK_IPPANEL_HOOK_SECRET);if(headers.get('webhook-signature')!=='fixture-good')throw Error('rejected');return JSON.parse(raw)},
+  verify:(secret,raw,headers)=>{calls.push('verify');assert.equal(secret,env.PELAK_SMSIR_HOOK_SECRET);if(headers.get('webhook-signature')!=='fixture-good')throw Error('rejected');return JSON.parse(raw)},
   reserve:async p=>{calls.push(p);if(opts.failure)throw Error('RPC unavailable');return !opts.limited;},
   fetcher:async (...args)=>{calls.push(args);if(opts.timeout)throw Error('timeout unknown acceptance');return opts.reply?.()??Response.json({meta:{status:true},data:{message_outbox_ids:[1234]}})}
  });
@@ -57,4 +57,13 @@ test('both providers reserve against the same phone quota without storing the ph
  assert.equal(await reserveSms({...args,provider:'smsir'}),true);
  assert.equal(await reserveSms({...args,provider:'ippanel'}),true);
  assert.equal(B[0].p_phone_key,B[1].p_phone_key);assert.notEqual(B[0].p_event_key,B[1].p_event_key);assert.ok(!JSON.stringify(B).includes(args.phone));
+});
+
+test('only unambiguous sign-in is allowed',async()=>{
+ const {handler,calls}=fixture();
+ assert.equal((await handler(req({user:{...valid.user,new_phone:'pending'},sms:valid.sms}))).status,400);
+ assert.equal((await handler(req({user:valid.user,sms:{...valid.sms,phone:'invalid'}}))).status,400);
+ assert.equal((await handler(req({user:valid.user,sms:{...valid.sms,phone:'+989120000000'}}))).status,200);
+ assert.equal(calls.filter(x=>x==='verify').length,3);
+ assert.equal(calls.filter(Array.isArray).length,1);
 });
