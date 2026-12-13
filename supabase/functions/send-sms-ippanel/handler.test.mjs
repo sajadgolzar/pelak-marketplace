@@ -12,6 +12,7 @@ function fixture(opts={}){
  const calls=[];
  const handler=createHandler({getEnv:k=>({...env,...opts.env})[k],
   verify:(secret,raw,headers)=>{calls.push('verify');assert.equal(secret,env.PELAK_SMSIR_HOOK_SECRET);if(headers.get('webhook-signature')!=='fixture-good')throw Error('rejected');return JSON.parse(raw)},
+  report:opts.report,
   reserve:async p=>{calls.push(p);if(opts.failure)throw Error('RPC unavailable');return !opts.limited;},
   fetcher:async (...args)=>{calls.push(args);if(opts.timeout)throw Error('timeout unknown acceptance');return opts.reply?.()??Response.json({meta:{status:true},data:{message_outbox_ids:[1234]}})}
  });
@@ -66,4 +67,11 @@ test('only unambiguous sign-in is allowed',async()=>{
  assert.equal((await handler(req({user:valid.user,sms:{...valid.sms,phone:'+989120000000'}}))).status,200);
  assert.equal(calls.filter(x=>x==='verify').length,3);
  assert.equal(calls.filter(Array.isArray).length,1);
+});
+
+test('provider diagnostic excludes upstream contents',async()=>{
+ const events=[];
+ const {handler}=fixture({report:e=>events.push(e),reply:()=>Response.json({meta:{status:false,message_code:"403-7",message:"private fixture"}},{status:403})});
+ assert.equal((await handler(req())).status,502);
+ assert.deepEqual(events,[{kind:"rejected_or_unrecognized",status:403,code:"403-7"}]);
 });
