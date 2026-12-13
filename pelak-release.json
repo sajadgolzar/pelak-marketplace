@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 53,
-    "versionName": "0.4.46-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.46-preview.apk",
+    "versionCode": 54,
+    "versionName": "0.4.47-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.47-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "آماده‌سازی عکس بعدی زودتر شروع می‌شود و ورق‌زدن دانلودِ در جریان را از نو شروع نمی‌کند."
+    "notes": "پس از عکس اول، بقیهٔ عکس‌ها به‌ترتیب بارگیری می‌شوند. انیمیشن ورود منتظر اینترنت نمی‌ماند."
   },
   "web": {
     "version": "2026-12-13.36",
