@@ -2,14 +2,21 @@ package com.pelakauto.nativeapp
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import android.graphics.drawable.BitmapDrawable
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.async
 import androidx.compose.ui.platform.LocalContext
 import coil.imageLoader
 import coil.memory.MemoryCache
 import coil.request.ImageRequest
 import coil.size.Scale
 import kotlinx.coroutines.sync.Semaphore
-import kotlinx.coroutines.sync.withPermit
 
 internal enum class ListingPhotoSize(val pixels: Int, val suffix: String) {
     CARD(400, ":card400"), GALLERY(960, ":gallery960"), FULL(1600, ":full1600")
@@ -43,32 +50,71 @@ internal fun ImageRequest.Builder.listingPhotoCache(path: String, jwt: String?, 
     diskCacheKey(key)
 }
 
-// First render the selected photo; then warm one neighbor, with a global cap
-// across visible cards. An off-screen card cancels its pending work.
+// A gallery owns at most one speculative byte transfer. It is not tied to
+// settledPage (which changes on a swipe): the now-visible page can join it.
+internal class ListingPhotoWarmup<T>(
+    private val scope: CoroutineScope,
+    private val slots: Semaphore,
+    private val load: suspend (String) -> T?
+) {
+    private var running: Pair<String, Deferred<T?>>? = null
+
+    fun pending(path: String): Deferred<T?>? = running?.takeIf { it.first == path }?.second
+
+    fun begin(path: String) {
+        val active = running
+        if (active?.first == path || active?.second?.isCompleted == false || !slots.tryAcquire()) return
+        val task = scope.async(start = CoroutineStart.LAZY) {
+            try { load(path) }
+            catch (c: kotlinx.coroutines.CancellationException) { throw c }
+            catch (_: Exception) { null }
+        }
+        running = path to task
+        task.invokeOnCompletion { slots.release() }
+        task.start()
+    }
+}
+
 private val photoPrefetchSlots = Semaphore(2)
+private val photoSigningSlots = Semaphore(2)
 
 @Composable
 internal fun PrefetchAdjacentListingPhoto(
     paths: List<String>, current: Int, displayed: Set<String>, jwt: String?, size: ListingPhotoSize
-) {
-    val shown = paths.getOrNull(current) ?: return
-    if (shown !in displayed) return
-    val next = listingPhotoNeighbor(current, paths.size)?.let(paths::getOrNull) ?: return
-    if (next == shown) return
+): ListingPhotoWarmup<ImageBitmap> {
     val context = LocalContext.current
     val api = remember { PelakApi() }
-    LaunchedEffect(context, current, next, jwt, size) {
-        // The visible image already completed; start preparing the next frame now.
-        val loader = context.imageLoader
-        val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size))
-        photoPrefetchSlots.withPermit {
-            if (loader.memoryCache?.get(key) != null) return@withPermit
-            val url = api.signedPhoto(next, jwt) ?: return@withPermit
-            loader.execute(ImageRequest.Builder(context).data(url).apply {
-                listingPhotoCache(next, jwt, size)
-            }.build())
+    val scope = rememberCoroutineScope()
+    val warm = remember(context, scope, paths, jwt, size) {
+        ListingPhotoWarmup<ImageBitmap>(scope, photoPrefetchSlots) { next ->
+            val loader = context.imageLoader
+            val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size))
+            loader.memoryCache?.get(key)?.bitmap?.asImageBitmap() ?: run {
+                val url = api.signedPhoto(next, jwt) ?: return@ListingPhotoWarmup null
+                val result = loader.execute(ImageRequest.Builder(context).data(url).apply {
+                    listingPhotoCache(next, jwt, size)
+                }.build())
+                ((result as? coil.request.SuccessResult)?.drawable as? BitmapDrawable)?.bitmap?.asImageBitmap()
+            }
         }
     }
+    val shown = paths.getOrNull(current)
+    val next = listingPhotoNeighbor(current, paths.size)?.let(paths::getOrNull)?.takeUnless { it == shown }
+    val ready = shown != null && shown in displayed
+    // Hide the signing round trip behind the visible image. Feed cards wait
+    // until their image paints so scrolling a list does not flood the network.
+    LaunchedEffect(warm, next, if (size == ListingPhotoSize.CARD) ready else true) {
+        if (next != null && (size != ListingPhotoSize.CARD || ready)) {
+            val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size))
+            if (context.imageLoader.memoryCache?.get(key) == null && photoSigningSlots.tryAcquire()) {
+                try { api.signedPhoto(next, jwt) } finally { photoSigningSlots.release() }
+            }
+        }
+    }
+    LaunchedEffect(warm, next, ready) {
+        if (next != null && ready) warm.begin(next)
+    }
+    return warm
 }
 
 internal suspend fun primePublicListingCover(context: android.content.Context, api: PelakApi, cover: String) {

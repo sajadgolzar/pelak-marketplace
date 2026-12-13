@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 52,
-    "versionName": "0.4.45-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.45-preview.apk",
+    "versionCode": 53,
+    "versionName": "0.4.46-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.46-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "فرم نمایشگاه یکدست شد، کلید اعلان اضافه شد و کارت آگهی‌های من و واکنش‌ها بهبود یافتند."
+    "notes": "آماده‌سازی عکس بعدی زودتر شروع می‌شود و ورق‌زدن دانلودِ در جریان را از نو شروع نمی‌کند."
   },
   "web": {
     "version": "2026-12-13.36",
