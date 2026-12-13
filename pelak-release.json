@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 49,
-    "versionName": "0.4.42-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.42-preview.apk",
+    "versionCode": 50,
+    "versionName": "0.4.43-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.43-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "ثبت و مدیریت نمایشگاه مسیرهای جدا دارند. دسته‌بندی و صفحه‌بندی آگهی‌های من در مدیریت نمایشگاه در دسترس است."
+    "notes": "ارسال عکس‌های آگهی روی وای‌فای مناسب سریع‌تر شده است؛ روی اینترنت همراه ارسال مرحله‌ای حفظ شده."
   },
   "web": {
     "version": "2026-12-13.36",
