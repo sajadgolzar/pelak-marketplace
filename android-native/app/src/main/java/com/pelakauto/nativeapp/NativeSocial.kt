@@ -4,6 +4,12 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.ExpandLess
+import androidx.compose.material.icons.outlined.ExpandMore
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Person
 import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
@@ -258,7 +264,8 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
     var activities by remember(session.userId) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var activityReady by remember(session.userId) { mutableStateOf(false) }
     var activityMore by remember(session.userId) { mutableStateOf(false) }
-    var removeConfirm by remember { mutableStateOf(false) }
+    var removeConfirm by remember(session.userId) { mutableStateOf(false) }
+    var showPrivacyHelp by remember(session.userId) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
     var ready by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
@@ -308,70 +315,113 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
         }
     }
     LaunchedEffect(session.userId) { load() }
-    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("نام نمایشی شما در دیدگاه‌ها نمایش داده می‌شود؛ ایمیل و شماره تماس نمایش داده نمی‌شوند.")
-        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
-        OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), enabled = ready && !busy, label = { Text("نام نمایشی") }, singleLine = true)
-        Button(enabled = ready && !busy && name.isNotBlank(), onClick = {
-            busy = true
-            scope.launch {
-                try { api.social("save_profile",JSONObject().put("display_name",name.trim()),session); refreshAvatar(); message = "نام نمایشی ذخیره شد." }
-                catch (c: CancellationException) { throw c }
-                catch (_: Exception) { message = "ذخیره نام ناموفق بود." }
-                finally { busy = false }
-            }
-        }) { Text("ذخیره") }
-        if (message.isNotBlank()) Text(message)
-        if (!ready) TextButton(enabled = !busy,onClick = { load() }) { Text("تلاش مجدد") }
-        HorizontalDivider()
-        Text("عکس پروفایل",fontWeight = FontWeight.Bold)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            avatar?.let { AsyncImage(it,"عکس پروفایل",Modifier.size(64.dp).clip(CircleShape),contentScale = androidx.compose.ui.layout.ContentScale.Crop) }
-            TextButton(enabled = canUpload && !busy,onClick = { picker.launch("image/*") }) { Text("انتخاب عکس") }
-            if (avatar != null) TextButton(enabled = !busy,onClick = { removeConfirm = true }) { Text("حذف عکس") }
-        }
-        if (!canUpload) Text("ابتدا نام نمایشی را ذخیره کن.",fontSize = 12.sp)
-        HorizontalDivider()
-        Text("فعالیت‌های اجتماعی",fontWeight = FontWeight.Bold)
-        OutlinedButton(enabled = !busy,onClick = { loadActivity() }) { Text("بررسی فعالیت‌ها") }
-        if (activityReady && activities.isEmpty()) Text("فعالیتی ثبت نشده است.")
-        activities.forEach { row ->
-            val kind = when(row.optString("kind")) { "comment" -> "دیدگاه ثبت کرد"; "reply" -> "پاسخ داد"; "like" -> "دیدگاه را پسندید"; else -> "فعالیت جدید" }
-            Text(row.optString("actor_name","کاربر پلاک") + " · " + kind,fontWeight = if (row.isNull("read_at")) FontWeight.Bold else FontWeight.Normal)
-            TextButton(enabled = !busy,onClick = {
-                busy = true
-                scope.launch {
-                    try {
-                        val car = api.radarListing(row.optString("listing_id")) ?: error("Unavailable")
-                        api.socialProfile("mark_read",JSONObject().put("notification_id",row.optString("notification_id")),session)
-                        row.put("read_at","read"); activities = activities.toList()
-                        onListing(car)
-                    } catch (c: CancellationException) { throw c }
-                    catch (_: Exception) { message = "آگهی یا فعالیت در دسترس نیست." }
-                    finally { busy = false }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        OutlinedCard(Modifier.fillMaxWidth()) {
+            Column(Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    Text("اطلاعات پروفایل", Modifier.weight(1f), style = MaterialTheme.typography.titleMedium)
+                    IconButton(onClick = { showPrivacyHelp = true }) {
+                        Icon(Icons.Outlined.Info, contentDescription = "راهنمای حریم خصوصی")
+                    }
                 }
-            }) { Text(row.optString("listing_title","مشاهده آگهی")) }
-            HorizontalDivider()
-        }
-        if (activityMore) TextButton(enabled = !busy,onClick = { loadActivity(true) }) { Text("فعالیت‌های بیشتر") }
-        Text("کاربران مسدودشده", fontWeight = FontWeight.Bold)
-        if (ready && blocks.isEmpty()) Text("کاربری مسدود نشده است.")
-        blocks.forEach { row ->
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(row.optString("display_name","کاربر پلاک"),Modifier.weight(1f))
-                TextButton(enabled = !busy,onClick = {
+                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                    val photo = avatar
+                    if (photo != null) {
+                        AsyncImage(photo, "عکس پروفایل", Modifier.size(56.dp).clip(CircleShape),
+                            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+                    } else {
+                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                                Icon(Icons.Outlined.Person, contentDescription = null)
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f)) {
+                        Text("عکس پروفایل", style = MaterialTheme.typography.labelLarge)
+                        TextButton(enabled = canUpload && !busy, onClick = { picker.launch("image/*") }) {
+                            Text(if (photo == null) "انتخاب عکس" else "تغییر عکس")
+                        }
+                    }
+                    if (photo != null) {
+                        TextButton(enabled = !busy, onClick = { removeConfirm = true }) { Text("حذف عکس") }
+                    }
+                }
+                OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), enabled = ready && !busy,
+                    label = { Text("نام نمایشی") }, singleLine = true)
+                Button(enabled = ready && !busy && name.isNotBlank(), onClick = {
                     busy = true
                     scope.launch {
-                        try {
-                            api.social("unblock",JSONObject().put("block_key",row.optString("block_key")),session)
-                            blocks = blocks.filterNot { it.optString("block_key") == row.optString("block_key") }
-                        } catch (c: CancellationException) { throw c }
-                        catch (_: Exception) { message = "رفع مسدودیت ناموفق بود." }
+                        try { api.social("save_profile",JSONObject().put("display_name",name.trim()),session); refreshAvatar(); message = "نام نمایشی ذخیره شد." }
+                        catch (c: CancellationException) { throw c }
+                        catch (_: Exception) { message = "ذخیره نام ناموفق بود." }
                         finally { busy = false }
                     }
-                }) { Text("رفع مسدودیت") }
+                }) { Text("ذخیره") }
+                if (ready && !canUpload && !busy) {
+                    Text("برای انتخاب عکس، اول نام نمایشی را ذخیره کن.", style = MaterialTheme.typography.bodySmall)
+                }
+                if (!ready && !busy) TextButton(onClick = { load() }) { Text("تلاش مجدد") }
             }
         }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (message.isNotBlank()) Text(message, style = MaterialTheme.typography.bodySmall)
+        key(session.userId) {
+            NativeSocialProfilePanels(
+                activities = {
+                    OutlinedButton(enabled = !busy,onClick = { loadActivity() }) { Text("بررسی فعالیت‌ها") }
+                    if (activityReady && activities.isEmpty()) Text("فعالیتی ثبت نشده است.")
+                    activities.forEach { row ->
+                        val kind = when(row.optString("kind")) { "comment" -> "دیدگاه ثبت کرد"; "reply" -> "پاسخ داد"; "like" -> "دیدگاه را پسندید"; else -> "فعالیت جدید" }
+                        Text(row.optString("actor_name","کاربر پلاک") + " · " + kind,fontWeight = if (row.isNull("read_at")) FontWeight.Bold else FontWeight.Normal)
+                        TextButton(enabled = !busy,onClick = {
+                            busy = true
+                            scope.launch {
+                                try {
+                                    val car = api.radarListing(row.optString("listing_id")) ?: error("Unavailable")
+                                    api.socialProfile("mark_read",JSONObject().put("notification_id",row.optString("notification_id")),session)
+                                    row.put("read_at","read"); activities = activities.toList()
+                                    onListing(car)
+                                } catch (c: CancellationException) { throw c }
+                                catch (_: Exception) { message = "آگهی یا فعالیت در دسترس نیست." }
+                                finally { busy = false }
+                            }
+                        }) { Text(row.optString("listing_title","مشاهده آگهی")) }
+                        HorizontalDivider()
+                    }
+                    if (activityMore) TextButton(enabled = !busy,onClick = { loadActivity(true) }) { Text("فعالیت‌های بیشتر") }
+                },
+                blocks = {
+                    if (!ready) Text("فهرست هنوز دریافت نشده است.")
+                    if (ready && blocks.isEmpty()) Text("کاربری مسدود نشده است.")
+                    blocks.forEach { row ->
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(row.optString("display_name","کاربر پلاک"),Modifier.weight(1f))
+                            TextButton(enabled = !busy,onClick = {
+                                busy = true
+                                scope.launch {
+                                    try {
+                                        api.social("unblock",JSONObject().put("block_key",row.optString("block_key")),session)
+                                        blocks = blocks.filterNot { it.optString("block_key") == row.optString("block_key") }
+                                    } catch (c: CancellationException) { throw c }
+                                    catch (_: Exception) { message = "رفع مسدودیت ناموفق بود." }
+                                    finally { busy = false }
+                                }
+                            }) { Text("رفع مسدودیت") }
+                        }
+                    }
+                }
+            )
+        }
+    }
+    if (showPrivacyHelp) {
+        AlertDialog(
+            onDismissRequest = { showPrivacyHelp = false },
+            title = { Text("حریم خصوصی پروفایل") },
+            text = { Text("نام نمایشی و عکس پروفایل در دیدگاه‌ها دیده می‌شوند. ایمیل و شماره تماس در پروفایل اجتماعی نمایش داده نمی‌شوند.") },
+            confirmButton = { TextButton(onClick = { showPrivacyHelp = false }) { Text("بستن") } }
+        )
     }
     if (removeConfirm) AlertDialog(onDismissRequest = { removeConfirm = false },title = { Text("حذف عکس پروفایل") },
         text = { Text("عکس عمومی پروفایل حذف شود؟") },confirmButton = { TextButton(onClick = {
@@ -384,4 +434,33 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
             } }
         }) { Text("حذف") } },dismissButton = { TextButton(onClick = { removeConfirm = false }) { Text("لغو") } })
 
+}
+
+@Composable
+internal fun NativeSocialProfilePanels(
+    activities: @Composable ColumnScope.() -> Unit,
+    blocks: @Composable ColumnScope.() -> Unit
+) {
+    var expanded by remember { mutableStateOf<Int?>(null) }
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        listOf("فعالیت‌های اجتماعی" to activities, "کاربران مسدودشده" to blocks).forEachIndexed { index, (title, render) ->
+            val isOpen = expanded == index
+            OutlinedCard(Modifier.fillMaxWidth()) {
+                Row(
+                    Modifier.fillMaxWidth().clickable { expanded = if (isOpen) null else index }
+                        .heightIn(min = 50.dp).padding(horizontal = 12.dp, vertical = 7.dp),
+                    verticalAlignment = Alignment.CenterVertically
+                ) {
+                    Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleSmall)
+                    Icon(if (isOpen) Icons.Outlined.ExpandLess else Icons.Outlined.ExpandMore,
+                        contentDescription = if (isOpen) "بستن" else "باز کردن")
+                }
+                if (isOpen) {
+                    HorizontalDivider()
+                    Column(Modifier.fillMaxWidth().padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp),
+                        content = render)
+                }
+            }
+        }
+    }
 }

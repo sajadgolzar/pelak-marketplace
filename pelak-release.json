@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 50,
-    "versionName": "0.4.43-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.43-preview.apk",
+    "versionCode": 51,
+    "versionName": "0.4.44-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.44-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "ارسال عکس‌های آگهی روی وای‌فای مناسب سریع‌تر شده است؛ روی اینترنت همراه ارسال مرحله‌ای حفظ شده."
+    "notes": "صفحهٔ پلاک من، اعلان‌ها و پروفایل اجتماعی مرتب و خلوت‌تر شدند."
   },
   "web": {
     "version": "2026-12-13.36",
