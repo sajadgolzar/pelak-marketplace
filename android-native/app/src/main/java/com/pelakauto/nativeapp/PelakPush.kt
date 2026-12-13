@@ -16,12 +16,54 @@ import com.google.firebase.messaging.RemoteMessage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 
 /** The public Firebase client identifiers are not a service-account key. */
 internal object PelakPush {
     const val CHANNEL_ID = "pelak_native_alerts"
     private const val PREF = "pelak_native_push"
     private const val TOKEN = "last_token"
+    private const val ENABLED = "alerts_enabled"
+    private const val UNSUBSCRIBE_PENDING = "alerts_unsubscribe_pending"
+    private val registration = Mutex()
+
+    /** Existing installations stay enabled until the person changes this device preference. */
+    fun alertsEnabled(context: Context): Boolean =
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean(ENABLED, true)
+
+    fun setAlertsEnabled(context: Context, enabled: Boolean) {
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+            .putBoolean(ENABLED, enabled)
+            .putBoolean(UNSUBSCRIBE_PENDING, !enabled && !lastToken(context).isNullOrBlank()).apply()
+    }
+
+    fun unsubscribePending(context: Context): Boolean =
+        context.getSharedPreferences(PREF, Context.MODE_PRIVATE).getBoolean(UNSUBSCRIBE_PENDING, false)
+
+    /**
+     * Firebase may display a background notification payload without invoking the app.
+     * Off therefore unregisters this device at the source, not just in onMessageReceived.
+     * Serialize changes from the screen, token refresh, and sign-in retry.
+     */
+    suspend fun syncRegistration(context: Context, api: PelakApi, session: PelakSession, token: String): Boolean =
+        registration.withLock {
+            if (PelakSessionStore(context).load()?.userId != session.userId) return@withLock false
+            val enabled = alertsEnabled(context)
+            if (enabled) api.registerPush(session, token) else {
+                api.unregisterPush(session, token)
+                if (!alertsEnabled(context) && lastToken(context) == token) {
+                    context.getSharedPreferences(PREF, Context.MODE_PRIVATE).edit()
+                        .putBoolean(UNSUBSCRIBE_PENDING, false).apply()
+                }
+            }
+            enabled
+        }
+
+    suspend fun unregisterOnLogout(api: PelakApi, session: PelakSession, token: String) {
+        registration.withLock { api.unregisterPush(session, token) }
+    }
+
     fun initialize(context: Context) {
         if (FirebaseApp.getApps(context).isEmpty()) {
             val options = FirebaseOptions.Builder()
@@ -69,8 +111,9 @@ class PelakMessagingService : FirebaseMessagingService() {
         // FCM may rotate tokens while the app is backgrounded. Register the new
         // token for the currently signed-in account instead of waiting for a login.
         val session = PelakSessionStore(this).load() ?: return
+        if (!PelakPush.alertsEnabled(this)) return
         CoroutineScope(Dispatchers.IO).launch {
-            runCatching { PelakApi().registerPush(session, token) }
+            runCatching { PelakPush.syncRegistration(this@PelakMessagingService, PelakApi(), session, token) }
             // If the session has expired or the network is down, foreground login
             // registration will retry when the access token changes.
         }
@@ -79,6 +122,7 @@ class PelakMessagingService : FirebaseMessagingService() {
         super.onMessageReceived(message)
         // An unregister request may race with an already queued FCM delivery.
         // Never display account-specific alerts after local sign-out.
+        if (!PelakPush.alertsEnabled(this)) return
         val updateNotice = message.data["kind"] == "app_update"
         if (!updateNotice && PelakSessionStore(this).load() == null) return
         // An update notice must point only to our pinned site. The app never opens

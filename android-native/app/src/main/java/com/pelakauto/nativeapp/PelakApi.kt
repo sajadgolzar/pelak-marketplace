@@ -877,16 +877,49 @@ internal class PelakApi {
         val body = perform("/rest/v1/rpc/pelak_free_showroom_me", "POST", JSONObject(), session.accessToken)
         if (body.trim() == "null") return@withContext null
         val row = JSONObject(body)
-        ShowroomProfile(row.optString("business_name"), row.optString("city"),
-            if (row.isNull("public_phone")) "" else row.optString("public_phone"),
-            if (row.isNull("bio")) "" else row.optString("bio"), row.optString("status"))
+        fun text(key: String) = if (row.isNull(key)) "" else row.optString(key)
+        ShowroomProfile(text("business_name"), text("city"),
+            text("public_phone"), text("bio"), text("status"),
+            text("free_avatar_path"), text("free_cover_path"))
     }
 
     suspend fun saveShowroom(session: PelakSession, profile: ShowroomProfile): Unit =
         withContext(Dispatchers.IO) {
             perform("/rest/v1/rpc/pelak_free_showroom_save", "POST", JSONObject()
-                .put("p_business_name", profile.name).put("p_city", profile.city)
-                .put("p_public_phone", profile.phone).put("p_bio", profile.bio), session.accessToken)
+                .put("p_business_name", profile.name.trim()).put("p_city", profile.city.trim())
+                .put("p_public_phone", profile.phone.trim().ifBlank { null } ?: JSONObject.NULL)
+                .put("p_bio", profile.bio.trim().ifBlank { null } ?: JSONObject.NULL), session.accessToken)
+        }
+
+    fun showroomMediaUrl(session: PelakSession, kind: ShowroomImageKind, path: String): String? =
+        checkedShowroomImagePath(session.userId, kind, path)?.let {
+            PelakConfig.API_ROOT + "/storage/v1/object/public/pelak-showrooms/" + Uri.encode(it, "/")
+        }
+
+    suspend fun uploadShowroomImage(session: PelakSession, resolver: ContentResolver, image: Uri,
+        kind: ShowroomImageKind): String = withContext(Dispatchers.IO) {
+        val path = requireNotNull(checkedShowroomImagePath(session.userId, kind,
+            session.userId + "/" + kind.prefix + "-" + java.util.UUID.randomUUID() + ".jpg"))
+        val bytes = preparePhotoBounded(resolver, image, 0, 512 * 1024)
+        require(bytes.size in 1..(5 * 1024 * 1024))
+        val request = okhttp3.Request.Builder()
+            .url(PelakConfig.API_ROOT + "/storage/v1/object/pelak-showrooms/" + Uri.encode(path, "/"))
+            .header("apikey", PelakConfig.PUBLIC_KEY)
+            .header("Authorization", "Bearer " + session.accessToken)
+            .header("x-upsert", "false")
+            .post(bytes.toRequestBody("image/jpeg".toMediaType())).build()
+        photoUploadClient.newCall(request).execute().use { check(it.isSuccessful) }
+        path
+    }
+
+    suspend fun attachShowroomImages(session: PelakSession, avatar: String?, cover: String?): Unit =
+        withContext(Dispatchers.IO) {
+            val a = avatar?.let { requireNotNull(checkedShowroomImagePath(session.userId, ShowroomImageKind.AVATAR, it)) }
+            val c = cover?.let { requireNotNull(checkedShowroomImagePath(session.userId, ShowroomImageKind.COVER, it)) }
+            val result = JSONObject(perform("/rest/v1/rpc/pelak_free_showroom_media_save", "POST", JSONObject()
+                .put("p_avatar_path", a ?: JSONObject.NULL).put("p_cover_path", c ?: JSONObject.NULL), session.accessToken))
+            check((a == null || result.optString("free_avatar_path") == a) &&
+                (c == null || result.optString("free_cover_path") == c))
         }
 
     suspend fun submitDraft(session: PelakSession, id: String): Unit = withContext(Dispatchers.IO) {

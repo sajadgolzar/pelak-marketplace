@@ -169,7 +169,7 @@ internal fun PelakGlyph(kind: String, color: Color, modifier: Modifier = Modifie
 @Composable
 internal fun PelakFeedAction(kind: String, label: String, count: String? = null, selected: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val navy = Color(0xFF10233F)
-    val color = when { !enabled -> navy.copy(alpha = 0.45f); selected && kind == "like" -> Color(0xFFD52F50); selected && kind == "bookmark" -> Color(0xFFA77820); else -> navy }
+    val color = when { selected && kind == "like" -> Color(0xFFD52F50); !enabled -> navy.copy(alpha = 0.45f); selected && kind == "bookmark" -> Color(0xFFA77820); else -> navy }
     Row(modifier.heightIn(min = 48.dp).widthIn(min = 44.dp)
         .semantics { contentDescription = label; this.selected = selected }
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)
@@ -177,7 +177,7 @@ internal fun PelakFeedAction(kind: String, label: String, count: String? = null,
         PelakGlyph(kind,color,Modifier.size(23.dp),selected)
         if (count != null) {
             Spacer(Modifier.width(3.dp))
-            Text(count,fontSize = 11.sp,color = color,maxLines = 1,softWrap = false,overflow = TextOverflow.Ellipsis)
+            Text(count,fontSize = 13.sp,fontWeight = FontWeight.SemiBold,color = color,maxLines = 1,softWrap = false,overflow = TextOverflow.Ellipsis)
         }
     }
 }
