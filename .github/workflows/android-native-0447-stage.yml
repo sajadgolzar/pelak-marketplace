@@ -23,8 +23,8 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in $(seq 1 120); do
-            gh api repos/"$GITHUB_REPOSITORY"/actions/runs/49080664474 > "$RUNNER_TEMP/qa.json"
-            python3 -c 'import json,sys;r=json.load(open(sys.argv[1]));assert r["head_sha"]=="b7c595426a644c90840793547c7313e01104419f" and r["workflow_id"]==452013395' "$RUNNER_TEMP/qa.json"
+            gh api repos/"$GITHUB_REPOSITORY"/actions/runs/49080740459 > "$RUNNER_TEMP/qa.json"
+            python3 -c 'import json,sys;r=json.load(open(sys.argv[1]));assert r["head_sha"]=="98c9a2a6fd07a9228009015f362f4bc55d7af0b2" and r["workflow_id"]==452013395' "$RUNNER_TEMP/qa.json"
             status=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["status"])' "$RUNNER_TEMP/qa.json")
             if [ "$status" = completed ]; then break; fi
             sleep 15
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 49080664474
+          run-id: 49080740459
           name: pelak-native-0447-signed-device-qa
           path: ${{ runner.temp }}/pelak-0447
       - name: Verify APK integrity, version and original signing certificate
@@ -62,7 +62,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git merge --no-edit origin/main
-          qa=b7c595426a644c90840793547c7313e01104419f
+          qa=98c9a2a6fd07a9228009015f362f4bc55d7af0b2
           git fetch --no-tags origin refs/heads/qa/native-0447-gallery-queue
           test "$(git rev-parse origin/main:android-native)" = '21509e49097990afe3289f50916c3cf801032cad'
           source_tree=$(git rev-parse "$qa:android-native")
@@ -82,7 +82,7 @@ jobs:
           p=Path("pelak-release.json")
           data=json.loads(p.read_text(encoding="utf-8"))
           assert data["android"]["versionCode"]==53, "Public version changed"
-          data["android"].update(versionCode=54,versionName="0.4.47-native-preview",apkUrl="https://pelakauto.ir/downloads/PELAK-Native-v0.4.47-preview.apk",notes="با باز شدن آگهی، پس از عکس اول، بقیهٔ عکس‌ها به‌ترتیب در پس‌زمینه بارگیری می‌شوند.")
+          data["android"].update(versionCode=54,versionName="0.4.47-native-preview",apkUrl="https://pelakauto.ir/downloads/PELAK-Native-v0.4.47-preview.apk",notes="پس از عکس اول، بقیهٔ عکس‌ها به‌ترتیب بارگیری می‌شوند. انیمیشن ورود منتظر اینترنت نمی‌ماند.")
           p.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
           p=Path("android.html")
           s=p.read_text(encoding="utf-8")
