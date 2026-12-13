@@ -59,11 +59,11 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
             if (count > 0) {
                 val pager = rememberPagerState(pageCount = { count })
                 val displayed = remember(car.imagePaths) { mutableStateMapOf<String, Boolean>() }
-                if (!cached) PrefetchAdjacentListingPhoto(car.imagePaths, pager.settledPage, displayed.keys, null, ListingPhotoSize.CARD)
+                val warm = if (!cached) PrefetchAdjacentListingPhoto(car.imagePaths, pager.settledPage, displayed.keys, null, ListingPhotoSize.CARD) else null
                 HorizontalPager(state = pager,modifier = Modifier.fillMaxSize().testTag("feed-gallery-"+car.id),beyondViewportPageCount = 0) { i ->
                     CarPhoto(car.imagePaths.getOrNull(i),car.title,null,
                         Modifier.fillMaxSize().then(if (cached) Modifier else Modifier.clickable(onClick = onOpen)),
-                        thumbnail = true, cacheOnly = cached,
+                        thumbnail = true, cacheOnly = cached, warmup = warm,
                         onPhotoReady = { car.imagePaths.getOrNull(i)?.let { displayed[it] = true } })
                 }
                 ListingPhotoCount(pager.currentPage,count,Modifier.align(Alignment.BottomEnd).padding(8.dp))

@@ -182,11 +182,11 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, onO
     if (paths.isEmpty()) return
     val pager = rememberPagerState(pageCount = { paths.size })
     val displayed = remember(paths, jwt) { mutableStateMapOf<String, Boolean>() }
-    PrefetchAdjacentListingPhoto(paths, pager.settledPage, displayed.keys, jwt, ListingPhotoSize.GALLERY)
+    val warm = PrefetchAdjacentListingPhoto(paths, pager.settledPage, displayed.keys, jwt, ListingPhotoSize.GALLERY)
     Box(Modifier.fillMaxWidth().aspectRatio(1.12f).clip(RoundedCornerShape(16.dp)).background(ListingTint)) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
-                contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true,
+                contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true, warmup = warm,
                 onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
         }
         Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
@@ -221,7 +221,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
     var page by remember(car.id, initial) { mutableIntStateOf(initial.coerceIn(0, (car.imagePaths.size - 1).coerceAtLeast(0))) }
     val displayed = remember(car.imagePaths, jwt) { mutableStateMapOf<String, Boolean>() }
     val path = car.imagePaths.getOrNull(page)
-    PrefetchAdjacentListingPhoto(car.imagePaths, page, displayed.keys, jwt, ListingPhotoSize.FULL)
+    val warm = PrefetchAdjacentListingPhoto(car.imagePaths, page, displayed.keys, jwt, ListingPhotoSize.FULL)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color(0xFF101722)).systemBarsPadding().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -275,7 +275,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
                     CarPhoto(path, car.title, jwt,
                         Modifier.fillMaxSize().graphicsLayer {
                             scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
-                        }, contentScale = androidx.compose.ui.layout.ContentScale.Fit, highResolution = true,
+                        }, contentScale = androidx.compose.ui.layout.ContentScale.Fit, highResolution = true, warmup = warm,
                         onPhotoReady = { path?.let { displayed[it] = true } })
                 }
             }
@@ -2283,6 +2283,7 @@ internal fun CarPhoto(
     thumbnail: Boolean = false,
     cacheOnly: Boolean = false,
     galleryPreview: Boolean = false,
+    warmup: ListingPhotoWarmup<androidx.compose.ui.graphics.ImageBitmap>? = null,
     onPhotoReady: () -> Unit = {}
 ) {
     val photoSize = when {
@@ -2307,11 +2308,34 @@ internal fun CarPhoto(
                     ?.bitmap?.asImageBitmap()
             }
     }
-    // A hit at the requested size needs no network, signing or enter animation.
-    if (hotImage != null && retry == 0) {
-        androidx.compose.foundation.Image(hotImage, title,
+    // Join ongoing prefetch on a swipe instead of starting another download.
+    val pending = remember(path, jwt, photoSize, warmup, cacheOnly) {
+        if (hotImage != null || cacheOnly) null else path?.let { warmup?.pending(it) }
+    }
+    val joined by produceState<Pair<kotlinx.coroutines.Deferred<androidx.compose.ui.graphics.ImageBitmap?>,
+        androidx.compose.ui.graphics.ImageBitmap?>?>(null, pending) {
+        if (pending != null) {
+            val bitmap = try { pending.await() }
+                catch (c: kotlinx.coroutines.CancellationException) {
+                    if (!pending.isCancelled) throw c else null
+                }
+            value = pending to bitmap
+        }
+    }
+    val warmed = joined?.takeIf { it.first === pending }?.second
+    val readyBitmap = hotImage ?: warmed
+    if (readyBitmap != null && retry == 0) {
+        androidx.compose.foundation.Image(readyBitmap, title,
             modifier.background(Pale, RoundedCornerShape(11.dp)), contentScale = contentScale)
-        LaunchedEffect(hotImage) { onPhotoReady() }
+        LaunchedEffect(readyBitmap) { onPhotoReady() }
+        return
+    }
+    if (pending != null && joined?.first !== pending && retry == 0) {
+        Box(modifier.background(Pale, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
+            if (quickPreview != null) androidx.compose.foundation.Image(quickPreview, title, Modifier.fillMaxSize(), contentScale = contentScale)
+            else if (!thumbnail) CircularProgressIndicator(Modifier.size(24.dp))
+            else Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(ListingLine))
+        }
         return
     }
 
