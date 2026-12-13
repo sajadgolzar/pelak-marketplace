@@ -58,6 +58,33 @@ class PhotoFlowTest {
         assertEquals(photos[2].id, uploadPhotoPair(listOf(photos[2])) { it.id }.single().second.getOrThrow())
     }
 
+    @Test fun twoUploadsRequireFastUnmeteredWifiLargeHeapAndNoUnresolvedFailure() {
+        assertEquals(2, draftPhotoUploadWidth(false, 256, true, 5000, false))
+        assertEquals(1, draftPhotoUploadWidth(true, 512, true, 5000, false))
+        assertEquals(1, draftPhotoUploadWidth(false, 255, true, 5000, false))
+        assertEquals(1, draftPhotoUploadWidth(false, 512, false, 5000, false))
+        assertEquals(1, draftPhotoUploadWidth(false, 512, true, 4999, false))
+        assertEquals(1, draftPhotoUploadWidth(false, 512, true, 5000, true))
+    }
+
+    @Test fun fasterPhotoIsCheckpointedWithoutWaitingForEarlierPhoto() = runBlocking {
+        val (slow, fast) = List(2) { DraftPhoto() }
+        val fastCheckpoint = kotlinx.coroutines.CompletableDeferred<Unit>()
+        val checkpoints = mutableListOf<String>()
+        val result = kotlinx.coroutines.withTimeout(1500) {
+            uploadPhotoPair<String>(listOf(slow, fast), onCompleted = { photo, outcome ->
+                assertEquals(photo.id, outcome.getOrThrow())
+                checkpoints += photo.id
+                if (photo == fast) fastCheckpoint.complete(Unit)
+            }) { photo ->
+                if (photo == slow) fastCheckpoint.await()
+                photo.id
+            }
+        }
+        assertEquals(listOf(fast.id, slow.id), checkpoints)
+        assertEquals(listOf(slow.id, fast.id), result.map { it.second.getOrThrow() })
+    }
+
     @Test fun pairedPhotoUploadUsesFourWavesForEightImages() = runBlocking {
         val photos = List(8) { DraftPhoto() }
         var waves = 0
