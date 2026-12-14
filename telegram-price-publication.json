@@ -1,6 +1,8 @@
 {
   "2026-12-13:imports": {
-    "status": "attempting"
+    "message_id": 6,
+    "rows": 306,
+    "status": "sent"
   },
   "2026-12-13:local": {
     "message_id": 5,
