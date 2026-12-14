@@ -48,4 +48,4 @@ jobs:
           if [ "$EVENT_NAME" = push ]; then wait_for_live=120; fi
           python3 workspace/scripts/pelak_telegram_prices.py \
             --font workspace/fonts/Vazirmatn-variable.woff2 \
-            --state publication-state --wait "$wait_for_live"
+            --state publication-state --published-table workspace/prices/index.html --wait "$wait_for_live"

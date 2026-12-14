@@ -284,6 +284,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--font", type=Path, required=True)
     parser.add_argument("--state", type=Path)
+    parser.add_argument("--published-table", type=Path, help="The checked-in price page on main.")
     parser.add_argument("--preview", type=Path, help="Local fixture HTML; cannot publish.")
     parser.add_argument("--out", type=Path)
     parser.add_argument("--wait", type=int, default=0)
@@ -296,23 +297,18 @@ def main():
     if args.preview:
         parsed = load_prices(args.preview.read_text(encoding="utf-8"), now, require_today=False)
     else:
-        parsed = None
-        for elapsed in range(0, args.wait + 1, 15):
-            if elapsed: time.sleep(15)
-            request = Request(SITE + "?" + urlencode({"verified-day":now.date(),"check":int(time.time()//15)}),
-                              headers={"Cache-Control":"no-cache","Accept":"text/html"})
-            try:
-                with HTTP.open(request, timeout=17) as resp:
-                    body = resp.read(3_000_001)
-                if len(body)>3_000_000:
-                    raise ValueError("oversized price table")
-                parsed = load_prices(body.decode("utf-8"), now)
-            except (OSError, UnicodeError):
-                if elapsed + 15 > args.wait: raise RuntimeError("Could not read the public price tables") from None
-                continue
-            if parsed is not None: break
+        if not args.published_table:
+            parser.error("checked-in production table is required")
+        parsed = load_prices(args.published_table.read_text(encoding="utf-8"), now)
         if parsed is None:
             print("No freshly dated public price table for today in Tehran; nothing sent.")
+            return
+        if args.wait:
+            time.sleep(min(args.wait, 120))
+        # Main is the source deployed to the site. No external fallback is accepted.
+        parsed = load_prices(args.published_table.read_text(encoding="utf-8"), datetime.now(TEHRAN))
+        if parsed is None:
+            print("Tehran day changed before publication; nothing sent.")
             return
     stamp, groups = parsed
     font = base64.b64encode(args.font.read_bytes()).decode("ascii")
