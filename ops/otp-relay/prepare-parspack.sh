@@ -15,7 +15,7 @@ trap 'printf "OTP_PREPARE_FAILED %s\n" "$phase" >&2' ERR
 test "$EUID" = 0
 for f in "$units/$x" "$units/$y" "$envfile"; do test ! -e "$f"; done
 for f in "$app/relay.py" "$app/Caddyfile" "$app/tls/usr/bin/caddy"; do test -f "$f"; done
-echo '354560c0f8f69e38f56486f6fbf8a98c9c3b23ed917b3d8ec4a826ed09f2789e  /opt/pelak-otp-relay-stage/relay.py' | sha256sum -c --status
+echo 'c90c729fce14a9c79c8567e4ba7c658308f3f156b911e3807d2d833e184277b8  /opt/pelak-otp-relay-stage/relay.py' | sha256sum -c --status
 cd "$stage"
 python3 - <<'PY'
 import base64, json, os, re, stat
