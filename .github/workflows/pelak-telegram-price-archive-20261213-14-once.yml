@@ -1,0 +1,96 @@
+name: Publish Pelak price archive for December 13 and 14
+on:
+  push:
+    branches: ['ops/telegram-connect-test']
+    paths: ['.github/workflows/pelak-telegram-price-archive-20261213-14-once.yml']
+permissions:
+  contents: write
+concurrency:
+  group: pelak-telegram-prices
+  cancel-in-progress: false
+jobs:
+  publish-archives:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 8a8c5564f082ff070f150c62ecfa056e56da45dc
+          path: renderer
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: d3b627eb8fd99e97072ff66773f8fd2dbe0c0286
+          sparse-checkout: prices/index.html
+          sparse-checkout-cone-mode: false
+          path: dec13
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: dd8f2284d1d3a86f067f2e675c4f546a97ba794f
+          sparse-checkout: prices/index.html
+          sparse-checkout-cone-mode: false
+          path: dec14
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          ref: ops/telegram-price-state
+          path: publication-state
+      - name: Validate existing publication safeguards
+        run: python3 -m unittest discover -s renderer/scripts -p test_pelak_telegram_prices.py
+      - name: Install existing PDF renderer
+        run: |
+          python3 -m pip install --target "$RUNNER_TEMP/pelak-pdf" -r renderer/scripts/pelak-telegram-requirements.txt
+          echo "PYTHONPATH=$RUNNER_TEMP/pelak-pdf" >> "$GITHUB_ENV"
+      - name: Send the verified date-stamped archive PDFs to Pelak only
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import base64, inspect, pathlib, sys, tempfile
+          from datetime import date, datetime
+          sys.path.insert(0, "renderer/scripts")
+          import pelak_telegram_prices as p
+          def archive():
+              permitted = {date(2026, 12, 13): "dec13", date(2026, 12, 14): "dec14"}
+              now = datetime.now(p.TEHRAN)
+              original = inspect.getsource(p.publish)
+              guard = "if datetime.now(TEHRAN).date() != day:"
+              if original.count(guard) != 1:
+                  raise RuntimeError("Archive override guard changed; no publication")
+              # All destination checks, local ledger, and uncertain-receipt protection stay unchanged.
+              scope = dict(vars(p), permitted=permitted)
+              exec(compile(original.replace(guard, "if day not in permitted or day >= datetime.now(TEHRAN).date():"), "<archive publisher>", "exec"), scope)
+              font = base64.b64encode(pathlib.Path("renderer/fonts/Vazirmatn-variable.woff2").read_bytes()).decode("ascii")
+              state_dir = pathlib.Path("publication-state").resolve()
+              with tempfile.TemporaryDirectory() as temp:
+                  work = pathlib.Path(temp)
+                  runs = []
+                  for day, source in permitted.items():
+                      stamp, groups = p.load_prices(pathlib.Path(source, "prices/index.html").read_text(encoding="utf-8"), now, require_today=False)
+                      if stamp.date() != day or day >= now.date():
+                          raise RuntimeError("Archive stamp did not match the authorized date")
+                      reports = []
+                      for g in p.GROUPS:
+                          if any(not groups[i] for i in g[2]):
+                              raise RuntimeError("A required category is empty")
+                          file, caption, count = p.build_pdf(work, g, stamp, groups, font)
+                          caption = caption.replace("قیمت روز خودرو |", "آرشیو قیمت خودرو |", 1).replace("جدول قابل جست‌وجو:", "جدول آخرین قیمت‌ها در سایت:")
+                          reports.append((g[0], file, caption, count))
+                      runs.append((day, reports))
+                  for day, reports in runs:
+                      print(f"Archive {day} ready with counts " + str([r[3] for r in reports]), flush=True)
+                      scope["publish"](state_dir, day, reports)
+                  state = p.get_state(state_dir)
+                  for day, reports in runs:
+                      for key, _, _, count in reports:
+                          receipt = state.get(f"{day}:{key}", {})
+                          if receipt.get("status") != "sent" or receipt.get("rows") != count:
+                              raise RuntimeError("Expected receipt not verified")
+                          print(f"VERIFIED {day} {key} {count} https://t.me/pelakauto/{receipt['message_id']}", flush=True)
+          try:
+              archive()
+          except (RuntimeError, ValueError, p.KnownRejection) as exc:
+              raise SystemExit(str(exc)) from None
+          PY
