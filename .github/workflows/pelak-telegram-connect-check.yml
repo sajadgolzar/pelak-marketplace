@@ -1,0 +1,48 @@
+name: Verify Pelak Telegram channel connection
+on:
+  push:
+    branches: ['ops/telegram-connect-test']
+    paths: ['ops/telegram-connect-check.txt']
+permissions: {}
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Verify the exact bot and channel without publishing
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.error, urllib.parse, urllib.request
+          token = os.environ.get("TELEGRAM_BOT_TOKEN", "").strip()
+          if not re.fullmatch(r"[0-9]{5,16}:[A-Za-z0-9_-]{20,100}", token):
+              raise SystemExit("Set the Pelak Telegram bot secret before verification.")
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self, *args, **kwargs):
+                  return None
+          client = urllib.request.build_opener(NoRedirect())
+          def call(method, **params):
+              uri = "https://api.telegram.org/bot" + token + "/" + method
+              req = urllib.request.Request(uri, data=urllib.parse.urlencode(params).encode("ascii"))
+              try:
+                  with client.open(req, timeout=12) as res:
+                      response = json.loads(res.read(65536))
+              except urllib.error.HTTPError as error:
+                  raise SystemExit(f"{method} returned HTTP {error.code}.") from None
+              except (OSError, ValueError):
+                  raise SystemExit(f"{method} could not be verified.") from None
+              if not response.get("ok") or not isinstance(response.get("result"), dict):
+                  raise SystemExit(f"{method} did not return a usable result.")
+              return response["result"]
+          bot = call("getMe")
+          if not bot.get("is_bot") or (bot.get("username") or "").lower() != "pelakautonewsbot":
+              raise SystemExit("The secret belongs to a different bot.")
+          channel = call("getChat", chat_id="@pelakauto")
+          if channel.get("type") != "channel" or (channel.get("username") or "").lower() != "pelakauto":
+              raise SystemExit("The destination is not the expected public channel.")
+          member = call("getChatMember", chat_id=channel["id"], user_id=bot["id"])
+          if member.get("status") != "administrator" or member.get("can_post_messages") is not True:
+              raise SystemExit("Add the bot as a channel administrator with Post Messages permission.")
+          print("Verified @PelakAutoNewsBot with posting access to @pelakauto. No message was sent.")
+          PY
