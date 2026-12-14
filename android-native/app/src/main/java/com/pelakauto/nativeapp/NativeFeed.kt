@@ -44,7 +44,10 @@ internal fun shareNativeListing(context: android.content.Context, car: Car) {
 
 @Composable
 internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, saved: Boolean, favoriteBusy: Boolean,
-    onFavorite: (() -> Unit)?, social: NativeSocialState?, onLogin: () -> Unit, onComments: () -> Unit, onOpen: () -> Unit) {
+    onFavorite: (() -> Unit)?, social: NativeSocialState?, onLogin: () -> Unit, onComments: () -> Unit, onOpen: () -> Unit,
+    coverWarmup: ListingPhotoWarmup<androidx.compose.ui.graphics.ImageBitmap>? = null,
+    onCoverReady: () -> Unit = {}
+) {
     val context = LocalContext.current
     val navy = Color(0xFF10233F)
     val muted = Color(0xFF52647A)
@@ -63,8 +66,11 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
                 HorizontalPager(state = pager,modifier = Modifier.fillMaxSize().testTag("feed-gallery-"+car.id),beyondViewportPageCount = 0) { i ->
                     CarPhoto(car.imagePaths.getOrNull(i),car.title,null,
                         Modifier.fillMaxSize().then(if (cached) Modifier else Modifier.clickable(onClick = onOpen)),
-                        thumbnail = true, cacheOnly = cached, warmup = warm,
-                        onPhotoReady = { car.imagePaths.getOrNull(i)?.let { displayed[it] = true } })
+                        thumbnail = true, cacheOnly = cached, warmup = if (i == 0) coverWarmup ?: warm else warm,
+                        onPhotoReady = {
+                            car.imagePaths.getOrNull(i)?.let { displayed[it] = true }
+                            if (i == 0) onCoverReady()
+                        })
                 }
                 ListingPhotoCount(pager.currentPage,count,Modifier.align(Alignment.BottomEnd).padding(8.dp))
             } else CarPhoto(null,car.title,null,Modifier.fillMaxSize())

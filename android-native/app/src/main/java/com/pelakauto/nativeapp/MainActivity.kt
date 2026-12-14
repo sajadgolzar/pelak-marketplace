@@ -38,6 +38,8 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
+import kotlinx.coroutines.flow.collectLatest
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.*
@@ -1395,7 +1397,28 @@ private fun ListingsPanel(
             else -> filteredCars
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    val feedState = rememberLazyListState()
+    val coverCandidates = remember(sortedCars) {
+        sortedCars.asSequence().filter { it.listingStatus == "published" }
+            .distinctBy { it.id }.toList()
+    }
+    val coverEnabled = fullWidth && !cachedPreview && ownerCategory == null
+    val coverIds = remember(coverCandidates) { coverCandidates.map { it.id } }
+    val firstPhotos = remember(coverCandidates) {
+        coverCandidates.mapNotNull { car -> car.imagePaths.firstOrNull()?.let { car.id to it } }.toMap()
+    }
+    val readyCovers = remember(firstPhotos, coverEnabled) { mutableStateMapOf<String, Boolean>() }
+    val coverWarmup = if (coverEnabled) rememberFeedCoverWarmup(firstPhotos.values.toList()) else null
+    LaunchedEffect(feedState, coverIds, firstPhotos, coverWarmup) {
+        if (coverWarmup == null) return@LaunchedEffect
+        snapshotFlow {
+            nextFeedCover(coverIds, feedState.layoutInfo.visibleItemsInfo.mapNotNull { it.key as? String },
+                readyCovers.keys, firstPhotos)
+        }.collectLatest { candidate ->
+            if (candidate != null) coverWarmup.loadInOrder(listOf(candidate)) { false }
+        }
+    }
+    LazyColumn(Modifier.fillMaxSize(), state = feedState, contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item(key = "listing-controls") { Column(Modifier.fillMaxWidth()) {
         if (!searching && title == "جدیدترین آگهی‌های خودرو") {
             OutlinedButton(onClick = onOpenSearch,
@@ -1573,7 +1596,8 @@ private fun ListingsPanel(
                 items(sortedCars.distinctBy { it.id }, key = { it.id }) { car ->
                     Box(Modifier.padding(horizontal = 10.dp)) {
                     if (fullWidth) NativeFeedCard(car, session, cachedPreview, car.id in favoriteIds, favoriteBusy,
-                        onFavorite?.let { action -> { action(car) } }, social, onSocialLogin, { onComments(car) }, { onSelect(car) })
+                        onFavorite?.let { action -> { action(car) } }, social, onSocialLogin, { onComments(car) }, { onSelect(car) },
+                        coverWarmup = coverWarmup, onCoverReady = { if (coverEnabled) readyCovers[car.id] = true })
                     else CarRow(car = car, session = session, cachedPreview = cachedPreview, saved = car.id in favoriteIds,
                         favoriteBusy = favoriteBusy, onFavorite = onFavorite?.let { action -> { action(car) } },
                         ownerPreview = ownerCategory != null && canManageOwnerListing(car, session?.userId), onClick = { onSelect(car) })
