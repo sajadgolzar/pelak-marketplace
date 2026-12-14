@@ -59,6 +59,9 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
         if (uri != null) { screenshot = uri; uploadedScreenshot = null }
     }
     var subject by remember { mutableStateOf("") }
+    var replyEmail by remember(session.userId) { mutableStateOf("") }
+    val trimmedEmail = replyEmail.trim()
+    val replyEmailOk = trimmedEmail.isBlank() || android.util.Patterns.EMAIL_ADDRESS.matcher(trimmedEmail).matches()
     var body by remember { mutableStateOf("") }
     var busy by remember { mutableStateOf(false) }
     var loading by remember { mutableStateOf(true) }
@@ -101,6 +104,7 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
                         screenshot = null
                         uploadedScreenshot = null
                         subject = ""
+                        replyEmail = ""
                         body = ""
                         messages = emptyList()
                         refresh++
@@ -148,6 +152,12 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
             } else item {
                 OutlinedTextField(subject, { subject = it.take(120) }, enabled = !busy && pendingThread == null,
                     label = { Text("موضوع") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+                OutlinedTextField(replyEmail, { replyEmail = it.take(254) },
+                    enabled = !busy && pendingMessageId == null, isError = !replyEmailOk,
+                    label = { Text("ایمیل برای پاسخ (اختیاری)") },
+                    supportingText = { Text(if (replyEmailOk) "فقط پشتیبانی ایمیلت رو می‌بینه." else "آدرس ایمیل معتبر وارد کن.") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Email),
+                    singleLine = true, modifier = Modifier.fillMaxWidth())
             }
             if (thread?.status == "closed") item { Text("این گفتگو بسته شده است.") }
             else item {
@@ -163,7 +173,7 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
                     picker.launch("image/*")
                 }) { Text("بارگذاری اسکرین‌شات") }
                 Text("تصویر فقط برای شما و پشتیبانی قابل مشاهده است؛ اطلاعات حساس را پیش از ارسال بپوشان.")
-                Button(enabled = !busy && (body.isNotBlank() || screenshot != null) && (thread != null || subject.trim().length >= 3), onClick = {
+                Button(enabled = !busy && (body.isNotBlank() || screenshot != null) && (thread != null || (subject.trim().length >= 3 && replyEmailOk)), onClick = {
                     if (!busy) {
                         busy = true
                         error = ""
@@ -178,10 +188,12 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
                                     api.uploadSupportScreenshot(session, target, messageId, context.contentResolver, uri)
                                         .also { uploadedScreenshot = it }
                                 }
-                                api.sendSupportMessage(session, target, messageId, body.trim().ifBlank { "تصویر پیوست" }, attachment)
+                                val report = supportReportText(body, if (thread == null) trimmedEmail else "")
+                                api.sendSupportMessage(session, target, messageId, report, attachment)
                                 screenshot = null
                                 uploadedScreenshot = null
                                 body = ""
+                                replyEmail = ""
                                 pendingMessageId = null
                                 pendingThread = null
                                 active = target
