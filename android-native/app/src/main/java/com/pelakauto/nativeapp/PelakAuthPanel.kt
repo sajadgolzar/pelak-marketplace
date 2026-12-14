@@ -16,17 +16,129 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
+@Composable
+internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit, lockedEmail: String? = null,
+    reauth: Boolean = false) {
+    // Restore a previously saved email session only; email is not offered for new app entry.
+    if (reauth && !lockedEmail.isNullOrBlank()) {
+        LegacySessionRecovery(api, onLogin, lockedEmail)
+    } else {
+        val uri = androidx.compose.ui.platform.LocalUriHandler.current
+        PelakSmsLogin(
+            requestCode = { api.requestSmsSignIn(it, createUser = !reauth) },
+            verifyCode = { phone, code -> api.verifySmsSignIn(phone, code) },
+            onLogin = onLogin,
+            openLegacySite = if (reauth) null else ({ uri.openUri("https://pelakauto.ir/") })
+        )
+    }
+}
+
+@Composable
+internal fun PelakSmsLogin(requestCode: suspend (String) -> Unit,
+    verifyCode: suspend (String, String) -> PelakSession, onLogin: (PelakSession) -> Unit,
+    openLegacySite: (() -> Unit)? = null) {
+    val scope = rememberCoroutineScope()
+    var phone by rememberSaveable { mutableStateOf("") }
+    var sentTo by remember { mutableStateOf<String?>(null) }
+    var token by remember { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    var message by remember { mutableStateOf("") }
+    var problem by remember { mutableStateOf(false) }
+    var resendIn by rememberSaveable { mutableIntStateOf(0) }
+    val number = normalizeSmsSignInPhone(phone)
+    val pending = sentTo
+
+    LaunchedEffect(resendIn) {
+        if (resendIn > 0) {
+            delay(1000)
+            resendIn--
+        }
+    }
+
+    fun runAction(error: String, action: suspend () -> Unit) {
+        if (busy) return
+        busy = true
+        message = ""
+        problem = false
+        scope.launch {
+            try { action() }
+            catch (cancel: CancellationException) { throw cancel }
+            catch (failure: Exception) {
+                problem = true
+                message = if (failure.message?.contains("(429)") == true)
+                    "درخواست‌ها زیاد شده. کمی بعد دوباره تلاش کن." else error
+            } finally { busy = false }
+        }
+    }
+
+    fun editNumber() {
+        sentTo = null
+        token = ""
+        message = ""
+        problem = false
+    }
+
+    fun send(target: String) {
+        runAction("ارسال کد انجام نشد. شماره و اتصال اینترنت را بررسی کن.") {
+            requestCode(target)
+            sentTo = target
+            token = ""
+            resendIn = 60
+        }
+    }
+
+    BackHandler(enabled = pending != null) { if (!busy) editNumber() }
+    Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("ورود به حساب پلاک", style = MaterialTheme.typography.headlineSmall)
+        if (pending == null) {
+            Text("شماره موبایل ایرانت رو وارد کن تا کد ورود بفرستیم.")
+            OutlinedTextField(phone, { phone = it.take(24) }, enabled = !busy,
+                label = { Text("شماره موبایل") }, placeholder = { Text("۰۹۱۲…") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Phone),
+                singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button(enabled = !busy && number != null && resendIn == 0,
+                onClick = { number?.let { send(it) } }) { Text("دریافت کد پیامکی") }
+            if (resendIn > 0) Text("برای درخواست بعدی ${resendIn} ثانیه صبر کن.")
+            if (openLegacySite != null) {
+                TextButton(enabled = !busy, onClick = {
+                    try { openLegacySite() }
+                    catch (_: Exception) { problem = true; message = "پلاک را در مرورگر باز کن: pelakauto.ir" }
+                }) { Text("دسترسی به حساب قدیمی در وب‌سایت") }
+            }
+        } else {
+            Text("کد ۶ رقمی ارسال‌شده به ‎$pending را وارد کن.")
+            OutlinedTextField(token, { token = normalizeSmsSignInCode(it) }, enabled = !busy,
+                label = { Text("کد ۶ رقمی") },
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.NumberPassword),
+                singleLine = true, modifier = Modifier.fillMaxWidth())
+            Button(enabled = !busy && token.length == 6, onClick = {
+                runAction("ورود تأیید نشد. کد یا حساب فعال را بررسی کن.") {
+                    val session = verifyCode(pending, token)
+                    onLogin(session)
+                    token = ""
+                }
+            }) { Text("تأیید و ورود") }
+            TextButton(enabled = !busy, onClick = ::editNumber) { Text("تغییر شماره") }
+            TextButton(enabled = !busy && resendIn == 0, onClick = { send(pending) }) {
+                Text(if (resendIn > 0) "ارسال دوباره پس از ${resendIn} ثانیه" else "ارسال دوبارهٔ کد")
+            }
+        }
+        if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
+        if (message.isNotBlank()) Text(message, color = if (problem) MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.primary)
+    }
+}
+
 private enum class AuthStep(val title: String) {
-    LOGIN("ورود به حساب پلاک"), SMS("ورود پیامکی"), SIGNUP("ساخت حساب"),
-    SIGNUP_CODE("تأیید ایمیل"), RECOVERY("بازیابی رمز عبور"),
+    LOGIN("بازیابی نشست همین حساب"), RECOVERY("بازیابی رمز عبور"),
     RECOVERY_CODE("کد بازیابی رمز عبور"), NEW_PASSWORD("تعیین رمز تازه")
 }
 
 @Composable
-internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit, lockedEmail: String? = null) {
+private fun LegacySessionRecovery(api: PelakApi, onLogin: (PelakSession) -> Unit, lockedEmail: String) {
     val scope = rememberCoroutineScope()
     var step by remember { mutableStateOf(AuthStep.LOGIN) }
-    var email by rememberSaveable(lockedEmail) { mutableStateOf(lockedEmail.orEmpty()) }
+    val email = lockedEmail
     var password by remember { mutableStateOf("") }
     var confirmation by remember { mutableStateOf("") }
     var code by remember { mutableStateOf("") }
@@ -37,8 +149,7 @@ internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit, lock
     val address = email.trim().lowercase(java.util.Locale.ROOT)
     val validEmail = android.util.Patterns.EMAIL_ADDRESS.matcher(address).matches()
     val validPassword = password.length in 8..72 && password == confirmation
-    val needsCode = step == AuthStep.SIGNUP_CODE || step == AuthStep.RECOVERY_CODE
-    val recoveryCode = step == AuthStep.RECOVERY_CODE
+    val needsCode = step == AuthStep.RECOVERY_CODE
 
     LaunchedEffect(resendIn) {
         if (resendIn > 0) {
@@ -81,18 +192,15 @@ internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit, lock
     Column(Modifier.fillMaxSize().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         Text(step.title, style = MaterialTheme.typography.headlineSmall)
-        if (step == AuthStep.SMS) {
-            Text("ورود پیامکی پلاک به‌زودی فعال می‌شود.")
-        }
-        if (step in listOf(AuthStep.LOGIN, AuthStep.SIGNUP, AuthStep.RECOVERY)) {
-            OutlinedTextField(email, { email = it }, enabled = !busy && lockedEmail == null, label = { Text("ایمیل") },
+        if (step in listOf(AuthStep.LOGIN, AuthStep.RECOVERY)) {
+            OutlinedTextField(email, {}, enabled = false, label = { Text("ایمیل") },
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                 singleLine = true, modifier = Modifier.fillMaxWidth())
         }
-        if (step in listOf(AuthStep.LOGIN, AuthStep.SIGNUP, AuthStep.NEW_PASSWORD)) {
+        if (step in listOf(AuthStep.LOGIN, AuthStep.NEW_PASSWORD)) {
             PasswordField(password, { password = it }, "رمز عبور", !busy)
         }
-        if (step == AuthStep.SIGNUP || step == AuthStep.NEW_PASSWORD) {
+        if (step == AuthStep.NEW_PASSWORD) {
             PasswordField(confirmation, { confirmation = it }, "تکرار رمز عبور", !busy)
             Text("رمز عبور باید دست‌کم ۸ نویسه داشته باشد.", style = MaterialTheme.typography.bodySmall)
         }
@@ -106,7 +214,7 @@ internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit, lock
                 singleLine = true, modifier = Modifier.fillMaxWidth())
             TextButton(enabled = !busy && resendIn == 0, onClick = {
                 submit("ارسال دوبارهٔ کد ناموفق بود.") {
-                    if (recoveryCode) api.requestPasswordReset(address) else api.resendSignupCode(address)
+                    api.requestPasswordReset(address)
                     resendIn = 60
                     info = "اگر درخواست معتبر باشد، کد تازه به ایمیل ارسال می‌شود."
                 }
@@ -120,21 +228,8 @@ internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit, lock
                         onLogin(api.signInWithPassword(address, password))
                     }
                 }) { Text("ورود با ایمیل") }
-                if (lockedEmail == null) OutlinedButton(enabled = !busy, onClick = { goTo(AuthStep.SIGNUP) }) { Text("ساخت حساب") }
                 TextButton(enabled = !busy, onClick = { goTo(AuthStep.RECOVERY) }) { Text("فراموشی رمز عبور") }
-                if (lockedEmail == null) TextButton(enabled = !busy, onClick = { goTo(AuthStep.SMS) }) { Text("ورود پیامکی") }
             }
-            AuthStep.SMS -> Unit
-            AuthStep.SIGNUP -> Button(enabled = !busy && validEmail && validPassword, onClick = {
-                submit("ساخت حساب انجام نشد. اطلاعات را بررسی کن یا اگر حساب داری، وارد شو.") {
-                    val session = api.createAccount(address, password)
-                    if (session != null) onLogin(session)
-                    else {
-                        goTo(AuthStep.SIGNUP_CODE)
-                        resendIn = 60
-                    }
-                }
-            }) { Text("ساخت حساب و ارسال کد") }
             AuthStep.RECOVERY -> Button(enabled = !busy && validEmail, onClick = {
                 submit("درخواست بازیابی انجام نشد. دوباره تلاش کن.") {
                     api.requestPasswordReset(address)
@@ -142,14 +237,12 @@ internal fun PelakAuthPanel(api: PelakApi, onLogin: (PelakSession) -> Unit, lock
                     resendIn = 60
                 }
             }) { Text("ارسال کد بازیابی") }
-            AuthStep.SIGNUP_CODE, AuthStep.RECOVERY_CODE ->
+            AuthStep.RECOVERY_CODE ->
                 Button(enabled = !busy && code.length == 6, onClick = {
                     submit("کد تأیید پذیرفته نشد. کد تازه را بررسی کن.") {
-                        val verified = api.verifyAccountCode(address, code, recoveryCode)
-                        if (recoveryCode) {
-                            goTo(AuthStep.NEW_PASSWORD)
-                            resetSession = verified
-                        } else onLogin(verified)
+                        val verified = api.verifyAccountCode(address, code, recovery = true)
+                        goTo(AuthStep.NEW_PASSWORD)
+                        resetSession = verified
                     }
                 }) { Text("تأیید کد") }
             AuthStep.NEW_PASSWORD -> Button(enabled = !busy && validPassword && resetSession != null, onClick = {

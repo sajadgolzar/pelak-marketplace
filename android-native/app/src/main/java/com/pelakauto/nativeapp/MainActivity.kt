@@ -1229,7 +1229,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             completeSignIn(renewed)
                             reauthUser = null
                             showReauth = false
-                        }, lockedEmail = reauth.email)
+                        }, lockedEmail = reauth.email, reauth = true)
                     }
                 }
             }

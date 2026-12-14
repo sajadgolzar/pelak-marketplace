@@ -138,6 +138,7 @@ internal fun PelakAccountMenu(
         AccountEntry("آمار آگهی‌های من", Icons.Outlined.BarChart, "insights"),
         AccountEntry(ShowroomDestination.REGISTER.label, Icons.Outlined.Storefront, ShowroomDestination.REGISTER.page),
         AccountEntry(ShowroomDestination.MANAGE.label, Icons.Outlined.Storefront, ShowroomDestination.MANAGE.page),
+        AccountEntry("دعوت به همکاری", Icons.Outlined.Group, "team-invitations"),
         AccountEntry("نشان‌ها", Icons.Outlined.BookmarkBorder, "favorites"),
         AccountEntry("بازدیدهای اخیر", Icons.Outlined.History, "recent"),
         AccountEntry("اشتراک‌گذاری پلاک", Icons.Outlined.Share, "share"),
@@ -178,6 +179,7 @@ internal fun PelakAccountMenu(
                         if (currentPage == ShowroomDestination.REGISTER.page) ShowroomDestination.REGISTER else ShowroomDestination.MANAGE,
                         onOtherShowroom = { page = it.page }, onMyListings = { onNavigate(3) })
                     "insights" -> PelakListingInsights(api, session, sessionRecovery)
+                    "team-invitations" -> ShowroomInvitationsPage(api, session)
                     "help" -> PelakSupportPage(api, session, supportMessage)
                     "news" -> PelakNewsPage()
                     "safety" -> Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {

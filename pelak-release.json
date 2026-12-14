@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 55,
-    "versionName": "0.4.48-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.48-preview.apk",
+    "versionCode": 56,
+    "versionName": "0.4.49-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.49-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "عکس کارت بعدی زودتر آماده می‌شود و آدرس عکس‌های گالری یکجا دریافت می‌شود؛ دانلود عکس‌ها همچنان به‌ترتیب است."
+    "notes": "ورود با کد پیامکی، ایمیل اختیاری در گزارش پشتیبانی و بخش دعوت به همکاری نمایشگاه‌ها."
   },
   "web": {
     "version": "2026-12-13.36",
