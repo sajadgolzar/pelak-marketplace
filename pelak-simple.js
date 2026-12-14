@@ -16,7 +16,7 @@
 
   const top=document.querySelector('.pelak-new-intro');
   const tools=create('div','pelak-simple-toolbar');
-  const title=create('strong','pelak-simple-title','خودروی بعدی تو، اینجاست.');
+  const title=create('strong','pelak-simple-title','بازار خودروی پلاک');
   const classic=create('button','pelak-simple-classic','نمای کلاسیک');
   classic.type='button';
   classic.addEventListener('click',()=>{
