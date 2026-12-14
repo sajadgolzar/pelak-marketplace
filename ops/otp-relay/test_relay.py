@@ -77,11 +77,11 @@ class Relay(unittest.TestCase):
         self.assertEqual(result.count(429),15)
         self.transport.assert_called_once()
 
-    @patch("relay.http.client.HTTPSConnection")
+    @patch("relay.http.client.HTTPSConnection", autospec=True)
     def test_provider_acceptance_with_one_outbox_id(self, connection):
         cfg={"IPPANEL_API_KEY":"test-key","IPPANEL_FROM_NUMBER":"+983000505",
              "IPPANEL_PATTERN_CODE":"test-pattern"}
-        conn=connection.return_value.__enter__.return_value
+        conn=connection.return_value
         conn.getresponse.return_value.status=200
         conn.getresponse.return_value.read.return_value=b'{"meta":{"status":true},"data":{"message_outbox_ids":[1]}}'
         self.assertTrue(relay.send(cfg,"+989120000000","048531"))
@@ -94,6 +94,10 @@ class Relay(unittest.TestCase):
         self.assertEqual(body["params"],{"CODE":"048531"})
         conn.getresponse.return_value.read.return_value=b'{"meta":{"status":true},"data":{"message_outbox_ids":[]}}'
         self.assertFalse(relay.send(cfg,"+989120000000","048531"))
+        conn.request.side_effect=TimeoutError
+        with self.assertRaises(TimeoutError):
+            relay.send(cfg,"+989120000000","048531")
+        self.assertEqual(conn.close.call_count,3)
 
 
 if __name__=="__main__":
