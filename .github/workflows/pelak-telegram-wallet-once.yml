@@ -1,0 +1,66 @@
+name: Publish approved Pelak wallet video once
+on:
+  push:
+    branches: ['ops/telegram-connect-test']
+    paths: ['.github/workflows/pelak-telegram-wallet-once.yml']
+permissions:
+  contents: read
+concurrency:
+  group: pelak-telegram-wallet-once
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 0eeeae00bff60b00f7e5863ca28aab61e133d53b
+          persist-credentials: false
+          path: approved-media
+      - name: Send exact approved video to Pelak channel
+        env:
+          BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import hashlib,json,os,re,secrets,urllib.request,urllib.parse,urllib.error
+          from pathlib import Path
+          token = os.environ.get("BOT_TOKEN","").strip()
+          assert re.fullmatch(r"[0-9]{5,16}:[A-Za-z0-9_-]{20,100}",token), "Bot secret missing"
+          file=Path("approved-media/PELAK-Wallet-Reel.mp4").read_bytes()
+          assert hashlib.sha256(file).hexdigest()=="e1a4f1eeefe522c2ad9e338b030ec96d770aa0c323230790ca4082488e304c95", "Different approved file"
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          client=urllib.request.build_opener(NoRedirect())
+          def api(method,fields,mp4=None):
+              ct="application/x-www-form-urlencoded"
+              if mp4 is None:
+                  data=urllib.parse.urlencode(fields).encode("ascii")
+              else:
+                  b=secrets.token_hex(18); ct="multipart/form-data; boundary="+b
+                  parts=[f'--{b}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k,v in fields.items()]
+                  parts.extend([f'--{b}\r\nContent-Disposition: form-data; name="video"; filename="PELAK-Wallet-Reel.mp4"\r\nContent-Type: video/mp4\r\n\r\n'.encode(),mp4,f"\r\n--{b}--\r\n".encode()])
+                  data=b"".join(parts)
+              try:
+                  req=urllib.request.Request("https://api.telegram.org/bot"+token+"/"+method,data=data,headers={"Content-Type":ct})
+                  with client.open(req,timeout=45) as res: result=json.loads(res.read(65536))
+              except urllib.error.HTTPError as error:
+                  raise SystemExit(f"{method} returned HTTP {error.code}; verify the channel before any retry.") from None
+              except (OSError,ValueError):
+                  raise SystemExit(f"{method} outcome is uncertain; verify the channel before any retry.") from None
+              if not result.get("ok"): raise SystemExit("Telegram did not confirm success.")
+              return result["result"]
+          a=api("getMe",{})
+          c=api("getChat",{"chat_id":"@pelakauto"})
+          if a.get("username","").lower()!="pelakautonewsbot" or c.get("username","").lower()!="pelakauto" or c.get("type")!="channel":
+              raise SystemExit("Unexpected bot or channel.")
+          m=api("getChatMember",{"chat_id":c["id"],"user_id":a["id"]})
+          if m.get("status")!="administrator" or m.get("can_post_messages") is not True:
+              raise SystemExit("Bot cannot post.")
+          v=api("sendVideo",{"chat_id":"@pelakauto","supports_streaming":"true","width":720,"height":1280,
+                "caption":"فرار کیف‌پول 😂\n\nآگهی فروش ماشینت رو توی پلاک رایگان ثبت کن. 🚘\nhttps://pelakauto.ir"},file)
+          if v.get("chat",{}).get("id")!=c["id"] or not isinstance(v.get("message_id"),int) or not v.get("video"):
+              raise SystemExit("Telegram video receipt not verified; do not retry.")
+          print("WALLET_VIDEO https://t.me/pelakauto/"+str(v["message_id"]))
+          PY
