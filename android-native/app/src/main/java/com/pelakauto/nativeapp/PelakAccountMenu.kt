@@ -200,7 +200,7 @@ internal fun PelakAccountMenu(
             "favorites" -> onNavigate(6)
             "recent" -> onNavigate(7)
             "share" -> {
-                val message = "پلاک؛ خودروی بعدی تو، اینجاست.\nhttps://pelakauto.com"
+                val message = "پلاک | PELAK\nhttps://pelakauto.com"
                 context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
                     type = "text/plain"
                     putExtra(Intent.EXTRA_TEXT, message)
@@ -307,7 +307,7 @@ internal fun PelakAccountMenu(
         AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text("درباره پلاک") },
-            text = { Text("پلاک؛ خودروی بعدی تو، اینجاست.\nنسخهٔ اندروید " + BuildConfig.VERSION_NAME) },
+            text = { Text("پلاک | PELAK\nنسخهٔ اندروید " + BuildConfig.VERSION_NAME) },
             confirmButton = { TextButton(onClick = { dialog = null }) { Text("بستن") } }
         )
     }
