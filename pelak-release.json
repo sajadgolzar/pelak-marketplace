@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 57,
-    "versionName": "0.4.50-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.50-preview.apk",
+    "versionCode": 58,
+    "versionName": "0.4.51-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.51-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "به‌روزرسانی متن‌های معرفی و اشتراک‌گذاری پلاک."
+    "notes": "انتخاب و پیش‌نمایش عکس پروفایل قبل از ذخیره و باز شدن انتخابگر عکس اندروید."
   },
   "web": {
     "version": "2026-12-13.36",

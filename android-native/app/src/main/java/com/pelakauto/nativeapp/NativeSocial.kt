@@ -1,7 +1,10 @@
 package com.pelakauto.nativeapp
 
 import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.PickVisualMediaRequest
 import androidx.activity.result.contract.ActivityResultContracts
+import android.content.ActivityNotFoundException
+import android.net.Uri
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -302,7 +305,10 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
     var name by remember(session.userId) { mutableStateOf("") }
     var blocks by remember(session.userId) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var avatar by remember(session.userId) { mutableStateOf<String?>(null) }
-    var canUpload by remember(session.userId) { mutableStateOf(false) }
+    var savedName by remember(session.userId) { mutableStateOf("") }
+    var selectedPhoto by remember(session.userId) { mutableStateOf<Uri?>(null) }
+    var pickerOpen by remember(session.userId) { mutableStateOf(false) }
+    var savingProfile by remember(session.userId) { mutableStateOf(false) }
     var activities by remember(session.userId) { mutableStateOf<List<JSONObject>>(emptyList()) }
     var activityReady by remember(session.userId) { mutableStateOf(false) }
     var activityMore by remember(session.userId) { mutableStateOf(false) }
@@ -314,18 +320,76 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
     val scope = rememberCoroutineScope()
     suspend fun refreshAvatar() {
         val p = api.socialProfile("avatar",session = session) as JSONObject
-        canUpload = p.optString("upload_path").let { it.isNotBlank() && it != "null" }
         avatar = api.socialAvatarUrl(p.optString("avatar_path"),p.optString("version"))
     }
-    val picker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent()) { uri ->
-        if (uri != null && !busy) {
-            busy = true
-            scope.launch {
-                try { api.uploadSocialAvatar(session,context.contentResolver,uri); refreshAvatar(); message = "عکس پروفایل ذخیره شد." }
-                catch (c: CancellationException) { throw c }
-                catch (_: Exception) { message = "بارگذاری عکس ناموفق بود." }
-                finally { busy = false }
+    fun receivePhoto(uri: Uri?) {
+        pickerOpen = false
+        if (uri != null && !savingProfile) {
+            selectedPhoto = uri
+            message = ""
+        }
+    }
+    val fallbackPicker = rememberLauncherForActivityResult(ActivityResultContracts.GetContent(), ::receivePhoto)
+    val picker = rememberLauncherForActivityResult(ActivityResultContracts.PickVisualMedia(), ::receivePhoto)
+
+    fun openPhotoPicker() {
+        if (pickerOpen || savingProfile) return
+        pickerOpen = true
+        message = ""
+        try { picker.launch(PickVisualMediaRequest(ActivityResultContracts.PickVisualMedia.ImageOnly)) }
+        catch (_: ActivityNotFoundException) {
+            try { fallbackPicker.launch("image/*") }
+            catch (_: ActivityNotFoundException) {
+                pickerOpen = false
+                message = "برنامهٔ انتخاب عکس روی این گوشی در دسترس نیست."
             }
+            catch (_: SecurityException) {
+                pickerOpen = false
+                message = "اندروید اجازهٔ باز کردن گالری را نداد."
+            }
+        }
+        catch (_: SecurityException) {
+            pickerOpen = false
+            message = "اندروید اجازهٔ باز کردن گالری را نداد."
+        }
+    }
+
+    fun saveProfile() {
+        val nextName = name.trim()
+        if (!ready || nextName.isBlank() || busy || savingProfile || pickerOpen) return
+        val pending = selectedPhoto
+        val saveName = nextName != savedName
+        if (!saveName && pending == null) return
+        savingProfile = true
+        busy = true
+        message = ""
+        scope.launch {
+            var nameSavedNow = false
+            try {
+                if (saveName) {
+                    api.social("save_profile",JSONObject().put("display_name",nextName),session)
+                    savedName = nextName
+                    nameSavedNow = true
+                }
+                if (pending != null) {
+                    api.uploadSocialAvatar(session,context.contentResolver,pending)
+                    selectedPhoto = null
+                    avatar = pending.toString()
+                    // Upload is already durable: a preview refresh failure is not an upload failure.
+                    try { refreshAvatar() }
+                    catch (c: CancellationException) { throw c }
+                    catch (_: Exception) { /* Keep the local preview until the next successful read. */ }
+                }
+                message = if (pending != null) "عکس پروفایل ذخیره شد." else "نام نمایشی ذخیره شد."
+            } catch (c: CancellationException) { throw c }
+            catch (_: Exception) {
+                message = when {
+                    pending == null -> "ذخیرهٔ نام ناموفق بود. دوباره تلاش کن."
+                    nameSavedNow -> "نام ذخیره شد، اما عکس هنوز ذخیره نشده. دوباره «ذخیرهٔ عکس» را بزن."
+                    saveName -> "ذخیرهٔ پروفایل ناموفق بود. عکس هنوز انتخاب شده؛ دوباره تلاش کن."
+                    else -> "عکس ذخیره نشد. دوباره تلاش کن یا عکس دیگری انتخاب کن."
+                }
+            } finally { savingProfile = false; busy = false }
         }
     }
     fun loadActivity(append: Boolean = false) {
@@ -348,9 +412,10 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
         scope.launch {
             try {
                 name = (api.social("my_profile",session = session) as? JSONObject)?.optString("display_name").orEmpty()
-                blocks = (api.social("my_blocks",session = session) as JSONArray).objects()
+                savedName = name.trim()
                 ready = true; message = ""
                 refreshAvatar()
+                blocks = (api.social("my_blocks",session = session) as JSONArray).objects()
             } catch (c: CancellationException) { throw c }
             catch (_: Exception) { message = "دریافت پروفایل ناموفق بود." }
             finally { busy = false }
@@ -367,43 +432,15 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
                         Icon(Icons.Outlined.Info, contentDescription = "راهنمای حریم خصوصی")
                     }
                 }
-                Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                    val photo = avatar
-                    if (photo != null) {
-                        AsyncImage(photo, "عکس پروفایل", Modifier.size(56.dp).clip(CircleShape),
-                            contentScale = androidx.compose.ui.layout.ContentScale.Crop)
-                    } else {
-                        Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
-                            Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
-                                Icon(Icons.Outlined.Person, contentDescription = null)
-                            }
-                        }
-                    }
-                    Column(Modifier.weight(1f)) {
-                        Text("عکس پروفایل", style = MaterialTheme.typography.labelLarge)
-                        TextButton(enabled = canUpload && !busy, onClick = { picker.launch("image/*") }) {
-                            Text(if (photo == null) "انتخاب عکس" else "تغییر عکس")
-                        }
-                    }
-                    if (photo != null) {
-                        TextButton(enabled = !busy, onClick = { removeConfirm = true }) { Text("حذف عکس") }
-                    }
-                }
-                OutlinedTextField(name, { name = it.take(60) }, Modifier.fillMaxWidth(), enabled = ready && !busy,
-                    label = { Text("نام نمایشی") }, singleLine = true)
-                Button(enabled = ready && !busy && name.isNotBlank(), onClick = {
-                    busy = true
-                    scope.launch {
-                        try { api.social("save_profile",JSONObject().put("display_name",name.trim()),session); refreshAvatar(); message = "نام نمایشی ذخیره شد." }
-                        catch (c: CancellationException) { throw c }
-                        catch (_: Exception) { message = "ذخیره نام ناموفق بود." }
-                        finally { busy = false }
-                    }
-                }) { Text("ذخیره") }
-                if (ready && !canUpload && !busy) {
-                    Text("برای انتخاب عکس، اول نام نمایشی را ذخیره کن.", style = MaterialTheme.typography.bodySmall)
-                }
+                NativeSocialIdentityEditor(
+                    name = name, onName = { name = it.take(60) },
+                    currentPhoto = avatar, selectedPhoto = selectedPhoto,
+                    pickerEnabled = !pickerOpen && !savingProfile,
+                    formEnabled = ready && !busy && !pickerOpen,
+                    nameChanged = name.trim() != savedName,
+                    onPick = ::openPhotoPicker, onClearSelection = { selectedPhoto = null; message = "" },
+                    onDelete = { removeConfirm = true }, onSave = ::saveProfile
+                )
                 if (!ready && !busy) TextButton(onClick = { load() }) { Text("تلاش مجدد") }
             }
         }
@@ -476,6 +513,57 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
             } }
         }) { Text("حذف") } },dismissButton = { TextButton(onClick = { removeConfirm = false }) { Text("لغو") } })
 
+}
+
+@Composable
+internal fun NativeSocialIdentityEditor(
+    name: String, onName: (String) -> Unit, currentPhoto: String?, selectedPhoto: Uri?,
+    pickerEnabled: Boolean, formEnabled: Boolean, nameChanged: Boolean,
+    onPick: () -> Unit, onClearSelection: () -> Unit, onDelete: () -> Unit, onSave: () -> Unit
+) {
+    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        val preview = selectedPhoto ?: currentPhoto
+        if (preview != null) {
+            val description = if (selectedPhoto == null) "عکس پروفایل" else "پیش‌نمایش عکس انتخاب‌شده"
+            Box(Modifier.size(56.dp).clip(CircleShape).semantics { contentDescription = description },
+                contentAlignment = Alignment.Center) {
+                val placeholder = androidx.compose.ui.res.painterResource(android.R.drawable.ic_menu_gallery)
+                AsyncImage(preview, null, Modifier.fillMaxSize(),
+                    placeholder = placeholder, error = placeholder,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            }
+        } else {
+            Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
+                Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
+                    Icon(Icons.Outlined.Person, contentDescription = null)
+                }
+            }
+        }
+        Column(Modifier.weight(1f)) {
+            Text("عکس پروفایل", style = MaterialTheme.typography.labelLarge)
+            TextButton(enabled = pickerEnabled, onClick = onPick) {
+                Text(if (preview == null) "انتخاب عکس" else "تغییر عکس")
+            }
+        }
+        if (selectedPhoto != null) {
+            TextButton(enabled = pickerEnabled, onClick = onClearSelection) { Text("لغو انتخاب") }
+        } else if (currentPhoto != null) {
+            TextButton(enabled = formEnabled, onClick = onDelete) { Text("حذف عکس") }
+        }
+    }
+    OutlinedTextField(name, onName, Modifier.fillMaxWidth(), enabled = formEnabled,
+        label = { Text("نام نمایشی") }, singleLine = true)
+    if (selectedPhoto != null && name.isBlank()) {
+        Text("برای ذخیرهٔ این عکس، نام نمایشی را هم وارد کن.", style = MaterialTheme.typography.bodySmall)
+    }
+    val label = when {
+        selectedPhoto != null && nameChanged -> "ذخیرهٔ نام و عکس"
+        selectedPhoto != null -> "ذخیرهٔ عکس"
+        else -> "ذخیرهٔ نام"
+    }
+    Button(enabled = formEnabled && name.isNotBlank() && (selectedPhoto != null || nameChanged),
+        onClick = onSave) { Text(label) }
 }
 
 @Composable
