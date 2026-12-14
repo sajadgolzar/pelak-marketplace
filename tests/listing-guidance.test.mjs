@@ -104,8 +104,8 @@ test('gated OTP enrolls the same owner without a new sign-in, and validates the 
  assert.equal((await enrollment.verify('123456')).id,'owner');
  uid='other';
  await assert.rejects(enrollment.send(expected),/account-changed/);
- assert.match(html,/const PELAK_ACCOUNT_PHONE_ENROLLMENT=PHONE_AUTH_READY/);
- assert.match(html,/const PHONE_AUTH_READY=false/);
+ assert.match(html,/const PELAK_ACCOUNT_PHONE_ENROLLMENT=false;/);
+ assert.match(html,/const PHONE_AUTH_READY=true;/);
  assert.doesNotMatch(html,/qa-web-verified-contact\.pelak-ir\.pages\.dev/);
 });
 
@@ -152,4 +152,14 @@ test('temporary verified-email review asserts no phone, clears legacy contact an
  delete account.email_confirmed_at;
  assert.equal(await write(auth,'owner','',true),null);
  assert.match(html,/ایمیلت نمایش داده نمی‌شود/);
+});
+
+
+test('website opens on SMS, keeps email selectable, and restores pending email OTP',()=>{
+ assert.match(html,/aria-pressed="true"[^>]+id="phoneTab"/);
+ assert.match(html,/<div id="phoneAuth">/);
+ assert.match(html,/<div id="emailAuth" class="hidden">/);
+ assert.ok(html.includes("\$('emailTab').onclick=()=>setAuthTab('email')"));
+ assert.ok(html.includes("setAuthTab(PHONE_AUTH_READY?'phone':'email');pelakEmailRestorePending();"));
+ assert.doesNotMatch(html,/<p[^>]+id="phoneSetupNote"[^>]*>[^<]*آزمایش/);
 });
