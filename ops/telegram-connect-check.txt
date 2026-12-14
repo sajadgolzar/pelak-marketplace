@@ -1,0 +1,1 @@
+Read-only bot and channel verification requested by the owner after secret setup.
