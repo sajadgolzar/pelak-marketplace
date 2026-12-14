@@ -21,7 +21,7 @@ class NativeSocialProfilePhotoTest {
                 NativeSocialIdentityEditor(
                     name, { name = it }, null, photo, pickerEnabled = true, formEnabled = true,
                     nameChanged = name.isNotBlank(),
-                    onPick = { picks++; photo = Uri.parse("content://test/avatar") },
+                    onPick = { picks++; photo = Uri.parse("android.resource://android/drawable/ic_menu_gallery") },
                     onClearSelection = { photo = null }, onDelete = { error("No photo to delete") },
                     onSave = { saves++ }
                 )

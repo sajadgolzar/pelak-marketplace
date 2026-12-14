@@ -525,8 +525,14 @@ internal fun NativeSocialIdentityEditor(
         horizontalArrangement = Arrangement.spacedBy(10.dp)) {
         val preview = selectedPhoto ?: currentPhoto
         if (preview != null) {
-            AsyncImage(preview, if (selectedPhoto == null) "عکس پروفایل" else "پیش‌نمایش عکس انتخاب‌شده",
-                Modifier.size(56.dp).clip(CircleShape), contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            val description = if (selectedPhoto == null) "عکس پروفایل" else "پیش‌نمایش عکس انتخاب‌شده"
+            Box(Modifier.size(56.dp).clip(CircleShape).semantics { contentDescription = description },
+                contentAlignment = Alignment.Center) {
+                val placeholder = androidx.compose.ui.res.painterResource(android.R.drawable.ic_menu_gallery)
+                AsyncImage(preview, null, Modifier.fillMaxSize(),
+                    placeholder = placeholder, error = placeholder,
+                    contentScale = androidx.compose.ui.layout.ContentScale.Crop)
+            }
         } else {
             Surface(shape = CircleShape, color = MaterialTheme.colorScheme.surfaceVariant) {
                 Box(Modifier.size(56.dp), contentAlignment = Alignment.Center) {
