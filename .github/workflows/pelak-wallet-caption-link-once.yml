@@ -1,0 +1,47 @@
+name: Add verified Instagram Reel link to Pelak Telegram video
+on:
+  push:
+    branches: ['ops/telegram-connect-test']
+    paths: ['.github/workflows/pelak-wallet-caption-link-once.yml']
+permissions: {}
+jobs:
+  edit-existing-caption:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Edit existing Telegram video caption only
+        env:
+          TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, re, urllib.request, urllib.error, urllib.parse
+          token = os.environ.get("TOKEN","").strip()
+          assert re.fullmatch(r"[0-9]{5,16}:[A-Za-z0-9_-]{20,100}",token)
+          class NoRedirect(urllib.request.HTTPRedirectHandler):
+              def redirect_request(self,*args,**kwargs): return None
+          client=urllib.request.build_opener(NoRedirect())
+          result_url="https://www.instagram.com/reel/Dg8gr83Cect/"
+          caption="فرار کیف‌پول 😂\n\nآگهی فروش ماشینت رو توی پلاک رایگان ثبت کن. 🚘\nhttps://pelakauto.ir\n\n<a href=\"https://www.instagram.com/reel/Dg8gr83Cect/\">دیدن ریلز در اینستاگرام</a>"
+          def api(method, **params):
+              req=urllib.request.Request("https://api.telegram.org/bot"+token+"/"+method,
+                  data=urllib.parse.urlencode(params).encode("ascii"))
+              try:
+                  with client.open(req,timeout=18) as res: result=json.loads(res.read(65536))
+              except urllib.error.HTTPError as error:
+                  raise SystemExit(f"{method} returned HTTP {error.code}.") from None
+              except (OSError,ValueError):
+                  raise SystemExit(f"{method} response uncertain; verify before retrying.") from None
+              if not result.get("ok"): raise SystemExit(f"{method} did not confirm success.")
+              return result["result"]
+          a=api("getMe")
+          chat=api("getChat",chat_id="@pelakauto")
+          if (a.get("username","").lower()!="pelakautonewsbot" or
+              chat.get("username","").lower()!="pelakauto" or chat.get("type")!="channel"):
+              raise SystemExit("Bot or channel does not match.")
+          v=api("editMessageCaption",chat_id="@pelakauto",message_id=4,caption=caption,parse_mode="HTML")
+          if (v.get("message_id")!=4 or v.get("chat",{}).get("id")!=chat["id"] or not v.get("video") or
+              not any(e.get("type")=="text_link" and e.get("url")==result_url for e in v.get("caption_entities",[]))):
+              raise SystemExit("Updated video link could not be verified.")
+          print("VERIFIED_EDIT https://t.me/pelakauto/4 "+result_url)
+          PY
