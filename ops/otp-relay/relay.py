@@ -75,7 +75,8 @@ def send(config, phone, otp):
     body = json.dumps(dict(sending_type="pattern", from_number=config["IPPANEL_FROM_NUMBER"],
                            code=config["IPPANEL_PATTERN_CODE"], recipients=[phone],
                            params={"CODE": otp}))
-    with http.client.HTTPSConnection("edge.ippanel.com", timeout=2.5) as conn:
+    conn = http.client.HTTPSConnection("edge.ippanel.com", timeout=2.5)
+    try:
         conn.request("POST", "/v1/api/send", body,
                      {"Authorization": k, "Content-Type": "application/json"})
         response = conn.getresponse()
@@ -86,6 +87,8 @@ def send(config, phone, otp):
         return (result.get("meta", {}).get("status") is True
                 and isinstance(ids, list) and len(ids) == 1
                 and bool(re.fullmatch(r"[1-9][0-9]*", str(ids[0]))))
+    finally:
+        conn.close()
 
 
 def dispatch(raw, headers, config, db, transport=send, now=None):
