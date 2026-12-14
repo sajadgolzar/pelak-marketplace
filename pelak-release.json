@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 56,
-    "versionName": "0.4.49-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.49-preview.apk",
+    "versionCode": 57,
+    "versionName": "0.4.50-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.50-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "ورود با کد پیامکی، ایمیل اختیاری در گزارش پشتیبانی و بخش دعوت به همکاری نمایشگاه‌ها."
+    "notes": "به‌روزرسانی متن‌های معرفی و اشتراک‌گذاری پلاک."
   },
   "web": {
     "version": "2026-12-13.36",
