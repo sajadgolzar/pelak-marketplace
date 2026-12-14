@@ -8,5 +8,8 @@
     "message_id": 5,
     "rows": 220,
     "status": "sent"
+  },
+  "2026-12-14:local": {
+    "status": "attempting"
   }
 }
