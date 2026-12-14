@@ -1,5 +1,7 @@
 {
   "2026-12-13:local": {
-    "status": "attempting"
+    "message_id": 5,
+    "rows": 220,
+    "status": "sent"
   }
 }
