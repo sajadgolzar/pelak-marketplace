@@ -475,6 +475,22 @@ internal class PelakApi {
         Unit
     }
 
+    suspend fun requestSmsSignIn(phone: String, createUser: Boolean): Unit = withContext(Dispatchers.IO) {
+        require(normalizeSmsSignInPhone(phone) == phone)
+        perform("/auth/v1/otp", "POST", JSONObject().put("phone", phone).put("channel", "sms")
+            .put("create_user", createUser))
+    }
+
+    suspend fun verifySmsSignIn(phone: String, code: String): PelakSession = withContext(Dispatchers.IO) {
+        require(normalizeSmsSignInPhone(phone) == phone && code.matches(Regex("[0-9]{6}")))
+        val raw = JSONObject(perform("/auth/v1/verify", "POST", JSONObject()
+            .put("type", "sms").put("phone", phone).put("token", code)))
+        val session = newSession(raw, "")
+        val user = raw.getJSONObject("user")
+        check(confirmedListingPhone(user, session.userId) == phone) { "Phone confirmation missing" }
+        session
+    }
+
     suspend fun signInWithPassword(email: String, password: String): PelakSession = withContext(Dispatchers.IO) {
         val raw = JSONObject(perform("/auth/v1/token?grant_type=password", "POST",
             JSONObject().put("email", email.trim()).put("password", password)))
@@ -517,7 +533,7 @@ internal class PelakApi {
         val user = raw.optJSONObject("user")
         val id = user?.optString("id").orEmpty()
         if (id.isBlank()) throw IllegalStateException("شناسه کاربر در پاسخ وجود ندارد")
-        return PelakSession(access, id, user?.optString("email").orEmpty().ifBlank { fallbackEmail },
+        return PelakSession(access, id, user?.takeUnless { it.isNull("email") }?.optString("email").orEmpty().ifBlank { fallbackEmail },
             refresh, System.currentTimeMillis() + raw.optLong("expires_in", 3600L) * 1000L)
     }
     suspend fun verifyOtp(email: String, token: String): PelakSession = withContext(Dispatchers.IO) {
@@ -832,6 +848,17 @@ internal class PelakApi {
             if (!JSONObject(result).optBoolean("success"))
                 throw IllegalStateException("ارسال مجدد آگهی تأیید نشد")
             Unit
+        }
+
+    suspend fun showroomInvitations(session: PelakSession): List<ShowroomInvitation> = withContext(Dispatchers.IO) {
+        parseShowroomInvitations(perform("/rest/v1/rpc/pelak_pro_my_invites", "POST", JSONObject(), session.accessToken))
+    }
+
+    suspend fun acceptShowroomInvitation(session: PelakSession, dealerId: String): Unit =
+        withContext(Dispatchers.IO) {
+            val result = perform("/rest/v1/rpc/pelak_pro_accept_team", "POST",
+                JSONObject().put("p_dealer", dealerId), session.accessToken)
+            check(result.trim() == "true") { "Invitation was not accepted" }
         }
 
     suspend fun supportThreadForMessage(session: PelakSession, id: String): SupportThread? = withContext(Dispatchers.IO) {
