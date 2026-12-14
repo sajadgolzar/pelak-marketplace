@@ -118,15 +118,14 @@ private val photoPrefetchSlots = Semaphore(2)
 private val photoSigningSlots = Semaphore(2)
 
 @Composable
-internal fun PrefetchAdjacentListingPhoto(
-    paths: List<String>, current: Int, displayed: Set<String>, jwt: String?, size: ListingPhotoSize,
-    enabled: Boolean = true
+internal fun rememberListingPhotoWarmup(
+    paths: List<String>, jwt: String?, size: ListingPhotoSize, slots: Semaphore = photoPrefetchSlots
 ): ListingPhotoWarmup<ImageBitmap> {
     val context = LocalContext.current
     val api = remember { PelakApi() }
     val scope = rememberCoroutineScope()
-    val warm = remember(context, scope, paths, jwt, size) {
-        ListingPhotoWarmup<ImageBitmap>(scope, photoPrefetchSlots) { next ->
+    return remember(context, scope, paths, jwt, size, slots) {
+        ListingPhotoWarmup<ImageBitmap>(scope, slots) { next ->
             val loader = context.imageLoader
             val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size))
             loader.memoryCache?.get(key)?.bitmap?.asImageBitmap() ?: run {
@@ -138,13 +137,41 @@ internal fun PrefetchAdjacentListingPhoto(
             }
         }
     }
+}
+
+private val feedCoverSlots = Semaphore(1)
+
+@Composable
+internal fun rememberFeedCoverWarmup(paths: List<String>): ListingPhotoWarmup<ImageBitmap> =
+    rememberListingPhotoWarmup(paths, null, ListingPhotoSize.CARD, feedCoverSlots)
+
+@Composable
+internal fun PrefetchAdjacentListingPhoto(
+    paths: List<String>, current: Int, displayed: Set<String>, jwt: String?, size: ListingPhotoSize,
+    enabled: Boolean = true
+): ListingPhotoWarmup<ImageBitmap> {
+    val context = LocalContext.current
+    val api = remember { PelakApi() }
+    val warm = rememberListingPhotoWarmup(paths, jwt, size)
     val shown = paths.getOrNull(current)
     val next = listingPhotoNeighbor(current, paths.size)?.let(paths::getOrNull)?.takeUnless { it == shown }
     val ready = shown != null && shown in displayed
-    // Hide the signing round trip behind the visible image. Feed cards wait
-    // until their image paints so scrolling a list does not flood the network.
-    LaunchedEffect(warm, next, enabled, if (size == ListingPhotoSize.CARD) ready else true) {
-        if (enabled && next != null && (size != ListingPhotoSize.CARD || ready)) {
+    val useBatch = jwt == null && size != ListingPhotoSize.CARD
+    // Resolve public gallery URLs in one request, without delaying the visible
+    // photo or starting parallel downloads. A missed batch uses normal signing.
+    LaunchedEffect(warm, enabled, useBatch) {
+        if (enabled && useBatch) {
+            val todo = galleryWarmupOrder(paths, current).filter { path ->
+                val key = MemoryCache.Key(listingPhotoMemoryKey(path, jwt, size))
+                context.imageLoader.memoryCache?.get(key) == null
+            }
+            if (todo.isNotEmpty() && photoSigningSlots.tryAcquire()) {
+                try { api.primePublicPhotoUrls(todo) } finally { photoSigningSlots.release() }
+            }
+        }
+    }
+    LaunchedEffect(warm, next, enabled, useBatch, if (size == ListingPhotoSize.CARD) ready else true) {
+        if (!useBatch && enabled && next != null && (size != ListingPhotoSize.CARD || ready)) {
             val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size))
             if (context.imageLoader.memoryCache?.get(key) == null && photoSigningSlots.tryAcquire()) {
                 try { api.signedPhoto(next, jwt) } finally { photoSigningSlots.release() }
