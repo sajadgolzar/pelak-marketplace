@@ -45,7 +45,7 @@ try:
     rows=list(walk(json.loads(Path("patterns.candidate.json").read_text())))
     hits=[r for r in rows if r.get("type")=="otp" and r.get("pattern_status")=="active"
           and "پلاک" in str(r.get("pattern_message",""))
-          and [v.get("name") for v in r.get("variables",[]) if isinstance(v,dict)]==["CODE"]]
+          and re.search(r"\bCODE\b", str(r.get("pattern_message",""))+" "+str(r.get("variable",""))+" "+str(r.get("variables","")))]
     if len(hits)!=1:
         raise ValueError("pattern_not_unique")
     code=hits[0].get("pattern_code") or hits[0].get("code") or ""
@@ -57,8 +57,10 @@ try:
                     "IPPANEL_FROM_NUMBER":sender,"PELAK_OTP_GATEWAY_ENABLED":"false",
                     "PELAK_OTP_DB":"/var/lib/pelak-otp-relay/budget.sqlite"}.items():
             f.write(k+"="+v+"\n")
-except (OSError,ValueError,TypeError):
-    print("CREDENTIAL_VALIDATION_FAILED")
+except (OSError,ValueError,TypeError) as e:
+    reason=str(e)
+    safe={"unsafe_permissions","config_format","signing_format","pattern_not_unique","pattern_format"}
+    print("CREDENTIAL_VALIDATION_FAILED", reason if reason in safe else "input_error")
     raise SystemExit(1) from None
 print("CREDENTIALS_CONFIGURED_WITH_SENDING_OFF")
 PY
