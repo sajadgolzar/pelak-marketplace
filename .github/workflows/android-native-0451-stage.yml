@@ -23,8 +23,8 @@ jobs:
         run: |
           set -euo pipefail
           for attempt in $(seq 1 120); do
-            gh api repos/"$GITHUB_REPOSITORY"/actions/runs/49401869744 > "$RUNNER_TEMP/qa.json"
-            python3 -c 'import json,sys;r=json.load(open(sys.argv[1]));assert r["head_sha"]=="3952432f11f186aa00df6f2561513503352dd8d6" and r["workflow_id"]==454259776' "$RUNNER_TEMP/qa.json"
+            gh api repos/"$GITHUB_REPOSITORY"/actions/runs/49404170531 > "$RUNNER_TEMP/qa.json"
+            python3 -c 'import json,sys;r=json.load(open(sys.argv[1]));assert r["head_sha"]=="b6e015076b0d027e371323f201884b0321ef8da0" and r["workflow_id"]==454259776' "$RUNNER_TEMP/qa.json"
             status=$(python3 -c 'import json,sys;print(json.load(open(sys.argv[1]))["status"])' "$RUNNER_TEMP/qa.json")
             if [ "$status" = completed ]; then break; fi
             sleep 15
@@ -33,7 +33,7 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
-          run-id: 49401869744
+          run-id: 49404170531
           name: pelak-native-0451-signed-device-qa
           path: ${{ runner.temp }}/pelak-0451
       - name: Verify APK integrity, version and original signing certificate
@@ -67,7 +67,7 @@ jobs:
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git merge --no-edit origin/main
-          qa=3952432f11f186aa00df6f2561513503352dd8d6
+          qa=b6e015076b0d027e371323f201884b0321ef8da0
           git fetch --no-tags origin refs/heads/qa/native-0451-profile-photo
           test "$(git rev-parse origin/main:android-native)" = '527bee7bea1fea4ccfcc6b7252484680e515b04d'
           source_tree=$(git rev-parse "$qa:android-native")
