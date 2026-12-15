@@ -184,8 +184,10 @@
       });
       options.appendChild(button);
     });
-    var instagram = footer.querySelector('a.pelak-footer-instagram');
-    if (instagram) options.appendChild(instagram);
+    var social = footer.querySelector('.pelak-footer-social');
+    var instagram = social?.querySelector('a.pelak-footer-instagram');
+    var telegram = social?.querySelector('a.pelak-footer-telegram');
+    if (social) options.appendChild(social);
     menu.appendChild(options);
     var downloads = footer.querySelector('#pelakPlatformFooter');
     footer.insertBefore(menu, downloads || null);
@@ -233,6 +235,11 @@
         var label = {fa:'اینستاگرام پلاک',en:'PELAK on Instagram',ar:'بلاك على إنستغرام',ka:'PELAK ინსტაგრამზე'}[getLang()] || 'PELAK on Instagram';
         instagram.setAttribute('aria-label', label);
         instagram.title = label;
+      }
+      if (telegram) {
+        var telegramLabel = {fa:'کانال تلگرام پلاک',en:'PELAK Telegram channel',ar:'قناة بلاك على تيليغرام',ka:'PELAK-ის Telegram არხი'}[getLang()] || 'PELAK Telegram channel';
+        telegram.setAttribute('aria-label', telegramLabel);
+        telegram.title = telegramLabel;
       }
       options.querySelectorAll('button').forEach(function (button, index) {
         button.textContent = terms[index + 1];
