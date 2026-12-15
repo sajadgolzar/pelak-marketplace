@@ -1,0 +1,72 @@
+name: Publish two approved Pelak reels to Telegram
+on:
+  push:
+    branches: [ops/telegram-reels-2026-12-15]
+    paths: ['.github/workflows/pelak-telegram-reels-2026-12-15.yml']
+permissions: {}
+concurrency:
+  group: pelak-tg-reels-2026-12-15
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Verify the two approved clips and post to the Pelak channel
+        env:
+          BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import hashlib, json, os, urllib.request, urllib.parse, uuid
+          token = os.environ.get('BOT_TOKEN', '')
+          if not token:
+              raise SystemExit('Existing Telegram bot key is not available')
+          channel = '@pelakauto'
+          posts = [
+              ('guide', 'https://static.metricool.com/planner/202612/8789185-file-14955995659510678312.mp4',
+               'b05699383a2a8711ae297ae77dd70a6b5085a142ba23599380de2b9ad3f84010',
+               '🚘 <b>چطور رایگان آگهی خودرو ثبت کنیم؟</b>\n\nاز نوار پایین سایت «ثبت آگهی» رو بزن، عکس و مشخصات ماشین رو اضافه کن و «ارسال برای بررسی» رو بزن. وضعیت آگهی رو از «آگهی‌های من» ببین. این ویدئو یک نمونهٔ آموزشیه.\n\n🌐 pelakauto.ir\n📸 <a href="https://www.instagram.com/reel/Dg-KC7SBaGo/">همین ریلز در اینستاگرام</a>'),
+              ('market', 'https://static.metricool.com/planner/202612/8789185-file-17391260429139810137.mp4',
+               'e3b6038088a22b89f395271faaabe04da76d1713c20a28cd11ba200be47e98c2',
+               '📊 <b>چی گرون شد، چی ارزون شد؟ | ۲۴ آذر ۱۴۰۵</b>\n\n▪️ شاهین GL دنده‌ای: ۲۰۰ میلیون تومان کاهش\n▪️ مکسوس استار H: ۱ میلیارد تومان افزایش\n▪️ تویوتا فرانت‌لندر هیبرید فول: ۱ میلیارد تومان کاهش\n\n<a href="https://pelakauto.ir/prices/">جدول کامل قیمت‌ها</a> | <a href="https://www.instagram.com/reel/Dg-KGb4hGjE/">تریل قیمت‌ها در اینستاگرام</a>\n\nMusic: “News Theme” by Kevin MacLeod (incompetech.com), shortened and faded. <a href="https://creativecommons.org/licenses/by/4.0/">CC BY 4.0</a>.'),
+          ]
+          def telegram(method, data, kind):
+              req = urllib.request.Request('https://api.telegram.org/bot'+token+'/'+method, data=data, headers={'Content-Type':kind})
+              try:
+                  with urllib.request.urlopen(req,timeout=45) as f:
+                      body=json.load(f)
+              except Exception as e:
+                  raise RuntimeError(f'{method}: {type(e).__name__} {getattr(e,"code","")}') from None
+              if not body.get('ok'):
+                  raise RuntimeError(f'{method}: Telegram did not confirm')
+              return body['result']
+          chat=telegram('getChat',urllib.parse.urlencode({'chat_id':channel}).encode(),'application/x-www-form-urlencoded')
+          if chat.get('username','').lower()!='pelakauto' or chat.get('type')!='channel':
+              raise SystemExit('Channel identity mismatch')
+          vetted=[]
+          for kind,url,digest,caption in posts:
+              with urllib.request.urlopen(url,timeout=35) as f:
+                  media=f.read(4_000_000)
+              if hashlib.sha256(media).hexdigest()!=digest:
+                  raise SystemExit('Approved media checksum did not match: '+kind)
+              vetted.append((kind,media,caption))
+          failures=[]
+          for kind,media,caption in vetted:
+              try:
+                  boundary=uuid.uuid4().hex
+                  parts=[]
+                  fields={'chat_id':channel,'caption':caption,'parse_mode':'HTML','supports_streaming':'true','disable_notification':'true','width':'1080','height':'1920'}
+                  for key,value in fields.items():
+                      parts.append(f'--{boundary}\r\nContent-Disposition: form-data; name="{key}"\r\n\r\n{value}\r\n'.encode())
+                  parts.extend([f'--{boundary}\r\nContent-Disposition: form-data; name="video"; filename="{kind}.mp4"\r\nContent-Type: video/mp4\r\n\r\n'.encode(),media,f'\r\n--{boundary}--\r\n'.encode()])
+                  result=telegram('sendVideo',b''.join(parts),'multipart/form-data; boundary='+boundary)
+                  if result['chat']['id']!=chat['id'] or not result.get('video'):
+                      raise RuntimeError('Invalid video receipt')
+                  print(f'CONFIRMED {kind} https://t.me/pelakauto/{result["message_id"]}',flush=True)
+              except Exception as e:
+                  print(f'UNCONFIRMED {kind} {e}',flush=True)
+                  failures.append(kind)
+          if failures:
+              raise SystemExit('One or more sends were not confirmed; inspect receipts before any retry')
+          PY
