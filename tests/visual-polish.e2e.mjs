@@ -255,8 +255,10 @@ async function testNews(width) {
     assert.ok(await news.locator('li a').count());
     assert.ok(await news.locator('time[datetime]').count());
     await page.locator('#pelakMenuTrigger').click();
+    const group = page.locator('#pelakMenuItems [data-pelak-menu-group="knowledge"]');
+    if (await group.getAttribute('aria-expanded') === 'false') await group.click();
     const menuLink = page.locator('#pelakMenuItems a[href="/news/"]');
-    assert.ok(await menuLink.isVisible());
+    await menuLink.waitFor({state:'visible', timeout:5000});
     assert.equal(await menuLink.innerText(), 'آخرین اخبار خودرویی');
     await menuLink.click();
     await page.waitForURL('**/news/');
