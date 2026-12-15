@@ -77,7 +77,7 @@ for slug in extra_slugs:
  if f'href="{BASE+path}"' not in doc or f'data-key="{slug}"' not in doc:
   raise ValueError('Additional model page invalid: '+path)
  if path not in paths: extra_paths.append(path)
-urls=['/','/brands/','/car-price','/about/','/import-cost/','/ads/','/guides/used-car-checklist/','/guides/sell-car-checklist/']+sorted(paths)+['/android','/ios','/sell-car/','/showrooms/']+extra_paths+['/legal/']
+urls=['/','/brands/','/car-price','/about/','/import-cost/','/ads/','/guides/used-car-checklist/','/guides/sell-car-checklist/']+sorted(paths)+['/android','/ios','/sell-car/','/showrooms/']+extra_paths+['/legal/','/social/']
 if len(urls)!=len(set(urls)): raise ValueError('Duplicate sitemap URL')
 paths.extend(extra_paths)
 (ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+BASE+p+'</loc>'+('<lastmod>'+price_date+'</lastmod>' if p=='/prices/' else '<lastmod>2026-12-09</lastmod>' if p=='/legal/' else '<lastmod>2026-12-12</lastmod>' if p=='/brands/' else '')+'</url>' for p in urls)+'</urlset>\n')
