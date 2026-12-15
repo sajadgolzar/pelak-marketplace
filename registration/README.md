@@ -1,0 +1,3 @@
+# Registration calendar
+
+Review each original notice and its official signup site before changing `entries.json`. `sourcePublished` is ISO Gregorian date. `startsAt`, `endsAt`, and optional `closedAt` are explicit Tehran ISO timestamps with `+03:30`; set `endsAt` to `null` for capacity-only notices. `capacityDependent` is a boolean. Record early closures only from verified official notices; an absent notice does not establish a sale is open. Run `python scripts/build_discovery.py` and `node --test tests/registration-calendar.test.mjs`. Commit source data, generated registration and news pages, and sitemap atomically as applicable. No live inventory, registration processing or payments in Pelak.
