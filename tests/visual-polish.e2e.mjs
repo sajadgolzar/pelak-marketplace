@@ -244,7 +244,40 @@ async function testFirefoxMobile(blockUi) {
   } finally {await engine.close();}
 }
 
+async function testNews(width) {
+  const page = await browser.newPage({ viewport: { width, height: 900 } });
+  try {
+    await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
+    await page.goto('http://127.0.0.1:8765/', { waitUntil: 'domcontentloaded' });
+    const news = page.locator('.pelak-news-banner');
+    assert.ok(await news.isVisible());
+    assert.ok((await news.boundingBox()).width <= width);
+    assert.ok(await news.locator('li a').count());
+    assert.ok(await news.locator('time[datetime]').count());
+    await page.locator('#pelakMenuTrigger').click();
+    const group = page.locator('#pelakMenuItems [data-pelak-menu-group="knowledge"]');
+    if (await group.getAttribute('aria-expanded') === 'false') await group.click();
+    const menuLink = page.locator('#pelakMenuItems a[href="/news/"]');
+    await menuLink.waitFor({state:'visible', timeout:5000});
+    assert.equal(await menuLink.innerText(), 'آخرین اخبار خودرویی');
+    await menuLink.click();
+    await page.waitForURL('**/news/');
+    assert.equal(await page.locator('h1').innerText(), 'آخرین اخبار خودرویی');
+    assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://pelakauto.ir/news/');
+    assert.ok(await page.locator('article time[datetime]').count());
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.goto('http://127.0.0.1:8765/', { waitUntil: 'domcontentloaded' });
+    await news.locator('li a').first().click();
+    await page.waitForURL('**/news/#*');
+    assert.equal(await page.locator('article:target a[href^="https://"]').count(), 1);
+    console.log(width + 'px PELAK news menu, banner, source and deep-link passed.');
+  } finally { await page.close(); }
+}
+
 try {
+  await testNews(320);
+  await testNews(390);
+  await testNews(1365);
   await testFirefoxMobile(false);
   await testFirefoxMobile(true);
   await testMissingUiAssets();
