@@ -1,0 +1,30 @@
+[
+  {
+    "slug": "saipa-quick-rs-1405-09-23",
+    "maker": "سایپا",
+    "model": "کوییک R تیپ S",
+    "plan": "فروش فوق‌العاده",
+    "startsAt": "2026-12-14T12:00:00+03:30",
+    "endsAt": "2026-12-17T12:00:00+03:30",
+    "delivery": "۹۰ روز پس از پذیرش",
+    "sourceName": "اطلاعیهٔ رسمی سایپا",
+    "sourceUrl": "https://t.me/saipagroup_ir/4629",
+    "sourcePublished": "2026-12-14",
+    "registrationUrl": "https://saipa.iranecar.com/",
+    "capacityDependent": true
+  },
+  {
+    "slug": "locano-1405-09-24",
+    "maker": "مکث موتور",
+    "model": "لوکانو L5، L7 و L8",
+    "plan": "فروش نقدی",
+    "startsAt": "2026-12-15T11:00:00+03:30",
+    "endsAt": null,
+    "delivery": "۳۰ روز پس از واریز وجه",
+    "sourceName": "بخشنامهٔ رسمی لوکانو",
+    "sourceUrl": "https://ecodalucano.com/docs/terms-of-sale/lucano-terms-of-sale-17-14050922-onlinesales.pdf",
+    "sourcePublished": "2026-12-13",
+    "registrationUrl": "https://customer.ecodalucano.com/",
+    "capacityDependent": true
+  }
+]
