@@ -21,6 +21,8 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.currentCoroutineContext
+import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.launch
 import java.util.UUID
 
@@ -68,9 +70,30 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
     var error by remember { mutableStateOf("") }
     var refresh by remember { mutableIntStateOf(0) }
 
-    LaunchedEffect(messageId) {
-        if (!messageId.isNullOrBlank()) {
-            runCatching { api.supportThreadForMessage(session, messageId) }.getOrNull()?.let { active = it }
+    val linkGate = remember(session.userId, messageId) { NativeSupportLinkGate() }
+    var linkRetry by remember(linkGate) { mutableIntStateOf(0) }
+    var linkError by remember(linkGate) { mutableStateOf(false) }
+    fun dismissNotificationLink() {
+        linkGate.dismiss()
+        linkError = false
+    }
+    LaunchedEffect(linkGate, linkRetry) {
+        if (messageId.isNullOrBlank() || !linkGate.acceptsResult) return@LaunchedEffect
+        linkError = false
+        try {
+            val linkedThread = api.supportThreadForMessage(session, messageId)
+            currentCoroutineContext().ensureActive()
+            if (linkGate.acceptsResult && !composing) {
+                if (linkedThread == null) linkError = true
+                else {
+                    if (active?.id != linkedThread.id) messages = emptyList()
+                    active = linkedThread
+                }
+            }
+        } catch (cancel: CancellationException) {
+            throw cancel
+        } catch (_: Exception) {
+            if (linkGate.acceptsResult && !composing) linkError = true
         }
     }
     LaunchedEffect(active?.id, refresh) {
@@ -93,10 +116,15 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
         verticalArrangement = Arrangement.spacedBy(10.dp)) {
         item {
             if (error.isNotBlank()) Text(error, color = MaterialTheme.colorScheme.error)
+            if (linkError) {
+                Text("باز کردن گفتگوی اعلان ممکن نشد.", color = MaterialTheme.colorScheme.error)
+                TextButton(enabled = !busy, onClick = { linkRetry++ }) { Text("تلاش مجدد برای باز کردن گفتگو") }
+            }
             if (loading || busy) LinearProgressIndicator(Modifier.fillMaxWidth())
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (active != null || composing) {
                     TextButton(enabled = !busy, onClick = {
+                        dismissNotificationLink()
                         active = null
                         composing = false
                         pendingThread = null
@@ -110,7 +138,7 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
                         refresh++
                     }) { Text("گفتگوهای من") }
                 } else {
-                    Button(onClick = { composing = true }) { Text("پیام تازه") }
+                    Button(onClick = { dismissNotificationLink(); composing = true }) { Text("پیام تازه") }
                 }
                 TextButton(enabled = !loading && !busy, onClick = { refresh++ }) { Text("تازه‌سازی") }
             }
@@ -120,6 +148,7 @@ internal fun PelakSupportPage(api: PelakApi, session: PelakSession, messageId: S
                 ListItem(headlineContent = { Text(thread.subject) },
                     supportingContent = { Text(if (thread.status == "closed") "بسته‌شده" else if (thread.status == "answered") "پاسخ داده شده" else "باز") },
                     modifier = Modifier.clickable {
+                        dismissNotificationLink()
                         messages = emptyList()
                         active = thread
                     })

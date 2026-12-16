@@ -62,7 +62,16 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
             if (count > 0) {
                 val pager = rememberPagerState(pageCount = { count })
                 val displayed = remember(car.imagePaths) { mutableStateMapOf<String, Boolean>() }
-                val warm = if (!cached) PrefetchAdjacentListingPhoto(car.imagePaths, pager.settledPage, displayed.keys, null, ListingPhotoSize.CARD) else null
+                // On the catalogue, protect visible covers from speculative downloads
+                // for every onscreen card. Resume look-ahead after a gallery is used.
+                var galleryUsed by remember(car.imagePaths) { mutableStateOf(false) }
+                LaunchedEffect(pager.currentPage) {
+                    if (pager.currentPage > 0) galleryUsed = true
+                }
+                val warm = if (!cached) PrefetchAdjacentListingPhoto(
+                    car.imagePaths, pager.settledPage, displayed.keys, null, ListingPhotoSize.CARD,
+                    enabled = galleryUsed
+                ) else null
                 HorizontalPager(state = pager,modifier = Modifier.fillMaxSize().testTag("feed-gallery-"+car.id),beyondViewportPageCount = 0) { i ->
                     CarPhoto(car.imagePaths.getOrNull(i),car.title,null,
                         Modifier.fillMaxSize().then(if (cached) Modifier else Modifier.clickable(onClick = onOpen)),
