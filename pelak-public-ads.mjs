@@ -25,14 +25,31 @@ async function query(params,fetcher,now){
 }
 function shell(title,description,canonical,body,{status=200,index=true,ogTitle=title,image=SITE+'/pelak-icon-512.png'}={}){return new Response('<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>'+esc(title)+'</title><meta name="description" content="'+esc(description)+'">'+(index?'<link rel="canonical" href="'+esc(canonical)+'">':status===404?'<meta name="robots" content="noindex,follow">':'')+'<meta property="og:site_name" content="پلاک | PELAK"><meta property="og:title" content="'+esc(ogTitle)+'"><meta property="og:description" content="'+esc(description)+'"><meta property="og:url" content="'+esc(canonical)+'"><meta property="og:image" content="'+esc(image)+'"><link rel="icon" href="/pelak-icon-512.png"><link rel="stylesheet" href="/pelak-font.css?v=1"><link rel="stylesheet" href="/discovery.css?v=2"></head><body><header><div><a class="brand" href="/">PEL<span>A</span>K | پلاک</a><nav class="topnav" aria-label="راهنما"><a href="/ads/">آگهی‌ها</a><a href="/car-price.html">تخمین قیمت</a><a href="/car-guide/">راهنمای خرید</a></nav></div></header><main>'+body+'</main><footer><a href="/">بازگشت به پلاک</a> · <a href="/about/">درباره پلاک</a></footer></body></html>',{status,headers:{'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff',...(status===404?{'X-Robots-Tag':'noindex, follow'}:{}),...(status===503?{'Retry-After':'60'}:{})}});}
 function unavailable(status){return shell(status===404?'آگهی در دسترس نیست | پلاک':'دسترسی موقتاً ممکن نیست | پلاک','به بازار خودرو پلاک بازگردید.',SITE+'/ads/','<h1>'+(status===404?'این آگهی در دسترس نیست':'دریافت آگهی‌ها موقتاً ممکن نیست')+'</h1><p>برای مشاهده سایر آگهی‌ها به پلاک برگرد.</p><a class="button" href="/">بازگشت به پلاک</a>',{status,index:false});}
+// The crawlable URL uses a listing ID, never a caller-provided storage path.
+// Revalidate publication on every access before granting a short-lived URL.
+export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...args),now=Date.now()){
+ const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
+ const reply=(status)=>new Response(null,{status,headers});
+ if(!UUID.test(id??''))return reply(404);
+ try{
+  const canonicalId=id.toLowerCase();
+  const rows=await query({id:'eq.'+canonicalId,limit:'1',select:'id,listing_status,expires_at,image_paths'},fetcher,now);
+  const row=rows.find(x=>isPublic(x,now)&&Object.hasOwn(x,'expires_at')&&x.id.toLowerCase()===canonicalId);
+  if(!row||!Array.isArray(row.image_paths)||!row.image_paths[0])return reply(404);
+  const photo=await publicListingPreview(row.image_paths,fetcher,{thumbnail:true});
+  if(!photo)return reply(503);
+  return new Response(null,{status:307,headers:{...headers,Location:photo}});
+ }catch{return reply(503);}
+}
 export async function detail(request,id,fetcher=(...args)=>globalThis.fetch(...args),now=Date.now()){
  if(!UUID.test(id??''))return unavailable(404);
  try{const rows=await query({id:'eq.'+id.toLowerCase(),limit:'1',select:FIELDS+',title,image_paths'},fetcher,now),r=rows.find(x=>isPublic(x,now)&&x.id.toLowerCase()===id.toLowerCase());if(!r)return unavailable(404);
  const canonical=SITE+pathFor(r.id),title=titleFor(r),location=[clean(r.city),clean(r.country)].filter(Boolean).join('، '),price=priceFor(r),status={ready:'آماده تحویل',abroad:'خارج از کشور',in_transit:'در مسیر',customs:'گمرک'}[r.vehicle_status]||'اعلام نشده';
  const desc=['آگهی فروش '+title,location,price].filter(Boolean).join(' | ');
  const facts=[['برند',clean(r.make)],['مدل',clean(r.model)],['تیپ',clean(r.trim)],['سال ساخت',Number.isInteger(r.year)?String(r.year):''],['کارکرد',Number.isInteger(r.mileage_km)&&r.mileage_km>=0?fmt.format(r.mileage_km)+' کیلومتر':''],['موقعیت',location],['وضعیت خودرو',status],['قیمت اعلامی فروشنده',price]];
- const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="/ads/">آگهی‌ها</a></nav><h1>'+esc(title)+'</h1><p class="lead">آگهی فروش خودرو در بازار آنلاین پلاک</p><section class="panel"><h2>مشخصات خودرو</h2><dl>'+facts.filter(x=>x[1]).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl><div class="actions"><a class="button" href="/?listing='+esc(r.id)+'">مشاهده تصاویر، جزئیات و ارتباط با فروشنده</a><a class="button secondary" href="/?q='+encodeURIComponent(clean(r.model))+'">جست‌وجوی آگهی‌های همین مدل</a></div><p class="hint">قیمت و مشخصات توسط فروشنده اعلام شده‌اند؛ پیش از معامله آن‌ها را مستقلاً بررسی کن.</p></section>';
  const image=await publicListingPreview(r.image_paths,fetcher);
+ const cover=image?'<figure style="margin:20px 0;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2"><img src="'+pathFor(r.id)+'cover" alt="'+esc('عکس '+title)+'" width="640" height="480" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain"></figure>':'';
+ const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="/ads/">آگهی‌ها</a></nav><h1>'+esc(title)+'</h1><p class="lead">آگهی فروش خودرو در بازار آنلاین پلاک</p>'+cover+'<section class="panel"><h2>مشخصات خودرو</h2><dl>'+facts.filter(x=>x[1]).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl><div class="actions"><a class="button" href="/?listing='+esc(r.id)+'">مشاهده تصاویر، جزئیات و ارتباط با فروشنده</a><a class="button secondary" href="/?q='+encodeURIComponent(clean(r.model))+'">جست‌وجوی آگهی‌های همین مدل</a></div><p class="hint">قیمت و مشخصات توسط فروشنده اعلام شده‌اند؛ پیش از معامله آن‌ها را مستقلاً بررسی کن.</p></section>';
  return shell(title+' | خرید خودرو در پلاک',desc,canonical,body,{ogTitle:listingShareTitle(r)+' | پلاک',...(image?{image}:{})});
  }catch{return unavailable(503);}
 }
