@@ -161,6 +161,8 @@ class NativeUiRegressionTest {
         }
         val menu = compose.onNodeWithTag("pelak-account-menu")
         compose.onNodeWithText("پروفایل اجتماعی").assertIsDisplayed()
+        menu.performScrollToNode(hasText("دعوت به همکاری"))
+        compose.onNodeWithText("دعوت به همکاری").assertIsDisplayed()
         menu.performScrollToNode(hasText("ثبت نمایشگاه"))
         compose.onNodeWithText("ثبت نمایشگاه").assertIsDisplayed()
         menu.performScrollToNode(hasText("مدیریت نمایشگاه"))
@@ -172,6 +174,47 @@ class NativeUiRegressionTest {
         compose.onNodeWithContentDescription("بازگشت").performClick()
         menu.assertExists()
         compose.onNodeWithTag("pelak-device-notifications-toggle").assertDoesNotExist()
+    }
+
+    @Test fun smsAccountShowsSignInMethodInMenuAndSettings() {
+        val sms = session.copy(email = "")
+        val recovery = PelakSessionRecovery(current = { sms }, refresh = { it }, save = {})
+        compose.setContent {
+            MaterialTheme { PelakAccountMenu(PelakApi(), sms, recovery, onNavigate = {}, onLogout = {}) }
+        }
+        compose.onNodeWithText("ورود با شمارهٔ موبایل").assertIsDisplayed()
+        compose.onNodeWithTag("pelak-account-menu").performScrollToNode(hasText("تنظیمات", substring = false))
+        compose.onNodeWithText("تنظیمات").performClick()
+        compose.onNodeWithText("تنظیمات پلاک").assertIsDisplayed()
+        compose.onAllNodesWithText("ورود با شمارهٔ موبایل").onLast().assertIsDisplayed()
+        compose.onNodeWithText("زبان").assertDoesNotExist()
+        compose.onNodeWithText("ظاهر").assertDoesNotExist()
+    }
+
+    @Test fun profileAvatarFailureDoesNotHideBlockedUsersAndCanRetry() {
+        var avatarRequests = 0
+        compose.setContent {
+            MaterialTheme {
+                NativeSocialProfile(PelakApi(), session, {}, readSection = { action ->
+                    when (action) {
+                        "my_profile" -> JSONObject().put("display_name", "کاربر نمونه")
+                        "my_blocks" -> org.json.JSONArray().put(JSONObject().put("display_name", "مسدودشده نمونه"))
+                        "avatar" -> {
+                            if (++avatarRequests == 1) error("simulated failure")
+                            JSONObject()
+                        }
+                        else -> error(action)
+                    }
+                })
+            }
+        }
+        compose.onNodeWithText("کاربر نمونه").assertExists()
+        compose.onNodeWithText("دریافت عکس ناموفق بود؛ تلاش مجدد").assertExists()
+        compose.onNodeWithText("کاربران مسدودشده").performScrollTo().performClick()
+        compose.onNodeWithText("مسدودشده نمونه").assertExists()
+        compose.onNodeWithText("دریافت عکس ناموفق بود؛ تلاش مجدد").performScrollTo().performClick()
+        compose.onNodeWithText("دریافت عکس ناموفق بود؛ تلاش مجدد").assertDoesNotExist()
+        compose.runOnIdle { check(avatarRequests == 2) }
     }
 
     @Test fun notificationSwitchCanTurnOffAndOn() {

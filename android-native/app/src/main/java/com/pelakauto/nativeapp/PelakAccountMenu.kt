@@ -46,7 +46,7 @@ internal fun PelakAccountMenu(
     onShowroomHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
-    val email = session.email
+    val accountIdentity = session.email.ifBlank { "ورود با شمارهٔ موبایل" }
     val pushScope = rememberCoroutineScope()
     fun osAllowsAlerts() = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
         (Build.VERSION.SDK_INT < 33 || ContextCompat.checkSelfPermission(
@@ -213,7 +213,7 @@ internal fun PelakAccountMenu(
     }
     val sections = listOf(
         "حساب و آگهی‌ها" to listOf("social", "mine", "insights"),
-        "نمایشگاه" to listOf(ShowroomDestination.REGISTER.page, ShowroomDestination.MANAGE.page),
+        "نمایشگاه" to listOf(ShowroomDestination.REGISTER.page, ShowroomDestination.MANAGE.page, "team-invitations"),
         "ذخیره‌ها و جست‌وجو" to listOf("favorites", "recent", "radar"),
         "تنظیمات و پشتیبانی" to listOf("notifications", "settings", "help", "safety", "news", "share", "about")
     )
@@ -232,7 +232,7 @@ internal fun PelakAccountMenu(
                         tint = MaterialTheme.colorScheme.primary)
                     Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                         Text("پلاک من", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text(email, style = MaterialTheme.typography.bodySmall, maxLines = 2,
+                        Text(accountIdentity, style = MaterialTheme.typography.bodySmall, maxLines = 2,
                             overflow = TextOverflow.Ellipsis)
                     }
                 }
@@ -275,7 +275,7 @@ internal fun PelakAccountMenu(
             text = {
                 Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                     Text("حساب کاربری", fontWeight = FontWeight.Bold)
-                    Text(email, style = MaterialTheme.typography.bodySmall)
+                    Text(accountIdentity, style = MaterialTheme.typography.bodySmall)
                     HorizontalDivider()
                     Text("اعلان‌ها", fontWeight = FontWeight.Bold)
                     Text("مجوز اعلان‌ها از تنظیمات گوشی مدیریت می‌شود.", style = MaterialTheme.typography.bodySmall)
@@ -289,12 +289,7 @@ internal fun PelakAccountMenu(
                         }
                         context.startActivity(intent)
                     }) { Text("تنظیمات اعلان‌های گوشی") }
-                    HorizontalDivider()
-                    Text("زبان", fontWeight = FontWeight.Bold)
-                    Text("فارسی · زبان‌های دیگر در دست توسعه", style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider()
-                    Text("ظاهر", fontWeight = FontWeight.Bold)
-                    Text("حالت تاریک در نسخه‌های بعدی اضافه می‌شود.", style = MaterialTheme.typography.bodySmall)
+
                     HorizontalDivider()
                     Text("نسخه برنامه: " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall)
                     NativeUpdateChecker()
