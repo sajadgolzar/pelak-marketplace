@@ -14,7 +14,9 @@ def link(path,text,cls=''):
 def actions(query=None,ref=None):
  qs='?model='+urllib.parse.quote(query) if query else ''
  find='?q='+urllib.parse.quote(query) if query else ''
- return '<div class="actions">'+link('/car-price.html'+qs,'تخمین قیمت خودرو','button')+link('/'+find,'مشاهده آگهی‌ها در پلاک','button secondary')+'</div>'
+ estimator_path='/car-price' if query else '/car-price.html'
+ estimator_label='تخمین قیمت کارکردهٔ همین مدل' if query else 'تخمین قیمت خودرو'
+ return '<div class="actions">'+link(estimator_path+qs,estimator_label,'button')+link('/'+find,'مشاهده آگهی‌ها در پلاک','button secondary')+'</div>'
 def cards(items):
  return '<div class="cards">'+''.join(f'<a class="card" href="{E(p)}"><h3>{E(t)}</h3><p>{E(d)}</p></a>' for p,t,d in items)+'</div>'
 def write(path,title,description,body,parent=None,article=False):

@@ -10,3 +10,16 @@ test('Pages server render preserves static article and injects valid prices',asy
 test('unknown slug passes through without using upstream',async()=>{assert.equal(await marketPage({request:new Request('https://pelakauto.ir/prices/not-a-model/'),next:()=>Promise.resolve('next')},'price'),'next');});
 
 test('market tables display ungrouped Latin years and retain all price and action cells',()=>{const imported={...row,brand:'هیوندای',model:'توسان',trim:'توربو',year:2025,id:'x-2025',price:13300000000};const html=renderMarket(d([imported]),'price','hyundai-tucson',now);assert.ok(html.includes('<bdi dir="ltr">2025</bdi> میلادی'));assert.ok(html.includes('۱۳٬۳۰۰٬۰۰۰٬۰۰۰'));assert.ok(html.includes('class="market-table"'));assert.ok(html.includes('ref=x-2025'));assert.ok(html.includes('/?q='+encodeURIComponent(imported.model)));assert.equal((html.match(/role="cell"/g)||[]).length,5);const domestic=renderMarket(d([row]),'price','peugeot-207',now);assert.ok(domestic.includes('<bdi dir="ltr">1405</bdi> شمسی'));const budget=renderMarket(d([row]),'budget','budget-3-billion',now);assert.equal((budget.match(/role="cell"/g)||[]).length,6);assert.ok(budget.includes('class="market-model"'));});
+
+test('price landing and generated model pages expose clear estimator links',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const read=(path)=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const daily=await read('prices/index.html');
+ const callout=daily.indexOf('<a class="button" href="/car-price">تخمین قیمت خودرو کارکرده</a>');
+ assert.ok(callout>daily.indexOf('<main>') && callout<daily.indexOf('<section id="daily-prices">'));
+ const directory=JSON.parse(await read('discovery-content.json'));
+ for(const {slug,query} of directory.models){
+  const html=await read('prices/'+slug+'/index.html');
+  assert.ok(html.includes('<a href="/car-price?model='+encodeURIComponent(query)+'" class="button">تخمین قیمت کارکردهٔ همین مدل</a>'),slug);
+ }
+});
