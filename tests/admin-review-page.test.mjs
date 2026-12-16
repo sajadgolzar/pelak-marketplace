@@ -40,4 +40,17 @@ test('no full-list RPC and thumbnail loading is viewport driven',()=>{
  const admin=html.slice(html.indexOf('/* PELAK admin extension.'),html.indexOf('<!--',html.indexOf('/* PELAK admin extension.'))>0?html.indexOf('<!--',html.indexOf('/* PELAK admin extension.')):html.indexOf('</script>',html.indexOf('/* PELAK admin extension.')));
  assert.ok(admin.includes("rpc('pelak_admin_review_page_v1'"));assert.ok(!admin.includes("rpc('pelak_admin_list_listings'"));
  assert.ok(admin.includes('adminPhotoObserver.observe(el)'));assert.ok(admin.includes('if(entry.isIntersecting)'));
+});test('pending is the selected status; reopening Listings resets the view',()=>{
+ assert.match(html,/<select id="adminStatusFilter"><option value="pending" selected>در انتظار تأیید<\/option>/);
+ assert.match(html,/pelak:admin-section.*section!=='listings'.*value='pending'/);
+});
+test('pending requests keep published listings out even after a concurrent status change',async()=>{
+ const f=fixture({rpc:()=>({matching:1,rows:[{id:'one',listing_status:'published'}]})});
+ f.get('adminStatusFilter').value='pending';await f.ctx.refreshAdmin();
+ assert.equal(f.calls[0].p_status,'pending');assert.equal(f.ctx.adminRows.length,0);
+});
+test('only public published details omit the redundant listing status',()=>{
+ assert.match(html,/const publicGallery=!opts\.admin&&r\.listing_status==='published';/);
+ assert.match(html,/if\(publicGallery&&key==='وضعیت آگهی'\)return;/);
+ assert.match(html,/if\(opts\.admin\?value!==undefined:pelakListingHasValue\(value\)\)/);
 });
