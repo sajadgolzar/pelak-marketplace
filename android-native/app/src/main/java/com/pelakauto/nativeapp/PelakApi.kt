@@ -457,8 +457,7 @@ internal class PelakApi {
             Unit
         }
 
-    suspend fun favoriteCars(session: PelakSession): List<Car> = withContext(Dispatchers.IO) {
-        val ids = favoriteIds(session)
+    suspend fun favoriteCars(session: PelakSession, ids: Set<String>): List<Car> = withContext(Dispatchers.IO) {
         if (ids.isEmpty()) return@withContext emptyList()
         val all = mutableListOf<Car>()
         ids.chunked(50).forEach { chunk ->

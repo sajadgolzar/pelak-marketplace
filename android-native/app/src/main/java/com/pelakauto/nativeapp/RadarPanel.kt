@@ -31,15 +31,40 @@ internal fun RadarPanel(api: PelakApi, session: PelakSession, sessionRecovery: P
     var alerts by remember { mutableStateOf(emptyList<RadarAlert>()) }
     var busy by remember { mutableStateOf(false) }
     var loaded by remember { mutableStateOf(false) }
+    var rulesError by remember { mutableStateOf(false) }
+    var alertsLoaded by remember { mutableStateOf(false) }
+    var alertsBusy by remember { mutableStateOf(false) }
+    var alertsError by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var pendingDelete by remember { mutableStateOf<RadarRule?>(null) }
     val scope=rememberCoroutineScope()
     val currentSession by rememberUpdatedState(session)
-    suspend fun reload() {
+    var alertsJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+    val alertsEpoch = remember { ListingSearchEpoch() }
+    fun reloadAlerts() {
+        val epoch=alertsEpoch.begin()
+        alertsJob?.cancel()
         val userId=currentSession.userId
-        val rs=sessionRecovery.read(userId) { api.radarRules(it) }
-        val inbox=sessionRecovery.read(userId) { api.radarAlerts(it) }
-        rules=rs; alerts=inbox; loaded=true
+        fun isCurrent() = alertsEpoch.isCurrent(epoch) && currentSession.userId==userId
+        alertsBusy=true; alertsError=false
+        alertsJob=scope.launch {
+            try {
+                readRadarPart({ sessionRecovery.read(userId) { api.radarAlerts(it) } },
+                    { if (isCurrent()) { alerts=it; alertsLoaded=true } },
+                    { if (isCurrent()) alertsError=true })
+            } finally { if (isCurrent()) alertsBusy=false }
+        }
+    }
+    suspend fun reloadRules() {
+        val userId=currentSession.userId
+        rulesError=false
+        readRadarPart({ sessionRecovery.read(userId) { api.radarRules(it) } },
+            { if (currentSession.userId==userId) { rules=it; loaded=true } },
+            { if (currentSession.userId==userId) rulesError=true })
+    }
+    suspend fun reload() {
+        reloadAlerts()
+        reloadRules()
     }
     fun run(action: suspend () -> Unit) {
         if(busy) return
@@ -84,7 +109,10 @@ internal fun RadarPanel(api: PelakApi, session: PelakSession, sessionRecovery: P
             if(message.isNotBlank()) Text(message)
         }
         item { Text("رادارهای من ("+rules.size+" از ۲۰)",fontWeight=FontWeight.Bold,fontSize=18.sp)
-            if(loaded && rules.isEmpty()) Text("هنوز راداری ذخیره نشده است.") }
+            if (rulesError) {
+                Text("دریافت رادارها ناموفق بود.")
+                TextButton(enabled=!busy,onClick={run{reloadRules()}}){Text("تلاش مجدد رادارها")}
+            } else if(loaded && rules.isEmpty()) Text("هنوز راداری ذخیره نشده است.") }
         items(rules,key={"rule-"+it.id}) { rule ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
@@ -100,7 +128,11 @@ internal fun RadarPanel(api: PelakApi, session: PelakSession, sessionRecovery: P
             }
         }
         item { Text("صندوق اعلان‌ها ("+alerts.count{!it.isRead}+" خوانده‌نشده)",fontWeight=FontWeight.Bold,fontSize=18.sp)
-            if(loaded && alerts.isEmpty()) Text("هنوز اعلان منطبق تازه‌ای ندارید.") }
+            if (alertsBusy) LinearProgressIndicator(Modifier.fillMaxWidth())
+            if (alertsError) {
+                Text("دریافت صندوق اعلان‌ها ناموفق بود.")
+                TextButton(enabled=!alertsBusy,onClick={reloadAlerts()}){Text("تلاش مجدد صندوق اعلان‌ها")}
+            } else if(alertsLoaded && alerts.isEmpty()) Text("هنوز اعلان منطبق تازه‌ای ندارید.") }
         items(alerts,key={"alert-"+it.id}) { alert ->
             Card(Modifier.fillMaxWidth()) {
                 Column(Modifier.padding(12.dp)) {
@@ -110,7 +142,7 @@ internal fun RadarPanel(api: PelakApi, session: PelakSession, sessionRecovery: P
                     Text("قیمت: "+radarPrice(alert.newPrice,alert.currency))
                     Text(alert.observedAt,style=MaterialTheme.typography.bodySmall)
                     TextButton(enabled=!busy,onClick={run{val car=api.radarListing(alert.listingId);if(car==null)message="آگهی دیگر در دسترس نیست." else onListing(car)}}){Text("مشاهده آگهی")}
-                    if(!alert.isRead) TextButton(enabled=!busy,onClick={run{api.readRadarAlert(sessionRecovery.fresh(currentSession.userId),alert.id);reload()}}){Text("خوانده شد")}
+                    if(!alert.isRead) TextButton(enabled=!busy && !alertsBusy,onClick={run{api.readRadarAlert(sessionRecovery.fresh(currentSession.userId),alert.id);reloadAlerts()}}){Text("خوانده شد")}
                 }
             }
         }

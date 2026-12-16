@@ -428,7 +428,10 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var searchLoading by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
     var moreLoading by remember { mutableStateOf(false) }
-    var searchHasMore by remember { mutableStateOf(true) }
+    var searchHasMore by remember { mutableStateOf(false) }
+    var searchMoreLoading by remember { mutableStateOf(false) }
+    var searchRefresh by remember { mutableIntStateOf(0) }
+    val searchEpoch = remember { ListingSearchEpoch() }
     var homeHasMore by remember { mutableStateOf(true) }
     var favorites by remember { mutableStateOf<List<Car>>(emptyList()) }
     var favoriteIds by remember { mutableStateOf<Set<String>>(emptySet()) }
@@ -472,21 +475,26 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         PelakSessionRecovery(current = { session }, refresh = { api.refreshSession(it) }, save = { saveSession(it) },
             onReauth = { rejected -> if (session?.refreshToken == rejected.refreshToken) { reauthUser = rejected.userId; showReauth = true } })
     }
+    val favoritesEpoch = remember { ListingSearchEpoch() }
     fun refreshFavorites(current: PelakSession) {
+        if (favoriteBusy || session?.userId != current.userId) return
+        val epoch = favoritesEpoch.begin()
+        fun isCurrent() = favoritesEpoch.isCurrent(epoch) && session?.userId == current.userId
+        favoritesLoading = true
+        favoritesError = null
         scope.launch {
-            favoritesLoading = true
-            favoritesError = null
             try {
                 val fresh = sessionRecovery.fresh(current.userId)
                 val ids = api.favoriteIds(fresh)
-                val rows = api.favoriteCars(fresh)
-                if (session?.userId == current.userId) {
+                val rows = api.favoriteCars(fresh, ids)
+                if (isCurrent()) {
                     favoriteIds = ids
                     favorites = rows
                 }
-            } catch (_: Exception) {
-                favoritesError = "دریافت نشان‌ها ناموفق بود؛ دوباره تلاش کن."
-            } finally { favoritesLoading = false }
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) {
+                if (isCurrent()) favoritesError = "دریافت نشان‌ها ناموفق بود؛ دوباره تلاش کن."
+            } finally { if (isCurrent()) favoritesLoading = false }
         }
     }
 
@@ -494,6 +502,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         if (favoriteBusy || car.listingStatus != "published") return
         val current = session ?: run { selected = null; tab = 4; return }
         val saved = car.id in favoriteIds
+        favoritesEpoch.begin()
+        favoritesLoading = false
         favoriteBusy = true
         scope.launch {
             try {
@@ -501,12 +511,15 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 api.setFavorite(fresh, car.id, !saved)
                 if (session?.userId == current.userId) {
                     favoriteIds = if (saved) favoriteIds - car.id else favoriteIds + car.id
-                    if (tab == 6) refreshFavorites(fresh)
+                    if (saved) favorites = favorites.filterNot { it.id == car.id }
                 }
             } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
             catch (_: Exception) {
                 Toast.makeText(context, "ذخیره نشان ناموفق بود؛ دوباره تلاش کن.", Toast.LENGTH_SHORT).show()
-            } finally { favoriteBusy = false }
+            } finally {
+                favoriteBusy = false
+                if (tab == 6 && session?.userId == current.userId) refreshFavorites(current)
+            }
         }
     }
 
@@ -573,23 +586,34 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             if (tab == 1) saveSearchQuery(search)
         }
     }
-    LaunchedEffect(tab, search, publicFilters) {
+    fun currentSearch(epoch: Any, query: String, filters: ListingFilters, revision: Int) =
+        searchEpoch.isCurrent(epoch) && tab == 1 && search == query &&
+            publicFilters == filters && searchRefresh == revision
+
+    LaunchedEffect(tab, search, publicFilters, searchRefresh) {
+        val epoch = searchEpoch.begin()
+        searchMoreLoading = false
         if (tab == 1) {
-            searchLoading = true
             val requestedSearch = search
-            delay(320)
+            val requestedFilters = publicFilters
+            val revision = searchRefresh
+            searchLoading = true
             searchError = null
+            searchHasMore = false
+            searched = emptyList()
             try {
-                val results = api.published(requestedSearch, filters = publicFilters)
-                if (tab == 1 && search == requestedSearch) {
+                delay(320)
+                val results = api.published(requestedSearch, filters = requestedFilters)
+                if (currentSearch(epoch, requestedSearch, requestedFilters, revision)) {
                     searched = results
                     searchHasMore = results.size == 100
                 }
-            } catch (_: Exception) {
-                if (tab == 1 && search == requestedSearch)
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) {
+                if (currentSearch(epoch, requestedSearch, requestedFilters, revision))
                     searchError = "خطای جست‌وجوی سرور؛ دوباره تلاش کن."
             } finally {
-                if (tab == 1 && search == requestedSearch) searchLoading = false
+                if (currentSearch(epoch, requestedSearch, requestedFilters, revision)) searchLoading = false
             }
         }
     }
@@ -720,7 +744,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         favoriteIds = emptySet()
         favorites = emptyList()
         session?.let { current ->
-            try { favoriteIds = sessionRecovery.read(current.userId) { api.favoriteIds(it) } } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel } catch (_: Exception) {}
+            val epoch = favoritesEpoch.current
+            if (!favoriteBusy) try {
+                val ids = sessionRecovery.read(current.userId) { api.favoriteIds(it) }
+                if (favoritesEpoch.isCurrent(epoch) && session?.userId == current.userId) favoriteIds = ids
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel } catch (_: Exception) {}
         }
     }
     LaunchedEffect(Unit) {
@@ -824,33 +852,36 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         search = search,
                         searching = tab == 1,
                         onResumeSearch = searchHistory.firstOrNull()?.takeIf { tab == 0 }?.let { query ->
-                            { search = query; tab = 1 }
+                            { searchRefresh++; search = query; tab = 1 }
                         },
                         serverFiltered = true,
-                        onFiltersChanged = { publicFilters = it },
+                        onFiltersChanged = { if (publicFilters != it) { searchRefresh++; publicFilters = it } },
                         searchHistory = if (tab == 1) searchHistory else emptyList(),
-                        onHistorySelect = { search = it },
+                        onHistorySelect = { if (search != it) { searchRefresh++; search = it } },
                         onHistoryClear = {
                             searchHistory = emptyList()
                             searchPrefs.edit().remove("recent_queries").apply()
                         },
                         session = session,
                         hasMore = if (tab == 0) homeHasMore && !homeFromCache && !loading else searchHasMore && !searchLoading,
-                        moreLoading = moreLoading,
+                        moreLoading = if (tab == 0) moreLoading else searchMoreLoading,
                         onLoadMore = {
-                            if (!moreLoading && (tab != 0 || (!loading && !homeFromCache && homeDisplayedFilters == publicFilters))) {
+                            if (if (tab == 0) !moreLoading && !loading && !homeFromCache && homeDisplayedFilters == publicFilters
+                                else !searchMoreLoading && !searchLoading && searchHasMore) {
                                 val requestedTab = tab
+                                val epoch = searchEpoch.current
+                                val revision = searchRefresh
                                 val requestedHomeGeneration = homeRequestGeneration
                                 val requestedFilters = publicFilters
                                 val requestedSearch = if (requestedTab == 0) "" else search
                                 val start = if (requestedTab == 0) cars.size else searched.size
+                                if (requestedTab == 0) moreLoading = true else searchMoreLoading = true
                                 scope.launch {
-                                    moreLoading = true
                                     try {
                                         val next = api.published(requestedSearch, start, filters = requestedFilters)
                                         // Ignore a stale response if the user switched tabs or changed the query.
                                         if (tab == requestedTab && publicFilters == requestedFilters &&
-                                            (if (requestedTab == 0) requestedHomeGeneration == homeRequestGeneration && !homeFromCache && !loading else search == requestedSearch)) {
+                                            (if (requestedTab == 0) requestedHomeGeneration == homeRequestGeneration && !homeFromCache && !loading else currentSearch(epoch, requestedSearch, requestedFilters, revision))) {
                                             if (requestedTab == 0) {
                                                 cars = (cars + next).distinctBy { it.id }
                                                 homeHasMore = next.size == 100
@@ -859,23 +890,24 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                                 searchHasMore = next.size == 100
                                             }
                                         }
-                                    } catch (_: Exception) {
-                                        if (tab == requestedTab && publicFilters == requestedFilters && (requestedTab == 0 || search == requestedSearch))
+                                    } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+                                    catch (_: Exception) {
+                                        if (tab == requestedTab && publicFilters == requestedFilters &&
+                                            (if (requestedTab == 0) requestedHomeGeneration == homeRequestGeneration
+                                             else currentSearch(epoch, requestedSearch, requestedFilters, revision)))
                                             android.widget.Toast.makeText(context, "دریافت آگهی‌های بیشتر ناموفق بود؛ دوباره تلاش کن.", android.widget.Toast.LENGTH_SHORT).show()
-                                    } finally { moreLoading = false }
+                                    } finally {
+                                        if (requestedTab == 0) moreLoading = false
+                                        else if (currentSearch(epoch, requestedSearch, requestedFilters, revision)) searchMoreLoading = false
+                                    }
                                 }
                             }
                         },
-                        onSearchChange = { search = it },
+                        onSearchChange = { if (search != it) { searchRefresh++; search = it } },
                         onOpenSearch = { tab = 1 },
                         onRefresh = {
                             if (tab == 0) refresh()
-                            else scope.launch {
-                                searchLoading = true
-                                try { searched = api.published(search, filters = publicFilters); searchHasMore = searched.size == 100; searchError = null }
-                                catch (_: Exception) { searchError = "جست‌وجو ناموفق بود." }
-                                finally { searchLoading = false }
-                            }
+                            else searchRefresh++
                         },
                         onSelect = { selected = it },
                         onPost = { editing = null; editingRevision = null; tab = 2 }
