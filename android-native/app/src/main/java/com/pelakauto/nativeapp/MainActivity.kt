@@ -337,7 +337,16 @@ class MainActivity : ComponentActivity() {
                         onPrimary = Color.White,
                         onSurface = Ink
                     )
-                ) { PelakNativeApp(notification, showStartupIntro) }
+                ) {
+                    PelakNativeApp(notification, showStartupIntro) { consumedEvent ->
+                        if (notification?.event == consumedEvent) {
+                            intent?.removeExtra("pelak_kind")
+                            intent?.removeExtra("kind")
+                            intent?.removeExtra("pelak_source")
+                            intent?.removeExtra("source_id")
+                        }
+                    }
+                }
             }
         }
     }
@@ -362,7 +371,7 @@ private val nav = listOf(
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: Boolean) {
+private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: Boolean, onNotificationConsumed: (Long) -> Unit) {
     val keyboardVisible = WindowInsets.isImeVisible
     val api = remember { PelakApi() }
     val context = LocalContext.current
@@ -742,9 +751,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
 
     var supportMessage by remember { mutableStateOf<String?>(null) }
+    val notificationGate = remember { NativeNotificationGate() }
     LaunchedEffect(notification?.event, session?.userId) {
         val route = notification ?: return@LaunchedEffect
-        if (session == null) return@LaunchedEffect
+        if (!notificationGate.claim(route.event, session != null)) return@LaunchedEffect
+        onNotificationConsumed(route.event)
         when (route.kind) {
             "support_message" -> { supportMessage = route.sourceId; tab = 4 }
             "listing_needs_revision", "listing_published" -> tab = 3
@@ -953,28 +964,39 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         title = "نشان‌های من"
                     )
                 }
-                4 -> AccountPanel(
-                    api = api,
-                    session = session,
-                    onLogin = { completeSignIn(it); tab = 4 },
-                    sessionRecovery = sessionRecovery,
-                    onNavigate = { tab = it },
-                    supportMessage = supportMessage,
-                    onListing = { selected = it },
-                    onLogout = {
-                        val current = session
-                        showReauth = false; reauthUser = null; session = null; store.clear(); mine = emptyList();
-                        favoriteIds = emptySet(); favorites = emptyList();
-                        mineRefreshJob?.cancel(); mineRefreshGeneration++; mineOwner = null
-                        mineLoading = false; mineMoreLoading = false; mineNext = null
-                        mineCategory = OwnerListingCategory.ALL; mineError = null; mineMoreError = null; tab = 0
-                        if (current != null) scope.launch {
-                            val token = PelakPush.lastToken(context)
-                            if (!token.isNullOrBlank()) runCatching { PelakPush.unregisterOnLogout(api, current, token) }
-                            PelakPush.discardLocalToken(context)
-                        }
+                4 -> {
+                    DisposableEffect(Unit) {
+                        onDispose { supportMessage = null }
                     }
-                )
+                    AccountPanel(
+                        api = api,
+                        session = session,
+                        onLogin = { completeSignIn(it); tab = 4 },
+                        sessionRecovery = sessionRecovery,
+                        onNavigate = { tab = it },
+                        supportMessage = supportMessage,
+                        onListing = { selected = it },
+                        onLogout = {
+                            val current = session
+                            // Never carry an old push target into the next signed-in account.
+                            notification?.event?.let { event ->
+                                notificationGate.discard(event)
+                                onNotificationConsumed(event)
+                            }
+                            supportMessage = null
+                            showReauth = false; reauthUser = null; session = null; store.clear(); mine = emptyList();
+                            favoriteIds = emptySet(); favorites = emptyList();
+                            mineRefreshJob?.cancel(); mineRefreshGeneration++; mineOwner = null
+                            mineLoading = false; mineMoreLoading = false; mineNext = null
+                            mineCategory = OwnerListingCategory.ALL; mineError = null; mineMoreError = null; tab = 0
+                            if (current != null) scope.launch {
+                                val token = PelakPush.lastToken(context)
+                                if (!token.isNullOrBlank()) runCatching { PelakPush.unregisterOnLogout(api, current, token) }
+                                PelakPush.discardLocalToken(context)
+                            }
+                        }
+                    )
+                }
                 9 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
                 8 -> {
                     val current = session
