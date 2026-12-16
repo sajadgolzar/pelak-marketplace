@@ -80,19 +80,6 @@ internal data class RadarAlert(val id: String, val radarId: String, val listingI
 
 internal class PelakApi {
     private val preferredPhotoRelay = java.util.concurrent.atomic.AtomicBoolean(false)
-    private val photoUploadClient = okhttp3.OkHttpClient.Builder()
-        .connectTimeout(7, TimeUnit.SECONDS)
-        .writeTimeout(18, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .callTimeout(25, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(false)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
-    private val photoProbeClient = photoUploadClient.newBuilder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .callTimeout(6, TimeUnit.SECONDS)
-        .build()
 
     private fun perform(
         route: String,
@@ -332,7 +319,26 @@ internal class PelakApi {
     companion object {
         private data class SignedPhoto(val url: String, val expires: Long)
         private val photoUrls = java.util.concurrent.ConcurrentHashMap<String, SignedPhoto>()
-        private val photoLocks = Array(16) { kotlinx.coroutines.sync.Mutex() }
+        private val photoLocks = ListingPhotoLocks()
+        // Public browsing never uses these clients. Share the upload pool and
+        // initialize it only on an actual upload, without sharing relay preference.
+        private val photoUploadClient by lazy {
+            okhttp3.OkHttpClient.Builder()
+                .connectTimeout(7, TimeUnit.SECONDS)
+                .writeTimeout(18, TimeUnit.SECONDS)
+                .readTimeout(20, TimeUnit.SECONDS)
+                .callTimeout(25, TimeUnit.SECONDS)
+                .retryOnConnectionFailure(false)
+                .followRedirects(false)
+                .followSslRedirects(false)
+                .build()
+        }
+        private val photoProbeClient by lazy {
+            photoUploadClient.newBuilder()
+                .connectTimeout(6, TimeUnit.SECONDS)
+                .callTimeout(6, TimeUnit.SECONDS)
+                .build()
+        }
     }
 
     // The ordinary published-photo Storage policy applies to this anonymous
@@ -379,34 +385,34 @@ internal class PelakApi {
 
     suspend fun signedPhoto(path: String, jwt: String? = null, forceRefresh: Boolean = false): String? = withContext(Dispatchers.IO) {
         val key = photoCacheKey(path, jwt)
-        val lock = photoLocks[(key.hashCode() and Int.MAX_VALUE) % photoLocks.size]
-        lock.lock()
-        try {
-            if (!forceRefresh) photoUrls[key]?.takeIf { it.expires > System.currentTimeMillis() }?.let { return@withContext it.url }
-            photoUrls.remove(key)
-            val route = "/storage/v1/object/sign/car-images/" + Uri.encode(path, "/")
-            val payload = JSONObject().put("expiresIn", 900)
-            val response = try { perform(route, "POST", payload, jwt) }
-            catch (e: PelakHttpException) {
-                // Anonymous fallback still enforces the published-image storage policy.
-                if (jwt == null || e.status !in listOf(400, 401, 403)) throw e
-                perform(route, "POST", payload, null)
+        photoLocks.withKey(key) {
+            try {
+                if (!forceRefresh) photoUrls[key]?.takeIf { it.expires > System.currentTimeMillis() }?.let { return@withKey it.url }
+                photoUrls.remove(key)
+                val route = "/storage/v1/object/sign/car-images/" + Uri.encode(path, "/")
+                val payload = JSONObject().put("expiresIn", 900)
+                val response = try { perform(route, "POST", payload, jwt) }
+                catch (e: PelakHttpException) {
+                    // Anonymous fallback still enforces the published-image storage policy.
+                    if (jwt == null || e.status !in listOf(400, 401, 403)) throw e
+                    perform(route, "POST", payload, null)
+                }
+                val signed = JSONObject(response).optString("signedURL")
+                val url = when {
+                    signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
+                    signed.startsWith("/object/sign/") -> PelakConfig.API_ROOT + "/storage/v1" + signed
+                    signed.startsWith("https://" + Uri.parse(PelakConfig.API_ROOT).host + "/storage/v1/") -> signed
+                    else -> return@withKey null
+                }
+                maintainSignedPhotoCache()
+                photoUrls[key] = SignedPhoto(url, System.currentTimeMillis() + 12 * 60 * 1000)
+                url
+            } catch (cancel: kotlinx.coroutines.CancellationException) {
+                throw cancel
+            } catch (_: Exception) {
+                null
             }
-            val signed = JSONObject(response).optString("signedURL")
-            val url = when {
-                signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
-                signed.startsWith("/object/sign/") -> PelakConfig.API_ROOT + "/storage/v1" + signed
-                signed.startsWith("https://" + Uri.parse(PelakConfig.API_ROOT).host + "/storage/v1/") -> signed
-                else -> return@withContext null
-            }
-            maintainSignedPhotoCache()
-            photoUrls[key] = SignedPhoto(url, System.currentTimeMillis() + 12 * 60 * 1000)
-            url
-        } catch (cancel: kotlinx.coroutines.CancellationException) {
-            throw cancel
-        } catch (_: Exception) {
-            null
-        } finally { lock.unlock() }
+        }
     }
 
     suspend fun publishedByIds(ids: List<String>): List<Car> = withContext(Dispatchers.IO) {
