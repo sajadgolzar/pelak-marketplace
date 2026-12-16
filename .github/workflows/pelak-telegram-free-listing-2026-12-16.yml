@@ -1,0 +1,42 @@
+name: Publish approved Pelak free listing text to Telegram
+on:
+  push:
+    branches: [ops/telegram-free-listing-2026-12-16]
+    paths: ['.github/workflows/pelak-telegram-free-listing-2026-12-16.yml']
+permissions: {}
+concurrency:
+  group: pelak-tg-free-listing-2026-12-16
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.run_attempt == 1 && github.event.created == true && github.repository == 'sajadgolzar/pelak-marketplace'
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Post the exact approved message to the verified Pelak channel
+        env:
+          BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, urllib.error
+          token = os.environ.get('BOT_TOKEN', '')
+          if not token:
+              raise SystemExit('Configured Telegram bot key is unavailable')
+          def request(method, payload):
+              req = urllib.request.Request('https://api.telegram.org/bot' + token + '/' + method, data=json.dumps(payload, ensure_ascii=False).encode(), headers={'Content-Type':'application/json'})
+              try:
+                  with urllib.request.urlopen(req, timeout=30) as resp:
+                      body = json.load(resp)
+              except Exception as e:
+                  raise SystemExit(f'{method}: unconfirmed ({type(e).__name__} {getattr(e,"code","")}); do not retry before checking the channel') from None
+              if not body.get('ok'):
+                  raise SystemExit(f'{method}: Telegram did not confirm')
+              return body['result']
+          chat = request('getChat', {'chat_id':'@pelakauto'})
+          if chat.get('username','').lower() != 'pelakauto' or chat.get('type') != 'channel':
+              raise SystemExit('Channel identity mismatch')
+          posted = request('sendMessage', {'chat_id':chat['id'], 'text':"🚗 ماشینت رو می‌فروشی؟ توی پلاک رایگان آگهی کن.\n\nعکس و مشخصات خودرو رو وارد کن؛ خریدار مستقیم با خودت تماس می‌گیره.\n\nاگه دنبال خریدی، قیمت روز خودروهای داخلی، مونتاژی و وارداتی رو ببین یا با تخمین‌گر پلاک حدود قیمت ماشین موردنظرت رو حساب کن.\n\n👇 ثبت رایگان آگهی و مشاهدهٔ قیمت‌ها\n<a href=\"https://pelakauto.ir/\">pelakauto.ir</a>", 'parse_mode':'HTML', 'link_preview_options':{'is_disabled':True}, 'disable_notification':True})
+          if posted.get('chat',{}).get('id') != chat['id'] or posted.get('text') != "🚗 ماشینت رو می‌فروشی؟ توی پلاک رایگان آگهی کن.\n\nعکس و مشخصات خودرو رو وارد کن؛ خریدار مستقیم با خودت تماس می‌گیره.\n\nاگه دنبال خریدی، قیمت روز خودروهای داخلی، مونتاژی و وارداتی رو ببین یا با تخمین‌گر پلاک حدود قیمت ماشین موردنظرت رو حساب کن.\n\n👇 ثبت رایگان آگهی و مشاهدهٔ قیمت‌ها\npelakauto.ir" or not isinstance(posted.get('message_id'), int):
+              raise SystemExit('Unexpected receipt; check channel before retrying')
+          print(f'CONFIRMED https://t.me/pelakauto/{posted["message_id"]}')
+          PY
