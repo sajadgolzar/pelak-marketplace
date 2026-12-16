@@ -98,7 +98,13 @@ function renderHome(mount){
 async function refreshQueue(list,status){
  const seq=++generation;selected=null;list.replaceChildren();status.textContent='در حال بررسی…';
  try{
-  const rows=await call('pelak_listing_help_queue');if(!active(seq))return;
+  let rows;
+  try{rows=await call('pelak_listing_help_queue_v2');}
+  catch(err){
+   if(!active(seq)||err?.code!=='PGRST202')throw err;
+   rows=await call('pelak_listing_help_queue');
+  }
+  if(!active(seq))return;
   status.textContent=rows?.length?'':'مورد ناتمامی برای پیگیری نیست.';
   for(const item of rows||[]){
    const row=element('div');
@@ -108,7 +114,8 @@ async function refreshQueue(list,status){
    const detail=element('p',label+' · آخرین فعالیت: '+(Number.isNaN(date.valueOf())?'نامشخص':date.toLocaleString('fa-IR',{timeZone:'Asia/Tehran'})));
    row.append(detail);
    if(item.can_contact)row.append(button('آماده‌کردن متن راهنمایی',()=>void showContact(item.attempt_id,list,status,row)));
-   else row.append(element('p','ایمیل تأییدشده برای تماس موجود نیست.','hint'));
+   else if(item.can_sms)row.append(button('آماده‌کردن متن پیامک',()=>void showSms(item.attempt_id,list,status,row)));
+   else row.append(element('p','راه تماس تأییدشده‌ای برای پیگیری موجود نیست.','hint'));
    row.append(button('دیگر پیگیری نشود',async()=>{
     try{const before=generation;await call('pelak_listing_help_dismiss',{p_attempt:item.attempt_id});if(active(before))void refreshQueue(list,status);}
     catch{if(active(seq))status.textContent='ثبت نشد؛ دوباره امتحان کن.';}
@@ -118,12 +125,12 @@ async function refreshQueue(list,status){
  }catch{if(active(seq))status.textContent='دریافت فهرست ممکن نشد؛ دوباره امتحان کن.';}
 }
 async function showContact(id,list,status,row){
- const seq=generation;selected=id;
+ const seq=generation;const ticket={id};selected=ticket;
  list.querySelector('[data-pelak-help-contact]')?.remove();
  status.textContent='در حال بررسی ایمیل تأییدشده…';
  try{
   const email=await call('pelak_listing_help_contact',{p_attempt:id});
-  if(!active(seq)||selected!==id)return;
+  if(!active(seq)||selected!==ticket)return;
   if(typeof email!=='string'||!/^[^\s@,;<>?]+@[^\s@,;<>?]+$/.test(email)){
    status.textContent='این مورد دیگر قابل تماس نیست.';return;
   }
@@ -135,7 +142,40 @@ async function showContact(id,list,status,row){
   link.href='mailto:'+encodeURIComponent(email).replace('%40','@')+'?subject='+encodeURIComponent(subject)+'&body='+encodeURIComponent(draft);
   panel.append(element('p',email),element('p',draft),link,button('بستن اطلاعات تماس',()=>{selected=null;panel.remove();}));
   row.append(panel);
- }catch{if(active(seq)&&selected===id)status.textContent='ایمیل تأییدشده دریافت نشد.';}
+ }catch{if(active(seq)&&selected===ticket)status.textContent='ایمیل تأییدشده دریافت نشد.';}
+}
+async function showSms(id,list,status,row){
+ const seq=generation;const ticket={id};selected=ticket;
+ list.querySelector('[data-pelak-help-contact]')?.remove();
+ status.textContent='در حال بررسی شمارهٔ تأییدشده…';
+ try{
+  const phone=await call('pelak_listing_help_sms_contact',{p_attempt:id});
+  if(!active(seq)||selected!==ticket)return;
+  if(typeof phone!=='string'||!/^\+[1-9][0-9]{7,14}$/.test(phone)){
+   status.textContent='این مورد دیگر قابل پیگیری با پیامک نیست.';return;
+  }
+  status.textContent='';
+  const panel=element('div');panel.dataset.pelakHelpContact='1';
+  const address=element('p',phone);address.dir='ltr';address.style.textAlign='right';
+  const draft='سلام، از پلاک پیام می‌دیم. اگر برای ثبت آگهی خودرو به راهنمایی نیاز دارید، می‌تونید به همین پیام پاسخ بدید.';
+  const txt=element('textarea');txt.value=draft;txt.rows=3;txt.setAttribute('aria-label','متن پیشنهادی پیامک');
+  txt.style.cssText='width:100%;margin-block:8px;resize:vertical;box-sizing:border-box;font:inherit';
+  const link=element('a','باز کردن برنامهٔ پیامک','btn outline mini');link.href='sms:'+phone;
+  link.addEventListener('click',e=>{if(!active(seq)||selected!==ticket)e.preventDefault();});
+  const feedback=element('p',null,'hint');feedback.setAttribute('role','status');
+  const copy=button('کپی متن پیامک',async()=>{
+   if(!active(seq)||selected!==ticket)return;
+   try{
+    await navigator.clipboard.writeText(txt.value);
+    if(active(seq)&&selected===ticket)feedback.textContent='کپی شد. در برنامهٔ پیامک متن را بچسبان.';
+   }catch{
+    if(active(seq)&&selected===ticket){txt.focus();txt.select();feedback.textContent='متن را انتخاب و دستی کپی کن.';}
+   }
+  });
+  panel.append(address,txt,element('p','متن را کپی کن و در برنامهٔ پیامک بچسبان. ارسال فقط با خودت است.','hint'),
+   copy,link,button('بستن اطلاعات تماس',()=>{selected=null;panel.remove();}),feedback);
+  row.append(panel);
+ }catch{if(active(seq)&&selected===ticket)status.textContent='شمارهٔ تأییدشده دریافت نشد.';}
 }
 root.pelakMountListingFollowup=mountPane;
 root.pelakListingHelp={onView,saved:tracker.saved,onAccountChanged,setRole,makeTracker};
