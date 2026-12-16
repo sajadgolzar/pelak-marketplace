@@ -127,6 +127,13 @@ def sync(old, fresh, direct, html, day, now):
               "changed":sum(old_rows[k]["price"]!=r["price"] for k,r in selected.items()),"withheld_daily_comparison":len(no_change_comparison)}
     return data,new_html,report
 
+def update_sitemap(xml, day):
+    price_date = re.compile(r"(<loc>https://pelakauto\.ir/prices/</loc><lastmod>)[0-9]{4}-[0-9]{2}-[0-9]{2}(</lastmod>)")
+    updated, count = price_date.subn(lambda m: f"{m[1]}{day}{m[2]}", xml)
+    if count != 1:
+        raise ValueError("Missing or repeated canonical price timestamp in sitemap")
+    return updated
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--feed",type=Path,required=True)
@@ -143,9 +150,12 @@ def main():
         print(json.dumps({"result":"already-current","date":str(args.date)}))
         return
     data,html,report = result
+    sitemap = base/"sitemap.xml"
+    checked_sitemap = update_sitemap(sitemap.read_text(encoding="utf-8"),args.date)
     if args.write:
         snapshot.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
         tables.write_text(html,encoding="utf-8")
+        sitemap.write_text(checked_sitemap,encoding="utf-8")
     print(json.dumps(report,ensure_ascii=False))
 
 if __name__ == "__main__":
