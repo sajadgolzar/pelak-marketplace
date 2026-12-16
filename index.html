@@ -1017,6 +1017,19 @@ html body main#home .pelak-new-intro .pelak-home-search-row>.pelak-quick-search{
 }
 html.pelak-pwa-mode main#home .pelak-home-search-row{margin:3px 0 0}
 </style>
+<style id="pelak-critical-home-icons">
+/* Keep the home controls usable before the optional visual styles arrive. */
+.pelak-ui-icon{display:block;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+html .pelak-quick-search #pelakQuickSubmit{min-width:44px;min-height:44px;background:#10233f;color:#fff;border-radius:10px}
+#pelakApprovedTools{margin:18px auto 12px;padding:0 16px;max-width:1120px}
+#pelakApprovedTools h2{margin:0 auto 10px;max-width:720px;color:#172a43;font-size:17px;font-weight:800}
+.pelak-tool-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:720px;margin:auto}
+.pelak-tool-grid a{min-width:0;min-height:86px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:1px solid #e1e7ee;border-radius:14px;background:#fff;color:#172a43;font-size:11px;font-weight:700;text-decoration:none;text-align:center;padding:9px 3px}
+.pelak-tool-grid a:first-child{background:#10233f;color:#fff;border-color:#10233f}
+.pelak-tool-grid a:first-child svg{color:#f9b9b9}
+@media(min-width:761px){#pelakApprovedTools .pelak-tool-grid a{font-size:13px}}
+@media(max-width:350px){.pelak-tool-grid a{font-size:10px}}
+</style>
 </head><body><script id="pelak-early-startup-intro">
 /* PELAK: keep the original road intro over the shell until startup settles. */
 (()=>{'use strict';
