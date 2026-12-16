@@ -29,4 +29,13 @@ class ListingSearchEpochTest {
         assertFalse(gate.isCurrent(page))
         assertTrue(gate.isCurrent(restored))
     }
+    @Test fun delayedSameAccountFavoritesReloadCannotUndoBookmarkMutation() {
+        val gate = ListingSearchEpoch()
+        val reload = gate.begin()
+        var ids = setOf("fixture-a")
+        gate.begin() // user starts a bookmark mutation while the API is still loading
+        ids = ids + "fixture-b"
+        if (gate.isCurrent(reload)) ids = setOf("fixture-a")
+        assertEquals(setOf("fixture-a", "fixture-b"), ids)
+    }
 }

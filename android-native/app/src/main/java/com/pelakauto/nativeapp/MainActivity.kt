@@ -475,21 +475,26 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         PelakSessionRecovery(current = { session }, refresh = { api.refreshSession(it) }, save = { saveSession(it) },
             onReauth = { rejected -> if (session?.refreshToken == rejected.refreshToken) { reauthUser = rejected.userId; showReauth = true } })
     }
+    val favoritesEpoch = remember { ListingSearchEpoch() }
     fun refreshFavorites(current: PelakSession) {
+        if (favoriteBusy || session?.userId != current.userId) return
+        val epoch = favoritesEpoch.begin()
+        fun isCurrent() = favoritesEpoch.isCurrent(epoch) && session?.userId == current.userId
+        favoritesLoading = true
+        favoritesError = null
         scope.launch {
-            favoritesLoading = true
-            favoritesError = null
             try {
                 val fresh = sessionRecovery.fresh(current.userId)
                 val ids = api.favoriteIds(fresh)
-                val rows = api.favoriteCars(fresh)
-                if (session?.userId == current.userId) {
+                val rows = api.favoriteCars(fresh, ids)
+                if (isCurrent()) {
                     favoriteIds = ids
                     favorites = rows
                 }
-            } catch (_: Exception) {
-                favoritesError = "دریافت نشان‌ها ناموفق بود؛ دوباره تلاش کن."
-            } finally { favoritesLoading = false }
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+            catch (_: Exception) {
+                if (isCurrent()) favoritesError = "دریافت نشان‌ها ناموفق بود؛ دوباره تلاش کن."
+            } finally { if (isCurrent()) favoritesLoading = false }
         }
     }
 
@@ -497,6 +502,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         if (favoriteBusy || car.listingStatus != "published") return
         val current = session ?: run { selected = null; tab = 4; return }
         val saved = car.id in favoriteIds
+        favoritesEpoch.begin()
+        favoritesLoading = false
         favoriteBusy = true
         scope.launch {
             try {
@@ -504,12 +511,15 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 api.setFavorite(fresh, car.id, !saved)
                 if (session?.userId == current.userId) {
                     favoriteIds = if (saved) favoriteIds - car.id else favoriteIds + car.id
-                    if (tab == 6) refreshFavorites(fresh)
+                    if (saved) favorites = favorites.filterNot { it.id == car.id }
                 }
             } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
             catch (_: Exception) {
                 Toast.makeText(context, "ذخیره نشان ناموفق بود؛ دوباره تلاش کن.", Toast.LENGTH_SHORT).show()
-            } finally { favoriteBusy = false }
+            } finally {
+                favoriteBusy = false
+                if (tab == 6 && session?.userId == current.userId) refreshFavorites(current)
+            }
         }
     }
 
@@ -734,7 +744,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         favoriteIds = emptySet()
         favorites = emptyList()
         session?.let { current ->
-            try { favoriteIds = sessionRecovery.read(current.userId) { api.favoriteIds(it) } } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel } catch (_: Exception) {}
+            val epoch = favoritesEpoch.current
+            if (!favoriteBusy) try {
+                val ids = sessionRecovery.read(current.userId) { api.favoriteIds(it) }
+                if (favoritesEpoch.isCurrent(epoch) && session?.userId == current.userId) favoriteIds = ids
+            } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel } catch (_: Exception) {}
         }
     }
     LaunchedEffect(Unit) {
