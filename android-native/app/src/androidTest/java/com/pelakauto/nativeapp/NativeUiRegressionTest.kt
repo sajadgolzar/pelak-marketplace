@@ -187,6 +187,8 @@ class NativeUiRegressionTest {
         compose.onNodeWithText("تنظیمات").performClick()
         compose.onNodeWithText("تنظیمات پلاک").assertIsDisplayed()
         compose.onAllNodesWithText("ورود با شمارهٔ موبایل").onLast().assertIsDisplayed()
+        compose.onNodeWithText("زبان").assertDoesNotExist()
+        compose.onNodeWithText("ظاهر").assertDoesNotExist()
     }
 
     @Test fun profileAvatarFailureDoesNotHideBlockedUsersAndCanRetry() {

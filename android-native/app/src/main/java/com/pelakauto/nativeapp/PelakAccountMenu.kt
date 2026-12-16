@@ -289,12 +289,7 @@ internal fun PelakAccountMenu(
                         }
                         context.startActivity(intent)
                     }) { Text("تنظیمات اعلان‌های گوشی") }
-                    HorizontalDivider()
-                    Text("زبان", fontWeight = FontWeight.Bold)
-                    Text("فارسی · زبان‌های دیگر در دست توسعه", style = MaterialTheme.typography.bodySmall)
-                    HorizontalDivider()
-                    Text("ظاهر", fontWeight = FontWeight.Bold)
-                    Text("حالت تاریک در نسخه‌های بعدی اضافه می‌شود.", style = MaterialTheme.typography.bodySmall)
+
                     HorizontalDivider()
                     Text("نسخه برنامه: " + BuildConfig.VERSION_NAME, style = MaterialTheme.typography.bodySmall)
                     NativeUpdateChecker()
