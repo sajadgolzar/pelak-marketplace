@@ -1030,6 +1030,31 @@ html .pelak-quick-search #pelakQuickSubmit{min-width:44px;min-height:44px;backgr
 @media(min-width:761px){#pelakApprovedTools .pelak-tool-grid a{font-size:13px}}
 @media(max-width:350px){.pelak-tool-grid a{font-size:10px}}
 </style>
+<style id="pelak-desktop-shell">
+@media(min-width:761px){
+ html:not(.pelak-pwa-mode) body{background:#f4f6f9}
+ html:not(.pelak-pwa-mode) header.nav.pelak-premium-header{width:100%!important;max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;overflow:visible!important;background:#10233f!important}
+ html:not(.pelak-pwa-mode) header.nav.pelak-premium-header .navin{position:relative!important;display:flex!important;justify-content:center!important;align-items:center!important;width:min(1120px,calc(100% - 48px))!important;max-width:none!important;min-height:66px!important;margin:auto!important;padding:0!important}
+ html:not(.pelak-pwa-mode) header.nav.pelak-premium-header .pelak-header-brand-stack{display:flex!important;align-items:center!important;justify-content:center!important;flex:0 1 auto!important;width:auto!important}
+ html:not(.pelak-pwa-mode) header.nav.pelak-premium-header .pelak-big-wordmark img{display:block!important;width:145px!important;height:auto!important;max-height:34px!important}
+ html:not(.pelak-pwa-mode) header.nav.pelak-premium-header #pelakMenuTrigger,html:not(.pelak-pwa-mode) header.nav.pelak-premium-header .pelak-header-account{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;place-items:center!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;margin:0!important;padding:0!important;border:0!important;background:transparent!important;color:#fff!important;box-shadow:none!important}
+ html:not(.pelak-pwa-mode) header.nav.pelak-premium-header #pelakMenuTrigger{display:grid!important;inset-inline-start:0!important;inset-inline-end:auto!important}
+ html:not(.pelak-pwa-mode) header.nav.pelak-premium-header #pelakMenuTrigger::before{content:none!important}
+ html:not(.pelak-pwa-mode) header.nav.pelak-premium-header .pelak-header-account{inset-inline-end:0!important;inset-inline-start:auto!important}
+ html:not(.pelak-approved-ui):not(.pelak-pwa-mode) header.nav .pelak-header-account{display:none!important}
+ html:not(.pelak-pwa-mode) .pelak-control-row,html:not(.pelak-pwa-mode) main#home .pelak-new-intro,html:not(.pelak-pwa-mode) main#home #pelakApprovedTools,html:not(.pelak-pwa-mode) main#home #cars>.wrap{width:min(1120px,calc(100% - 48px));max-width:none!important;margin-inline:auto!important;padding-inline:0!important}
+ html:not(.pelak-pwa-mode) main#home .pelak-new-intro{padding-block:20px 0!important}
+ html:not(.pelak-pwa-mode) main#home .pelak-home-search-row{--pelak-home-control:60px;--pelak-home-search-pad:7px;margin:0;gap:12px}
+ html:not(.pelak-pwa-mode) body main#home .pelak-new-intro .pelak-home-search-row>.pelak-quick-search{max-width:none!important;background:#fff;border:1px solid #dfe6ef;border-radius:15px;box-shadow:none}
+ html:not(.pelak-pwa-mode) main#home .pelak-home-listing-cta{font-size:15px;border-radius:15px;padding-inline:22px}
+ html:not(.pelak-pwa-mode) main#home .pelak-shortcuts{display:none!important}
+ html:not(.pelak-pwa-mode) main#home .pelak-filter-chips{max-width:none;margin-inline:0}
+ html:not(.pelak-pwa-mode) main#home #pelakApprovedTools{margin-block:20px 14px!important}
+ html:not(.pelak-pwa-mode) main#home #pelakApprovedTools h2,html:not(.pelak-pwa-mode) main#home #pelakApprovedTools .pelak-tool-grid{max-width:none}
+ html:not(.pelak-pwa-mode) main#home #pelakApprovedTools .pelak-tool-grid{gap:12px}
+ html:not(.pelak-pwa-mode) main#home #pelakApprovedTools .pelak-tool-grid a{min-height:76px;font-size:13px}
+}
+</style>
 </head><body><script id="pelak-early-startup-intro">
 /* PELAK: keep the original road intro over the shell until startup settles. */
 (()=>{'use strict';
