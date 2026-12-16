@@ -15,3 +15,13 @@ internal class NativeNotificationGate {
         lastHandled = event
     }
 }
+
+/** A manually chosen conversation or draft outranks a pending push lookup. */
+internal class NativeSupportLinkGate {
+    var acceptsResult: Boolean = true
+        private set
+
+    fun dismiss() {
+        acceptsResult = false
+    }
+}
