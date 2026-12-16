@@ -40,3 +40,12 @@ test('database role, quiet window, account deletion, expiry and verified-contact
  assert.doesNotMatch(sql,/u\.phone|form_contents|ip_address|device_id/);
  assert.match(js,/mailto:/);assert.doesNotMatch(js,/sendEmail|sendMessage|\.fetch/);
 });
+test('manual SMS is explicitly selected and uses the local composer, not a send endpoint',()=>{
+ assert.match(js,/call\('pelak_listing_help_queue_v2'\)/);
+ assert.match(js,/else if\(item.can_sms\).*showSms/);
+ assert.match(js,/pelak_listing_help_sms_contact/);
+ assert.match(js,/link.href='sms:'\+phone/);
+ assert.match(js,/navigator.clipboard.writeText\(txt.value\)/);
+ assert.match(js,/!active\(seq\)\|\|selected!==ticket/);
+ assert.doesNotMatch(js,/sms:.*[?&]body|sendSms|sendMessage|\.fetch/);
+});
