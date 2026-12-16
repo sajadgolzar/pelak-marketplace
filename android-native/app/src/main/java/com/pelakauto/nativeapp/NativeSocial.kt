@@ -17,9 +17,12 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -158,6 +161,9 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
     var more by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var moderation by remember { mutableStateOf<Pair<JSONObject,String>?>(null) }
+    val commentsList = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     suspend fun readPage(append: Boolean = false) {
         val data = JSONObject().put("listing_id",car.id).put("parent_id",parent?.optString("id") ?: JSONObject.NULL)
         if (append) rows.lastOrNull()?.let { data.put("before",it.optString("created_at")).put("before_id",it.optString("id")) }
@@ -174,10 +180,24 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
         mutationMessage = ""
         scope.launch {
             try {
+                val previous = if (action == "post") rows.map { it.optString("id") }.toSet() else emptySet()
                 state.call(action, payload, session)
-                if (action == "post") { body = ""; reply = null }
+                if (action == "post") {
+                    body = ""; reply = null
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                }
                 mutationMessage = if (action == "report") "گزارش ثبت شد." else ""
-                try { readPage(); state.refresh(car.id, session) }
+                try {
+                    readPage()
+                    if (action == "post") {
+                        val posted = rows.indexOfFirst {
+                            it.optString("id") !in previous && it.optString("body") == payload.optString("body")
+                        }
+                        if (posted >= 0) commentsList.requestScrollToItem(posted)
+                    }
+                    state.refresh(car.id, session)
+                }
                 catch (c: CancellationException) { throw c }
                 catch (_: Exception) { message = "عملیات ثبت شد؛ تازه‌سازی دیدگاه‌ها ناموفق بود." }
             } catch (c: CancellationException) { throw c }
@@ -221,7 +241,7 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
             HorizontalDivider(color = Color(0xFFE0E7EF))
             if (parent != null) TextButton(enabled = !busy && !loading, onClick = { parent = null; reply = null }) { Text("بازگشت به دیدگاه‌ها") }
             if (busy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = commentsList, contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (loaded && rows.isEmpty()) item { Text("هنوز دیدگاهی ثبت نشده.", color = muted) }
                 items(rows, key = { it.optString("id") }) { c ->
                     var menu by remember(c.optString("id")) { mutableStateOf(false) }
