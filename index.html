@@ -4,7 +4,7 @@
 <script id="pelak-pwa-startup-gate">(()=>{'use strict';
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const p=new URLSearchParams(location.search);
-const approved=p.get('classic')!=='1'&&p.get('simple')!=='1';
+const approved=p.get('classic')!=='1'&&p.get('simple')!=='1'&&p.get('pelakView')!=='sell';
 if(approved){document.documentElement.classList.add('pelak-initial-layout');if(matchMedia('(max-width: 760px)').matches)document.documentElement.classList.add('pelak-initial-mobile');}
 const root=document.documentElement;
 if(standalone&&(location.pathname==='/'||location.pathname==='/index.html')&&!['listing','pelakView','showroom','notification','q','classic','simple'].some(k=>p.has(k))&&!location.hash)root.classList.add('pelak-startup-pending');
@@ -997,7 +997,7 @@ html[dir="ltr"] body .section,html[dir="ltr"] body main,html[dir="ltr"] body .pe
  #pelakAdminTab-showrooms .pelak-admin-showroom-actions button{font-size:.86rem;padding:9px 6px}
  #pelakAdminTab-showrooms .pelak-admin-showroom-manage-actions{display:grid;grid-template-columns:1fr}
 }
-</style><style id="pelak-push-menu-fix">#pelakDrawer .pelak-drawer-inner{box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}#pelakPushSettings{margin:12px 0}#pelakPushToggle{min-height:44px}</style><link rel="stylesheet" href="/news/news.css">
+</style><style id="pelak-push-menu-fix">#pelakDrawer .pelak-drawer-inner{box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}#pelakPushSettings{margin:12px 0}#pelakPushToggle{min-height:44px}</style><link rel="stylesheet" href="/news/news.css" media="print" onload="this.media='all'"><noscript><link rel="stylesheet" href="/news/news.css"></noscript>
 <style id="pelak-home-listing-cta-style">
 html[dir="ltr"] .pelak-home-search-row{flex-direction:row-reverse}
 .pelak-home-search-row{--pelak-home-control:70px;--pelak-home-search-pad:12px;display:flex;align-items:flex-start;gap:12px;margin:18px 12px 0}
@@ -2045,16 +2045,29 @@ async function pelakPrepareDraftImage(file){
  }
  const w=image.width||image.naturalWidth,h=image.height||image.naturalHeight;
  if(!w||!h)throw Error('ابعاد عکس قابل خواندن نیست.');
- const scale=Math.min(1,1600/Math.max(w,h));
- canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
- ctx.drawImage(image,0,0,canvas.width,canvas.height);
- if(typeof image.close==='function')image.close();
+ const longEdge=Math.max(w,h);
+ const draw=limit=>{
+  const scale=Math.min(1,limit/longEdge);
+  canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
+  ctx.drawImage(image,0,0,canvas.width,canvas.height);
+ };
  const encode=quality=>new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',quality));
- let blob=await encode(.82);
- // Keep standard quality for ordinary photos; reduce network bytes for unusually heavy JPEGs.
- if(blob&&blob.size>600*1024){
-  const lighter=await encode(.72);
-  if(lighter&&lighter.size<blob.size)blob=lighter;
+ let blob;
+ try{
+  // Preserve the original output for already-light JPEGs. Use one smaller
+  // rendition only for heavy photos; keep enough resolution for inspection.
+  draw(1600);
+  blob=await encode(.82);
+  if(blob&&blob.size>420*1024){
+   const initialEdge=Math.max(canvas.width,canvas.height);
+   const compactEdge=Math.min(initialEdge,Math.max(1280,Math.round(initialEdge*Math.sqrt((420*1024)/blob.size)*1.12)));
+   if(compactEdge<initialEdge)draw(compactEdge);
+   const compact=await encode(.76);
+   if(compact&&compact.size<blob.size)blob=compact;
+  }
+ }finally{
+  if(typeof image.close==='function')image.close();
+  canvas.width=0;canvas.height=0;
  }
  if(!blob){
   if(file.type==='image/jpeg'&&file.size<=10485760)return file;

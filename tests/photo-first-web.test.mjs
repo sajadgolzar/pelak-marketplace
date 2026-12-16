@@ -71,16 +71,21 @@ test('author button styling cannot override the hidden retry state',()=>{
  assert.match(html,/\.pelak-photo-retry\[hidden\][^{}]*\{display:none!important\}/);
  assert.doesNotMatch(html,/id="pelakEarlyPhotoRetry"/);
 });
-test('large resized JPEGs get a smaller transfer and ordinary photos keep normal quality',async()=>{
+test('heavy photos use a smaller rendition; ordinary photos stay at normal quality',async()=>{
  const code=html.slice(html.indexOf('async function pelakPrepareDraftImage'),html.indexOf('// Reconcile only the seller'));
- const qualities=[], canvas={getContext:()=>({drawImage(){}}),toBlob(cb,type,q){qualities.push(q);cb(new Blob([new Uint8Array(q===.72?410*1024:qualities.length===1?850*1024:490*1024)],{type}));}};
- const c={document:{createElement:()=>canvas},createImageBitmap:async()=>({width:2000,height:1000,close(){}}),File};
+ const encodes=[],sizes=[850,410,395,450,470];let released=0;
+ const canvas={getContext:()=>({drawImage(){}}),toBlob(cb,type,q){
+  encodes.push([q,this.width,this.height]);cb(new Blob([new Uint8Array(sizes.shift()*1024)],{type}));
+ }};
+ const c={document:{createElement:()=>canvas},createImageBitmap:async()=>({width:2000,height:1000,close(){released++;}}),File};
  vm.createContext(c);vm.runInContext(code,c);
  const image={name:'car.png',type:'image/png'};
  const heavy=await c.pelakPrepareDraftImage(image);
- assert.equal(heavy.size,410*1024);assert.deepEqual(qualities,[.82,.72]);assert.equal(canvas.width,1600);
+ assert.equal(heavy.size,410*1024);assert.deepEqual(encodes,[[.82,1600,800],[.76,1280,640]]);
  const ordinary=await c.pelakPrepareDraftImage(image);
- assert.equal(ordinary.size,490*1024);assert.deepEqual(qualities,[.82,.72,.82]);
+ assert.equal(ordinary.size,395*1024);assert.deepEqual(encodes.at(-1),[.82,1600,800]);
+ const noSaving=await c.pelakPrepareDraftImage(image);
+ assert.equal(noSaving.size,450*1024);assert.equal(encodes.length,5);assert.equal(released,3);assert.equal(canvas.width,0);
 });
 
 test('the real page ships the tested controller inline, independent of cached scripts',()=>{
