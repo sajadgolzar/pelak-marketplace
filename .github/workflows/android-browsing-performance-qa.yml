@@ -1,0 +1,38 @@
+name: PELAK Android browsing performance QA
+on:
+  push:
+    branches: ['qa/android-browsing-20261216']
+    paths: ['.github/workflows/android-browsing-performance-qa.yml']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: 743ddddc985ef7ecc2d2645b1b66b2e012b18df0
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
+      - name: Compile the native app and run browsing regressions
+        working-directory: android-native
+        run: >
+          gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon
+          --tests '*ListingPhotoLocksTest' --tests '*ListingPhotoWarmupTest'
+          --tests '*PhotoLookAheadTest' --tests '*GallerySwipeTest'
+          --tests '*PelakHomeCacheTest' --tests '*PelakStartupIntroTest'
+      - name: Keep build and test outputs private to GitHub Actions
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-browsing-test-results
+          path: android-native/app/build/test-results/testDebugUnitTest/
+          retention-days: 7
