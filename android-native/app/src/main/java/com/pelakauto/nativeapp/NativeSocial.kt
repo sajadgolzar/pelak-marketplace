@@ -17,9 +17,12 @@ import androidx.compose.material.icons.filled.MoreVert
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import coil.compose.AsyncImage
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -158,6 +161,9 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
     var more by remember { mutableStateOf(false) }
     var message by remember { mutableStateOf("") }
     var moderation by remember { mutableStateOf<Pair<JSONObject,String>?>(null) }
+    val commentsList = rememberLazyListState()
+    val focusManager = LocalFocusManager.current
+    val keyboard = LocalSoftwareKeyboardController.current
     suspend fun readPage(append: Boolean = false) {
         val data = JSONObject().put("listing_id",car.id).put("parent_id",parent?.optString("id") ?: JSONObject.NULL)
         if (append) rows.lastOrNull()?.let { data.put("before",it.optString("created_at")).put("before_id",it.optString("id")) }
@@ -174,10 +180,24 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
         mutationMessage = ""
         scope.launch {
             try {
+                val previous = if (action == "post") rows.map { it.optString("id") }.toSet() else emptySet()
                 state.call(action, payload, session)
-                if (action == "post") { body = ""; reply = null }
+                if (action == "post") {
+                    body = ""; reply = null
+                    focusManager.clearFocus()
+                    keyboard?.hide()
+                }
                 mutationMessage = if (action == "report") "گزارش ثبت شد." else ""
-                try { readPage(); state.refresh(car.id, session) }
+                try {
+                    readPage()
+                    if (action == "post") {
+                        val posted = rows.indexOfFirst {
+                            it.optString("id") !in previous && it.optString("body") == payload.optString("body")
+                        }
+                        if (posted >= 0) commentsList.requestScrollToItem(posted)
+                    }
+                    state.refresh(car.id, session)
+                }
                 catch (c: CancellationException) { throw c }
                 catch (_: Exception) { message = "عملیات ثبت شد؛ تازه‌سازی دیدگاه‌ها ناموفق بود." }
             } catch (c: CancellationException) { throw c }
@@ -221,7 +241,7 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
             HorizontalDivider(color = Color(0xFFE0E7EF))
             if (parent != null) TextButton(enabled = !busy && !loading, onClick = { parent = null; reply = null }) { Text("بازگشت به دیدگاه‌ها") }
             if (busy || loading) LinearProgressIndicator(Modifier.fillMaxWidth())
-            LazyColumn(Modifier.weight(1f).fillMaxWidth(), contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            LazyColumn(Modifier.weight(1f).fillMaxWidth(), state = commentsList, contentPadding = PaddingValues(vertical = 12.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (loaded && rows.isEmpty()) item { Text("هنوز دیدگاهی ثبت نشده.", color = muted) }
                 items(rows, key = { it.optString("id") }) { c ->
                     var menu by remember(c.optString("id")) { mutableStateOf(false) }
@@ -300,7 +320,13 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
 }
 
 @Composable
-internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing: (Car) -> Unit) {
+internal fun NativeSocialProfile(
+    api: PelakApi, session: PelakSession, onListing: (Car) -> Unit,
+    readSection: suspend (String) -> Any = { action ->
+        if (action == "avatar") api.socialProfile(action, session = session)
+        else api.social(action, session = session)
+    }
+) {
     val context = LocalContext.current
     var name by remember(session.userId) { mutableStateOf("") }
     var blocks by remember(session.userId) { mutableStateOf<List<JSONObject>>(emptyList()) }
@@ -315,11 +341,18 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
     var removeConfirm by remember(session.userId) { mutableStateOf(false) }
     var showPrivacyHelp by remember(session.userId) { mutableStateOf(false) }
     var busy by remember { mutableStateOf(false) }
-    var ready by remember { mutableStateOf(false) }
-    var message by remember { mutableStateOf("") }
+    var ready by remember(session.userId) { mutableStateOf(false) }
+    var nameLoading by remember(session.userId) { mutableStateOf(false) }
+    var avatarLoading by remember(session.userId) { mutableStateOf(false) }
+    var blocksLoading by remember(session.userId) { mutableStateOf(false) }
+    var blocksReady by remember(session.userId) { mutableStateOf(false) }
+    var nameFailed by remember(session.userId) { mutableStateOf(false) }
+    var avatarFailed by remember(session.userId) { mutableStateOf(false) }
+    var blocksFailed by remember(session.userId) { mutableStateOf(false) }
+    var message by remember(session.userId) { mutableStateOf("") }
     val scope = rememberCoroutineScope()
     suspend fun refreshAvatar() {
-        val p = api.socialProfile("avatar",session = session) as JSONObject
+        val p = readSection("avatar") as JSONObject
         avatar = api.socialAvatarUrl(p.optString("avatar_path"),p.optString("version"))
     }
     fun receivePhoto(uri: Uri?) {
@@ -356,7 +389,7 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
 
     fun saveProfile() {
         val nextName = name.trim()
-        if (!ready || nextName.isBlank() || busy || savingProfile || pickerOpen) return
+        if (!ready || nextName.isBlank() || busy || savingProfile || pickerOpen || (selectedPhoto != null && avatarLoading)) return
         val pending = selectedPhoto
         val saveName = nextName != savedName
         if (!saveName && pending == null) return
@@ -406,22 +439,43 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
             finally { busy = false }
         }
     }
-    fun load() {
-        if (busy) return
-        busy = true
+    fun loadName() {
+        if (nameLoading) return
+        nameLoading = true; nameFailed = false
         scope.launch {
             try {
-                name = (api.social("my_profile",session = session) as? JSONObject)?.optString("display_name").orEmpty()
+                val profile = readSection("my_profile") as JSONObject
+                name = if (profile.isNull("display_name")) "" else profile.optString("display_name")
                 savedName = name.trim()
-                ready = true; message = ""
-                refreshAvatar()
-                blocks = (api.social("my_blocks",session = session) as JSONArray).objects()
+                ready = true
             } catch (c: CancellationException) { throw c }
-            catch (_: Exception) { message = "دریافت پروفایل ناموفق بود." }
-            finally { busy = false }
+            catch (_: Exception) { nameFailed = true }
+            finally { nameLoading = false }
         }
     }
-    LaunchedEffect(session.userId) { load() }
+    fun loadAvatar() {
+        if (avatarLoading) return
+        avatarLoading = true; avatarFailed = false
+        scope.launch {
+            try { refreshAvatar() }
+            catch (c: CancellationException) { throw c }
+            catch (_: Exception) { avatarFailed = true }
+            finally { avatarLoading = false }
+        }
+    }
+    fun loadBlocks() {
+        if (blocksLoading) return
+        blocksLoading = true; blocksFailed = false
+        scope.launch {
+            try {
+                blocks = (readSection("my_blocks") as JSONArray).objects()
+                blocksReady = true
+            } catch (c: CancellationException) { throw c }
+            catch (_: Exception) { blocksFailed = true }
+            finally { blocksLoading = false }
+        }
+    }
+    LaunchedEffect(session.userId) { loadName(); loadAvatar(); loadBlocks() }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp)) {
         OutlinedCard(Modifier.fillMaxWidth()) {
@@ -436,12 +490,15 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
                     name = name, onName = { name = it.take(60) },
                     currentPhoto = avatar, selectedPhoto = selectedPhoto,
                     pickerEnabled = !pickerOpen && !savingProfile,
-                    formEnabled = ready && !busy && !pickerOpen,
+                    formEnabled = ready && !busy && !pickerOpen && !avatarLoading,
                     nameChanged = name.trim() != savedName,
                     onPick = ::openPhotoPicker, onClearSelection = { selectedPhoto = null; message = "" },
                     onDelete = { removeConfirm = true }, onSave = ::saveProfile
                 )
-                if (!ready && !busy) TextButton(onClick = { load() }) { Text("تلاش مجدد") }
+                if (nameLoading) Text("در حال دریافت نام نمایشی…")
+                if (nameFailed) TextButton(onClick = ::loadName) { Text("دریافت نام ناموفق بود؛ تلاش مجدد") }
+                if (avatarLoading) Text("در حال دریافت عکس…")
+                if (avatarFailed) TextButton(enabled = !busy, onClick = ::loadAvatar) { Text("دریافت عکس ناموفق بود؛ تلاش مجدد") }
             }
         }
         if (busy) LinearProgressIndicator(Modifier.fillMaxWidth())
@@ -472,12 +529,13 @@ internal fun NativeSocialProfile(api: PelakApi, session: PelakSession, onListing
                     if (activityMore) TextButton(enabled = !busy,onClick = { loadActivity(true) }) { Text("فعالیت‌های بیشتر") }
                 },
                 blocks = {
-                    if (!ready) Text("فهرست هنوز دریافت نشده است.")
-                    if (ready && blocks.isEmpty()) Text("کاربری مسدود نشده است.")
+                    if (blocksLoading) Text("در حال دریافت فهرست…")
+                    if (blocksFailed) TextButton(onClick = ::loadBlocks) { Text("دریافت فهرست ناموفق بود؛ تلاش مجدد") }
+                    if (blocksReady && !blocksLoading && !blocksFailed && blocks.isEmpty()) Text("کاربری مسدود نشده است.")
                     blocks.forEach { row ->
                         Row(verticalAlignment = Alignment.CenterVertically) {
                             Text(row.optString("display_name","کاربر پلاک"),Modifier.weight(1f))
-                            TextButton(enabled = !busy,onClick = {
+                            TextButton(enabled = !busy && !blocksLoading,onClick = {
                                 busy = true
                                 scope.launch {
                                     try {
