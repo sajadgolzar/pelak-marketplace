@@ -17,4 +17,12 @@ class NativeNotificationGateTest {
         assertFalse(gate.claim(24, true))
         assertTrue(gate.claim(25, true))
     }
+
+    @Test fun manualConversationOrDraftIgnoresLatePushLookup() {
+        val link = NativeSupportLinkGate()
+        assertTrue(link.acceptsResult)
+        link.dismiss()
+        assertFalse(link.acceptsResult)
+        assertTrue(NativeSupportLinkGate().acceptsResult)
+    }
 }
