@@ -9,6 +9,7 @@ E=lambda s:html.escape(str(s),quote=True)
 MODELS={m['slug']:m for m in DATA['models']}
 COMPS={c['slug']:c for c in DATA['comparisons']}
 paths=[]
+model_lastmods={}
 def link(path,text,cls=''):
  return f'<a href="{E(path)}"'+(f' class="{cls}"' if cls else '')+f'>{E(text)}</a>'
 def actions(query=None,ref=None):
@@ -29,18 +30,28 @@ def write(path,title,description,body,parent=None,article=False):
  structured=json.dumps({'@context':'https://schema.org','@graph':graph},ensure_ascii=False).replace('</','<\\/')
  doc=f'''<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{E(title)} | پلاک</title><meta name="description" content="{E(description)}"><link rel="canonical" href="{url}"><meta property="og:type" content="{'article' if article else 'website'}"><meta property="og:title" content="{E(title)} | پلاک"><meta property="og:description" content="{E(description)}"><meta property="og:url" content="{url}"><meta name="theme-color" content="#172d43"><link rel="stylesheet" href="/pelak-font.css?v=1"><link rel="stylesheet" href="/discovery.css?v=2"><script type="module" src="/discovery.mjs?v=3"></script><script type="application/ld+json">{structured}</script></head><body><header><div>{link('/','PEL<span>A</span>K | پلاک','brand').replace('PEL&lt;span&gt;A&lt;/span&gt;K','PEL<span>A</span>K')}<nav class="topnav" aria-label="منوی راهنما">{link('/prices/','قیمت روز')}{link('/comparisons/','مقایسه خودرو')}{link('/buying-guides/','خرید با بودجه')}{link('/car-price.html','تخمین قیمت')}</nav></div></header><main>{trail}{body}</main><footer>{link('/','بازگشت به پلاک')} · {link('/car-guide/','قیمت و راهنمای خرید خودرو')}</footer></body></html>'''
  target=ROOT/path.strip('/')/'index.html';target.parent.mkdir(parents=True,exist_ok=True);target.write_text(doc);paths.append(path)
-def market(kind,key):
- return f'<section class="panel" aria-labelledby="market-heading"><h2 id="market-heading">'+('قیمت روز تیپ‌ها' if kind=='price' else 'کدام خودروهای صفر داخل این بودجه‌اند؟')+f'</h2><div id="market-content" data-kind="{kind}" data-key="{key}" aria-live="polite"><!--MARKET_START--><p>جدول قیمت تازه در حال دریافت است. اگر جدول نمایش داده نشد، دریافت مجدد قیمت را بزن یا محاسبه‌گر را باز کن.</p><!--MARKET_END--></div><button id="market-refresh" type="button">دریافت مجدد قیمت‌ها</button><noscript><p>برای تازه‌سازی خودکار جدول و استفاده از محاسبه‌گر، جاوااسکریپت را فعال کن. راهنمای متنی این صفحه بدون آن هم قابل خواندن است.</p></noscript></section>'
+def price_model_notes(config):
+ if not config: return ''
+ return ('<section class="panel" aria-labelledby="price-model-notes"><h2 id="price-model-notes">کدام ردیف قیمت برای خودروی توست؟</h2><ul>'
+         +''.join(f'<li><strong>{E(label)}:</strong> {E(copy)}</li>' for label,copy in config['rows'])
+         +'</ul></section>')
+def market(kind,key,show_source=False):
+ source='<p class="hint">منبع قیمت‌های پایه: <a href="https://www.hamrah-mechanic.com/carprice/">همراه‌مکانیک</a>. زمان داده کنار جدول می‌آید؛ عددها قیمت فروش قطعی نیستند.</p>' if show_source else ''
+
+ return f'<section class="panel" aria-labelledby="market-heading"><h2 id="market-heading">'+('قیمت روز تیپ‌ها' if kind=='price' else 'کدام خودروهای صفر داخل این بودجه‌اند؟')+f'</h2><div id="market-content" data-kind="{kind}" data-key="{key}" aria-live="polite"><!--MARKET_START--><p>جدول قیمت تازه در حال دریافت است. اگر جدول نمایش داده نشد، دریافت مجدد قیمت را بزن یا محاسبه‌گر را باز کن.</p><!--MARKET_END--></div><button id="market-refresh" type="button">دریافت مجدد قیمت‌ها</button>{source}<noscript><p>برای تازه‌سازی خودکار جدول و استفاده از محاسبه‌گر، جاوااسکریپت را فعال کن. راهنمای متنی این صفحه بدون آن هم قابل خواندن است.</p></noscript></section>'
 def sections(items):return ''.join(f'<section><h2>{E(h)}</h2><p>{E(p)}</p></section>' for h,p in items)
 for m in DATA['models']:
- title='قیمت روز '+m['name']+'؛ صفر و راهنمای قیمت کارکرده'
- body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1><p class="lead">{E(m["intro"])}</p>'+actions(m['query'])+market('price',m['slug'])
+ config=m.get('pricePage')
+ title=config['title'] if config else 'قیمت روز '+m['name']+'؛ صفر و راهنمای قیمت کارکرده'
+ if config: model_lastmods['/prices/'+m['slug']+'/']=config['reviewed']
+ body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1><p class="lead">{E(m["intro"])}</p>'+actions(m['query'])+market('price',m['slug'],bool(config))+price_model_notes(config)
  body+=sections([('قبل از مقایسه قیمت، تیپ را مشخص کن',m['trim']),('در بازدید چه چیزهایی را بررسی کنیم؟',m['inspect']),('چطور از قیمت روز به تصمیم خرید برسیم؟',m['decision'])])
  body+='<section class="panel"><h2>قیمت '+E(m['name'])+' کارکرده چگونه برآورد می‌شود؟</h2><p>در جدول، «تخمین همین تیپ» را انتخاب کن. مدل و تیپ به محاسبه‌گر منتقل می‌شود؛ سپس سال ساخت، کارکرد و وضعیت بدنه را تکمیل کن. قیمت صفرِ جدول، قیمت یک خودروی کارکرده با شرایط نامعلوم نیست. برای آسیب شاسی، سقف، ستون یا ایراد فنی جدی، ارزیابی حضوری لازم است.</p><p>اگر تیپ یا نسل خودروی تو در داده‌های موجود نیست، از نام نزدیک به جای آن استفاده نکن. در این حالت آگهی‌های واقعاً مشابه و گزارش کارشناسی، مبنای بهتری برای مذاکره‌اند.</p></section>'
  body+='<section><h2>پرسش‌های قیمت '+E(m['name'])+'</h2><details><summary>آیا این مبلغ، قیمت فروش قطعی یا موجودی پلاک است؟</summary><p>خیر. جدول، قیمت برآوردی بازار برای خودرو صفر است. مبلغ نهایی، تحویل و موجودی باید در معامله واقعی تأیید شود.</p></details><details><summary>چرا دو خودروی هم‌سال قیمت متفاوت دارند؟</summary><p>تیپ، موتور، گیربکس، کارکرد، رنگ، سابقه تعمیر و شرایط معامله می‌توانند متفاوت باشند. ابتدا مشخصات دو نمونه را یکسان و روشن کن.</p></details><details><summary>آیا قیمت فردا یا نمودار گذشته هم وجود دارد؟</summary><p>در این بخش پیش‌بینی قیمت یا نمودار تاریخی ارائه نمی‌شود. زمان ثبت قیمت‌های موجود کنار جدول نوشته شده است.</p></details></section>'
  if m['compare']:body+='<section><h2>مقایسه‌های مرتبط</h2>'+cards([('/comparisons/'+s+'/',COMPS[s]['title'],COMPS[s]['scope']) for s in m['compare']])+'</section>'
  body+='<section><h2>انتخاب بر اساس بودجه</h2>'+cards([('/buying-guides/'+b['slug']+'/', 'با '+b['label']+' چه ماشینی بخریم؟','گزینه‌های صفر داخل بودجه و راهنمای بررسی کارکرده') for b in DATA['budgets']])+'</section>'
- write('/prices/'+m['slug']+'/',title,'قیمت روز '+m['name']+' به تفکیک تیپ و سال، تخمین کارکرده و نکات مقایسه آگهی‌ها در پلاک.',body,('قیمت روز خودرو','/prices/'))
+ description=config['description'] if config else 'قیمت روز '+m['name']+' به تفکیک تیپ و سال، تخمین کارکرده و نکات مقایسه آگهی‌ها در پلاک.'
+ write('/prices/'+m['slug']+'/',title,description,body,('قیمت روز خودرو','/prices/'))
 for c in DATA['comparisons']:
  body=f'<p class="kicker">مقایسه برای تصمیم خرید</p><h1>{E(c["title"])}</h1><p class="lead">{E(c["intro"])}</p><p class="note">دامنه مقایسه: {E(c["scope"])}</p><section class="panel"><h2>تفاوت‌های مشخص و قابل بررسی</h2><div class="table-wrap" tabindex="0" role="region" aria-label="جدول مقایسه"><table><thead><tr><th scope="col">معیار</th>'+''.join('<th scope="col">'+E(v)+'</th>' for v in c['columns'])+'</tr></thead><tbody>'+''.join('<tr><th scope="row">'+E(r[0])+'</th>'+''.join('<td>'+E(v)+'</td>' for v in r[1:])+'</tr>' for r in c['facts'])+'</tbody></table></div><p class="hint">اعداد و مشخصات این جدول مربوط به نسخه‌های ذکرشده در اسناد مبنا هستند؛ تجهیزات سال و کد کلاس دیگر را جدا بررسی کن.</p></section>'
  body+=sections(c['sections'])
@@ -86,7 +97,7 @@ build_registration(ROOT)
 urls=['/','/brands/','/car-price','/about/','/import-cost/','/ads/','/guides/used-car-checklist/','/guides/sell-car-checklist/']+sorted(paths)+['/android','/ios','/sell-car/','/showrooms/']+extra_paths+['/legal/','/social/','/news/','/registration/']
 if len(urls)!=len(set(urls)): raise ValueError('Duplicate sitemap URL')
 paths.extend(extra_paths)
-(ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+BASE+p+'</loc>'+('<lastmod>'+price_date+'</lastmod>' if p=='/prices/' else '<lastmod>'+news_date+'</lastmod>' if p=='/news/' else '<lastmod>2026-12-09</lastmod>' if p=='/legal/' else '<lastmod>2026-12-12</lastmod>' if p=='/brands/' else '')+'</url>' for p in urls)+'</urlset>\n')
+(ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+BASE+p+'</loc>'+('<lastmod>'+price_date+'</lastmod>' if p=='/prices/' else '<lastmod>'+news_date+'</lastmod>' if p=='/news/' else '<lastmod>2026-12-09</lastmod>' if p=='/legal/' else '<lastmod>2026-12-12</lastmod>' if p=='/brands/' else '<lastmod>'+model_lastmods[p]+'</lastmod>' if p in model_lastmods else '')+'</url>' for p in urls)+'</urlset>\n')
 (ROOT/'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://pelakauto.ir/sitemap.xml\nSitemap: https://pelakauto.ir/sitemap-listings.xml\n')
 (ROOT/'discovery-manifest.json').write_text(json.dumps({'pages':paths,'pricePages':sum(p.startswith('/prices/') and p!='/prices/' for p in paths),'comparisonPages':5,'budgetPages':3},ensure_ascii=False,indent=2))
 print('Built',len(paths),'pages and',len(urls),'sitemap entries')
