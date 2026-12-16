@@ -23,3 +23,21 @@ test('price landing and generated model pages expose clear estimator links',asyn
   assert.ok(html.includes('<a href="/car-price?model='+encodeURIComponent(query)+'" class="button">تخمین قیمت کارکردهٔ همین مدل</a>'),slug);
  }
 });
+
+test('refreshed 207 and Dena price pages keep one live price table, the source, and canonical URLs',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const read=(path)=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const sitemap=await read('sitemap.xml');
+ for(const [slug,trim] of [['peugeot-207','TU3 یا TU5P'],['dena-plus','توربو اتوماتیک آپشنال']]){
+  const html=await read('prices/'+slug+'/index.html');
+  assert.match(html,/<title>قیمت روز.*صفر و کارکرده/);
+  const canonical='https://pelakauto.ir/prices/'+slug+'/';
+  assert.ok(html.includes('rel="canonical" href="'+canonical+'"'));
+  assert.ok(html.includes(trim));
+  assert.ok(html.includes('id="price-model-notes"'));
+  assert.ok(html.includes('https://www.hamrah-mechanic.com/carprice/'));
+  assert.equal((html.match(/<!--MARKET_START-->/g)||[]).length,1);
+  assert.ok(sitemap.includes('<loc>'+canonical+'</loc><lastmod>2026-12-17</lastmod>'));
+ }
+ assert.ok(!(await read('prices/tara/index.html')).includes('id="price-model-notes"'));
+});
