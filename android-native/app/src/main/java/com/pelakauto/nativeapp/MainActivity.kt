@@ -838,12 +838,12 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         search = search,
                         searching = tab == 1,
                         onResumeSearch = searchHistory.firstOrNull()?.takeIf { tab == 0 }?.let { query ->
-                            { searchEpoch.begin(); search = query; tab = 1 }
+                            { searchRefresh++; search = query; tab = 1 }
                         },
                         serverFiltered = true,
-                        onFiltersChanged = { if (publicFilters != it) { searchEpoch.begin(); publicFilters = it } },
+                        onFiltersChanged = { if (publicFilters != it) { searchRefresh++; publicFilters = it } },
                         searchHistory = if (tab == 1) searchHistory else emptyList(),
-                        onHistorySelect = { if (search != it) { searchEpoch.begin(); search = it } },
+                        onHistorySelect = { if (search != it) { searchRefresh++; search = it } },
                         onHistoryClear = {
                             searchHistory = emptyList()
                             searchPrefs.edit().remove("recent_queries").apply()
@@ -889,7 +889,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                                 }
                             }
                         },
-                        onSearchChange = { if (search != it) { searchEpoch.begin(); search = it } },
+                        onSearchChange = { if (search != it) { searchRefresh++; search = it } },
                         onOpenSearch = { tab = 1 },
                         onRefresh = {
                             if (tab == 0) refresh()
