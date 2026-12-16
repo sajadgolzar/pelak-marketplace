@@ -1,0 +1,152 @@
+#!/usr/bin/env python3
+"""Refresh the existing, curated three public price tables from a vetted batch.
+
+Does not fetch, deploy, publish socials, or classify new models. The caller
+must verify the source and pass the batch's real Tehran calendar date.
+"""
+import argparse
+from datetime import date, datetime, timedelta
+from html import unescape
+import json
+from pathlib import Path
+import re
+from zoneinfo import ZoneInfo
+
+TEHRAN = ZoneInfo("Asia/Tehran")
+SOURCE = "https://www.hamrah-mechanic.com/carprice/"
+ROW = re.compile(r'<tr><th scope="row">(?P<head>.*?)</th><td>(?P<year>[^<]+)</td><td class="amount">(?P<price>[^<]+)</td><td>(?P<change>[^<]+)</td></tr>')
+HEADING = re.compile(r'(?P<name>[^<]*)(?:<small>(?P<trim>[^<]*)</small>)?(?:<small><time [^>]+>[^<]+</time></small>)?')
+HISTORICAL = re.compile(r'<small><time [^>]+>[^<]+</time></small>')
+TABLE = re.compile(r'(<tbody>)(.*?)(</tbody>)', re.S)
+STAMP = re.compile(r'(زمان داده: )<time datetime="[^"]+">[^<]+</time>')
+PERSIAN = "۰۱۲۳۴۵۶۷۸۹"
+ASCII = "0123456789"
+TO_ASCII = str.maketrans(PERSIAN, ASCII)
+TO_PERSIAN = str.maketrans(ASCII, PERSIAN)
+
+def stamp(s):
+    if not isinstance(s, str) or not re.fullmatch(r"[0-9T:Z.+-]+", s):
+        raise ValueError("Invalid source timestamp")
+    parsed = datetime.fromisoformat(s)
+    if parsed.tzinfo is None:
+        raise ValueError("Timestamp must include a time zone")
+    return parsed.astimezone(TEHRAN)
+
+def identity(r):
+    return r["brand"], r["model"], r["trim"], r["year"]
+
+def display_identity(r):
+    return (r["brand"] + " " + r["model"]).strip(), r["trim"].strip(), str(r["year"])
+
+def money(n, signed=False):
+    return (f"{n:+,}" if signed and n else f"{n:,}").translate(TO_PERSIAN).replace(",", "٬")
+
+def checked_rows(data):
+    if data["schema"] != 1 or data["currency"] != "TOMAN" or data["source"]["url"].rstrip("/") != SOURCE.rstrip("/"):
+        raise ValueError("Unexpected schema, currency or source")
+    rows = {}
+    for r in data["rows"]:
+        if not isinstance(r["id"], str) or not r["id"] or r["id"] in rows:
+            raise ValueError("Missing or repeated source identity")
+        if type(r["price"]) is not int or r["price"] <= 0 or r["price"] > 10**13:
+            raise ValueError("Invalid price in TOMAN")
+        stamp(r["updatedAt"])
+        rows[r["id"]] = r
+    return rows
+
+def sync(old, fresh, direct, html, day, now):
+    old_rows, feed, raw = checked_rows(old), checked_rows(fresh), checked_rows(direct)
+    if not old_rows or len(feed) < len(old_rows) * .95:
+        raise ValueError("Partial source batch")
+    old_day = max(stamp(r["updatedAt"]).date() for r in old_rows.values())
+    if day < old_day or day > now.date():
+        raise ValueError("Wrong publication date")
+    if day == old_day:
+        return None
+    if stamp(fresh["fetchedAt"]) > now + timedelta(minutes=5):
+        raise ValueError("Future fetch metadata")
+    selected, no_change_comparison = {}, set()
+    for key, prev in old_rows.items():
+        incoming = feed.get(key)
+        if incoming and identity(incoming) == identity(prev):
+            dt = stamp(incoming["updatedAt"])
+            if dt.date() == day and stamp(prev["updatedAt"]) < dt <= now + timedelta(minutes=5):
+                if raw.get(key) != incoming:
+                    raise ValueError("Live API row does not match the directly fetched source")
+                if not 1/3 <= incoming["price"] / prev["price"] <= 3:
+                    no_change_comparison.add(key)
+                selected[key] = incoming
+    if len(selected) < len(old_rows) * .95:
+        raise ValueError("Too few same-day identity-matched prices")
+    display = {display_identity(r): k for k,r in old_rows.items()}
+    if len(display) != len(old_rows):
+        raise ValueError("Ambiguous display identity")
+    seen = set()
+    counts = []
+    def table(match):
+        size = fresh_size = 0
+        def row(m):
+            nonlocal size, fresh_size
+            header = HEADING.fullmatch(m["head"])
+            if not header:
+                raise ValueError("Unexpected table row layout")
+            k = display[(unescape(header["name"]).strip(),unescape(header["trim"] or "").strip(),m["year"].translate(TO_ASCII))]
+            if k in seen:
+                raise ValueError("Repeated table identity")
+            seen.add(k)
+            size += 1
+            prev = old_rows[k]
+            if m["price"].translate(TO_ASCII).replace("٬","") != str(prev["price"]):
+                raise ValueError("Published snapshot and table are out of sync")
+            current = selected.get(k, prev)
+            trimmed = HISTORICAL.sub("",m["head"])
+            change = "—"
+            if k in selected:
+                fresh_size += 1
+                if k not in no_change_comparison and stamp(prev["updatedAt"]).date() == day - timedelta(days=1):
+                    change = money(current["price"]-prev["price"],signed=True)
+            else:
+                dt = stamp(prev["updatedAt"])
+                trimmed += f'<small><time datetime="{prev["updatedAt"]}">آخرین قیمت معتبر، {dt.date()}</time></small>'
+            return f'<tr><th scope="row">{trimmed}</th><td>{m["year"]}</td><td class="amount">{money(current["price"])}</td><td>{change}</td></tr>'
+        new = ROW.sub(row, match[2])
+        if size == 0 or fresh_size < size * .90 or size != len(re.findall(r"<tr\b",match[2])):
+            raise ValueError("Incomplete price category")
+        counts.append([size,fresh_size])
+        return match[1]+new+match[3]
+    new_html, tables = TABLE.subn(table,html)
+    if tables != 3 or seen != set(old_rows):
+        raise ValueError("Three complete tables must match the classified snapshot")
+    latest = max(selected.values(),key=lambda r:stamp(r["updatedAt"]))["updatedAt"]
+    new_html, times = STAMP.subn(lambda m:f'{m[1]}<time datetime="{latest}">{stamp(latest):%Y-%m-%d %H:%M} (تهران)</time>',new_html)
+    if times != 1:
+        raise ValueError("Price page must have one verified data timestamp")
+    data = {**old, "source":fresh["source"], "fetchedAt":fresh["fetchedAt"], "rows":[selected.get(key,r) for key,r in old_rows.items()]}
+    report = {"date":str(day),"latest":latest,"tables":counts,"fresh":len(selected),
+              "historical":len(old_rows)-len(selected),"unclassified":len(set(feed)-set(old_rows)),
+              "changed":sum(old_rows[k]["price"]!=r["price"] for k,r in selected.items()),"withheld_daily_comparison":len(no_change_comparison)}
+    return data,new_html,report
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--feed",type=Path,required=True)
+    parser.add_argument("--direct",type=Path,required=True)
+    parser.add_argument("--date",type=date.fromisoformat,required=True)
+    parser.add_argument("--write",action="store_true")
+    args = parser.parse_args()
+    base = Path(__file__).resolve().parents[1]
+    snapshot, tables = base/"pelak-market-snapshot.json",base/"prices/index.html"
+    result = sync(json.loads(snapshot.read_text(encoding="utf-8")),json.loads(args.feed.read_text(encoding="utf-8")),
+                  json.loads(args.direct.read_text(encoding="utf-8")),tables.read_text(encoding="utf-8"),
+                  args.date,datetime.now(TEHRAN))
+    if result is None:
+        print(json.dumps({"result":"already-current","date":str(args.date)}))
+        return
+    data,html,report = result
+    if args.write:
+        snapshot.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
+        tables.write_text(html,encoding="utf-8")
+    print(json.dumps(report,ensure_ascii=False))
+
+if __name__ == "__main__":
+    main()
