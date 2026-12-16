@@ -1,0 +1,35 @@
+name: PELAK Android notification route QA
+on:
+  push:
+    branches: ['qa/android-consume-notifications-20261216']
+    paths: ['.github/workflows/android-notification-route-qa.yml']
+permissions:
+  contents: read
+jobs:
+  checks:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: dd8c5e7bd3fdbc1b0591d417234bae00c8e2906a
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Ensure platform and build tools
+        run: |
+          if [ ! -f "$ANDROID_HOME/platforms/android-35/android.jar" ] || [ ! -d "$ANDROID_HOME/build-tools/35.0.0" ]; then
+            "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --install 'platforms;android-35' 'build-tools;35.0.0'
+          fi
+      - name: Compile app and exercise notification gates
+        working-directory: android-native
+        run: >
+          gradle :app:assembleDebug :app:testDebugUnitTest --no-daemon
+          --tests '*NativeNotificationGateTest' --tests '*PelakSessionRecoveryTest'
+          --tests '*PelakStartupIntroTest' --tests '*PelakUpdateFilesTest' --tests '*SmsSignInTest'
+          --tests '*ShowroomInvitationsTest'
