@@ -28,6 +28,20 @@ class PublicShowroomTickerUiTest {
         compose.onNodeWithText("توقف حرکت").assertDoesNotExist()
     }
 
+    @Test fun populatedStripHasNoSideControls() {
+        compose.setContent {
+            MaterialTheme {
+                PublicShowroomTicker(listOf(
+                    PublicShowroomCard("one-approved", "نمایشگاه اول"),
+                    PublicShowroomCard("two-approved", "نمایشگاه دوم")
+                )) {}
+            }
+        }
+        compose.onNodeWithText("نمایشگاه‌ها").assertDoesNotExist()
+        compose.onNodeWithText("توقف حرکت").assertDoesNotExist()
+        compose.onNodeWithText("ادامه حرکت").assertDoesNotExist()
+    }
+
     @Test fun noBackgroundOrLabelWhenDirectoryIsEmpty() {
         compose.setContent { MaterialTheme { PublicShowroomTicker(emptyList()) {} } }
         compose.onNodeWithText("نمایشگاه‌ها").assertDoesNotExist()

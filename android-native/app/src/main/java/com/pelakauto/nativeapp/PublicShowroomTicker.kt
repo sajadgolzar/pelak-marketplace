@@ -44,6 +44,7 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import org.json.JSONArray
 
@@ -140,7 +141,7 @@ internal fun PublicShowroomTicker(
         onDispose { accessibility?.removeAccessibilityStateChangeListener(listener) }
     }
 
-    var paused by rememberSaveable { mutableStateOf(false) }
+    var introConsumed by rememberSaveable { mutableStateOf(false) }
     var tickerFocused by remember { mutableStateOf(false) }
     val pager = rememberPagerState(pageCount = { entries.size })
     val dragged by pager.interactionSource.collectIsDraggedAsState()
@@ -148,25 +149,27 @@ internal fun PublicShowroomTicker(
     val visualStep = remember { Animatable(0f) }
     var nextStyle by remember { mutableStateOf(ShowroomTickerMotion.SLIDE) }
     var currentStyle by remember { mutableStateOf(ShowroomTickerMotion.SLIDE) }
-    LaunchedEffect(pager, entries.size, automatic, paused, tickerFocused, dragged) {
-        if (!automatic || paused || tickerFocused || dragged) return@LaunchedEffect
+    LaunchedEffect(pager, entries.size, automatic, tickerFocused, dragged) {
+        if (!automatic || introConsumed || tickerFocused || dragged) return@LaunchedEffect
+        introConsumed = true
         try {
-            while (true) {
-                delay(5500)
-                if (!view.isShown || !view.hasWindowFocus() || pager.isScrollInProgress || !systemAllowsTickerMotion(context)) continue
+            // No visible pause control: only run a short, non-looping introduction.
+            withTimeoutOrNull(4400L) { repeat(3) {
+                delay(if (it == 0) 1250L else 900L)
+                if (!view.isShown || !view.hasWindowFocus() || pager.isScrollInProgress || !systemAllowsTickerMotion(context)) return@withTimeoutOrNull
                 val next = (pager.currentPage + 1) % entries.size
                 currentStyle = nextStyle
                 if (currentStyle == ShowroomTickerMotion.SLIDE) {
                     pager.animateScrollToPage(next, animationSpec = tween(340))
                 } else {
-                    // Only the names layer fades/flips. Header, pause action, and swipe stay stationary.
+                    // Only the showroom card fades/flips; the rest of the app stays stationary.
                     visualStep.animateTo(1f, tween(150))
                     pager.scrollToPage(next)
                     visualStep.snapTo(-1f)
                     visualStep.animateTo(0f, tween(180))
                 }
                 nextStyle = nextStyle.next()
-            }
+            } }
         } finally {
             withContext(NonCancellable) { visualStep.snapTo(0f) }
         }
@@ -177,7 +180,6 @@ internal fun PublicShowroomTicker(
             Modifier.fillMaxWidth().padding(horizontal = 8.dp),
             verticalAlignment = Alignment.CenterVertically
         ) {
-            Text("نمایشگاه‌ها", style = MaterialTheme.typography.labelMedium, maxLines = 1)
             HorizontalPager(
                 state = pager,
                 modifier = Modifier.weight(1f).graphicsLayer {
@@ -191,7 +193,7 @@ internal fun PublicShowroomTicker(
             ) { page ->
                 val showroom = entries.getOrNull(page) ?: return@HorizontalPager
                 TextButton(
-                    onClick = { paused = true; onOpen(showroom) },
+                    onClick = { introConsumed = true; onOpen(showroom) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .onFocusChanged { tickerFocused = it.isFocused }
                 ) {
@@ -203,13 +205,6 @@ internal fun PublicShowroomTicker(
                     Text(listOfNotNull(showroom.name, showroom.city).joinToString(" · "),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
-            }
-            if (automatic) {
-                TextButton(
-                    onClick = { paused = !paused },
-                    modifier = Modifier.heightIn(min = 48.dp),
-                    contentPadding = PaddingValues(horizontal = 4.dp)
-                ) { Text(if (paused) "ادامه حرکت" else "توقف حرکت", style = MaterialTheme.typography.labelSmall) }
             }
         }
     }
