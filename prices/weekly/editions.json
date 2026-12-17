@@ -1,0 +1,38 @@
+[
+  {
+    "start": "2026-12-09",
+    "end": "2026-12-16",
+    "published": "2026-12-17",
+    "start_label": "۱۸ آذر ۱۴۰۵",
+    "end_label": "۲۵ آذر ۱۴۰۵",
+    "start_commit": "e4fe626f8711688d3a1434b4cd5356367b3362d6",
+    "end_commit": "e4b523b626daf4b77eb8c2169f49d0069765dc96",
+    "rows": [
+      {
+        "slug": "peugeot-207",
+        "before": 4650000000,
+        "after": 4300000000
+      },
+      {
+        "slug": "dena-plus",
+        "before": 3700000000,
+        "after": 3400000000
+      },
+      {
+        "slug": "tara",
+        "before": 4050000000,
+        "after": 4420000000
+      },
+      {
+        "slug": "quick",
+        "before": 2080000000,
+        "after": 1970000000
+      },
+      {
+        "slug": "runna-plus",
+        "before": 2800000000,
+        "after": 2700000000
+      }
+    ]
+  }
+]
