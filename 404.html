@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="fa" dir="rtl">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,follow">
+  <title>این صفحه در دسترس نیست | پلاک</title>
+  <link rel="stylesheet" href="/pelak-font.css?v=1">
+  <link rel="stylesheet" href="/discovery.css?v=2">
+</head>
+<body>
+  <main>
+    <h1>این صفحه در دسترس نیست</h1>
+    <p id="pelak-missing-note">اگر دنبال آگهی خودرو هستی، فهرست آگهی‌های فعال رو در دامنهٔ اصلی پلاک ببین.</p>
+    <div class="actions"><a id="pelak-missing-link" class="button" href="https://pelakauto.ir/ads/">مشاهدهٔ آگهی‌های پلاک</a><a class="button secondary" href="/">بازگشت به صفحهٔ اصلی</a></div>
+  </main>
+  <script>
+    (() => {
+      if (!/^(?:www\.)?pelakauto\.com$/i.test(location.hostname)) return;
+      const match = /^\/ads\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/i.exec(location.pathname);
+      if (!match) return;
+      const url = 'https://pelakauto.ir/ads/' + match[1].toLowerCase() + '/';
+      const link = document.getElementById('pelak-missing-link');
+      link.href = url;
+      link.textContent = 'باز کردن همین آگهی در پلاک';
+      document.getElementById('pelak-missing-note').textContent = 'آگهی روی دامنهٔ اصلی پلاک باز می‌شه.';
+      location.replace(url);
+    })();
+  </script>
+</body>
+</html>

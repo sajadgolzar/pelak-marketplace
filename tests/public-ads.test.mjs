@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {detail,directory,sitemap,listingCover} from '../pelak-public-ads.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {detail,directory,sitemap,listingCover,listingLastmod} from '../pelak-public-ads.mjs';
 const id='11111111-1111-4111-8111-111111111111',now=Date.parse('2026-11-28T00:00:00Z');
 const r={id,listing_status:'published',expires_at:'2026-12-01T00:00:00Z',make:'تویوتا',model:'پرادو <script>alert(1)</script>',year:2022,price:150000000000,currency:'IRR',city:'رشت',mileage_km:12000};
 const req=new Request('https://pelakauto.ir/ads/'+id+'/');
@@ -67,4 +67,33 @@ test('sell landing shows one real above-the-steps CTA and retains the canonical 
  assert.ok(html.indexOf('href="/?pelakView=sell"')>html.indexOf('<h1>'));
  assert.ok(html.indexOf('href="/?pelakView=sell"')<html.indexOf('id="sell-steps"'));
  assert.match(html,/بعد از تأیید منتشر/);
+});
+
+test('sitemap emits only verified public publication dates without a later unsupported edit',async()=>{
+ const base={...r,created_at:'2026-11-25T10:00:00+03:30',published_at:'2026-11-26T14:00:00+03:30',updated_at:'2026-11-26T14:00:00+03:30'};
+ const expected='2026-11-26T10:30:00.000Z';
+ assert.equal(listingLastmod(base,now),expected);
+ for(const x of [{...base,published_at:null},{...base,published_at:'2026-11-29T14:00:00Z'},{...base,published_at:'2026-11-24T14:00:00Z'},{...base,updated_at:'2026-11-27T14:00:00Z'},{...base,updated_at:'garbage'}]){
+  assert.equal(listingLastmod(x,now),null);
+ }
+ const changed={...base,id:'22222222-2222-4222-8222-222222222222',updated_at:'2026-11-27T14:00:00Z'};
+ const draft={...base,id:'33333333-3333-4333-8333-333333333333',listing_status:'draft'};
+ const xml=await (await sitemap(stub([base,changed,draft]),now)).text();
+ assert.ok(xml.includes('<loc>https://pelakauto.ir/ads/'+id+'/</loc><lastmod>'+expected+'</lastmod>'));
+ assert.ok(xml.includes('<loc>https://pelakauto.ir/ads/'+changed.id+'/</loc></url>'));
+ assert.ok(!xml.includes(draft.id));
+ assert.equal((xml.match(/<lastmod>/g)||[]).length,1);
+});
+
+test('GitHub Pages fallback sends only precise .com listing paths to the .ir equivalent',async()=>{
+ const fs=await import('node:fs/promises');const {runInNewContext}=await import('node:vm');
+ const html=await fs.readFile(new URL('../404.html',import.meta.url),'utf8');
+ const js=html.match(/<script>([\s\S]*?)<\/script>/)[1];
+ assert.match(html,/name="robots" content="noindex,follow"/);
+ const test=(hostname,pathname)=>{
+  const nav=[],nodes={};runInNewContext(js,{location:{hostname,pathname,replace:u=>nav.push(u)},document:{getElementById:k=>nodes[k]??=(Object.create(null))}});return nav;
+ };
+ assert.deepEqual(test('pelakauto.com','/ads/'+id),['https://pelakauto.ir/ads/'+id+'/']);
+ assert.deepEqual(test('www.pelakauto.com','/ads/'+id.toUpperCase()+'/'),['https://pelakauto.ir/ads/'+id+'/']);
+ for(const [host,path] of [['pelakauto.ir','/ads/'+id],['test.pelakauto.com','/ads/'+id],['pelakauto.com','/ads/'+id+'/cover'],['pelakauto.com','/ads/'],['pelakauto.com','/random']])assert.deepEqual(test(host,path),[]);
 });
