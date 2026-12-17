@@ -167,7 +167,7 @@ function make(){const a=document.createElement('a');a.dataset.pelakExplorePrevie
 function sync(){
  const tools=document.querySelector('#pelakApprovedTools .pelak-tool-grid');
  const fallback=document.getElementById('pelak-discovery-links');
- const home=tools||fallback;
+ const home=document.querySelector('[data-pelak-home-grid="six"]')?null:(tools||fallback);
  if(home){let a=home.querySelector('[data-pelak-explore-preview]');if(!a){a=make();a.style.cssText='grid-column:1/-1;display:flex;align-items:center;justify-content:center;gap:8px;min-height:44px;text-decoration:none;border:1px solid #dce3eb;border-radius:12px;padding:8px;color:#10233f;background:#f4f6f9';home.append(a)}update(a);if(tools&&fallback)fallback.querySelector('[data-pelak-explore-preview]')?.remove();}
  const menu=document.getElementById('pelakMenuItems');
  if(menu){let a=menu.querySelector('[data-pelak-explore-preview]');if(!a){a=make();a.style.cssText='display:flex;align-items:center;gap:8px;padding:12px 16px;color:inherit;text-decoration:none';const anchor=menu.querySelector('[data-discovery-link]')||menu.querySelector('[data-radar-link]');if(anchor){anchor.after(a);if(anchor.hasAttribute('data-pv-group-collapsed'))a.setAttribute('data-pv-group-collapsed','true');}else menu.append(a);}update(a);}
