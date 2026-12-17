@@ -366,6 +366,13 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     val keyboardVisible = WindowInsets.isImeVisible
     val api = remember { PelakApi() }
     val context = LocalContext.current
+    val publicShowrooms by produceState(emptyList<PublicShowroomCard>(), api) {
+        // A public supplement: leave the first feed request and intro independent.
+        delay(700)
+        value = try { api.publicShowroomTicker() }
+        catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
+        catch (_: Exception) { emptyList() }
+    }
     val store = remember { PelakSessionStore(context) }
     val recentStore = remember { PelakRecentViews(context) }
     val analyticsVisitor = remember {
@@ -771,18 +778,30 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         modifier = Modifier.imePadding(),
         containerColor = Pale,
         topBar = {
-            BoxWithConstraints(
-                modifier = Modifier.fillMaxWidth().background(Navy).statusBarsPadding()
-                    .height(60.dp).padding(horizontal = 10.dp),
-                contentAlignment = Alignment.Center
-            ) {
-                val logoWidth = minOf(136.dp, maxWidth * 0.40f)
-                PelakWordmark(Modifier.width(logoWidth).height(34.dp))
-                if (reauthUser != null) TextButton(onClick = { showReauth = true }, modifier = Modifier.align(Alignment.CenterStart).width((maxWidth - logoWidth) / 2f)) { Text("ورود مجدد", color = Color.White, fontSize = 11.sp) }
-                NativeUpdateChecker(
-                    modifier = Modifier.align(Alignment.CenterEnd).width((maxWidth - logoWidth) / 2f),
-                    compactHeader = true
-                )
+            Column {
+                BoxWithConstraints(
+                    modifier = Modifier.fillMaxWidth().background(Navy).statusBarsPadding()
+                        .height(60.dp).padding(horizontal = 10.dp),
+                    contentAlignment = Alignment.Center
+                ) {
+                    val logoWidth = minOf(136.dp, maxWidth * 0.40f)
+                    PelakWordmark(Modifier.width(logoWidth).height(34.dp))
+                    if (reauthUser != null) TextButton(onClick = { showReauth = true }, modifier = Modifier.align(Alignment.CenterStart).width((maxWidth - logoWidth) / 2f)) { Text("ورود مجدد", color = Color.White, fontSize = 11.sp) }
+                    NativeUpdateChecker(
+                        modifier = Modifier.align(Alignment.CenterEnd).width((maxWidth - logoWidth) / 2f),
+                        compactHeader = true
+                    )
+                }
+                if (tab == 0 && selected == null && !showReauth && !keyboardVisible) {
+                    PublicShowroomTicker(publicShowrooms) { showroom ->
+                        publicShowroomPage(showroom.slug)?.let { url ->
+                            try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
+                            catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context, "برای باز کردن نمایشگاه، مرورگر در دسترس نیست.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
             }
         },
         bottomBar = {
