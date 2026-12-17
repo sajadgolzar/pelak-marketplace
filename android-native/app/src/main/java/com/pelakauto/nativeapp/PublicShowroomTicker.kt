@@ -3,8 +3,11 @@ package com.pelakauto.nativeapp
 import android.animation.ValueAnimator
 import android.content.Context
 import android.os.Build
+import android.os.SystemClock
 import android.provider.Settings
 import android.view.accessibility.AccessibilityManager
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.interaction.collectIsDraggedAsState
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.pager.HorizontalPager
@@ -18,11 +21,19 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import kotlin.math.abs
 import org.json.JSONArray
 
 private val publicShowroomSlug = Regex("[a-z0-9-]{4,100}")
@@ -52,6 +63,42 @@ private fun systemAllowsTickerMotion(context: Context): Boolean =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) ValueAnimator.areAnimatorsEnabled()
     else Settings.Global.getFloat(context.contentResolver, Settings.Global.ANIMATOR_DURATION_SCALE, 1f) > 0f
 
+private const val SHOWROOM_RELOAD_MINIMUM_MS = 60_000L
+
+@Composable
+internal fun rememberPublicShowrooms(api: PelakApi, active: Boolean): List<PublicShowroomCard> {
+    val lifecycle = (LocalContext.current as? LifecycleOwner)?.lifecycle
+    var entries by remember(api) { mutableStateOf(emptyList<PublicShowroomCard>()) }
+    var lastAttempt by remember(api) { mutableLongStateOf(-1L) }
+    var resumed by remember { mutableIntStateOf(0) }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) resumed++
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+    LaunchedEffect(api, active, resumed) {
+        if (!active) return@LaunchedEffect
+        // Do not extend launch or repeat network requests when swiping or returning quickly.
+        delay(700)
+        val now = SystemClock.elapsedRealtime()
+        if (lastAttempt >= 0 && now - lastAttempt < SHOWROOM_RELOAD_MINIMUM_MS) return@LaunchedEffect
+        lastAttempt = now
+        entries = try { api.publicShowroomTicker() }
+        catch (cancel: CancellationException) {
+            lastAttempt = -1L
+            throw cancel
+        }
+        catch (_: Exception) { emptyList() }
+    }
+    return entries
+}
+
+internal enum class ShowroomTickerMotion { SLIDE, FADE, FLIP;
+    fun next() = entries[(ordinal + 1) % entries.size]
+}
+
 @Composable
 internal fun PublicShowroomTicker(
     entries: List<PublicShowroomCard>,
@@ -73,14 +120,30 @@ internal fun PublicShowroomTicker(
     val pager = rememberPagerState(pageCount = { entries.size })
     val dragged by pager.interactionSource.collectIsDraggedAsState()
     val automatic = entries.size > 1 && !assistiveAccess && systemAllowsTickerMotion(context)
-    LaunchedEffect(pager, automatic, paused, tickerFocused, dragged) {
+    val visualStep = remember { Animatable(0f) }
+    var nextStyle by remember { mutableStateOf(ShowroomTickerMotion.SLIDE) }
+    var currentStyle by remember { mutableStateOf(ShowroomTickerMotion.SLIDE) }
+    LaunchedEffect(pager, entries.size, automatic, paused, tickerFocused, dragged) {
         if (!automatic || paused || tickerFocused || dragged) return@LaunchedEffect
-        while (true) {
-            delay(5500)
-            if (view.isShown && view.hasWindowFocus() && !pager.isScrollInProgress && systemAllowsTickerMotion(context)) {
-                if (pager.currentPage < entries.lastIndex) pager.animateScrollToPage(pager.currentPage + 1)
-                else pager.scrollToPage(0)
+        try {
+            while (true) {
+                delay(5500)
+                if (!view.isShown || !view.hasWindowFocus() || pager.isScrollInProgress || !systemAllowsTickerMotion(context)) continue
+                val next = (pager.currentPage + 1) % entries.size
+                currentStyle = nextStyle
+                if (currentStyle == ShowroomTickerMotion.SLIDE) {
+                    pager.animateScrollToPage(next, animationSpec = tween(340))
+                } else {
+                    // Only the names layer fades/flips. Header, pause action, and swipe stay stationary.
+                    visualStep.animateTo(1f, tween(150))
+                    pager.scrollToPage(next)
+                    visualStep.snapTo(-1f)
+                    visualStep.animateTo(0f, tween(180))
+                }
+                nextStyle = nextStyle.next()
             }
+        } finally {
+            withContext(NonCancellable) { visualStep.snapTo(0f) }
         }
     }
 
@@ -92,7 +155,14 @@ internal fun PublicShowroomTicker(
             Text("نمایشگاه‌ها", style = MaterialTheme.typography.labelMedium, maxLines = 1)
             HorizontalPager(
                 state = pager,
-                modifier = Modifier.weight(1f)
+                modifier = Modifier.weight(1f).graphicsLayer {
+                    val progress = visualStep.value
+                    when (currentStyle) {
+                        ShowroomTickerMotion.SLIDE -> { alpha = 1f; rotationY = 0f }
+                        ShowroomTickerMotion.FADE -> { alpha = 1f - abs(progress); rotationY = 0f }
+                        ShowroomTickerMotion.FLIP -> { alpha = 1f - abs(progress) * 0.75f; rotationY = -progress * 52f }
+                    }
+                }
             ) { page ->
                 val showroom = entries[page]
                 TextButton(
