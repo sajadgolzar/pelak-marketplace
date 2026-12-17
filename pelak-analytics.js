@@ -92,6 +92,7 @@
     '<details class="pa-section"><summary>بازدید هر آگهی</summary><div class="pa-search"><input id="paSearch" type="search" aria-label="جست‌وجوی آگهی" placeholder="برند، مدل یا عنوان آگهی" maxlength="80"></div>',
     '<div class="pa-overflow"><table><thead><tr><th scope="col">آگهی</th><th scope="col">وضعیت</th><th scope="col">بازدید</th></tr></thead><tbody id="paRows"></tbody></table></div><div id="paPager" class="pa-pager"></div></details>',
     '<details class="pa-section"><summary>رشد وب‌اپ و اشتراک‌گذاری · ۳۰ روز</summary><div id="paGrowth" class="pa-growth"></div></details>',
+    '<details class="pa-section"><summary>مسیر ثبت آگهی از گوگل</summary><p class="pa-note">فقط نشست‌های وب با ارجاع قابل تشخیص از گوگل، در همان تب و همان روز؛ شمار افراد یکتا یا کل کلیک‌های سرچ کنسول نیست. دادهٔ گذشته بازسازی نمی‌شود.</p><div id="paSaleFunnel" class="pa-growth" aria-live="polite"></div></details>',
     '<details class="pa-section pa-method"><summary>آمار چطور شمرده می‌شود؟</summary><ul class="pa-note"><li>بازدید هر نشست مرورگر روزی یک‌بار برای سایت و یک‌بار برای هر آگهی ثبت می‌شود. این آمار شمار افراد یکتا نیست و بازدید ربات هم ممکن است.</li><li>کلیک دانلود اندروید از زمان فعال شدن شمارش، روزی یک‌بار برای هر نشست ثبت می‌شود و به معنی دانلود کامل یا نصب نیست.</li></ul></details>'
   ].join('');
   const toggle=el('button','btn outline','📊 نمایش آمار');
@@ -114,10 +115,25 @@
     const id=++token,period=Number(days.value);
     $('paMsg').textContent='در حال دریافت آمار…';
     for(const key of ['paSite','paListing','paAndroidClicks'])$(key).textContent='—';
-    for(const key of ['paDaily','paRows','paPager','paGrowth'])$(key).replaceChildren();
+    for(const key of ['paDaily','paRows','paPager','paGrowth','paSaleFunnel'])$(key).replaceChildren();
     try{
       const c=await client();if(!c)throw Error('اتصال Supabase برقرار نیست.');
       if(id!==token||!owner||!open)return;
+      const funnel=$('paSaleFunnel'),funnelDays=period===7?7:30;
+      funnel.textContent='در حال دریافت مسیر ثبت از گوگل…';
+      void c.rpc('pelak_google_sale_funnel_report',{p_days:funnelDays}).then(({data:f,error})=>{
+        if(id!==token||!owner||!open||panel.hidden)return;
+        if(error||!f){funnel.textContent='این بخش از آمار دریافت نشد؛ دوباره تلاش کن.';return;}
+        const heading=el('div','pa-note','بازه: '+num(funnelDays)+' روز اخیر · داده از '+shortDate(f.since));
+        if(!Number(f.arrived)){funnel.replaceChildren(heading,el('div','pa-note','هنوز نشست قابل شمردنی از گوگل در این بازه ثبت نشده.'));return;}
+        const metrics=[
+          ['ورود از گوگل',f.arrived],['شروع ثبت',f.started],['ارسال موفق برای بررسی',f.submitted],
+          ['تا عکس خودرو، بدون ارسال',f.at_photos],['تا مشخصات، بدون ارسال',f.at_details],
+          ['تا قیمت و موقعیت، بدون ارسال',f.at_price],['تا مرور یا ارسال، بدون ارسال موفق',f.at_review]
+        ].map(([label,value])=>{const row=el('p');row.append(el('span','',label),el('strong','',num(value)));return row;});
+        const note=el('div','pa-note','«بدون ارسال» یعنی تا زمان مشاهدهٔ گزارش ارسال نشده؛ ممکن است کاربر هنوز مشغول ثبت باشد.');
+        funnel.replaceChildren(heading,...metrics,note);
+      }).catch(()=>{if(id===token&&owner&&open&&!panel.hidden)funnel.textContent='این بخش از آمار دریافت نشد؛ دوباره تلاش کن.';});
       void c.rpc('pelak_growth_counts').then(({data:g,error}) => {
         if(error || !g || id!==token || panel.hidden) return;
         const rate = g.share_cohort ? num(Math.round(100*g.share_returned/g.share_cohort))+'٪' : 'داده کافی نیست';
@@ -186,7 +202,7 @@
     owner=role==='super_admin';toggle.hidden=!owner;panel.hidden=!owner;
     if(!owner){
       setOpen(false);
-      for(const key of ['paDaily','paRows','paPager','paGrowth'])$(key).replaceChildren();
+      for(const key of ['paDaily','paRows','paPager','paGrowth','paSaleFunnel'])$(key).replaceChildren();
       for(const key of ['paSite','paListing','paAndroidClicks'])$(key).textContent='—';
     }else if(panel.dataset.adminIntegrated&&panel.closest('.pelak-admin-pane:not([hidden])'))setOpen(true);
   }
