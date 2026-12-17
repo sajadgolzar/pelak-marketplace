@@ -32,6 +32,21 @@
         "slug": "runna-plus",
         "before": 2800000000,
         "after": 2700000000
+      },
+      {
+        "slug": "lamari-eama",
+        "before": 8250000000,
+        "after": 8450000000
+      },
+      {
+        "slug": "haima-s7",
+        "before": 7450000000,
+        "after": 7450000000
+      },
+      {
+        "slug": "toyota-corolla",
+        "before": 9900000000,
+        "after": 9800000000
       }
     ]
   }

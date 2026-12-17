@@ -15,15 +15,15 @@ def snapshot(day,val):
 class WeeklyPrices(unittest.TestCase):
     def test_exact_week_and_identity(self):
         a,b=snapshot(START,100),snapshot(END,110)
-        self.assertEqual(len(compare(a,b,START,END)),5)
+        self.assertEqual(len(compare(a,b,START,END)),len(SERIES))
         b['rows'][0]['trim']='Different trim'
         b['rows'][1]['year']-=1
-        self.assertEqual(len(compare(a,b,START,END)),3)
+        self.assertEqual(len(compare(a,b,START,END)),len(SERIES)-2)
         with self.assertRaises(ValueError):compare(a,b,START,'2026-12-17')
     def test_fail_closed_stale_duplicate_and_outlying(self):
         a,b=snapshot(START,100),snapshot(END,110)
         b['rows'][0]['price']=300;b['rows'][1]['updatedAt']=START+'T20:00:00+03:30'
-        self.assertEqual(len(compare(a,b,START,END)),3)
+        self.assertEqual(len(compare(a,b,START,END)),len(SERIES)-2)
         b['rows'].append(dict(b['rows'][3]))
         with self.assertRaises(ValueError):compare(a,b,START,END)
         b=snapshot(END,110);b['currency']='IRR'
