@@ -2,7 +2,7 @@
 (function () {
   'use strict';
   const AVATAR_BASE = 'https://wzhnkciopeqdbnbknwun.supabase.co/storage/v1/render/image/public/pelak-showrooms/';
-  const AVATAR_PARAMS = '?width=56&height=56&resize=cover&quality=65';
+  const AVATAR_PARAMS = '?width=64&height=64&resize=cover&quality=55';
   const MAX_THUMB_BYTES = 8192;
   const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
   const avatarPath = new RegExp('^(' + UUID + ')/avatar-(?:[0-9]{13}-[a-z0-9]{4,12}|' + UUID + ')\\.jpg$');
@@ -129,6 +129,12 @@
   let mainReady = typeof pelakPublicLoadState !== 'undefined' && pelakPublicLoadState === 'ready';
   let thumbnailObserver = null;
   const pendingThumbnails = new Map();
+  const displayedThumbnailUrls = new Set();
+  window.addEventListener('pagehide', event => {
+    if (event.persisted) return; // Do not break thumbnails restored from Safari's back/forward cache.
+    for (const url of displayedThumbnailUrls) URL.revokeObjectURL(url);
+    displayedThumbnailUrls.clear();
+  });
   const saveData = () => navigator.connection?.saveData === true;
   async function fillAvatar(slot, src) {
     const stop = new AbortController();
@@ -150,6 +156,9 @@
           image.naturalWidth > 64 || image.naturalHeight > 64) return;
       slot.replaceChildren(image);
       slot.classList.add('has-image');
+      // Retain the small decoded source while displayed; early revoke can break WebKit repaint.
+      displayedThumbnailUrls.add(objectUrl);
+      objectUrl = null;
     } catch { /* The fixed storefront mark remains visible. */ }
     finally {
       window.clearTimeout(timer);
