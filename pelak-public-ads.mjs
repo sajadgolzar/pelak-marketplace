@@ -1,5 +1,6 @@
 import {listingShareTitle} from "./pelak-listing-share-title.mjs";
 import {publicListingPreview} from "./pelak-listing-preview.mjs";
+import {digits} from "./pelak-price-core.mjs";
 
 const API="https://wzhnkciopeqdbnbknwun.supabase.co", KEY="sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d", SITE='https://pelakauto.ir';
 const UUID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
@@ -9,7 +10,28 @@ const clean=v=>String(v??'').replace(/[\u0000-\u001f\u007f]/g,' ').trim().slice(
 const fmt=new Intl.NumberFormat('fa-IR');
 export function isPublic(row,now=Date.now()){return !!row&&UUID.test(row.id??'')&&row.listing_status==='published'&&(row.expires_at==null||(Number.isFinite(Date.parse(row.expires_at))&&Date.parse(row.expires_at)>now));}
 const pathFor=id=>'/ads/'+id.toLowerCase()+'/';
-const titleFor=r=>[clean(r.make),clean(r.model),clean(r.trim),Number.isInteger(r.year)?String(r.year):''].filter(Boolean).join(' ')||'آگهی خودرو';
+// The listing form stores model years in its Gregorian representation, even for
+// Iranian makes. Match the year shown in the marketplace rather than indexing a different year.
+const keyFor=v=>digits(clean(v).normalize('NFKC')).toLowerCase().replace(/ي/g,'ی').replace(/ك/g,'ک').replace(/[\s\u200c-]+/g,'');
+const DOMESTIC_MAKES=new Set(['ایرانخودرو','سایپا','پارسخودرو','بهمنموتور','کرمانموتور','آرینپارسموتور','ikco','irankhodro','saipa','parskhodro','bahmanmotor','kermanmotor','arianparsmotor','arianparsmotors']);
+function yearFor(r){
+ if(!Number.isInteger(r.year)||r.year<1950||r.year>2100)return '';
+ return DOMESTIC_MAKES.has(keyFor(r.make))?String(r.year-621).replace(/[0-9]/g,c=>'۰۱۲۳۴۵۶۷۸۹'[c]):String(r.year);
+}
+const titleFor=r=>[clean(r.make),clean(r.model),clean(r.trim),yearFor(r)].filter(Boolean).join(' ')||'آگهی خودرو';
+// Only link exact, reviewed matches. A nearby model (e.g. Kia Sportage vs K5) is not a match.
+const priceGuides=new Map([
+ ['پژو207',['peugeot-207','پژو ۲۰۷']],
+ ['راناپلاس',['runna-plus','رانا پلاس']],
+ ['تارا',['tara','تارا']],
+ ['دناپلاس',['dena-plus','دنا پلاس']],
+ ['سورنپلاس',['soren-plus','سورن پلاس']],
+ ['ریرا',['ikco-rira','ری‌را']],
+]);
+function buyerGuidance(r){
+ const guide=['ایرانخودرو','irankhodro','ikco'].includes(keyFor(r.make))?priceGuides.get(keyFor(r.model)):null;
+ return '<p class="hint">'+(guide?'<a href="/prices/'+guide[0]+'/">راهنمای قیمت '+guide[1]+'</a> · ':'')+'<a href="/car-price">تخمین قیمت خودروی کارکرده</a></p>';
+}
 function priceFor(r){if(r.price_negotiable)return 'توافقی';if(r.price==null||r.price===''||!Number.isFinite(Number(r.price))||Number(r.price)<0)return 'اعلام نشده';const units={IRR:'تومان',USD:'دلار',EUR:'یورو',AED:'درهم',OMR:'ریال عمان',GEL:'لاری'};return units[r.currency]?fmt.format(Number(r.price)/(r.currency==='IRR'?10:1))+' '+units[r.currency]:'اعلام نشده';}
 async function query(params,fetcher,now){
  const u=new URL(API+'/rest/v1/listings');u.search=new URLSearchParams({select:FIELDS,listing_status:'eq.published',...params});
@@ -45,12 +67,13 @@ export async function detail(request,id,fetcher=(...args)=>globalThis.fetch(...a
  if(!UUID.test(id??''))return unavailable(404);
  try{const rows=await query({id:'eq.'+id.toLowerCase(),limit:'1',select:FIELDS+',title,image_paths'},fetcher,now),r=rows.find(x=>isPublic(x,now)&&x.id.toLowerCase()===id.toLowerCase());if(!r)return unavailable(404);
  const canonical=SITE+pathFor(r.id),title=titleFor(r),location=[clean(r.city),clean(r.country)].filter(Boolean).join('، '),price=priceFor(r),status={ready:'آماده تحویل',abroad:'خارج از کشور',in_transit:'در مسیر',customs:'گمرک'}[r.vehicle_status]||'اعلام نشده';
- const desc=['آگهی فروش '+title,location,price].filter(Boolean).join(' | ');
- const facts=[['برند',clean(r.make)],['مدل',clean(r.model)],['تیپ',clean(r.trim)],['سال ساخت',Number.isInteger(r.year)?String(r.year):''],['کارکرد',Number.isInteger(r.mileage_km)&&r.mileage_km>=0?fmt.format(r.mileage_km)+' کیلومتر':''],['موقعیت',location],['وضعیت خودرو',status],['قیمت اعلامی فروشنده',price]];
+ const heading='فروش '+title+(clean(r.city)?' در '+clean(r.city):'');
+ const desc=['آگهی '+heading,clean(r.country),price==='اعلام نشده'?'':price].filter(Boolean).join(' | ');
+ const facts=[['برند',clean(r.make)],['مدل',clean(r.model)],['تیپ',clean(r.trim)],['سال مدل',yearFor(r)],['کارکرد',Number.isInteger(r.mileage_km)&&r.mileage_km>=0?fmt.format(r.mileage_km)+' کیلومتر':''],['موقعیت',location],['وضعیت خودرو',status],['قیمت اعلامی فروشنده',price]];
  const image=await publicListingPreview(r.image_paths,fetcher);
  const cover=image?'<figure style="margin:20px 0;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2"><img src="'+pathFor(r.id)+'cover" alt="'+esc('عکس '+title)+'" width="640" height="480" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain"></figure>':'';
- const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="/ads/">آگهی‌ها</a></nav><h1>'+esc(title)+'</h1><p class="lead">آگهی فروش خودرو در بازار آنلاین پلاک</p>'+cover+'<section class="panel"><h2>مشخصات خودرو</h2><dl>'+facts.filter(x=>x[1]).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl><div class="actions"><a class="button" href="/?listing='+esc(r.id)+'">مشاهده تصاویر، جزئیات و ارتباط با فروشنده</a><a class="button secondary" href="/?q='+encodeURIComponent(clean(r.model))+'">جست‌وجوی آگهی‌های همین مدل</a></div><p class="hint">قیمت و مشخصات توسط فروشنده اعلام شده‌اند؛ پیش از معامله آن‌ها را مستقلاً بررسی کن.</p></section>';
- return shell(title+' | خرید خودرو در پلاک',desc,canonical,body,{ogTitle:listingShareTitle(r)+' | پلاک',...(image?{image}:{})});
+ const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="/ads/">آگهی‌ها</a></nav><h1>'+esc(heading)+'</h1><p class="lead">آگهی فروش خودرو در بازار آنلاین پلاک</p>'+cover+'<section class="panel"><h2>مشخصات خودرو</h2><dl>'+facts.filter(x=>x[1]).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl><div class="actions"><a class="button" href="/?listing='+esc(r.id)+'">مشاهده تصاویر، جزئیات و ارتباط با فروشنده</a><a class="button secondary" href="/?q='+encodeURIComponent(clean(r.model))+'">جست‌وجوی آگهی‌های همین مدل</a></div><p class="hint">قیمت و مشخصات توسط فروشنده اعلام شده‌اند؛ پیش از معامله آن‌ها را مستقلاً بررسی کن.</p>'+buyerGuidance(r)+'</section>';
+ return shell(heading+' | پلاک',desc,canonical,body,{ogTitle:listingShareTitle(r)+' | پلاک',...(image?{image}:{})});
  }catch{return unavailable(503);}
 }
 export async function directory(request,fetcher=(...args)=>globalThis.fetch(...args),now=Date.now()){
@@ -61,7 +84,7 @@ export async function directory(request,fetcher=(...args)=>globalThis.fetch(...a
  return shell('آگهی‌های خرید و فروش خودرو | پلاک','آگهی‌های فعال خودرو در پلاک',SITE+'/ads/'+(after?'?after='+after:''),body);
  }catch{
  if(after)return unavailable(503);
- return shell('آگهی‌های خرید و فروش خودرو | پلاک','بازار خرید و فروش خودرو، جست‌وجو، ثبت آگهی و راهنمای قیمت خودرو در پلاک',SITE+'/ads/','<h1>آگهی‌های فروش خودرو در پلاک</h1><p class="lead">بازار خرید و فروش خودروهای داخلی، مونتاژی و وارداتی.</p><section class="panel"><h2>مشاهده آگهی‌ها</h2><p role="status">دریافت فهرست زنده آگهی‌ها موقتاً ممکن نیست. دوباره تلاش کنید یا وارد بازار پلاک شوید.</p><div class="actions"><a class="button" href="/ads/">تلاش مجدد</a><a class="button secondary" href="/">ورود به بازار پلاک</a></div></section><section class="panel"><h2>خدمات خرید و فروش خودرو</h2><p>پیش از خرید، قیمت روز و ارزش تقریبی خودرو را بررسی کنید. برای فروش خودرو نیز می‌توانید آگهی ثبت کنید.</p><div class="actions"><a href="/prices/">قیمت روز خودرو</a> · <a href="/car-price.html">تخمین قیمت خودرو</a> · <a href="/sell-car/">ثبت آگهی فروش</a> · <a href="/car-guide/">راهنمای خرید خودرو</a></div></section>');
+ return shell('آگهی‌های خرید و فروش خودرو | پلاک','بازار خرید و فروش خودرو، جست‌وجو، ثبت آگهی و راهنمای قیمت خودرو در پلاک',SITE+'/ads/','<h1>آگهی‌های فروش خودرو در پلاک</h1><p class="lead">بازار خرید و فروش خودروهای داخلی، مونتاژی و وارداتی.</p><section class="panel"><h2>مشاهده آگهی‌ها</h2><p role="status">دریافت فهرست زنده آگهی‌ها موقتاً ممکن نیست. دوباره تلاش کنید یا وارد بازار پلاک شوید.</p><div class="actions"><a class="button" href="/ads/">تلاش مجدد</a><a class="button secondary" href="/">ورود به بازار پلاک</a></div></section><section class="panel"><h2>خدمات خرید و فروش خودرو</h2><p>پیش از خرید، قیمت روز و ارزش تقریبی خودرو را بررسی کنید. برای فروش خودرو نیز می‌توانید آگهی ثبت کنید.</p><div class="actions"><a href="/prices/">قیمت روز خودرو</a> · <a href="/car-price.html">تخمین قیمت خودرو</a> · <a href="/sell-car/">ثبت آگهی فروش</a> · <a href="/car-guide/">راهنمای خرید خودرو</a></div></section>',{status:503,index:false});
  }
 }
 // Only use a recorded public publish time when no later edit is indicated.
