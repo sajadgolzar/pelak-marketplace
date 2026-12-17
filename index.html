@@ -2217,6 +2217,15 @@ const revision=pelakPublishedRevision?.owner===owner&&pelakPublishedRevision.id=
 const submitReview=e.submitter?.id==='pelakSubmitReview', shownPhone=submitReview?$('pelakSellerAccountContact').dataset.shownPhone:null;
 if(revision&&!submitReview)return;
 if(!revision&&submitReview&&!shownPhone&&!(PELAK_ALLOW_EMAIL_ONLY_REVIEW&&user.email_confirmed_at)){msg('sellerMessage','برای ارسال آگهی وارد حساب تأییدشده‌ات شو.','error');return;}
+const activeDraftId=$('editingId').value;
+const activeDraft=activeDraftId?myRows.find(row=>row.id===activeDraftId):null;
+const selectedPhotoCount=smartShots.length+(window.pelakGalleryFiles?.().length??$('photos').files?.length??0);
+if(!revision&&submitReview&&!selectedPhotoCount&&(!activeDraftId||(activeDraft?.listing_status==='draft'&&Array.isArray(activeDraft.image_paths)&&!activeDraft.image_paths.length))){
+ window.pelakShowListingStep?.(1);
+ msg('sellerMessage','برای ارسال آگهی دست‌کم یک عکس از خودرو انتخاب کن. بدون عکس فقط می‌تونی پیش‌نویس رو ذخیره کنی.','error');
+ $('photos').focus?.();
+ return;
+}
 const reviewBtn=$('pelakSubmitReview');
 const btn=$('saveBtn');window.pelakSavingListing=true;btn.disabled=true;reviewBtn.disabled=true;btn.textContent='در حال ذخیره، لطفاً صبر کنید…';msg('sellerMessage','ثبت آگهی و عکس‌ها در حال انجام است؛ لطفاً صبر کن.');const id=$('editingId').value;const old=myRows.find(x=>x.id===id);const payload={title:$('title').value.trim(),make:$('make').value.trim(),model:$('model').value.trim(),trim:$('trim').value.trim()||null,year:Number($('year').value),mileage_km:$('mileage').value===''?null:Number($('mileage').value),price:$('priceNegotiable').checked?null:(window.pelakPriceForStorage?window.pelakPriceForStorage():pelakPriceNumber($('price').value)),price_negotiable:$('priceNegotiable').checked,currency:$('currency').value,country:$('country').value,city:$('city').value.trim()||null,vehicle_status:$('vehicleStatus').value,description:$('description').value.trim()||null};const engineCC=window.pelakEngineCC?.()??null,engineHP=window.pelakEngineHP?.()??null;if((engineCC!==null||engineHP!==null)&&!window.pelakEngineFieldsReady){msg('sellerMessage','برای ثبت مشخصات موتور ابتدا فایل SQL نسخه 5.16 را در Supabase اجرا کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}if(window.pelakEngineFieldsReady){payload.engine_cc=engineCC;payload.engine_power_hp=engineHP;}for(const key of ['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'])payload[key]=$('pelak_'+key).value||null;if(!payload.title||!payload.make||!payload.model||!Number.isInteger(payload.year)||(!payload.price_negotiable&&(!Number.isFinite(payload.price)||payload.price<=0))){msg('sellerMessage','اطلاعات اجباری آگهی را درست وارد کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}let savedId=id,photoTotal=old?.image_paths?.length||0;
 try{
