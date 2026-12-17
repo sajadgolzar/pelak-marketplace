@@ -32,6 +32,32 @@ class PublicShowroomTickerTest {
         assertTrue(parsePublicShowroomTicker("""[{"slug":"pending","name":"Pending","verified":false}]""").isEmpty())
     }
 
+    @Test fun onlySmallServerRenderedAvatarUrlsAreBuilt() {
+        val owner = "ae62bda6-1217-4af4-9b80-40eb6370efb9"
+        val blob = "2b225589-d074-4d4c-b95f-82a5a62c22cd"
+        for (path in listOf("$owner/avatar-1766000000000-abc123.jpg", "$owner/avatar-$blob.jpg")) {
+            val expected = PelakConfig.API_ROOT + "/storage/v1/render/image/public/pelak-showrooms/" + path +
+                "?width=64&height=64&resize=cover&quality=55"
+            assertEquals(expected, publicShowroomThumbnailUrl(path))
+        }
+        for (path in listOf(null, "", "https://test.invalid/x.jpg", "$owner/cover-$blob.jpg",
+            "$owner/../avatar-$blob.jpg", "$owner/avatar-$blob.jpg?width=2000", "private/avatar-$blob.jpg")) {
+            assertNull(path, publicShowroomThumbnailUrl(path))
+        }
+    }
+
+    @Test fun publicPhotoCannotMakeAPendingShowroomAppearAndHasNoLogoFallback() {
+        val avatar = "ae62bda6-1217-4af4-9b80-40eb6370efb9/avatar-1766000000000-abc123.jpg"
+        val parsed = parsePublicShowroomTicker("""[
+          {"slug":"pending","name":"Pending","verified":false,"avatar_path":"$avatar"},
+          {"slug":"approved","name":"Approved","verified":true,"avatar_path":"$avatar"},
+          {"slug":"only-logo","name":"Only logo","verified":true,"logo":"https://test.invalid/logo.png"}
+        ]""")
+        assertEquals(listOf("approved", "only-logo"), parsed.map { it.slug })
+        assertEquals(publicShowroomThumbnailUrl(avatar), parsed.first().thumbnailUrl)
+        assertNull(parsed.last().thumbnailUrl)
+    }
+
     @Test fun automaticTransitionsCycleThroughThreeDistinctEffects() {
         val slide = ShowroomTickerMotion.SLIDE
         assertEquals(ShowroomTickerMotion.FADE, slide.next())
