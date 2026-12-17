@@ -2,6 +2,7 @@ package com.pelakauto.nativeapp
 
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import org.junit.Assert.assertEquals
@@ -20,6 +21,8 @@ class PublicShowroomTickerUiTest {
                 }
             }
         }
+        // Missing or failed photo does not remove the fixed space or break the card.
+        compose.onNodeWithTag("showroom-avatar-slot", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("نمایشگاه نمونه · رشت").performClick()
         compose.runOnIdle { assertEquals("https://pelakauto.ir/?showroom=one-approved", opened) }
         compose.onNodeWithText("توقف حرکت").assertDoesNotExist()
