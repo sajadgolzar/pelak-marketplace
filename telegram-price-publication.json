@@ -35,9 +35,13 @@
     "status": "sent"
   },
   "2026-12-17:local": {
-    "status": "attempting"
+    "message_id": 17,
+    "rows": 220,
+    "status": "sent"
   },
   "2026-12-17:local-recovery": {
-    "status": "attempting"
+    "message_id": 17,
+    "rows": 220,
+    "status": "sent"
   }
 }
