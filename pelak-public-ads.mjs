@@ -18,6 +18,10 @@ function yearFor(r){
  if(!Number.isInteger(r.year)||r.year<1950||r.year>2100)return '';
  return DOMESTIC_MAKES.has(keyFor(r.make))?String(r.year-621).replace(/[0-9]/g,c=>'۰۱۲۳۴۵۶۷۸۹'[c]):String(r.year);
 }
+// Seller-entered city text can instead be a street, landmark or detailed location.
+// Only promote a reviewed exact city name into the search title, never free-form text.
+const SEARCH_CITIES=new Map(['تهران','مشهد','اصفهان','کرج','شیراز','تبریز','قم','اهواز','کرمانشاه','رشت','فومن','بندر انزلی','ارومیه','یزد','همدان','کرمان','ساری','بابل','قزوین','بندر عباس','اراک','اردبیل','گرگان','سنندج','زنجان','بوشهر','خرم آباد','سمنان','تفلیس','دبی','مسقط'].map(city=>[keyFor(city),city]));
+const searchCity=r=>SEARCH_CITIES.get(keyFor(r.city))||'';
 const titleFor=r=>[clean(r.make),clean(r.model),clean(r.trim),yearFor(r)].filter(Boolean).join(' ')||'آگهی خودرو';
 // Only link exact, reviewed matches. A nearby model (e.g. Kia Sportage vs K5) is not a match.
 const priceGuides=new Map([
@@ -67,8 +71,8 @@ export async function detail(request,id,fetcher=(...args)=>globalThis.fetch(...a
  if(!UUID.test(id??''))return unavailable(404);
  try{const rows=await query({id:'eq.'+id.toLowerCase(),limit:'1',select:FIELDS+',title,image_paths'},fetcher,now),r=rows.find(x=>isPublic(x,now)&&x.id.toLowerCase()===id.toLowerCase());if(!r)return unavailable(404);
  const canonical=SITE+pathFor(r.id),title=titleFor(r),location=[clean(r.city),clean(r.country)].filter(Boolean).join('، '),price=priceFor(r),status={ready:'آماده تحویل',abroad:'خارج از کشور',in_transit:'در مسیر',customs:'گمرک'}[r.vehicle_status]||'اعلام نشده';
- const heading='فروش '+title+(clean(r.city)?' در '+clean(r.city):'');
- const desc=['آگهی '+heading,clean(r.country),price==='اعلام نشده'?'':price].filter(Boolean).join(' | ');
+ const city=searchCity(r),heading='فروش '+title+(city?' در '+city:'');
+ const desc=['آگهی '+heading,price==='اعلام نشده'?'':price].filter(Boolean).join(' | ');
  const facts=[['برند',clean(r.make)],['مدل',clean(r.model)],['تیپ',clean(r.trim)],['سال مدل',yearFor(r)],['کارکرد',Number.isInteger(r.mileage_km)&&r.mileage_km>=0?fmt.format(r.mileage_km)+' کیلومتر':''],['موقعیت',location],['وضعیت خودرو',status],['قیمت اعلامی فروشنده',price]];
  const image=await publicListingPreview(r.image_paths,fetcher);
  const cover=image?'<figure style="margin:20px 0;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2"><img src="'+pathFor(r.id)+'cover" alt="'+esc('عکس '+title)+'" width="640" height="480" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain"></figure>':'';

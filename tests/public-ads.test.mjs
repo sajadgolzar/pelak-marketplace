@@ -129,3 +129,13 @@ test('public directory keeps retry and useful links but does not signal a valid 
  assert.match(page,/href="\/sell-car\//);
  assert.doesNotMatch(page,/آگهی فعالی برای نمایش وجود ندارد|rel="canonical"|name="robots"/);
 });
+
+test('search metadata never promotes seller-entered neighborhood or street text to a city',async()=>{
+ const row={...r,make:'کیا',model:'K5',city:'رشت، خیابان نمونه، پلاک ۱۰',country:'USER-ENTERED-COUNTRY',year:2025};
+ const h=await (await detail(req,id,stub([row]),now)).text();
+ assert.match(h,/<title>فروش کیا K5 2025 \| پلاک<\/title>/);
+ const heading=h.match(/<h1>(.*?)<\/h1>/)[1], head=h.split('</head>')[0];
+ assert.equal(heading,'فروش کیا K5 2025');
+ assert.doesNotMatch(head,/خیابان نمونه|USER-ENTERED-COUNTRY/);
+ assert.match(h,/<dt>موقعیت<\/dt><dd>رشت، خیابان نمونه/);
+});
