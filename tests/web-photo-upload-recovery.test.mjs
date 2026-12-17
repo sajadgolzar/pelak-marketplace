@@ -5,7 +5,7 @@ import {webcrypto,randomUUID} from 'node:crypto';
 import {readFileSync} from 'node:fs';
 const html=readFileSync(process.env.PELAK_UPLOAD_TEST_HTML||'index.html','utf8');
 const code=html.slice(html.indexOf('const PELAK_MAX_LISTING_PHOTOS='),html.indexOf('async function saveListing(e)'));
-function fixture({uploadError,attachError,concurrent=false,wrongSize=false,latency=0,changeOwner=false,initialPaths=[],connection,deviceMemory,uploadLatency=0,failNames=[]}={}){
+function fixture({uploadError,attachError,concurrent=false,wrongSize=false,latency=0,changeOwner=false,initialPaths=[],connection={effectiveType:'4g'},deviceMemory=4,navigatorMissing=false,uploadLatency=0,failNames=[]}={}){
  let uploads=0,updates=0,reads=0,probes=0,row={id:'draft',image_paths:[...initialPaths],updated_at:'original'};
  const objects=new Map(),names=new Map(),fail=new Set(failNames);let active=0,peak=0;
  const bucket={
@@ -34,7 +34,7 @@ function fixture({uploadError,attachError,concurrent=false,wrongSize=false,laten
     return {data:{...row}};
    }};return q;
  }
- const ctx=vm.createContext({window:{},navigator:{connection,deviceMemory},db:{from,storage:{from:()=>bucket}},user:{id:'owner'},$:()=>null,errText:e=>e?.message||String(e),crypto:{subtle:webcrypto.subtle,randomUUID},setTimeout:f=>f(),Uint8Array});
+ const ctx=vm.createContext({window:{},navigator:navigatorMissing?{}:{connection,deviceMemory},db:{from,storage:{from:()=>bucket}},user:{id:'owner'},$:()=>null,errText:e=>e?.message||String(e),crypto:{subtle:webcrypto.subtle,randomUUID},setTimeout:f=>f(),Uint8Array});
  vm.runInContext(code,ctx);
  vm.runInContext('pelakPrepareDraftImage=async file=>file',ctx);
  const file={name:'a.jpg',type:'image/jpeg',size:3,arrayBuffer:async()=>new Uint8Array([1,2,3]).buffer};
@@ -99,8 +99,8 @@ test('fallback transfers overlap at most twice and attach eight in selection ord
  assert.deepEqual(Array.from(f.linkedNames()),Array.from({length:8},(_,i)=>'photo-'+i+'.jpg'));
  assert.equal(f.stats().uploads,8);assert.equal(f.stats().updates,1);
 });
-test('data saver, slow connection and low-memory devices keep transfers sequential',async()=>{
- for(const policy of [{connection:{saveData:true}},{connection:{effectiveType:'3g'}},{deviceMemory:2}]){
+test('data saver, slow connection, low memory and unknown capability keep transfers sequential',async()=>{
+ for(const policy of [{connection:{effectiveType:'4g',saveData:true}},{connection:{effectiveType:'3g'}},{deviceMemory:2},{navigatorMissing:true},{connection:{}},{deviceMemory:null}]){
   const f=fixture({...policy,uploadLatency:5});await f.runDistinct(4);assert.equal(f.peak(),1);assert.equal(f.stats().updates,1);
  }
 });
