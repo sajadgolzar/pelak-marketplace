@@ -139,7 +139,7 @@ test('Automatic pass cycles slide, fade, then card flip; stopping disables all m
 const owner = '76f07044-c02d-4897-874d-d3d5bfa7f851';
 const avatarRow = { verified: true, slug: 'showroom-' + owner.replace(/-/g, ''), name: 'نام', avatar_path: owner + '/avatar-1797446698556-ar8q9t.jpg' };
 test('Only strict approved, matching public avatar derivatives use the pinned transform host', () => {
-  assert.match(thumbnailUrl(avatarRow, avatarRow.slug), /^https:\/\/wzhnkciopeqdbnbknwun\.supabase\.co\/storage\/v1\/render\/image\/public\/pelak-showrooms\/[^?]+\?width=56&height=56&resize=cover&quality=65$/);
+  assert.match(thumbnailUrl(avatarRow, avatarRow.slug), /^https:\/\/wzhnkciopeqdbnbknwun\.supabase\.co\/storage\/v1\/render\/image\/public\/pelak-showrooms\/[^?]+\?width=64&height=64&resize=cover&quality=55$/);
   assert.ok(thumbnailUrl({ ...avatarRow, avatar_path: owner + '/avatar-' + owner + '.jpg' }, avatarRow.slug));
   for (const p of ['https://untrusted.test/avatar.jpg', 'obj?x=a.jpg', owner + '/cover-1797446698556-ar8q9t.jpg', owner + '/../file.jpg']) {
     assert.equal(thumbnailUrl({ ...avatarRow, avatar_path: p }, avatarRow.slug), '');
