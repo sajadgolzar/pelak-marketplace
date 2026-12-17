@@ -131,6 +131,8 @@ async function testViewport(width, height, label) {
   if(mobile)assert.equal(await page.locator('#pelakPwaAccount').isVisible(),false,label+': header guest bypasses account menu');
   const auth=page.locator('#authPanel');
   await auth.waitFor({state:'visible'});
+  assert.ok(await auth.locator('#phoneAuth').isVisible(),label+': SMS remains the default sign-in method');
+  await auth.locator('#emailTab').click();
   assert.ok(await auth.locator('#email').isVisible(),label+': email field retained');
   assert.ok(await auth.locator('#password').isVisible(),label+': password field retained');
   assert.ok(await auth.locator('#loginBtn').isVisible());
