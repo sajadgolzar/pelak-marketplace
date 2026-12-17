@@ -1073,12 +1073,16 @@ html .pelak-quick-search #pelakQuickSubmit{min-width:44px;min-height:44px;backgr
 #pelakShowroomStrip h2{margin:0;font:inherit;font-weight:700;font-size:12px;white-space:nowrap}
 #pelakShowroomTrack{min-width:0;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:2px;box-sizing:border-box}
 #pelakShowroomTrack a{box-sizing:border-box;display:flex;align-items:center;justify-content:center;min-height:44px;min-width:0;max-width:100%;flex:0 0 max(58%,145px);padding-inline:8px;border:1px solid #cbd9ec;border-radius:20px;background:#fff;color:#142942;text-decoration:none;font-size:13px;font-weight:600}
+#pelakShowroomTrack .pelak-showroom-avatar{flex:0 0 28px;inline-size:28px;block-size:28px;margin-inline-end:6px;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:#e5edf8}
+#pelakShowroomTrack .pelak-showroom-avatar::before{content:"";inline-size:16px;block-size:16px;background: center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23425e84' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 11v9h16v-9M3 7l2-3h14l2 3v4h-2a2 2 0 0 1-3-1 2 2 0 0 1-4 0 2 2 0 0 1-4 0 2 2 0 0 1-3 1H3ZM10 20v-5h4v5'/%3E%3C/svg%3E")}
+#pelakShowroomTrack .pelak-showroom-avatar.has-image::before{display:none}
+#pelakShowroomTrack .pelak-showroom-avatar img{display:block;inline-size:28px;block-size:28px;object-fit:cover}
 #pelakShowroomTrack small{flex-shrink:0;max-width:37%;border-inline-start:1px solid #dfe7f1;padding-inline-start:5px;margin-inline-start:5px;color:#4b617b;font-size:11px}
 #pelakShowroomTrack bdi,#pelakShowroomTrack small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pelakShowroomMotion{min-height:44px;min-width:44px;background:transparent;color:inherit;border:0;border-radius:12px;font:inherit;cursor:pointer}
 #pelakShowroomStrip :focus-visible{outline:2px solid #1d5baa;outline-offset:-2px}
 </style>
-<script src="/pelak-showroom-strip.js?v=1" defer></script>
+<script src="/pelak-showroom-strip.js?v=2" defer></script>
 </head><body><script id="pelak-early-startup-intro">
 /* PELAK: keep the original road intro over the shell until startup settles. */
 (()=>{'use strict';
