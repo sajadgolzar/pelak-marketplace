@@ -124,14 +124,12 @@ test('public bookmark uses social row when available, falls back to bottom row, 
  assert.doesNotMatch(html,/if\(bookmark\)card\.append\(bookmark\)/);
 });
 
-test('showroom promotion and navigation are hidden only in installed PWA',()=>{
- assert.match(html,/html\.pelak-pwa-mode #pelakV526ShowroomHome,/);
- assert.match(html,/html\.pelak-pwa-mode #pelakMenuItems button\[data-target="dealer"\]/);
- const shell=html.split('<script id="pelak-pwa-native-shell">')[1].split('</script>')[0];
- assert.doesNotMatch(shell,/entry\(8,\(\)=>navigate\('dealer'\)\)/);
- assert.match(html,/id="pelakV526ShowroomHome"/);
+test('obsolete showroom promo never renders; showroom routes and compact strip remain',()=>{
+ assert.doesNotMatch(html,/pelakV526ShowroomHome|pelak-showcase-original-20261208|data-v526-show-dealer|data-v526-directory/);
  assert.match(html,/id="pelakDealerPanel"/);
- assert.match(html,/\['نمایشگاه مجازی','dealer'\]/);
+ assert.match(html,/id="pelakShowroomStrip"/);
+ assert.match(html,/\$\('pelakMyShowroomEntry'\)\?\.addEventListener\('click',\(\)=>show\('dealer'\)\)/);
+ assert.match(html,/href="\/showrooms\/"/);
  assert.match(html,/db\.rpc\('pelak_public_listing_seller_options',\{p_listing:row\.id\}\)/);
 });
 
@@ -256,7 +254,7 @@ test('brand histories cover every original tile and logos are same-origin',()=>{
  assert.doesNotMatch(html,/menu\.className='pvai-menu-btn'/);
 });
 test('dealer invitations give explicit guest, empty, error and acceptance feedback',async()=>{
- const source=html.split(' async function myInvites(){')[1].split(' async function requestPlan')[0];
+ const source=html.split(' async function myInvites(){')[1].split("\n document.querySelectorAll('[data-pro-tab]')")[0];
  const build=new Function('user','$','openModal','overlayBody','button','closeModal','window','rpc','overlay','document','action','refreshPro','return (async function myInvites(){'+source+')');
  function fixture(user,mode){
   const events=[],children=[],overlay={hidden:false};let title='',message='';
@@ -276,7 +274,10 @@ test('critical HTML is independent of blocking SDK and optional CSS and has a st
  assert.doesNotMatch(html,/<script\s+src="\.\/vendor\/supabase\.js[^"]*"\s*>/);
  assert.match(html,/SDK timeout/);
  assert.match(html,/pelak:db-ready/);
- for(const asset of ['pelak-font.css','pelak-brand-logos.css'])assert.ok(html.includes('href="/'+asset+'?v='+ (asset==='pelak-font.css'?1:2)+'" media="print"'));
+ assert.ok(html.includes('href="/pelak-font.css?v=1" media="print"'));
+ assert.doesNotMatch(html,/<link[^>]+href="\/pelak-brand-logos\.css/);
+ assert.match(html,/if\(view==='brands'\)loadBrandLogos\(\);/);
+ assert.match(html,/function loadBrandLogos\(\)\{[\s\S]*?if\(\$\('pelakBrandLogosStyle'\)\)return;[\s\S]*?link\.href='\/pelak-brand-logos\.css\?v=2'/);
  assert.match(html,/href="\/connection-check\.html"/);
  const page=readFileSync('connection-check.html','utf8');
  assert.ok(page.length<10000);
