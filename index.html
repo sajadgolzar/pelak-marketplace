@@ -2170,20 +2170,22 @@ async function uploadFiles(files,id,oldPaths=[],sourceKeys=[]){
   announce(`عکس‌ها ذخیره شدند. مجموع: ${paths.length} از ۸`);
   return paths;
  }
- for(let i=0;i<entries.length;i++){
+ async function transfer(i){
   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
-  const {file,key,replacePath}=entries[i];
+  const {file,key}=entries[i];
   let item=pelakUploadedPhotoKeys.get(key);
-  if(item&&paths.includes(item.path))continue;
+  if(item&&paths.includes(item.path))return item;
   if(!item){
    announce(`عکس ${i+1} از ${files.length}: در حال آماده‌سازی…`);
    const safe=await pelakPrepareDraftImage(file);
+   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
    if(safe.size>10485760)throw Error('حجم عکس پردازش‌شده بیش از ۱۰ مگابایت است.');
    item={path:`${owner}/${id}/${crypto.randomUUID()}.jpg`,safe,uploaded:false,attempted:false};
    pelakUploadedPhotoKeys.set(key,item);
   }
   if(!item.uploaded&&item.attempted)item.uploaded=await pelakPhotoStored(bucket,item.path,item.safe.size);
   for(let attempt=1;!item.uploaded&&attempt<=3;attempt++){
+   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
    announce(`آپلود عکس ${i+1} از ${files.length} — تلاش ${attempt} از ۳…`);
    item.attempted=true;
    let error;
@@ -2197,8 +2199,38 @@ async function uploadFiles(files,id,oldPaths=[],sourceKeys=[]){
   }
   if(!item.uploaded)throw Error('ارسال عکس تأیید نشد.');
   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
-  paths=await pelakAttachDraftPhoto(id,owner,item.path,replacePath);
-  announce(`عکس ${i+1} از ${files.length} ذخیره شد. مجموع: ${paths.length} از ۸`);
+  return item;
+ }
+ const network=typeof navigator==='undefined'?null:navigator.connection;
+ const memory=typeof navigator==='undefined'?null:navigator.deviceMemory;
+ const canOverlap=!network?.saveData&&!['slow-2g','2g','3g'].includes(network?.effectiveType)&&!(memory>0&&memory<=2);
+ const appendOnly=entries.length>1&&entries.every(({replacePath})=>!replacePath);
+ if(appendOnly){
+  // Stage at most two transfers at a time; make one checked, ordered DB update.
+  // If a file fails, preserve only the contiguous success prefix. A later
+  // completed object remains reusable on retry, not attached out of order.
+  const limit=canOverlap?2:1,ready=[];
+  let failed=false,failure;
+  for(let i=0;i<entries.length&&!failed;i+=limit){
+   const results=await Promise.allSettled(entries.slice(i,i+limit).map((_,offset)=>transfer(i+offset)));
+   for(const result of results){
+    if(result.status==='rejected'){failed=true;failure=result.reason;break;}
+    ready.push(result.value.path);
+   }
+  }
+  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
+  if(ready.length)paths=await pelakAttachPreparedDraftPhotos(id,owner,[...new Set(ready)],initialRow);
+  if(failed)throw failure;
+  announce(`عکس‌ها ذخیره شدند. مجموع: ${paths.length} از ۸`);
+ }else{
+  // Replacement edits retain their original per-photo CAS ordering.
+  for(let i=0;i<entries.length;i++){
+   const item=await transfer(i);
+   if(paths.includes(item.path))continue;
+   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
+   paths=await pelakAttachDraftPhoto(id,owner,item.path,entries[i].replacePath);
+   announce(`عکس ${i+1} از ${files.length} ذخیره شد. مجموع: ${paths.length} از ۸`);
+  }
  }
  return paths;
 }
