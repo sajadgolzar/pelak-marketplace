@@ -2,7 +2,7 @@ const assert = require('node:assert/strict');
 const { readFileSync } = require('node:fs');
 const { test } = require('node:test');
 const vm = require('node:vm');
-const { publicEntries, nextScroll } = require('../pelak-showroom-strip.js');
+const { publicEntries, nextScroll, thumbnailUrl, readThumbnail } = require('../pelak-showroom-strip.js');
 const code = readFileSync(require.resolve('../pelak-showroom-strip.js'), 'utf8');
 test('Only verified public entries render; unsafe, duplicate and non-approved entries are excluded', () => {
   const rows = publicEntries([
@@ -26,10 +26,10 @@ test('Autoplay scrolls RTL, wraps at the end, and stays still when the row fits'
   assert.equal(nextScroll(-470, 200, 700), -500);
   assert.equal(nextScroll(-500, 200, 700), 0);
 });
-function setup(result, reduced = false, animate = false) {
+function setup(result, reduced = false, animate = false, saveData = false) {
   function node() {
     return {
-      hidden: true, events: {}, attributes: {}, children: [], clientWidth: 200, scrollWidth: 500, scrollLeft: 0,
+      hidden: true, isConnected: true, events: {}, attributes: {}, children: [], classList: { add() {} }, clientWidth: 200, scrollWidth: 500, scrollLeft: 0,
       addEventListener(type, listener) { this.events[type] = listener; },
       setAttribute(key, value) { this.attributes[key] = value; },
       matches: () => false,
@@ -45,21 +45,29 @@ function setup(result, reduced = false, animate = false) {
   };
   const timers = [], ticks = [], rpcCalls = [], opened = [], frames = [];
   if (animate) ids.pelakShowroomTrack.animate = keyframes => { frames.push(keyframes); return { finished: Promise.resolve(), cancel() {} }; };
+  const windowEvents = {}, observers = [], fetched = [];
   const document = {
+    addEventListener() {},
     hidden: false, getElementById: id => ids[id], createElement: node, createDocumentFragment: node,
     body: { classList: { contains: () => false } }
   };
   const ctx = {
-    document,
+    document, navigator: { connection: { saveData } }, AbortController,
+    IntersectionObserver: class {
+      constructor(callback, opts) { this.callback = callback; this.opts = opts; this.targets = new Set(); observers.push(this); }
+      observe(node) { this.targets.add(node); }
+      unobserve(node) { this.targets.delete(node); }
+    },
     db: { rpc: async name => { rpcCalls.push(name); if (result instanceof Error) throw result; return result; } },
     window: {
-      matchMedia: () => ({ matches: reduced }), addEventListener() {},
+      matchMedia: () => ({ matches: reduced }), addEventListener(type, fn) { windowEvents[type] = fn; },
+      clearTimeout() {}, fetch: async (url, options) => { fetched.push({ url, options }); throw Error('simulated network failure'); },
       setTimeout: fn => timers.push(fn), setInterval: fn => ticks.push(fn),
       pelakShowFreeShowroom: slug => opened.push(slug)
     }
   };
   vm.runInNewContext(code, ctx);
-  return { ids, timers, ticks, rpcCalls, opened, frames };
+  return { ids, timers, ticks, rpcCalls, opened, frames, windowEvents, observers, fetched };
 }
 test('Homepage entry point loads the existing directory once and opens the existing modal', async () => {
   const row = { slug: 'some-verified', verified: true, name: '<button>نام</button>', city: 'رشت' };
@@ -71,8 +79,9 @@ test('Homepage entry point loads the existing directory once and opens the exist
   const track = ids.pelakShowroomTrack, motion = ids.pelakShowroomMotion;
   const link = track.children[0];
   assert.equal(link.href, '/?showroom=some-verified');
-  assert.equal(link.children[0].textContent, '<button>نام</button>');
-  assert.equal(link.children[1].textContent, 'رشت');
+  assert.equal(link.children[0].className, 'pelak-showroom-avatar');
+  assert.equal(link.children[1].textContent, '<button>نام</button>');
+  assert.equal(link.children[2].textContent, 'رشت');
   let prevented = false;
   link.events.click({ button: 0, preventDefault() { prevented = true; } });
   assert.equal(prevented, true);
@@ -105,7 +114,7 @@ test('Empty or failed results stay hidden and reduced motion leaves hand scrolli
 test('Shared web/PWA homepage mounts the initially hidden RTL strip immediately after the main header', () => {
   const index = readFileSync(require.resolve('../index.html'), 'utf8');
   assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
-  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=1" defer>/);
+  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=2" defer>/);
 });
 
 test('Automatic pass cycles slide, fade, then card flip; stopping disables all motion', async () => {
@@ -125,4 +134,46 @@ test('Automatic pass cycles slide, fade, then card flip; stopping disables all m
   await ticks[0]();
   assert.equal(track.scrollLeft, before);
   assert.equal(frames.length, 4);
+});
+
+const owner = '76f07044-c02d-4897-874d-d3d5bfa7f851';
+const avatarRow = { verified: true, slug: 'showroom-' + owner.replace(/-/g, ''), name: 'نام', avatar_path: owner + '/avatar-1797446698556-ar8q9t.jpg' };
+test('Only strict approved, matching public avatar derivatives use the pinned transform host', () => {
+  assert.match(thumbnailUrl(avatarRow, avatarRow.slug), /^https:\/\/wzhnkciopeqdbnbknwun\.supabase\.co\/storage\/v1\/render\/image\/public\/pelak-showrooms\/[^?]+\?width=64&height=64&resize=cover&quality=55$/);
+  assert.ok(thumbnailUrl({ ...avatarRow, avatar_path: owner + '/avatar-' + owner + '.jpg' }, avatarRow.slug));
+  for (const p of ['https://untrusted.test/avatar.jpg', 'obj?x=a.jpg', owner + '/cover-1797446698556-ar8q9t.jpg', owner + '/../file.jpg']) {
+    assert.equal(thumbnailUrl({ ...avatarRow, avatar_path: p }, avatarRow.slug), '');
+  }
+  assert.equal(thumbnailUrl(avatarRow, 'wrong-owner'), '');
+  assert.equal(thumbnailUrl({ ...avatarRow, verified: false }, avatarRow.slug), '');
+});
+test('Only visible, in-bounds thumbnails fetch once after startup; no fetch for Save-Data', async () => {
+  for (const saveData of [false, true]) {
+    const { ids, timers, windowEvents, observers, fetched } = setup({ data: [avatarRow] }, false, false, saveData);
+    await timers[0]();
+    assert.equal(observers.length, 1, 'only the motion observer before main content');
+    assert.equal(fetched.length, 0);
+    const slot = ids.pelakShowroomTrack.children[0].children[0];
+    assert.equal(slot.className, 'pelak-showroom-avatar');
+    windowEvents['pelak:startup-settled']({ detail: { ok: true } });
+    assert.equal(observers.length, saveData ? 1 : 2);
+    if (saveData) { assert.equal(fetched.length, 0); continue; }
+    const lazy = observers[1];
+    assert.equal(lazy.opts.threshold, 0.7);
+    lazy.callback([{ target: slot, isIntersecting: true, intersectionRatio: 0.4 }]);
+    assert.equal(fetched.length, 0);
+    lazy.callback([{ target: slot, isIntersecting: true, intersectionRatio: 1 }]);
+    lazy.callback([{ target: slot, isIntersecting: true, intersectionRatio: 1 }]);
+    assert.equal(fetched.length, 1);
+    assert.equal(fetched[0].options.priority, 'low');
+    assert.equal(fetched[0].options.redirect, 'error');
+    assert.deepEqual(slot.children, [], 'request failure retains the storefront fallback slot');
+  }
+});
+test('JPEG reader enforces byte limits, media type, and cancels oversized streaming bodies', async () => {
+  const read = (size, headers = {}) => readThumbnail('unused', async () => new Response(new Uint8Array(size), { headers: { 'content-type': 'image/jpeg', ...headers } }));
+  assert.equal((await read(1442)).size, 1442);
+  assert.equal(await read(2, { 'content-length': '40418' }), null);
+  assert.equal(await read(8193), null);
+  assert.equal(await read(1442, { 'content-type': 'text/html' }), null);
 });
