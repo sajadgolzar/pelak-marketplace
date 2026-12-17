@@ -27,7 +27,7 @@ import org.json.JSONArray
 
 private val publicShowroomSlug = Regex("[a-z0-9-]{4,100}")
 
-internal data class PublicShowroomCard(val slug: String, val name: String)
+internal data class PublicShowroomCard(val slug: String, val name: String, val city: String? = null)
 
 internal fun publicShowroomPage(slug: String): String? =
     slug.takeIf(publicShowroomSlug::matches)?.let { "https://pelakauto.ir/?showroom=$it" }
@@ -42,7 +42,8 @@ internal fun parsePublicShowroomTicker(raw: String): List<PublicShowroomCard> {
         val slug = row.opt("slug") as? String ?: continue
         if (!publicShowroomSlug.matches(slug) || slug in entries) continue
         val name = (row.opt("name") as? String)?.trim()?.take(100)?.takeIf(String::isNotBlank) ?: continue
-        entries[slug] = PublicShowroomCard(slug, name)
+        val city = (row.opt("city") as? String)?.trim()?.take(50)?.takeIf(String::isNotBlank)
+        entries[slug] = PublicShowroomCard(slug, name, city)
     }
     return entries.values.toList()
 }
@@ -99,7 +100,8 @@ internal fun PublicShowroomTicker(
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .onFocusChanged { tickerFocused = it.isFocused }
                 ) {
-                    Text(showroom.name, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(listOfNotNull(showroom.name, showroom.city).joinToString(" · "),
+                        maxLines = 1, overflow = TextOverflow.Ellipsis)
                 }
             }
             if (automatic) {
