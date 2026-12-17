@@ -149,7 +149,7 @@ let scriptPromise=null,seq=0,current=null;
 const dispose=()=>{current?.dispose();current=null};
 function load(){if(window.PelakShowroomInventory)return Promise.resolve(window.PelakShowroomInventory);
  if(scriptPromise)return scriptPromise;
- scriptPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/pelak-showroom-inventory.js?v=3';s.async=true;s.onload=()=>window.PelakShowroomInventory?resolve(window.PelakShowroomInventory):reject(Error('missing'));s.onerror=()=>{s.remove();reject(Error('load'))};document.head.append(s)}).catch(e=>{scriptPromise=null;throw e});return scriptPromise}
+ scriptPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/pelak-showroom-inventory.js?v=4';s.async=true;s.onload=()=>window.PelakShowroomInventory?resolve(window.PelakShowroomInventory):reject(Error('missing'));s.onerror=()=>{s.remove();reject(Error('load'))};document.head.append(s)}).catch(e=>{scriptPromise=null;throw e});return scriptPromise}
 function install(){
  const previous=window.pelakShowFreeShowroom,overlay=document.getElementById('pelakProOverlay'),host=document.getElementById('pelakProOverlayBody');
  if(typeof previous!=='function'||previous.pelakInventoryWrapped||!overlay||!host)return;

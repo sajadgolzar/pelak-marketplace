@@ -11,12 +11,15 @@ test('public showroom uses one accessible heading, contained media and internal 
  assert.match(render,/img\.onerror=\(\)=>figure\.remove\(\)/);
  assert.match(render,/if\(!live\(\)\)return/);
  assert.match(render,/contact.href='tel:'\+phone/);
- assert.match(approved,/pelak-showroom-inventory.js\?v=3/);
+ assert.match(approved,/pelak-showroom-inventory.js\?v=4/);
 });
 test('inventory remains paginated and private listing photos require the signer instead of a placeholder',()=>{
  assert.match(inventory,/p_before:cursor\?\.created_at/);
  assert.match(inventory,/p_before_id:cursor\?\.id/);
  assert.match(inventory,/createSignedUrl\(path,600\)/);
+ assert.match(inventory,/createSignedUrl\(path,600,\{transform:\{width:480,quality:65,resize:'contain'\}\}\)/);
+ assert.match(inventory,/seen.size<=2\)void photo\(cover,true\)/);
+ assert.match(inventory,/root:host/);
  assert.doesNotMatch(inventory,/getPublicUrl/);
  assert.match(inventory,/cover.hidden=true/);
  assert.doesNotMatch(inventory,/im.loading='lazy'/);

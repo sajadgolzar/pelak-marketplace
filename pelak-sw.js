@@ -81,7 +81,7 @@ self.addEventListener('push', event => {
   if (data.kind === 'listing_message') return;
 
   const kind = [
-    'new_draft',
+    'new_draft', 'new_showroom_review',
     'support_message', 'radar_new_listing', 'radar_price_drop'
   ].includes(data.kind) ? data.kind : 'message';
 
@@ -89,19 +89,21 @@ self.addEventListener('push', event => {
   const title =
     kind === 'radar_new_listing' ? 'پلاک | خودروی موردنظر پیدا شد' :
     kind === 'radar_price_drop' ? 'پلاک | کاهش قیمت خودرو' :
+    kind === 'new_showroom_review' ? 'پلاک | نمایشگاه جدید' :
     kind === 'new_draft'
       ? 'پلاک | آگهی جدید'
       : 'پلاک | پیام پشتیبانی';
 
   const body =
     radar ? 'برای مشاهده جزئیات به رادار من مراجعه کنید.' :
+    kind === 'new_showroom_review' ? 'یک نمایشگاه جدید در انتظار بررسی است.' :
     kind === 'new_draft'
       ? 'یک آگهی جدید در انتظار بررسی است.'
       : 'پیام تازه‌ای دریافت کرده‌اید.';
 
   const target =
     radar ? 'radar' :
-    kind === 'new_draft'
+    (kind === 'new_draft' || kind === 'new_showroom_review')
       ? 'admin'
       : kind === 'support_message'
         ? 'support'
