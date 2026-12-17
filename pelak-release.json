@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 58,
-    "versionName": "0.4.51-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.51-preview.apk",
+    "versionCode": 59,
+    "versionName": "0.4.52-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.52-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "انتخاب و پیش‌نمایش عکس پروفایل قبل از ذخیره و باز شدن انتخابگر عکس اندروید."
+    "notes": "نوار نمایشگاه‌های تأییدشده با عکس کوچک و دسترسی مستقیم به صفحه عمومی هر نمایشگاه."
   },
   "web": {
     "version": "2026-12-17.37",
