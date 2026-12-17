@@ -60,12 +60,12 @@
   }
   const strip = document.getElementById('pelakShowroomStrip');
   const track = document.getElementById('pelakShowroomTrack');
-  const motion = document.getElementById('pelakShowroomMotion');
-  if (!strip || !track || !motion) return;
+  if (!strip || !track) return;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
-  let stopped = false, inView = true, touchUntil = 0, queued = false, phase = 0, animating = false;
+  let inView = true, interacted = false, queued = false, phase = 0, animating = false;
+  let introEnds = 0;
   function paused() {
-    return stopped || reduced.matches || document.hidden || !inView || Date.now() < touchUntil ||
+    return interacted || reduced.matches || document.hidden || !inView || Date.now() > introEnds ||
       strip.matches(':hover') || track.matches(':focus-within') || document.body.classList.contains('pelak-pro-modal-open') ||
       document.body.classList.contains('pelak-detail-open');
   }
@@ -94,24 +94,13 @@
     } catch { /* A cancelled animation leaves the native scroll controls usable. */ }
     finally { animating = false; }
   }
-  function paintMotion() {
-    motion.hidden = reduced.matches || track.scrollWidth - track.clientWidth < 2;
-    motion.textContent = stopped ? '▶' : '⏸';
-    const label = stopped ? 'ادامهٔ حرکت خودکار نمایشگاه‌ها' : 'توقف حرکت خودکار نمایشگاه‌ها';
-    motion.setAttribute('aria-label', label);
-    motion.title = label;
-  }
-  motion.addEventListener('click', () => { stopped = !stopped; paintMotion(); });
-  reduced.addEventListener?.('change', paintMotion);
-  if (typeof ResizeObserver === 'function') new ResizeObserver(paintMotion).observe(track);
-  else window.addEventListener('resize', paintMotion);
   if (typeof IntersectionObserver === 'function') {
     new IntersectionObserver(([entry]) => { inView = entry.isIntersecting; }).observe(strip);
   }
-  const deferScroll = () => { touchUntil = Date.now() + 8000; };
-  track.addEventListener('pointerdown', deferScroll, { passive: true });
-  track.addEventListener('touchstart', deferScroll, { passive: true });
-  track.addEventListener('wheel', deferScroll, { passive: true });
+  const takeOverScroll = () => { interacted = true; };
+  track.addEventListener('pointerdown', takeOverScroll, { passive: true });
+  track.addEventListener('touchstart', takeOverScroll, { passive: true });
+  track.addEventListener('wheel', takeOverScroll, { passive: true });
   track.addEventListener('keydown', (event) => {
     if (event.target !== track) return;
     const edge = Math.max(0, track.scrollWidth - track.clientWidth);
@@ -124,6 +113,7 @@
     };
     if (!Object.prototype.hasOwnProperty.call(offsets, event.key)) return;
     event.preventDefault();
+    takeOverScroll();
     track.scrollTo({ left: offsets[event.key], behavior: 'instant' });
   });
   let mainReady = typeof pelakPublicLoadState !== 'undefined' && pelakPublicLoadState === 'ready';
@@ -221,9 +211,12 @@
       }
       track.replaceChildren(links);
       strip.hidden = false;
-      paintMotion();
       watchThumbnails();
-      window.setInterval(advance, 4800);
+      // Without a visible pause button, keep autoplay to one short intro.
+      if (rows.length > 1 && !reduced.matches) {
+        introEnds = Date.now() + 4400;
+        for (const delay of [1250, 2500, 3750]) window.setTimeout(advance, delay);
+      }
     } catch { /* Optional strip: do not surface network failures in the main UI. */ }
   }
   function schedule() {

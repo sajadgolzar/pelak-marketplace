@@ -40,8 +40,7 @@ function setup(result, reduced = false, animate = false, saveData = false) {
   }
   const ids = {
     pelakShowroomStrip: node(),
-    pelakShowroomTrack: node(),
-    pelakShowroomMotion: node()
+    pelakShowroomTrack: node()
   };
   const timers = [], ticks = [], rpcCalls = [], opened = [], frames = [];
   if (animate) ids.pelakShowroomTrack.animate = keyframes => { frames.push(keyframes); return { finished: Promise.resolve(), cancel() {} }; };
@@ -62,7 +61,8 @@ function setup(result, reduced = false, animate = false, saveData = false) {
     window: {
       matchMedia: () => ({ matches: reduced }), addEventListener(type, fn) { windowEvents[type] = fn; },
       clearTimeout() {}, fetch: async (url, options) => { fetched.push({ url, options }); throw Error('simulated network failure'); },
-      setTimeout: fn => timers.push(fn), setInterval: fn => ticks.push(fn),
+      setTimeout: (fn, delay) => { if (delay === 1250 || delay === 2500 || delay === 3750) ticks.push(fn); else timers.push(fn); },
+      setInterval: () => assert.fail('motion cannot loop'),
       pelakShowFreeShowroom: slug => opened.push(slug)
     }
   };
@@ -71,12 +71,12 @@ function setup(result, reduced = false, animate = false, saveData = false) {
 }
 test('Homepage entry point loads the existing directory once and opens the existing modal', async () => {
   const row = { slug: 'some-verified', verified: true, name: '<button>نام</button>', city: 'رشت' };
-  const { ids, timers, ticks, rpcCalls, opened } = setup({ data: [row], error: null });
+  const { ids, timers, ticks, rpcCalls, opened } = setup({ data: [row, {...row, slug: 'other-verified'}], error: null });
   assert.equal(ids.pelakShowroomStrip.hidden, true);
   await timers[0]();
   assert.deepEqual(rpcCalls, ['pelak_public_showroom_directory']);
   assert.equal(ids.pelakShowroomStrip.hidden, false);
-  const track = ids.pelakShowroomTrack, motion = ids.pelakShowroomMotion;
+  const track = ids.pelakShowroomTrack;
   const link = track.children[0];
   assert.equal(link.href, '/?showroom=some-verified');
   assert.equal(link.children[0].className, 'pelak-showroom-avatar');
@@ -90,8 +90,8 @@ test('Homepage entry point loads the existing directory once and opens the exist
   assert.deepEqual(opened, ['some-verified']);
   ticks[0]();
   assert.equal(track.scrollLeft, -144);
-  motion.events.click();
-  ticks[0]();
+  track.events.pointerdown();
+  ticks[1]();
   assert.equal(track.scrollLeft, -144);
   track.events.keydown({ target: track, key: 'End', preventDefault() {} });
   assert.equal(track.scrollLeft, -300);
@@ -105,8 +105,7 @@ test('Empty or failed results stay hidden and reduced motion leaves hand scrolli
   }
   const { ids, timers, ticks } = setup({ data: [{ verified: true, slug: 'some-showroom', name: 'نام' }] }, true);
   await timers[0]();
-  ticks[0]();
-  assert.equal(ids.pelakShowroomMotion.hidden, true);
+  assert.equal(ticks.length, 0);
   assert.equal(ids.pelakShowroomTrack.scrollLeft, 0);
   ids.pelakShowroomTrack.events.keydown({ target: ids.pelakShowroomTrack, key: 'End', preventDefault() {} });
   assert.equal(ids.pelakShowroomTrack.scrollLeft, -300);
@@ -114,26 +113,23 @@ test('Empty or failed results stay hidden and reduced motion leaves hand scrolli
 test('Shared web/PWA homepage mounts the initially hidden RTL strip immediately after the main header', () => {
   const index = readFileSync(require.resolve('../index.html'), 'utf8');
   assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
-  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=2" defer>/);
+  assert.doesNotMatch(index, /id="pelakShowroom(?:Motion|StripTitle)"/);
+  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=3" defer>/);
 });
 
-test('Automatic pass cycles slide, fade, then card flip; stopping disables all motion', async () => {
-  const { ids, timers, ticks, frames } = setup({ data: [{ verified: true, slug: 'showroom-one', name: 'نام' }] }, false, true);
+test('One short automatic pass cycles slide, fade, then card flip without looping', async () => {
+  const { ids, timers, ticks, frames } = setup({ data: [{ verified: true, slug: 'showroom-one', name: 'نام' }, { verified: true, slug: 'showroom-two', name: 'نام دو' }] }, false, true);
   await timers[0]();
   await ticks[0]();
   assert.equal(frames.length, 0);
-  await ticks[0]();
+  await ticks[1]();
   assert.equal(frames.length, 2);
   assert.equal(frames[1][0].opacity, 0.05);
   assert.equal(frames[1][0].transform, undefined);
-  await ticks[0]();
+  await ticks[2]();
   assert.equal(frames.length, 4);
   assert.match(frames[3][0].transform, /rotateX/);
-  const track = ids.pelakShowroomTrack, before = track.scrollLeft;
-  ids.pelakShowroomMotion.events.click();
-  await ticks[0]();
-  assert.equal(track.scrollLeft, before);
-  assert.equal(frames.length, 4);
+  assert.equal(ticks.length, 3);
 });
 
 const owner = '76f07044-c02d-4897-874d-d3d5bfa7f851';
