@@ -30,13 +30,14 @@ async function testViewport(width, height, label) {
   });
   await page.locator('html.pelak-approved-ui').waitFor({ state: 'attached', timeout: 15000 });
   await page.locator('#pelakApprovedTools').waitFor({ state: 'visible', timeout: 15000 });
-  assert.equal(await page.locator('#pelakApprovedTools .pelak-tool-grid a:not([data-pelak-explore-preview])').count(), 4, label + ': four approved tools');
-  const explore = page.locator('#pelakApprovedTools .pelak-tool-grid a[data-pelak-explore-preview]');
-  assert.equal(await explore.count(), 1, label + ': one independent Discover preview');
-  assert.ok(await explore.isVisible(), label + ': Discover preview visible');
-  for(const href of ['/radar.html','/prices/','/car-price','/comparisons/']){
-    assert.ok(await page.locator('#pelakApprovedTools a[href="'+href+'"]').isVisible(), label + ': visible '+href);
+  const tools = page.locator('#pelakApprovedTools .pelak-tool-grid');
+  assert.equal(await tools.locator(':scope > :is(a,button)').count(), 6, label + ': six equal-priority homepage tools');
+  assert.equal(await page.locator('main [data-pelak-explore-preview], main #pelak-price-shortcut').count(), 0, label + ': no duplicate homepage shortcuts');
+  for(const href of ['/radar.html','/prices/','/car-price','/comparisons/','/showrooms/']){
+    assert.ok(await tools.locator('a[href="'+href+'"]').isVisible(), label + ': visible '+href);
   }
+  assert.ok(await tools.locator('button[data-pelak-view="mine"]').isVisible());
+  assert.ok(await page.locator('#pelakHomeFreeListing').isVisible(), label + ': free listing stays by search');
   assert.ok(await page.locator('.pelak-header-account').isVisible(), label + ': account access');
   assert.ok(await page.locator('#pelakQuickQuery').isVisible(), label + ': search access');
   assert.equal(await page.locator('.pelak-sales-banner').count(), 0, label + ': removed banner');
@@ -58,8 +59,10 @@ async function testViewport(width, height, label) {
   assert.equal(await page.locator('#pelakPwaBottomNav').isVisible(), mobile, label + ': mobile navigation');
   if(mobile) assert.equal(await page.locator('#pelakPwaBottomNav button').count(), 5);
   const shortcuts = await page.locator('.pelak-shortcuts > button.pv-shortcut').count();
-  assert.equal(shortcuts, 6, label + ': legacy shortcut handlers retained');
-  assert.equal(await page.locator('.pelak-shortcuts > button.pv-shortcut .pv-shortcut-icon').count(), 6);
+  assert.equal(await page.locator('.pelak-shortcuts').isVisible(), false, label + ': legacy shortcuts not duplicated onscreen');
+  for (const view of ['listings','sell','search','mine']){
+    assert.equal(await page.locator('.pelak-shortcuts button[data-pelak-view="'+view+'"]').count(), 1, label + ': legacy route retained '+view);
+  }
   await page.locator('#pelakMenuTrigger').click();
   assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'), 'false',
     label + ': menu should open');
