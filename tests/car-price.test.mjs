@@ -19,6 +19,8 @@ test('educational valuation example agrees with the current calculator and keeps
  assert.equal(price.high,942000000);
  const html=readFileSync(new URL('../car-price.html',import.meta.url),'utf8');
  assert.match(html, /۷۷۱ تا ۹۴۲ میلیون تومان/);
- assert.match(html, /id="result"[^>]+hidden>[\s\S]*?href="\/sell-car\/"[\s\S]*?<\/section>/);
+ assert.match(html, /id="result"[^>]+hidden>(?:(?!<\/section>)[^])*<\/section><p id="sell-after-valuation">[^<]*<a href="\/sell-car\/">ثبت رایگان آگهی فروش خودرو<\/a>/);
+ assert.equal((html.match(/href="\/sell-car\/"/g) || []).length, 1);
+ assert.match(html, /src="\/pelak-google-sale-funnel\.js\?v=1"/);
  assert.match(html, /<link rel="canonical" href="https:\/\/pelakauto\.ir\/car-price">/);
 });
