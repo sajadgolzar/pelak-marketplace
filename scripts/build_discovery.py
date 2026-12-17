@@ -45,6 +45,18 @@ def price_model_notes(config):
  return ('<section class="panel" aria-labelledby="price-model-notes"><h2 id="price-model-notes">کدام ردیف قیمت برای خودروی توست؟</h2><ul>'
          +''.join(f'<li><strong>{E(label)}:</strong> {E(copy)}</li>' for label,copy in config['rows'])
          +'</ul></section>')
+def compare_207():
+ return """<section class="panel" aria-labelledby="compare-207">
+<h2 id="compare-207">مقایسه سه تیپ پژو ۲۰۷ مدل ۱۴۰۵؛ TU3 یا TU5P؟</h2>
+<p>اگر بودجه برات اولویته، از TU3 شروع کن. اگر سقف شیشه‌ای یا گیربکس اتوماتیک برات مهمه، این دو تیپ TU5P رو جدا ببین. قیمت‌های موجود رو با تاریخ درج‌شده در بخش بالای صفحه مقایسه کن.</p>
+<div class="cards">
+<article class="card"><h3>دنده‌ای TU3 با ESP</h3><p>موتور ۱٫۴ لیتری، گیربکس دستی. اگر سقف شیشه‌ای و اتوماتیک جزو اولویت‌هات نیست، قیمت این تیپ رو مبنا بگیر و اختلافش رو با دو تیپ TU5P بسنج.</p></article>
+<article class="card"><h3>دنده‌ای TU5P سقف شیشه‌ای</h3><p>موتور ۱٫۶ لیتری، گیربکس دستی و سقف شیشه‌ای. اگر سقف شیشه‌ای رو می‌خوای ولی با دندهٔ دستی مشکلی نداری، این ردیف رو ببین. در نمونهٔ کارکرده، شیشه و آب‌بندی اطرافش رو بررسی کن.</p></article>
+<article class="card"><h3>اتوماتیک TU5P بدون سقف شیشه‌ای</h3><p>موتور ۱٫۶ لیتری، گیربکس اتوماتیک، بدون سقف شیشه‌ای. اگر اولویتت رانندگی بدون تعویض دنده‌ست، این تیپ رو مقایسه کن. در نمونهٔ کارکرده، کارکرد گیربکس و سابقهٔ سرویسش رو بررسی کن.</p></article>
+</div>
+<p class="hint">فرق قیمت دو تیپ TU5P فقط قیمتِ گیربکس یا سقف نیست؛ این دو ویژگی هم‌زمان فرق دارند. قبل از خرید، کد کلاس و تجهیزات همون خودرو رو از مدارکش بررسی کن.</p>
+<p class="hint">منبع حجم موتور: <a href="https://padidehkhodro.com/wp-content/uploads/2024/04/Peugeot-207i-car-manual.pdf#page=134">راهنمای محصول ایران‌خودرو، اطلاعات فنی موتور</a>. این دفترچه چند نسخه را پوشش می‌دهد و فهرست تجهیزات قطعی مدل ۱۴۰۵ نیست.</p>
+</section>"""
 def market(kind,key,show_source=False):
  source='<p class="hint">منبع قیمت‌های پایه: <a href="https://www.hamrah-mechanic.com/carprice/">همراه‌مکانیک</a>. زمان داده کنار جدول می‌آید؛ عددها قیمت فروش قطعی نیستند.</p>' if show_source else ''
 
@@ -54,7 +66,7 @@ for m in DATA['models']:
  config=m.get('pricePage')
  title=config['title'] if config else 'قیمت روز '+m['name']+'؛ صفر و راهنمای قیمت کارکرده'
  if config: model_lastmods['/prices/'+m['slug']+'/']=config['reviewed']
- overview=summary_markup if m['slug']=='peugeot-207' else ''
+ overview=(summary_markup+compare_207()) if m['slug']=='peugeot-207' else ''
  body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1>'+overview+f'<p class="lead">{E(m["intro"])}</p>'+actions(m['query'])+market('price',m['slug'],bool(config))+price_model_notes(config)
  body+=sections([('قبل از مقایسه قیمت، تیپ را مشخص کن',m['trim']),('در بازدید چه چیزهایی را بررسی کنیم؟',m['inspect']),('چطور از قیمت روز به تصمیم خرید برسیم؟',m['decision'])])
  body+='<section class="panel"><h2>قیمت '+E(m['name'])+' کارکرده چگونه برآورد می‌شود؟</h2><p>در جدول، «تخمین همین تیپ» را انتخاب کن. مدل و تیپ به محاسبه‌گر منتقل می‌شود؛ سپس سال ساخت، کارکرد و وضعیت بدنه را تکمیل کن. قیمت صفرِ جدول، قیمت یک خودروی کارکرده با شرایط نامعلوم نیست. برای آسیب شاسی، سقف، ستون یا ایراد فنی جدی، ارزیابی حضوری لازم است.</p><p>اگر تیپ یا نسل خودروی تو در داده‌های موجود نیست، از نام نزدیک به جای آن استفاده نکن. در این حالت آگهی‌های واقعاً مشابه و گزارش کارشناسی، مبنای بهتری برای مذاکره‌اند.</p></section>'
