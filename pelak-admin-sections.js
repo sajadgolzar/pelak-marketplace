@@ -1,0 +1,396 @@
+(function(){'use strict';
+ const titles={
+  fa:{followup:'✎ ثبت‌های ناتمام',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 نمایشگاه‌ها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
+  en:{followup:'✎ Unfinished listings',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
+  ar:{followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 المعارض',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
+  ka:{followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ავტოსალონები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
+ };
+ function init(){
+  const root=document.getElementById('adminPanel');
+  const main=root?.querySelector('.wrap > .panel');
+  if(document.getElementById('pelakAdminTabs'))return true;
+  if(!main)return false;
+  const stats=document.getElementById('adminTotal')?.parentElement;
+  const filter=document.getElementById('adminStatusFilter')?.closest('.field');
+  const listing=document.getElementById('adminListings');
+  const owner=document.getElementById('adminOwnerTools');
+  if(!stats||!filter||!listing||!owner)return false;
+  const nav=document.createElement('div');nav.id='pelakAdminTabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','بخش‌های مدیریت');
+  const panes={},tabs={},headings={},closers={};
+  const adminRefresh=document.getElementById('adminRefresh');
+  const sections=['listings','stats','accounts','followup','showrooms','reports','support','bugs','access'];
+  for(const id of sections){
+   const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.hidden=true;panes[id]=pane;
+   const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-expanded','false');tabs[id]=tab;nav.append(tab);
+   const header=document.createElement('div');header.className='pelak-admin-pane-header';
+   const heading=document.createElement('h3');heading.id='pelakAdminHeading-'+id;headings[id]=heading;
+   const actions=document.createElement('div');actions.className='pelak-admin-pane-actions';
+   const close=document.createElement('button');close.type='button';close.className='pelak-admin-pane-close';close.textContent='×';closers[id]=close;
+   close.addEventListener('click',()=>closeActive(true));
+   if(id==='listings'&&adminRefresh)actions.append(adminRefresh);
+   actions.append(close);header.append(heading,actions);pane.append(header);
+   pane.setAttribute('aria-labelledby',heading.id);
+  }
+  panes.listings.append(stats,filter,listing);
+  panes.access.append(owner);
+
+  // Owner-only showroom management; every RPC repeats the super_admin check.
+  const showroomTitle=document.createElement('h3');showroomTitle.textContent='🏬 مدیریت نمایشگاه‌های ثبت‌شده';
+  const showroomHint=document.createElement('p');showroomHint.className='hint';
+  showroomHint.textContent='تمام نمایشگاه‌ها؛ مشاهده جزئیات، تغییر وضعیت تأیید و نمایش عمومی. حذف دائمی فقط وقتی داده وابسته‌ای وجود نداشته باشد مجاز است.';
+  const showroomControls=document.createElement('div');showroomControls.className='pelak-admin-showroom-controls';
+  const showroomSearch=document.createElement('input');showroomSearch.type='search';
+  showroomSearch.placeholder='جست‌وجوی نام نمایشگاه، شهر یا ایمیل';
+  showroomSearch.setAttribute('aria-label','جست‌وجوی نمایشگاه');
+  const showroomFilter=document.createElement('select');showroomFilter.setAttribute('aria-label','فیلتر وضعیت نمایشگاه');
+  for(const [value,label] of [['','همه وضعیت‌ها'],['approved','تأییدشده'],['pending','در انتظار'],['rejected','ردشده']]){
+   const option=document.createElement('option');option.value=value;option.textContent=label;showroomFilter.append(option);
+  }
+  const showroomRefresh=document.createElement('button');showroomRefresh.type='button';
+  showroomRefresh.className='btn outline mini';showroomRefresh.textContent='🔄 به‌روزرسانی نمایشگاه‌ها';
+  showroomControls.append(showroomSearch,showroomFilter,showroomRefresh);
+  const showroomNotice=document.createElement('p');showroomNotice.className='hint';showroomNotice.setAttribute('role','status');
+  const showroomList=document.createElement('div');showroomList.className='pelak-admin-showroom-list';
+  panes.showrooms.append(showroomTitle,showroomHint,showroomControls,showroomNotice,showroomList);
+  let showroomRows=[],showroomRequest=0;
+  const showroomAllowed=()=>!owner.classList.contains('hidden');
+  function renderShowrooms(){
+   showroomList.replaceChildren();
+   const term=showroomSearch.value.trim().toLocaleLowerCase();
+   const matches=showroomRows.filter(p=>
+    (!showroomFilter.value||p.status===showroomFilter.value)
+    && (!term||[p.business_name,p.city,p.owner_email,p.slug].some(v=>String(v||'').toLocaleLowerCase().includes(term)))
+   );
+   showroomNotice.textContent='نمایش '+matches.length.toLocaleString('fa-IR')+' مورد از '+showroomRows.length.toLocaleString('fa-IR')+' نمایشگاه ثبت‌شده';
+   if(!matches.length){
+    const empty=document.createElement('p');empty.className='hint';empty.textContent='نمایشگاهی با این فیلتر پیدا نشد.';
+    showroomList.append(empty);return;
+   }
+   const labels={approved:'تأییدشده',pending:'در انتظار بررسی',rejected:'ردشده'};
+   const el=(tag,cls,value)=>{
+    const result=document.createElement(tag);
+    if(cls)result.className=cls;
+    if(value!==undefined)result.textContent=String(value);
+    return result;
+   };
+   const makeButton=(name,style,fn)=>{
+    const btn=el('button','btn '+(style||'outline')+' mini',name);
+    btn.type='button';
+    btn.addEventListener('click',fn);
+    return btn;
+   };
+   for(const r of matches){
+    const card=el('article','pelak-admin-showroom-card');
+    const header=el('div','pelak-admin-showroom-card-head');
+    const name=el('strong','',r.business_name||'بدون نام');
+    const state=el('span','pelak-admin-showroom-state',labels[r.status]||r.status||'نامشخص');
+    state.dataset.state=r.status||'unknown';
+    header.append(name,state);
+    const city=el('p','', '📍 شهر: '+(r.city||'ثبت نشده'));
+    const email=el('p','', '👤 حساب مالک: '+(r.owner_email||'ایمیل یافت نشد'));
+    email.style.overflowWrap='anywhere';
+    const publicFlag=el('p','',r.free_profile_public===true?'🟢 نمایش عمومی رایگان: فعال':'⚪ نمایش عمومی رایگان: غیرفعال');
+    const slug=el('small','hint',r.slug?'شناسه نمایشگاه: '+r.slug:'شناسه اختصاصی ثبت نشده');
+    const actions=el('div','pelak-admin-showroom-actions');
+    const report=el('p','pelak-admin-showroom-feedback');
+    report.setAttribute('role','status');
+    const detailBox=el('div','pelak-admin-showroom-detail');
+    detailBox.hidden=true;
+    const detailBtn=makeButton('👁 مشاهده جزئیات','outline',async()=>{
+     if(!showroomAllowed())return;
+     if(!detailBox.hidden){detailBox.hidden=true;detailBtn.textContent='👁 مشاهده جزئیات';return;}
+     detailBox.hidden=false;detailBtn.textContent='بستن جزئیات';
+     detailBox.textContent='در حال دریافت جزئیات…';
+     try{
+      const {data,error}=await db.rpc('pelak_admin_showroom_detail',{p_user_id:r.user_id});
+      if(error)throw error;
+      if(!showroomAllowed()||!detailBox.isConnected)return;
+      detailBox.replaceChildren();
+      const fields=[
+       ['نام نمایشگاه',data.business_name],['شهر',data.city],
+       ['ایمیل مالک',data.owner_email],['وضعیت تأیید',labels[data.status]||data.status],
+       ['تماس ثبت‌نامی (خصوصی)',data.contact_phone],
+       ['تلفن عمومی',data.public_phone],['آدرس',data.address],
+       ['معرفی',data.bio],['شناسه عمومی',data.slug],
+       ['لوگو',data.logo_url],['تعداد کل آگهی‌ها',data.total_listings],
+       ['آگهی‌های منتشرشده',data.published_listings],
+       ['اشتراک پولی معتبر و تأییدشده',data.verified_paid_access?'بله':'خیر'],
+       ['زمان ثبت',data.created_at?new Date(data.created_at).toLocaleString('fa-IR'):''],
+       ['آخرین ویرایش',data.updated_at?new Date(data.updated_at).toLocaleString('fa-IR'):''],
+       ['آخرین بررسی مدیریت',data.reviewed_at?new Date(data.reviewed_at).toLocaleString('fa-IR'):'']
+      ];
+      for(const [label,value] of fields){
+       if(value===null||value===undefined||value==='')continue;
+       const line=el('div','pelak-admin-showroom-field');
+       const k=el('b','',label+': ');
+       const v=el('span','',value);
+       line.append(k,v);detailBox.append(line);
+      }
+      const isValidLink=v=>typeof v==='string'&&/^https:\/\//i.test(v);
+      if(isValidLink(data.map_url)){
+       const link=el('a','btn outline mini','🗺 موقعیت نمایشگاه');
+       link.href=data.map_url;link.rel='noopener noreferrer';link.target='_blank';
+       detailBox.append(link);
+      }
+      if(data.slug){
+       const href=new URL('./?showroom='+encodeURIComponent(data.slug),location.href);
+       const link=el('a','btn outline mini','🌐 صفحه عمومی نمایشگاه');
+       link.href=href.href;link.rel='noopener noreferrer';link.target='_blank';
+       detailBox.append(link);
+      }
+      if(data.free_avatar_path||data.free_cover_path){
+       detailBox.append(el('p','hint','تصاویر ثبت‌شده در فضای ذخیره نمایشگاه موجودند؛ برای حذف دائمی باید ابتدا به‌صورت امن پاک‌سازی شوند.'));
+      }
+     }catch(e){
+      if(detailBox.isConnected)detailBox.textContent='خطا در دریافت جزئیات: '+(e.message||e);
+     }
+    });
+    actions.append(detailBtn);
+    let busy=false;
+    async function apply(action,nextStatus=null){
+     if(busy||!showroomAllowed())return;
+     let description='';
+     if(action==='enable_public')description='نمایشگاه «'+r.business_name+'» برای همه بازدیدکنندگان عمومی شود؟ این کار تأیید مدیریت ایجاد نمی‌کند.';
+     else if(action==='disable_public')description='نمایش عمومی رایگان «'+r.business_name+'» غیرفعال شود؟';
+     else if(nextStatus==='approved')description='وضعیت نمایشگاه «'+r.business_name+'» به تأییدشده تغییر کند؟ اگر اشتراک پولی معتبر قبلی دارد، دسترسی آن نیز ممکن است دوباره برقرار شود.';
+     else if(nextStatus==='pending')description='نمایشگاه «'+r.business_name+'» به وضعیت در انتظار بررسی بازگردد؟ نشان تأیید و دسترسی پولیِ وابسته به آن از دسترس خارج می‌شود.';
+     else if(nextStatus==='rejected')description='نمایشگاه «'+r.business_name+'» رد شود؟ نمایش عمومی رایگان خاموش می‌شود و دسترسی پولی غیرفعال خواهد شد.';
+     if(!confirm(description))return;
+     busy=true;
+     for(const b of actions.querySelectorAll('button'))b.disabled=true;
+     report.textContent='در حال ذخیره تغییر…';
+     try{
+      const {data,error}=await db.rpc('pelak_admin_showroom_manage',{
+       p_user_id:r.user_id,p_action:action,p_new_status:nextStatus
+      });
+      if(error)throw error;
+      if(!data||data.user_id!==r.user_id)throw Error('پاسخ سرور معتبر نیست.');
+      await loadShowrooms();
+      showroomNotice.textContent='✅ تغییر وضعیت نمایشگاه ذخیره شد.';
+     }catch(e){
+      report.textContent='انجام نشد: '+(e.message||e);
+      busy=false;
+      for(const b of actions.querySelectorAll('button'))b.disabled=false;
+     }
+    }
+    const publicBtn=makeButton(r.free_profile_public?'خاموش‌کردن نمایش عمومی':'فعال‌کردن نمایش عمومی','outline',
+     ()=>apply(r.free_profile_public?'disable_public':'enable_public'));
+    if(r.status==='rejected'&&!r.free_profile_public){
+     publicBtn.disabled=true;publicBtn.title='ابتدا وضعیت نمایشگاه را از ردشده تغییر بده';
+    }
+    actions.append(publicBtn);
+    const manage=el('details','pelak-admin-showroom-manage');
+    const summary=el('summary','','⚙️ مدیریت وضعیت و حذف نمایشگاه');
+    manage.append(summary);
+    const manageActions=el('div','pelak-admin-showroom-manage-actions');
+    for(const [status,label] of [
+     ['approved','✅ تأیید نمایشگاه'],
+     ['pending','🕒 در انتظار بررسی'],
+     ['rejected','⛔ رد نمایشگاه']
+    ]){
+     if(r.status!==status){
+      manageActions.append(makeButton(label,'outline',()=>apply('set_status',status)));
+     }
+    }
+    const deleteBtn=makeButton('🗑 حذف دائمی نمایشگاه','outline',async()=>{
+     if(busy||!showroomAllowed())return;
+     const actor=typeof user!=='undefined'?user?.id:null;
+     busy=true;
+     const previouslyEnabled=[...actions.querySelectorAll('button'),...manageActions.querySelectorAll('button')].filter(b=>!b.disabled);
+     for(const b of previouslyEnabled)b.disabled=true;
+     showroomNotice.textContent='تأیید حذف نمایشگاه «'+r.business_name+'»';
+     report.textContent='';
+     try{
+      const accepted=await requestShowroomDelete(r.business_name);
+      if(!showroomAllowed()||!actor||user?.id!==actor)return;
+      if(!accepted){showroomNotice.textContent='حذف لغو شد؛ چیزی تغییر نکرد.';return;}
+      showroomNotice.textContent='در حال بررسی وابستگی‌های نمایشگاه…';
+      report.textContent=showroomNotice.textContent;
+      const {data,error}=await db.rpc('pelak_admin_showroom_delete',{
+       p_user_id:r.user_id,p_confirmation:'DELETE:'+r.user_id
+      });
+      if(!showroomAllowed()||user?.id!==actor)return;
+      if(error)throw error;
+      if(data!==true)throw Error('سرور حذف را تأیید نکرد.');
+      await loadShowrooms();
+      if(showroomAllowed()&&user?.id===actor)showroomNotice.textContent='✅ فقط پروفایل نمایشگاه با موفقیت حذف شد.';
+     }catch(e){
+      if(showroomAllowed()&&user?.id===actor){
+       const reason=showroomDeleteBlocker(e);
+       report.textContent='حذف انجام نشد: '+reason;
+       showroomNotice.textContent=report.textContent;
+      }
+     }finally{
+      busy=false;
+      for(const b of previouslyEnabled)b.disabled=false;
+     }
+    });
+    deleteBtn.classList.add('pelak-admin-showroom-danger');
+    manageActions.append(deleteBtn);
+    manage.append(manageActions);
+    const warning=el('p','hint','فقط پروفایل نمایشگاه حذف می‌شود؛ آگهی‌های حساب حذف نمی‌شوند. عکس‌های آپلودشده یا سوابق وابسته ممکن است مانع حذف شوند. برای پنهان‌کردن بدون حذف، نمایش عمومی را خاموش کن.');
+    manage.append(warning);
+    card.append(header,city,email,publicFlag,slug,actions,detailBox,manage,report);
+    showroomList.append(card);
+   }
+  }
+  function showroomDeleteBlocker(error){
+   const code=String(error?.code||''),message=String(error?.message||'');
+   if(/has uploaded photos/i.test(message))return 'نمایشگاه عکس آپلودشده دارد. برای پنهان‌کردن بدون حذف عکس‌ها، نمایش عمومی را خاموش کن.';
+   if(/owner has listings/i.test(message))return 'نسخهٔ فعلی سرور به‌خاطر آگهی یا سابقهٔ آگهی این حساب، حذف نمایشگاه را متوقف کرد. هیچ آگهی‌ای حذف نشده است.';
+   if(/linked records|dependent records|complex relationship/i.test(message))return 'نمایشگاه سابقهٔ وابسته دارد. برای حفظ اطلاعات، حذف دائمی ممکن نیست؛ نمایش عمومی را خاموش کن.';
+   if(code==='42501')return 'فقط مدیر اصلی با دسترسی معتبر می‌تواند نمایشگاه را حذف کند.';
+   if(code==='P0002')return 'پروفایل نمایشگاه پیدا نشد؛ فهرست را به‌روزرسانی کن.';
+   return 'حذف از سمت سرور تأیید نشد. دوباره پس از به‌روزرسانی فهرست تلاش کن.';
+  }
+  function requestShowroomDelete(name){
+   return new Promise(resolve=>{
+    const dlg=el('dialog','pelak-admin-showroom-delete-dialog');dlg.dir='rtl';
+    dlg.style.cssText='max-width:min(90vw,540px);padding:16px;border:1px solid #dfe4ec;border-radius:12px;color:#10233f;background:#fff';
+    dlg.setAttribute('aria-labelledby','pelakShowroomDeleteHeading');
+    const heading=el('h3','','حذف دائمی «'+name+'»');heading.id='pelakShowroomDeleteHeading';
+    const detail=el('p','','فقط پروفایل نمایشگاه حذف می‌شود؛ آگهی‌های حساب حذف نمی‌شوند. حساب کاربر هم محفوظ است. عکس‌های آپلودشده یا سوابق وابسته ممکن است مانع حذف شوند.');
+    const form=el('form',''),label=el('label','','برای تأیید، «حذف» یا DELETE را بنویس.');label.htmlFor='pelakShowroomDeleteWord';
+    const field=el('input','');field.id='pelakShowroomDeleteWord';field.type='text';field.autocomplete='off';field.spellcheck=false;field.style.cssText='display:block;width:100%;margin:8px 0';
+    const apply=el('button','btn outline pelak-admin-showroom-danger','حذف دائمی');apply.type='submit';apply.disabled=true;
+    const back=el('button','btn outline','انصراف');back.type='button';
+    const matches=()=>['حذف','DELETE'].includes(field.value.trim());
+    field.addEventListener('input',()=>{apply.disabled=!matches();});
+    back.addEventListener('click',()=>dlg.close('cancel'));
+    form.addEventListener('submit',e=>{e.preventDefault();if(matches())dlg.close('delete');});
+    dlg.addEventListener('close',()=>{const accepted=dlg.returnValue==='delete';dlg.remove();resolve(accepted);},{once:true});
+    form.append(label,field,apply,back);dlg.append(heading,detail,form);document.body.append(dlg);
+    try{dlg.showModal();field.focus();}catch{dlg.remove();resolve(false);}
+   });
+  }
+  async function loadShowrooms(){
+   if(!showroomAllowed())return;
+   const request=++showroomRequest;
+   showroomNotice.textContent='در حال دریافت نمایشگاه‌ها…';
+   showroomRefresh.disabled=true;
+   try{
+    if(typeof db==='undefined'||!db)throw Error('اتصال به پایگاه داده آماده نیست.');
+    const {data,error}=await db.rpc('pelak_admin_showrooms_list');
+    if(error)throw error;
+    if(!showroomAllowed()||request!==showroomRequest)return;
+    showroomRows=Array.isArray(data)?data:[];
+    renderShowrooms();
+   }catch(e){
+    if(!showroomAllowed()||request!==showroomRequest)return;
+    showroomList.replaceChildren();
+    showroomNotice.textContent='فهرست دریافت نشد: '+(e.message||e)+'. ابتدا SQL مخصوص فهرست مدیریتی نمایشگاه‌ها را نصب کن.';
+   }finally{
+    if(request===showroomRequest)showroomRefresh.disabled=false;
+   }
+  }
+  showroomRefresh.addEventListener('click',loadShowrooms);
+  showroomSearch.addEventListener('input',()=>{if(showroomRows.length)renderShowrooms();});
+  showroomFilter.addEventListener('change',()=>{if(showroomRows.length)renderShowrooms();});
+  main.append(nav);
+  const adminNotice=document.getElementById('adminMessage');
+  if(adminNotice)main.append(adminNotice);
+  main.append(...sections.map(id=>panes[id]));
+  window.pelakMountAccountActivity?.(panes.accounts);
+  if(window.pelakMountListingFollowup)void window.pelakMountListingFollowup(panes.followup);
+  const siteHeader=document.querySelector('header.nav.pelak-premium-header');
+  if(siteHeader){
+   const syncHeader=()=>root.style.setProperty('--pelak-admin-header-offset',Math.ceil(siteHeader.getBoundingClientRect().height)+'px');
+   syncHeader();
+   if('ResizeObserver' in window)new ResizeObserver(syncHeader).observe(siteHeader);
+   else window.addEventListener('resize',syncHeader,{passive:true});
+  }
+  let active=null,scheduled=false;
+  const lang=()=>titles[document.documentElement.lang]||titles.fa;
+  function translate(){
+   const closeLabel=({fa:'بستن بخش',en:'Close section',ar:'إغلاق القسم',ka:'სექციის დახურვა'})[document.documentElement.lang]||'بستن بخش';
+   for(const id in tabs){
+    const title=lang()[id];
+    if(tabs[id].textContent!==title)tabs[id].textContent=title;
+    if(headings[id].textContent!==title)headings[id].textContent=title;
+    const label=closeLabel+': '+title;
+    if(closers[id].getAttribute('aria-label')!==label)closers[id].setAttribute('aria-label',label);
+   }
+   for(const id of ['support','bugs']){
+    const note=panes[id].querySelector('[data-admin-wait]');
+    if(note&&note.textContent!==lang().waiting)note.textContent=lang().waiting;
+   }
+  }
+  function show(id=null){
+   if(id&&(!panes[id]||tabs[id].hidden))return;
+   const previous=active;
+   if(previous===id)return;
+   if(previous==='showrooms'){showroomRequest++;showroomRefresh.disabled=false;}
+   active=id;
+   for(const key of Object.keys(panes)){
+    const on=key===id;panes[key].hidden=!on;
+    tabs[key].setAttribute('aria-expanded',String(on));
+   }
+   if(id==='showrooms')void loadShowrooms();
+   window.dispatchEvent(new CustomEvent('pelak:admin-section',{detail:{section:id==='followup'?'listing-followup':id}}));
+  }
+  function closeActive(restoreFocus=false){
+   const previous=active;
+   if(!previous)return;
+   show();
+   if(restoreFocus)(tabs[previous].hidden?tabs.listings:tabs[previous]).focus();
+  }
+  for(const id in tabs)tabs[id].addEventListener('click',()=>{
+   if(active===id)closeActive(true);
+   else show(id);
+  });
+  root.addEventListener('keydown',e=>{
+   if(e.key==='Escape'&&!e.defaultPrevented&&active&&panes[active].contains(e.target)){
+    e.preventDefault();closeActive(true);
+   }
+  });
+  new MutationObserver(()=>{
+   if(root.classList.contains('hidden'))closeActive();
+  }).observe(root,{attributes:true,attributeFilter:['class']});
+  function relocate(){
+   const support=document.getElementById('s47AdminBox');
+   if(support&&support.parentElement!==panes.support)panes.support.append(support);
+   const bugs=document.getElementById('pelakAdminBugReports');
+   if(bugs&&bugs.parentElement!==panes.bugs)panes.bugs.append(bugs);
+   for(const id of ['support','bugs']){
+    const item=id==='support'?support:bugs;
+    let note=panes[id].querySelector('[data-admin-wait]');
+    if(!item&&!note){note=document.createElement('p');note.dataset.adminWait='1';note.className='hint';panes[id].append(note);}
+    else if(item&&note)note.remove();
+   }
+   const hidden=owner.classList.contains('hidden');
+   tabs.access.hidden=hidden;
+   tabs.showrooms.hidden=hidden;
+   tabs.accounts.hidden=hidden||!panes.accounts.dataset.accountActivityMounted;
+   tabs.followup.hidden=hidden||typeof window.pelakMountListingFollowup!=='function';
+   for(const [id,panelId,toggleId] of [['stats','pelakAnalyticsPanel','pelakAnalyticsToggle'],['reports','pelakOwnerReportsPanel','pelakOwnerReportsToggle']]){
+    const panel=document.getElementById(panelId),toggle=document.getElementById(toggleId);
+    const ready=!!(panel?.dataset.adminPaneReady&&toggle);
+    tabs[id].hidden=hidden||!ready;
+    if(ready&&panel.parentElement!==panes[id]){
+     panel.dataset.adminIntegrated='1';toggle.dataset.adminIntegrated='1';toggle.dataset.adminLegacyToggle='1';
+     panes[id].append(panel,toggle);
+    }
+   }
+   if(hidden){
+    showroomRequest++;
+    showroomRows=[];
+    if(showroomList.childNodes.length)showroomList.replaceChildren();
+    if(showroomNotice.textContent)showroomNotice.textContent='';
+   }
+   if(active&&tabs[active].hidden)closeActive(root.contains(document.activeElement));
+   translate();
+  }
+  const observer=new MutationObserver(()=>{
+   if(scheduled)return;scheduled=true;
+   queueMicrotask(()=>{scheduled=false;relocate();});
+  });
+  observer.observe(root,{childList:true,subtree:true});
+  const ownerObserver=new MutationObserver(relocate);
+  ownerObserver.observe(owner,{attributes:true,attributeFilter:['class']});
+  window.addEventListener('pelak:admin-role',()=>setTimeout(relocate,0));
+  window.addEventListener('pelak:language-changed',translate);
+  relocate();
+  return true;
+ }
+ window.pelakMountAdminSections=init;
+})();
