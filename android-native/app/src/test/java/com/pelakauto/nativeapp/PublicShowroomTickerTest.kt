@@ -32,6 +32,13 @@ class PublicShowroomTickerTest {
         assertTrue(parsePublicShowroomTicker("""[{"slug":"pending","name":"Pending","verified":false}]""").isEmpty())
     }
 
+    @Test fun automaticTransitionsCycleThroughThreeDistinctEffects() {
+        val slide = ShowroomTickerMotion.SLIDE
+        assertEquals(ShowroomTickerMotion.FADE, slide.next())
+        assertEquals(ShowroomTickerMotion.FLIP, slide.next().next())
+        assertEquals(slide, slide.next().next().next())
+    }
+
     @Test fun destinationIsCanonicalAndCannotBeOverriddenByDirectoryRows() {
         assertEquals("https://pelakauto.ir/?showroom=showroom-123", publicShowroomPage("showroom-123"))
         assertNull(publicShowroomPage("https://test.invalid"))
