@@ -41,3 +41,17 @@ test('refreshed 207 and Dena price pages keep one live price table, the source, 
  }
  assert.ok(!(await read('prices/tara/index.html')).includes('id="price-model-notes"'));
 });
+
+test('seller-intent links use one canonical destination before the actual registration flow',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const files=await Promise.all(['guides/sell-car-checklist/index.html','car-guide/index.html','sell-car/index.html','sitemap.xml'].map(p=>readFile(new URL('../'+p,import.meta.url),'utf8')));
+ const [guide,hub,sell,sitemap]=files;
+ for(const html of [guide,hub])assert.match(html,/href="\/sell-car\/"[^>]*>(?:<h3>)?ثبت رایگان آگهی فروش خودرو/);
+ assert.doesNotMatch(guide,/href="\/"[^>]*>ورود به پلاک و ثبت آگهی/);
+ assert.match(sell,/<h1>ثبت رایگان آگهی فروش خودرو<\/h1>/);
+ assert.match(sell,/rel="canonical" href="https:\/\/pelakauto\.ir\/sell-car\/"/);
+ assert.match(sell,/href="\/\?pelakView=sell">شروع ثبت رایگان آگهی/);
+ assert.match(sell,/id="seller-example"/);
+ assert.match(sell,/pelak-google-sale-funnel\.js/);
+ assert.equal((sitemap.match(/<loc>https:\/\/pelakauto\.ir\/sell-car\/<\/loc>/g)||[]).length,1);
+});
