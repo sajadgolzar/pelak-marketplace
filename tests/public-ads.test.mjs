@@ -139,3 +139,13 @@ test('search metadata never promotes seller-entered neighborhood or street text 
  assert.doesNotMatch(head,/خیابان نمونه|USER-ENTERED-COUNTRY/);
  assert.match(h,/<dt>موقعیت<\/dt><dd>رشت، خیابان نمونه/);
 });
+
+test('directory compares real mileage and suppresses detailed locations on cards',async()=>{
+ const zero={...r,mileage_km:0,city:'تهران'}, used={...r,id:'22222222-2222-4222-8222-222222222222',mileage_km:32000,city:'کوچه خصوصی'}, unknown={...r,id:'33333333-3333-4333-8333-333333333333',mileage_km:null};
+ const html=await (await directory(new Request('https://pelakauto.ir/ads/'),stub([zero,used,unknown]),now)).text();
+ assert.match(html,/تهران · صفر کیلومتر/);
+ assert.match(html,/۳۲٬۰۰۰ کیلومتر/);
+ assert.doesNotMatch(html,/کوچه خصوصی/);
+ assert.equal((html.match(/کیلومتر/g)||[]).length,2);
+ assert.match(html,/<a class="button secondary" href="\/sell-car\/">ثبت رایگان آگهی فروش خودرو/);
+});
