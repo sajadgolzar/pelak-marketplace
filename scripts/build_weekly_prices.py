@@ -174,7 +174,7 @@ def build(root=ROOT):
         archive.append(f'<a class="card" href="{path}"><h2>{escape(e["start_label"])} تا {escape(e["end_label"])}</h2><p>مقایسهٔ {fa(len(e["rows"]))} تیپ هم‌سال در بازار خودروهای صفر</p></a>')
         lastmods[path]=e['published']
     title='گزارش هفتگی قیمت خودرو'
-    lead='مقایسهٔ قیمت پنج تیپ ثابت در دو نقطهٔ یک هفته؛ با تاریخ، منبع و تفاوت دقیق هر تیپ.'
+    lead='مقایسهٔ قیمت تیپ‌های هم‌سال در دو روز با فاصلهٔ یک هفته، با تاریخ و منبع مشخص.'
     index=layout(title,lead,ROUTE,f'<h1>{title}</h1><p class="lead">{lead}</p><div class="cards">{"".join(archive)}</div>')
     (root/'prices/weekly/index.html').write_text(index,encoding='utf-8')
     return {ROUTE:editions[0]['published'],**lastmods}
