@@ -2203,7 +2203,7 @@ async function uploadFiles(files,id,oldPaths=[],sourceKeys=[]){
  }
  const network=typeof navigator==='undefined'?null:navigator.connection;
  const memory=typeof navigator==='undefined'?null:navigator.deviceMemory;
- const canOverlap=!network?.saveData&&!['slow-2g','2g','3g'].includes(network?.effectiveType)&&!(memory>0&&memory<=2);
+ const canOverlap=network?.saveData!==true&&network?.effectiveType==='4g'&&Number.isFinite(memory)&&memory>=4;
  const appendOnly=entries.length>1&&entries.every(({replacePath})=>!replacePath);
  if(appendOnly){
   // Stage at most two transfers at a time; make one checked, ordered DB update.
