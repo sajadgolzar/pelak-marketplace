@@ -29,7 +29,7 @@
   let stopped = false, inView = true, touchUntil = 0, queued = false, phase = 0, animating = false;
   function paused() {
     return stopped || reduced.matches || document.hidden || !inView || Date.now() < touchUntil ||
-      strip.matches(':hover, :focus-within') || document.body.classList.contains('pelak-pro-modal-open') ||
+      strip.matches(':hover') || track.matches(':focus-within') || document.body.classList.contains('pelak-pro-modal-open') ||
       document.body.classList.contains('pelak-detail-open');
   }
   const motions = [null,
