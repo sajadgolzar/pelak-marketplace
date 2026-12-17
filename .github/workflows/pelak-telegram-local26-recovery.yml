@@ -1,0 +1,31 @@
+name: One-time Pelak domestic price PDF, 26 Azar
+on:
+  push:
+    branches: [ops/telegram-local-26-azar-confirmed-missing]
+permissions:
+  contents: write
+concurrency:
+  group: pelak-telegram-prices
+  cancel-in-progress: false
+jobs:
+  domestic-only:
+    if: github.event_name == 'push' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: workspace
+          persist-credentials: false
+      - uses: actions/checkout@v4
+        with:
+          path: publication-state
+          ref: ops/telegram-price-state
+      - name: Install existing pinned PDF renderer
+        run: |
+          python3 -m pip install --target "$RUNNER_TEMP/pelak-pdf" -r workspace/scripts/pelak-telegram-requirements.txt
+          echo "PYTHONPATH=$RUNNER_TEMP/pelak-pdf" >> "$GITHUB_ENV"
+      - name: Verify the source and send only the missing domestic/assembled document once
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: python3 workspace/scripts/pelak_telegram_local26_recovery.py
