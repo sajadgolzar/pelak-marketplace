@@ -34,31 +34,28 @@ for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
     await p.goto('https://pelak.test/'+query,{waitUntil:'domcontentloaded'});
     assert.equal(await p.evaluate(()=>window.shellInitialized),true);
     const overlay=p.locator('#pelak-startup-intro');
-    const eligible=installed&&!query;
+    const eligible=installed&&!query&&!reduced;
     assert.equal(await p.evaluate(()=>window.introWasPresent),eligible,label);
     if(eligible){
      assert.equal(await overlay.count(),1,label);
      assert.equal(await p.locator('#shell').evaluate(e=>getComputedStyle(e).opacity),'0','legacy shell must not paint');
      if(mode==='fast'){
-      await p.evaluate(()=>window.dispatchEvent(new Event('pelak:public-loaded')));
       await p.evaluate(()=>window.dispatchEvent(new Event('pelak:ui-ready')));
-      await p.waitForTimeout(1000);
-      assert.equal(await overlay.count(),1,'ready data and UI must still respect the 2.5s minimum');
-      await overlay.waitFor({state:'detached',timeout:4000});
-      assert.ok(await p.evaluate(()=>performance.now())>=2500,'minimum startup duration');
-      assert.equal(await p.locator('#shell').evaluate(e=>getComputedStyle(e).opacity),'1');
+      await overlay.waitFor({state:'detached',timeout:2400});
+      assert.ok(await p.evaluate(()=>performance.now())>=1000,'branding remains briefly visible');
      }else{
+      // No data or UI events: the menu/shell must still become reachable.
+      await overlay.waitFor({state:'detached',timeout:2400});
+      assert.ok(await p.evaluate(()=>document.documentElement.classList.contains('pelak-site-fallback')));
       await p.evaluate(()=>window.dispatchEvent(new Event('pelak:ui-ready')));
-      await p.waitForTimeout(3200);
-      assert.equal(await overlay.count(),1,'slow data must keep intro covering the shell');
-      await p.evaluate(()=>window.dispatchEvent(new Event('pelak:public-loaded')));
-      await overlay.waitFor({state:'detached',timeout:2500});
+      assert.equal(await p.evaluate(()=>document.documentElement.classList.contains('pelak-site-fallback')),false);
      }
+     assert.equal(await p.locator('#shell').evaluate(e=>getComputedStyle(e).opacity),'1');
      await p.reload({waitUntil:'domcontentloaded'});
      assert.equal(await overlay.count(),1,'reload must show intro until ready');
     }else{
      assert.equal(await overlay.count(),0,label);
-     if(!query||query==='?listing=sample'){
+     if((!installed&&!query)||query==='?listing=sample'){
       const site=p.locator('#pelak-site-startup');
       assert.equal(await site.count(),1,label+' browser layout cover');
       assert.equal(await p.locator('#shell').evaluate(e=>getComputedStyle(e).opacity),'0');

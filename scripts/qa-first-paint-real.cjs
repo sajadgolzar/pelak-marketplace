@@ -55,11 +55,8 @@ const server=http.createServer(async(req,res)=>{
       await p.goto(origin+'/',{waitUntil:'domcontentloaded',timeout:60000});
       await p.waitForFunction(()=>window.pelakStartupUiReady===true,{},{timeout:20000});
       if(mode.installed){
-       // Backend is deliberately disconnected; inject a successful data-ready event only
-       // to exercise the presentation transition after the real UI has initialized.
+       // Backend is deliberately disconnected: loading listings must not block first interaction.
        const overlay=p.locator('#pelak-startup-intro');
-       assert.equal(await overlay.count(),1);
-       await p.evaluate(()=>window.dispatchEvent(new Event('pelak:public-loaded')));
        await overlay.waitFor({state:'detached',timeout:5000});
       }else await p.locator('#pelak-site-startup').waitFor({state:'detached',timeout:5000});
       assert.deepEqual(await p.evaluate(()=>window.__legacyFrames),[],name+' '+mode.name+' rendered legacy frames');
