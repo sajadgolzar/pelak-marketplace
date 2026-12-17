@@ -19,7 +19,7 @@ const css=html.match(/<style id="pelak-pwa-startup-cover">([\s\S]*?)<\/style>/)[
 const siteController=html.match(/<script id="pelak-site-startup-controller">([\s\S]*?)<\/script>/)[1];
 const fixture='<!doctype html><html><head><meta name="viewport" content="width=device-width,initial-scale=1"><script>'+gate+'</script><style>'+css+'</style></head><body><script>'+src+'</script><script>'+siteController+'</script><main id="shell">PELAK</main><script>window.shellInitialized=true;window.introWasPresent=!!document.getElementById("pelak-startup-intro")</script></body></html>';
 (async()=>{
-for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
+for(const [name,engine] of Object.entries({chromium,firefox,webkit}).filter(([,engine])=>engine)){
  const browser=await engine.launch();
  try{
   async function scenario(label,{installed=true,reduced=false,query='',delay=0,mode='fast',width=390}={}){

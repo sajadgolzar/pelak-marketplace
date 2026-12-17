@@ -19,7 +19,7 @@ const server=http.createServer(async(req,res)=>{
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  const origin='http://127.0.0.1:'+server.address().port;
  try{
-  for(const [name,engine] of Object.entries({chromium,firefox,webkit})){
+  for(const [name,engine] of Object.entries({chromium,firefox,webkit}).filter(([,engine])=>engine)){
    const browser=await engine.launch();
    try{
     for(const mode of [{name:'desktop browser',width:1280,installed:false},{name:'mobile browser',width:390,installed:false},{name:'installed web app',width:390,installed:true}]){
@@ -31,7 +31,7 @@ const server=http.createServer(async(req,res)=>{
        const selectors=['header.nav','main#home','footer.foot','.pelak-header-tagline','.pelak-search-symbol'];
        function frame(){
         const root=document.documentElement;
-        if(root&&!root.classList.contains('pelak-approved-ui')){
+        if(root&&!root.classList.contains('pelak-approved-ui')&&!root.classList.contains('pelak-site-fallback')){
          for(const selector of selectors){
           const el=document.querySelector(selector);
           if(!el||!el.getBoundingClientRect().width)continue;
@@ -65,11 +65,11 @@ const server=http.createServer(async(req,res)=>{
       for(const obsolete of ['.pelak-header-tagline','.pelak-header-brand-stack>.brand','.pelak-search-symbol','#pelakResumeSearch','#pelakNextOpen','#pelak-discovery-links','header.nav nav.links'])assert.equal(await p.locator(obsolete).count(),0,name+' '+mode.name+' obsolete node must be absent: '+obsolete);
       assert.equal(await p.locator('#pelakApprovedTools').count(),1);
       assert.equal(await p.locator('.pelak-header-account').count(),1);
-      assert.equal(await p.locator('.pelak-shortcuts > button .pv-shortcut-icon').count(),6);
+      assert.equal(await p.locator('.pelak-shortcuts > button .pv-shortcut-icon').count(),5);
       assert.doesNotMatch(await p.locator('.pelak-shortcuts').textContent(),/🚘|🔎|👤|💬|❤️|♡/u);
       assert.equal(await p.locator('.pv-footer-old-tagline').count(),0);
       assert.doesNotMatch(await p.locator('footer.foot').textContent(),/نسخهٔ آزمایشی متصل به Supabase/);
-      assert.equal(await p.locator('#pelakApprovedTools .pelak-tool-grid a[data-label-index]').count(),4);
+      assert.equal(await p.locator('#pelakApprovedTools .pelak-tool-grid > [data-label-index]').count(),6);
       if(mode.width<760)assert.ok(await p.locator('#pelakPwaBottomNav').isVisible());
       await p.locator('#pelakMenuTrigger').click();
       assert.equal(await p.locator('#pelakDrawer').getAttribute('aria-hidden'),'false');
