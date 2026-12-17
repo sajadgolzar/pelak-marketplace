@@ -2249,6 +2249,7 @@ try{
   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
   const {data,error}=await (old?._mineCategory==='needs_revision'?db.rpc('pelak_resubmit_rejected_listing',{p_listing_id:savedId}):db.rpc('pelak_submit_draft_for_review',{p_listing_id:savedId}));
   if(error||data===false)throw error||Error('ارسال برای بررسی تأیید نشد.');
+  if(old?._mineCategory!=='needs_revision'&&user?.id===owner)window.pelakSaleFunnel?.submitted(savedId);
  }
  clearForm();
  msg('sellerMessage',submitReview?'آگهی برای بررسی ارسال شد. هنوز عمومی نشده است.':photoTotal>0
@@ -4075,6 +4076,7 @@ window.pelakOpenVipAssistant=pelakOpenVipLazily;
   if(step===3){const price=$('priceNegotiable').checked?'توافقی':$('price').value+' '+($('currency').value==='IRR'?'تومان':$('currency').value);
    $('pelakListingSummary').textContent='خلاصه: '+[$('make').value,$('model').value,$('trim').value,window.pelakModelYearText($('year').value,$('make').value)].filter(Boolean).join(' ')+' | قیمت: '+price+' | '+$('country').value;}
   notice('');
+  window.pelakSaleFunnel?.stage(step);
  }
  function move(n){if(n>step){if(!check(step))return;}show(n);try{form.querySelector('.pelak-step-header').scrollIntoView({behavior:'smooth',block:'start'});}catch(_){}}
  next.addEventListener('click',()=>move(step+1));back.addEventListener('click',()=>move(step-1));
@@ -5775,7 +5777,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 <script src="./pelak-owner-health.js"></script>
 <script src="/pelak-account-access.js?v=4"></script>
-<script src="/pelak-listing-followup.js?v=1"></script>
+<script src="/pelak-listing-followup.js?v=2"></script>
 <script defer src="/pelak-published-revision-review.js?v=1"></script>
 <script id="pelak-admin-sections-script-v1">
 (function(){'use strict';
@@ -6174,7 +6176,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 })();
 </script>
 <script src="./pelak-listing-review.js"></script>
-<script src="./pelak-analytics.js?v=8"></script>
+<script src="/pelak-google-sale-funnel.js?v=1" defer></script><script src="./pelak-analytics.js?v=9"></script>
 <script src="./pelak-listing-reports.js?v=10"></script>
 <script id="pelak-simple-opt-in">
 (function(){

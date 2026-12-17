@@ -45,6 +45,7 @@ let observedView='', bound=false, role=null, roleOwner=null, generation=0, selec
 function onView(view){
  observedView=view;
  tracker.enter(view,editing());
+ if(view==='sell'&&!editing())root.pelakSaleFunnel?.stage(0);
 }
 function bind(){
  if(bound)return;
@@ -78,7 +79,7 @@ function setRole(next){
 function onAccountChanged(){
  tracker.accountChanged();
  if(roleOwner&&roleOwner!==account())setRole(null);
- if(observedView==='sell'&&account()&&!editing())tracker.enter('sell',false);
+ if(observedView==='sell'&&account()&&!editing()){tracker.enter('sell',false);root.pelakSaleFunnel?.stage(0);}
 }
 const active=seq=>seq===generation&&role==='super_admin'&&roleOwner&&account()===roleOwner;
 function element(tag,value,cls){
