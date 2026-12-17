@@ -938,6 +938,10 @@ internal class PelakApi {
                 session.accessToken, "resolution=ignore-duplicates,return=minimal")
         }
 
+    suspend fun publicShowroomTicker(): List<PublicShowroomCard> = withContext(Dispatchers.IO) {
+        parsePublicShowroomTicker(perform("/rest/v1/rpc/pelak_public_showroom_directory", "POST", JSONObject()))
+    }
+
     suspend fun myShowroom(session: PelakSession): ShowroomProfile? = withContext(Dispatchers.IO) {
         val body = perform("/rest/v1/rpc/pelak_free_showroom_me", "POST", JSONObject(), session.accessToken)
         if (body.trim() == "null") return@withContext null
