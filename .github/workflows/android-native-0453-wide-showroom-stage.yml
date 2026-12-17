@@ -60,16 +60,16 @@ jobs:
           set -euo pipefail
           for attempt in $(seq 1 36); do
             git fetch origin main
-            if [ "$(git rev-parse origin/main:android-native)" = '3405c9f521484b13aa59fece50a6ae95aa3f50e6' ]; then break; fi
+            if [ "$(git rev-parse origin/main:android-native)" = 'e990326d4553b0237a367d4ab2be41b9c76f057e' ]; then break; fi
             sleep 15
           done
-          test "$(git rev-parse origin/main:android-native)" = '3405c9f521484b13aa59fece50a6ae95aa3f50e6'
+          test "$(git rev-parse origin/main:android-native)" = 'e990326d4553b0237a367d4ab2be41b9c76f057e'
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
           git merge --no-edit origin/main
           qa=5bb10db3523232d6d6c91804974aa11e37e010d5
           git fetch --no-tags origin refs/heads/qa/native-0453-wide-showroom
-          test "$(git rev-parse origin/main:android-native)" = '3405c9f521484b13aa59fece50a6ae95aa3f50e6'
+          test "$(git rev-parse origin/main:android-native)" = 'e990326d4553b0237a367d4ab2be41b9c76f057e'
           source_tree=$(git rev-parse "$qa:android-native")
           git rm -rq -- android-native
           git checkout "$qa" -- android-native
