@@ -366,13 +366,6 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     val keyboardVisible = WindowInsets.isImeVisible
     val api = remember { PelakApi() }
     val context = LocalContext.current
-    val publicShowrooms by produceState(emptyList<PublicShowroomCard>(), api) {
-        // A public supplement: leave the first feed request and intro independent.
-        delay(700)
-        value = try { api.publicShowroomTicker() }
-        catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
-        catch (_: Exception) { emptyList() }
-    }
     val store = remember { PelakSessionStore(context) }
     val recentStore = remember { PelakRecentViews(context) }
     val analyticsVisitor = remember {
@@ -383,6 +376,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    val publicShowrooms = rememberPublicShowrooms(api, active = tab == 0)
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
     var mine by remember { mutableStateOf<List<Car>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
