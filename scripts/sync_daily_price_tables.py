@@ -12,6 +12,8 @@ from pathlib import Path
 import re
 from zoneinfo import ZoneInfo
 
+import build_207_summary as summary207
+
 TEHRAN = ZoneInfo("Asia/Tehran")
 SOURCE = "https://www.hamrah-mechanic.com/carprice/"
 ROW = re.compile(r'<tr><th scope="row">(?P<head>.*?)</th><td>(?P<year>[^<]+)</td><td class="amount">(?P<price>[^<]+)</td><td>(?P<change>[^<]+)</td></tr>')
@@ -152,7 +154,15 @@ def main():
     data,html,report = result
     sitemap = base/"sitemap.xml"
     checked_sitemap = update_sitemap(sitemap.read_text(encoding="utf-8"),args.date)
+    summary_page = base/summary207.PAGE
+    history_path = base/summary207.HISTORY
+    updated_page, history, has_prices = summary207.refresh(
+        summary_page.read_text(encoding="utf-8"), summary207.read_history(base), data, args.date
+    )
+    report["peugeot207_summary"] = has_prices
     if args.write:
+        summary_page.write_text(updated_page,encoding="utf-8")
+        history_path.write_text(summary207.serialize(history),encoding="utf-8")
         snapshot.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
         tables.write_text(html,encoding="utf-8")
         sitemap.write_text(checked_sitemap,encoding="utf-8")

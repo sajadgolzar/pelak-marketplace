@@ -3,6 +3,8 @@ import json,pathlib,html,urllib.parse
 from build_news import build as build_news
 from build_registration import build as build_registration
 from build_weekly_prices import build as build_weekly_prices
+import build_207_summary as summary207
+from datetime import datetime
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 DATA=json.loads((ROOT/'discovery-content.json').read_text())
 BASE='https://pelakauto.ir'
@@ -11,6 +13,12 @@ MODELS={m['slug']:m for m in DATA['models']}
 COMPS={c['slug']:c for c in DATA['comparisons']}
 paths=[]
 model_lastmods={}
+snapshot=json.loads((ROOT/'pelak-market-snapshot.json').read_text(encoding='utf-8'))
+if not isinstance(snapshot.get('rows'),list) or not snapshot['rows']: raise ValueError('Missing market snapshot rows')
+# The summary is a dated view of official daily snapshots, not the live API.
+summary_day=summary207.local_date(max(snapshot['rows'],key=lambda r:datetime.fromisoformat(r['updatedAt']))['updatedAt'])
+summary_prices=summary207.observations(snapshot,summary_day)[1]
+summary_markup=summary207.span(summary207.render(summary_day,summary_prices,summary207.read_history(ROOT)))
 def link(path,text,cls=''):
  return f'<a href="{E(path)}"'+(f' class="{cls}"' if cls else '')+f'>{E(text)}</a>'
 def actions(query=None,ref=None):
@@ -22,6 +30,7 @@ def actions(query=None,ref=None):
 def cards(items):
  return '<div class="cards">'+''.join(f'<a class="card" href="{E(p)}"><h3>{E(t)}</h3><p>{E(d)}</p></a>' for p,t,d in items)+'</div>'
 def write(path,title,description,body,parent=None,article=False):
+ style=f'<style>{summary207.STYLE}</style>' if path=='/prices/peugeot-207/' else ''
  url=BASE+path;crumb=[('پلاک','/'),('قیمت و راهنمای خرید','/car-guide/')]
  if path=='/car-guide/':crumb=[('پلاک','/')]
  if parent:crumb.append(parent)
@@ -29,7 +38,7 @@ def write(path,title,description,body,parent=None,article=False):
  graph=[{'@type':'BreadcrumbList','itemListElement':[{'@type':'ListItem','position':i+1,'name':t,'item':BASE+p} for i,(t,p) in enumerate(crumb+[(title,path)])]}]
  if article:graph.append({'@type':'Article','headline':title,'description':description,'inLanguage':'fa-IR','datePublished':DATA['reviewed'],'dateModified':DATA['reviewed'],'author':{'@type':'Organization','name':'پلاک'},'publisher':{'@type':'Organization','name':'پلاک'},'mainEntityOfPage':{'@type':'WebPage','@id':url}})
  structured=json.dumps({'@context':'https://schema.org','@graph':graph},ensure_ascii=False).replace('</','<\\/')
- doc=f'''<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{E(title)} | پلاک</title><meta name="description" content="{E(description)}"><link rel="canonical" href="{url}"><meta property="og:type" content="{'article' if article else 'website'}"><meta property="og:title" content="{E(title)} | پلاک"><meta property="og:description" content="{E(description)}"><meta property="og:url" content="{url}"><meta name="theme-color" content="#172d43"><link rel="stylesheet" href="/pelak-font.css?v=1"><link rel="stylesheet" href="/discovery.css?v=2"><script type="module" src="/discovery.mjs?v=3"></script><script type="application/ld+json">{structured}</script></head><body><header><div>{link('/','PEL<span>A</span>K | پلاک','brand').replace('PEL&lt;span&gt;A&lt;/span&gt;K','PEL<span>A</span>K')}<nav class="topnav" aria-label="منوی راهنما">{link('/prices/','قیمت روز')}{link('/comparisons/','مقایسه خودرو')}{link('/buying-guides/','خرید با بودجه')}{link('/car-price.html','تخمین قیمت')}</nav></div></header><main>{trail}{body}</main><footer>{link('/','بازگشت به پلاک')} · {link('/car-guide/','قیمت و راهنمای خرید خودرو')}</footer></body></html>'''
+ doc=f'''<!doctype html><html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>{E(title)} | پلاک</title><meta name="description" content="{E(description)}"><link rel="canonical" href="{url}"><meta property="og:type" content="{'article' if article else 'website'}"><meta property="og:title" content="{E(title)} | پلاک"><meta property="og:description" content="{E(description)}"><meta property="og:url" content="{url}"><meta name="theme-color" content="#172d43"><link rel="stylesheet" href="/pelak-font.css?v=1"><link rel="stylesheet" href="/discovery.css?v=2">{style}<script type="module" src="/discovery.mjs?v=3"></script><script type="application/ld+json">{structured}</script></head><body><header><div>{link('/','PEL<span>A</span>K | پلاک','brand').replace('PEL&lt;span&gt;A&lt;/span&gt;K','PEL<span>A</span>K')}<nav class="topnav" aria-label="منوی راهنما">{link('/prices/','قیمت روز')}{link('/comparisons/','مقایسه خودرو')}{link('/buying-guides/','خرید با بودجه')}{link('/car-price.html','تخمین قیمت')}</nav></div></header><main>{trail}{body}</main><footer>{link('/','بازگشت به پلاک')} · {link('/car-guide/','قیمت و راهنمای خرید خودرو')}</footer></body></html>'''
  target=ROOT/path.strip('/')/'index.html';target.parent.mkdir(parents=True,exist_ok=True);target.write_text(doc);paths.append(path)
 def price_model_notes(config):
  if not config: return ''
@@ -45,7 +54,8 @@ for m in DATA['models']:
  config=m.get('pricePage')
  title=config['title'] if config else 'قیمت روز '+m['name']+'؛ صفر و راهنمای قیمت کارکرده'
  if config: model_lastmods['/prices/'+m['slug']+'/']=config['reviewed']
- body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1><p class="lead">{E(m["intro"])}</p>'+actions(m['query'])+market('price',m['slug'],bool(config))+price_model_notes(config)
+ overview=summary_markup if m['slug']=='peugeot-207' else ''
+ body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1>'+overview+f'<p class="lead">{E(m["intro"])}</p>'+actions(m['query'])+market('price',m['slug'],bool(config))+price_model_notes(config)
  body+=sections([('قبل از مقایسه قیمت، تیپ را مشخص کن',m['trim']),('در بازدید چه چیزهایی را بررسی کنیم؟',m['inspect']),('چطور از قیمت روز به تصمیم خرید برسیم؟',m['decision'])])
  body+='<section class="panel"><h2>قیمت '+E(m['name'])+' کارکرده چگونه برآورد می‌شود؟</h2><p>در جدول، «تخمین همین تیپ» را انتخاب کن. مدل و تیپ به محاسبه‌گر منتقل می‌شود؛ سپس سال ساخت، کارکرد و وضعیت بدنه را تکمیل کن. قیمت صفرِ جدول، قیمت یک خودروی کارکرده با شرایط نامعلوم نیست. برای آسیب شاسی، سقف، ستون یا ایراد فنی جدی، ارزیابی حضوری لازم است.</p><p>اگر تیپ یا نسل خودروی تو در داده‌های موجود نیست، از نام نزدیک به جای آن استفاده نکن. در این حالت آگهی‌های واقعاً مشابه و گزارش کارشناسی، مبنای بهتری برای مذاکره‌اند.</p></section>'
  body+='<section><h2>پرسش‌های قیمت '+E(m['name'])+'</h2><details><summary>آیا این مبلغ، قیمت فروش قطعی یا موجودی پلاک است؟</summary><p>خیر. جدول، قیمت برآوردی بازار برای خودرو صفر است. مبلغ نهایی، تحویل و موجودی باید در معامله واقعی تأیید شود.</p></details><details><summary>چرا دو خودروی هم‌سال قیمت متفاوت دارند؟</summary><p>تیپ، موتور، گیربکس، کارکرد، رنگ، سابقه تعمیر و شرایط معامله می‌توانند متفاوت باشند. ابتدا مشخصات دو نمونه را یکسان و روشن کن.</p></details><details><summary>آیا قیمت فردا یا نمودار گذشته هم وجود دارد؟</summary><p>در این بخش پیش‌بینی قیمت یا نمودار تاریخی ارائه نمی‌شود. زمان ثبت قیمت‌های موجود کنار جدول نوشته شده است.</p></details></section>'
@@ -76,10 +86,7 @@ daily_price_page=ROOT/'prices/index.html'
 daily_html=daily_price_page.read_text(encoding='utf-8')
 for marker in ('id="daily-prices"','id="daily-search"','href="https://pelakauto.ir/prices/"','id="daily-guides"'):
  if marker not in daily_html: raise ValueError('Daily price page missing '+marker)
-snapshot=json.loads((ROOT/'pelak-market-snapshot.json').read_text(encoding='utf-8'))
-from datetime import datetime
 price_date=datetime.fromisoformat(snapshot['fetchedAt'].replace('Z','+00:00')).date().isoformat()
-if not isinstance(snapshot.get('rows'),list) or not snapshot['rows']: raise ValueError('Missing market snapshot rows')
 paths.append('/prices/')
 write('/comparisons/','مقایسه خودرو؛ انتخاب مناسب نیاز و بودجه','پنج مقایسه کاربردی خودرو با تفکیک نسخه، تفاوت‌های مستند و اتصال به قیمت روز در پلاک.','<h1>مقایسه خودرو</h1><p class="lead">ابتدا نسخه دقیق را مشخص کن، بعد تفاوت‌ها را با نیاز واقعی خودت بسنج.</p>'+cards(compcards))
 write('/buying-guides/','راهنمای خرید خودرو بر اساس بودجه','راهنمای خرید خودرو تا یک، دو و سه میلیارد تومان با گزینه‌های قیمت تازه و بررسی هزینه کل خرید.','<h1>با بودجه تو چه خودرویی مناسب است؟</h1><p class="lead">بودجه را انتخاب کن؛ گزینه‌های صفر و مسیر بررسی کارکرده جدا نشان داده می‌شوند.</p>'+cards(budgetcards))
