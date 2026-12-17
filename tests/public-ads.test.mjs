@@ -97,3 +97,35 @@ test('GitHub Pages fallback sends only precise .com listing paths to the .ir equ
  assert.deepEqual(test('www.pelakauto.com','/ads/'+id.toUpperCase()+'/'),['https://pelakauto.ir/ads/'+id+'/']);
  for(const [host,path] of [['pelakauto.ir','/ads/'+id],['test.pelakauto.com','/ads/'+id],['pelakauto.com','/ads/'+id+'/cover'],['pelakauto.com','/ads/'],['pelakauto.com','/random']])assert.deepEqual(test(host,path),[]);
 });
+
+test('domestic year and city in crawlable ad title agree with the marketplace; only exact price guides link',async()=>{
+ const iran={...r,make:'ايران‌خودرو',model:'رانا پلاس',trim:'',city:'رشت',year:2022};
+ const page=await (await detail(req,id,stub([iran]),now)).text();
+ assert.match(page,/<title>فروش ايران‌خودرو رانا پلاس ۱۴۰۱ در رشت \| پلاک<\/title>/);
+ assert.match(page,/<dt>سال مدل<\/dt><dd>۱۴۰۱<\/dd>/);
+ assert.match(page,/href="\/prices\/runna-plus\/">راهنمای قیمت رانا پلاس/);
+ const cards=await (await directory(new Request('https://pelakauto.ir/ads/'),stub([iran]),now)).text();
+ assert.match(cards,/<h2>ايران‌خودرو رانا پلاس ۱۴۰۱<\/h2>/);
+ const manual=await (await detail(req,id,stub([{...iran,make:'IKCO',model:'پژو ۲۰۷',city:''}]),now)).text();
+ assert.match(manual,/href="\/prices\/peugeot-207\/">راهنمای قیمت پژو ۲۰۷/);
+ assert.doesNotMatch(manual,/۱۴۰۱ در /);
+ const foreign=await (await detail(req,id,stub([{...iran,make:'کیا',model:'K5',year:2025}]),now)).text();
+ assert.match(foreign,/<title>فروش کیا K5 2025 در رشت \| پلاک<\/title>/);
+ assert.doesNotMatch(foreign,/href="\/prices\/[a-z][^"]*"/);
+ assert.match(foreign,/href="\/car-price">تخمین قیمت خودروی کارکرده/);
+ const differentBrand=await (await detail(req,id,stub([{...iran,make:'تویوتا'}]),now)).text();
+ const differentModel=await (await detail(req,id,stub([{...iran,model:'رانا'}]),now)).text();
+ assert.doesNotMatch(differentBrand,/href="\/prices\/runna-plus\//);
+ assert.doesNotMatch(differentModel,/href="\/prices\/runna-plus\//);
+});
+
+test('public directory keeps retry and useful links but does not signal a valid crawl on source failure',async()=>{
+ const out=await directory(new Request('https://pelakauto.ir/ads/'),async()=>new Response('',{status:502}),now);
+ assert.equal(out.status,503);
+ assert.equal(out.headers.get('Retry-After'),'60');
+ assert.equal(out.headers.get('X-Robots-Tag'),null);
+ const page=await out.text();
+ assert.match(page,/دریافت فهرست زنده آگهی‌ها موقتاً ممکن نیست/);
+ assert.match(page,/href="\/sell-car\//);
+ assert.doesNotMatch(page,/آگهی فعالی برای نمایش وجود ندارد|rel="canonical"|name="robots"/);
+});
