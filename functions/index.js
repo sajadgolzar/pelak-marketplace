@@ -1,5 +1,5 @@
 import {listingShareTitle} from "../pelak-listing-share-title.mjs";
-import {publicListingPreview} from "../pelak-listing-preview.mjs";
+import {listingShareCover} from "../pelak-listing-preview.mjs";
 
 const supabase = "https://wzhnkciopeqdbnbknwun.supabase.co";
 const publicKey = "sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d";
@@ -39,7 +39,8 @@ export async function onRequestGet({ request, next }) {
       ["og:url", "https://pelakauto.ir/?listing=" + id],
       ["og:type", "website"],
     ];
-    const photo = await publicListingPreview(listing.image_paths, fetch);
+    // The same-origin cover rechecks the publication and resizes only the first photo.
+    const photo = listingShareCover(id, listing.image_paths);
     if (photo) tags.push(["og:image", photo]);
     const page = await next();
     if (!page.ok || !page.headers.get("content-type")?.includes("text/html")) return page;

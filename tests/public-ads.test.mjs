@@ -11,16 +11,17 @@ test('empty inventory produces valid XML and truthful empty directory',async()=>
 
 test('sitemap keeps scanning a full page of expired ads',async()=>{const expired=Array.from({length:1000},(_,i)=>({...r,id:'00000000-0000-4000-8000-'+String(i).padStart(12,'0'),expires_at:'2026-10-01'}));let calls=0;const out=await sitemap(async(url)=>{const u=new URL(url);assert.equal(u.searchParams.has('or'),false);calls++;return Response.json(calls===1?expired:[r]);},now);assert.equal(out.status,200);assert.equal(calls,2);const xml=await out.text();assert.ok(xml.includes(r.id));assert.ok(!xml.includes(expired[0].id));});
 
-test('one crawlable cover is in the first HTML; sharing still uses its existing image',async()=>{
+test('one crawlable cover is in the first HTML; share metadata uses the same sized cover without signing during HTML',async()=>{
  const row={...r,image_paths:['photos/front.jpg','photos/other.jpg']};
- const out=await detail(req,id,async(url,opts)=>new URL(url).pathname.startsWith('/rest/')?
-  Response.json([row]):Response.json({signedURL:'/object/sign/car-images/photos/front.jpg?token=synthetic'}),now);
+ let calls=0;
+ const out=await detail(req,id,async(url,opts)=>{calls++;assert.ok(new URL(url).pathname.startsWith('/rest/'));return Response.json([row]);},now);
+ assert.equal(calls,1);
  const page=await out.text();
  assert.equal(out.status,200);
  assert.equal((page.match(/<img\b/g)||[]).length,1);
  assert.ok(page.includes('src="/ads/'+id+'/cover"'));
  assert.ok(page.includes('alt="عکس تویوتا پرادو &lt;script&gt;'));
- assert.ok(page.includes('property="og:image" content="https://wzhnkciopeqdbnbknwun.supabase.co/storage/v1/object/sign/'));
+ assert.ok(page.includes('property="og:image" content="https://pelakauto.ir/ads/'+id+'/cover"'));
  assert.ok(!page.includes('other.jpg'));
 });
 

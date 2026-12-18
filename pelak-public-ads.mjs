@@ -1,5 +1,5 @@
 import {listingShareTitle} from "./pelak-listing-share-title.mjs";
-import {publicListingPreview} from "./pelak-listing-preview.mjs";
+import {listingShareCover, publicListingPreview} from "./pelak-listing-preview.mjs";
 import {digits} from "./pelak-price-core.mjs";
 
 const API="https://wzhnkciopeqdbnbknwun.supabase.co", KEY="sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d", SITE='https://pelakauto.ir';
@@ -74,7 +74,7 @@ export async function detail(request,id,fetcher=(...args)=>globalThis.fetch(...a
  const city=searchCity(r),heading='فروش '+title+(city?' در '+city:'');
  const desc=['آگهی '+heading,price==='اعلام نشده'?'':price].filter(Boolean).join(' | ');
  const facts=[['برند',clean(r.make)],['مدل',clean(r.model)],['تیپ',clean(r.trim)],['سال مدل',yearFor(r)],['کارکرد',Number.isInteger(r.mileage_km)&&r.mileage_km>=0?fmt.format(r.mileage_km)+' کیلومتر':''],['موقعیت',location],['وضعیت خودرو',status],['قیمت اعلامی فروشنده',price]];
- const image=await publicListingPreview(r.image_paths,fetcher);
+ const image=listingShareCover(r.id,r.image_paths);
  const cover=image?'<figure style="margin:20px 0;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2"><img src="'+pathFor(r.id)+'cover" alt="'+esc('عکس '+title)+'" width="640" height="480" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain"></figure>':'';
  const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="/ads/">آگهی‌ها</a></nav><h1>'+esc(heading)+'</h1><p class="lead">آگهی فروش خودرو در بازار آنلاین پلاک</p>'+cover+'<section class="panel"><h2>مشخصات خودرو</h2><dl>'+facts.filter(x=>x[1]).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl><div class="actions"><a class="button" href="/?listing='+esc(r.id)+'">مشاهده تصاویر، جزئیات و ارتباط با فروشنده</a><a class="button secondary" href="/?q='+encodeURIComponent(clean(r.model))+'">جست‌وجوی آگهی‌های همین مدل</a></div><p class="hint">قیمت و مشخصات توسط فروشنده اعلام شده‌اند؛ پیش از معامله آن‌ها را مستقلاً بررسی کن.</p>'+buyerGuidance(r)+'</section>';
  return shell(heading+' | پلاک',desc,canonical,body,{ogTitle:listingShareTitle(r)+' | پلاک',...(image?{image}:{})});
