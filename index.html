@@ -735,7 +735,7 @@ html[lang="fa"] table {
 .pelak-pagination{display:flex;flex-wrap:wrap;align-items:center;justify-content:center;gap:10px;margin:24px auto 14px;padding:10px 8px;direction:rtl}
 .pelak-pagination[hidden]{display:none!important}
 .pelak-pagination .btn{min-height:40px;padding:8px 15px!important;min-width:94px}
-.pelak-pagination button:disabled{opacity:.38;cursor:not-allowed}
+.pelak-pagination button:disabled,.pelak-pagination button[aria-disabled=true]{opacity:.38;cursor:not-allowed}
 .pelak-page-indicator{font-size:13px;color:#4e6178;font-weight:650;text-align:center}
 .pelak-home-owner-actions{padding:12px 15px 15px;border-top:1px solid #e5eaf1;display:flex;flex-wrap:wrap;gap:8px}
 .pelak-home-owner-actions .btn{flex:1 1 140px}
@@ -1437,26 +1437,60 @@ function pelakInvalidateGlobalSearch(){
  Object.assign(pelakGlobalSearch,{key:'',page:0,busy:false,rows:[],more:false,failed:false});
  pelakGlobalSearch.generation++;
 }
+// Share the same button and live status between the public feed and filtered search.
+function pelakMoreControl(grid,{show=false,busy=false,retry=false,status='',onMore=null}={}){
+ let pager=$('pelakPublicPager');
+ if(!pager){
+  pager=document.createElement('nav');pager.id='pelakPublicPager';pager.className='pelak-pagination';pager.setAttribute('aria-label','ادامهٔ آگهی‌های فروش');grid.after(pager);
+  const label=document.createElement('span');label.className='pelak-page-indicator';label.setAttribute('role','status');
+  const more=document.createElement('button');more.type='button';more.className='btn outline mini';pager.append(label,more);
+ }
+ const [label,more]=pager.children;
+ pager.hidden=!show;label.textContent=status;
+ more.textContent=busy?'در حال دریافت…':retry?'تلاش دوباره':'آگهی‌های بیشتر';
+ more.setAttribute('aria-disabled',String(busy));
+ more.hidden=!onMore;more.style.display=onMore?'':'none';more.onclick=()=>{if(!busy&&onMore)void onMore();};
+}
+let pelakRenderedFeed={key:null,entries:[]};
+function pelakAppendListingCards(grid,key,rows,renderLeading){
+ const prior=pelakRenderedFeed;
+ const same=prior.key===key&&prior.entries.length<=rows.length&&prior.entries.every((e,i)=>e.row===rows[i]&&e.node.parentNode===grid);
+ if(!same){grid.replaceChildren();if(renderLeading)renderLeading();pelakRenderedFeed={key,entries:[]};}
+ const entries=pelakRenderedFeed.entries;
+ for(let i=entries.length;i<rows.length;i++){
+  const row=rows[i],node=card(row);grid.append(node);entries.push({row,node});
+ }
+}
+function pelakDistinctListingBatch(existing,batch){
+ const seen=new Set(existing.map(row=>row.id));
+ return batch.filter(row=>{if(seen.has(row.id))return false;seen.add(row.id);return true;});
+}
 function pelakRenderGlobalSearch(){
- const state=pelakGlobalSearch, grid=document.getElementById('carsGrid');
- let pager=document.getElementById('pelakPublicPager');
- if(!pager){pager=document.createElement('nav');pager.id='pelakPublicPager';pager.className='pelak-pagination';grid.after(pager);}
- grid.replaceChildren();pager.replaceChildren();pager.hidden=false;
- if(state.busy){const n=document.createElement('div');n.className='loading';n.textContent='در حال جست‌وجوی همه آگهی‌های منتشرشده…';grid.append(n);pager.hidden=true;return;}
- if(state.failed){const n=document.createElement('div');n.className='empty span-all';n.textContent=state.failed;grid.append(n);const b=document.createElement('button');b.className='btn outline mini';b.textContent='تلاش مجدد';b.onclick=()=>{pelakInvalidateGlobalSearch();renderPublic();};pager.append(b);return;}
- window.pelakVisiblePublicRows=state.rows;
- const radarSearch=window.pelakRadarSearchLink?.($('makeFilter').value,$('modelFilter').value||$('searchText').value);
- if(radarSearch){radarSearch.classList.add('span-all');grid.append(radarSearch);}
- if(!state.rows.length){const n=document.createElement('div');n.className='empty span-all';n.textContent='آگهی مطابق جست‌وجو پیدا نشد.';n.dataset.pelakSearchEmpty='1';grid.append(n);}
- state.rows.forEach(r=>grid.append(card(r)));
- const prev=document.createElement('button');prev.className='btn outline mini';prev.textContent='→ قبلی';prev.disabled=state.page===0;prev.onclick=()=>pelakLoadGlobalSearchPage(state.page-1);
- const next=document.createElement('button');next.className='btn outline mini';next.textContent='بعدی ←';next.disabled=!state.more;next.onclick=()=>pelakLoadGlobalSearchPage(state.page+1);
- const label=document.createElement('span');label.textContent='صفحه '+(state.page+1).toLocaleString('fa-IR')+' • جست‌وجوی سراسری';
- pager.append(prev,label,next);pager.hidden=state.page===0&&!state.more;
+ const state=pelakGlobalSearch,grid=$('carsGrid');
+ const visible=state.rows;
+ window.pelakVisiblePublicRows=visible;
+ if(!visible.length){
+  pelakRenderedFeed={key:null,entries:[]};
+  grid.replaceChildren();
+  const radarSearch=!state.busy&&!state.failed&&window.pelakRadarSearchLink?.($('makeFilter').value,$('modelFilter').value||$('searchText').value);
+  if(radarSearch){radarSearch.classList.add('span-all');grid.append(radarSearch);}
+  const n=document.createElement('div');n.className=state.busy?'loading':'empty span-all';
+  n.textContent=state.busy?'در حال جست‌وجوی همه آگهی‌های منتشرشده…':state.failed||'آگهی مطابق جست‌وجو پیدا نشد.';
+  if(!state.busy&&!state.failed)n.dataset.pelakSearchEmpty='1';
+  grid.append(n);
+ }else{
+  pelakAppendListingCards(grid,'search:'+state.key+':'+state.generation,visible,()=>{
+   const radarSearch=window.pelakRadarSearchLink?.($('makeFilter').value,$('modelFilter').value||$('searchText').value);
+   if(radarSearch){radarSearch.classList.add('span-all');grid.append(radarSearch);}
+  });
+ }
+ const nextPage=visible.length?state.page+1:0;
+ const show=state.more||!!(state.failed&&state.key)||(visible.length>0&&state.page>0);
+ pelakMoreControl(grid,{show,busy:state.busy,retry:!!state.failed,status:state.failed&&visible.length?state.failed:!state.more&&visible.length&&state.page>0?'همهٔ نتیجه‌ها نمایش داده شدند.':'',onMore:((state.more||state.failed)&&state.key)?()=>pelakLoadGlobalSearchPage(nextPage):null});
 }
 async function pelakLoadGlobalSearchPage(page){
- const state=pelakGlobalSearch,key=state.key,gen=++state.generation;
- if(!key||page<0)return;
+ const state=pelakGlobalSearch,key=state.key,gen=state.generation;
+ if(!key||page<0||(page>0&&(state.busy||!state.more||page!==state.page+1)))return;
  state.busy=true;state.failed=false;pelakRenderGlobalSearch();
  try{
   const offset=page*PELAK_PAGE_SIZE;
@@ -1466,8 +1500,11 @@ async function pelakLoadGlobalSearchPage(page){
     .select(cols).order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+PELAK_PAGE_SIZE);
   if(gen!==state.generation||key!==state.key)return;
   if(error)throw error;
-  state.page=page;state.more=(data||[]).length>PELAK_PAGE_SIZE;state.rows=(data||[]).slice(0,PELAK_PAGE_SIZE);
- }catch(e){if(gen!==state.generation||key!==state.key)return;state.failed='جست‌وجوی سراسری ناموفق بود. دوباره تلاش کنید.';}
+  const batch=(data||[]).slice(0,PELAK_PAGE_SIZE);
+  const previous=page>0?state.rows:[];
+  state.rows=previous.concat(pelakDistinctListingBatch(previous,batch));
+  state.page=page;state.more=(data||[]).length>PELAK_PAGE_SIZE;
+ }catch(e){if(gen!==state.generation||key!==state.key)return;state.failed='دریافت نتیجه‌های جست‌وجو ناموفق بود. دوباره تلاش کنید.';}
  finally{if(gen===state.generation&&key===state.key){state.busy=false;pelakRenderGlobalSearch();}}
 }
 function pelakUseGlobalSearch(){
@@ -1484,7 +1521,7 @@ function pelakUseGlobalSearch(){
  return true;
 }
 
-let pelakPublicPage=1,pelakPublicKey='',pelakPublicMoreAvailable=false,pelakPublicLoadingMore=false;
+let pelakPublicMoreAvailable=false,pelakPublicLoadingMore=false,pelakPublicMoreFailed=false,pelakPublicDidLoadMore=false;
 let pelakPublicSnapshot=null,pelakPublicCursor=0,pelakPublicGeneration=0;
 function pelakFilteredPublic(){
  const mk=$('makeFilter').value,ct=$('countryFilter').value,st=$('statusFilter').value,q=$('searchText').value.trim().toLocaleLowerCase();
@@ -1492,9 +1529,10 @@ function pelakFilteredPublic(){
 }
 async function pelakFetchMorePublic(){
  if(pelakPublicLoadingMore||!pelakPublicMoreAvailable||!db)return false;
- pelakPublicLoadingMore=true;
+ const generation=pelakPublicGeneration;
+ pelakPublicLoadingMore=true;pelakPublicMoreFailed=false;
  try{
-  const offset=pelakPublicCursor, generation=pelakPublicGeneration;
+  const offset=pelakPublicCursor;
   const cols=window.pelakPublicFetchColumns;
   if(!cols)throw Error('ستون‌های آگهی مشخص نیست؛ صفحه را به‌روزرسانی کن.');
   let query=db.from('listings').select(cols).eq('listing_status','published');
@@ -1506,54 +1544,45 @@ async function pelakFetchMorePublic(){
   const batch=data||[], next=batch.slice(0,PELAK_PAGE_SIZE);
   pelakPublicMoreAvailable=batch.length>PELAK_PAGE_SIZE;
   pelakPublicCursor+=next.length;
-  const known=new Set(publicRows.map(row=>row.id));
-  const distinct=next.filter(row=>!known.has(row.id));
+  const distinct=pelakDistinctListingBatch(publicRows,next);
+  pelakPublicDidLoadMore=true;
   publicRows.push(...distinct);
   return distinct.length>0;
- }catch(e){msg('publicMessage','دریافت آگهی‌های بیشتر ناموفق بود: '+errText(e),'error');return false;}
- finally{pelakPublicLoadingMore=false;}
+ }catch(e){if(generation===pelakPublicGeneration)pelakPublicMoreFailed=true;return false;}
+ finally{if(generation===pelakPublicGeneration)pelakPublicLoadingMore=false;}
 }
-function pelakUpdatePublicPager(total){
- let pager=$('pelakPublicPager');
- if(!pager){pager=document.createElement('nav');pager.id='pelakPublicPager';pager.className='pelak-pagination';pager.setAttribute('aria-label','صفحه‌بندی آگهی‌های فروش');$('carsGrid').insertAdjacentElement('afterend',pager);}
- pager.replaceChildren();
- if(total<=PELAK_PAGE_SIZE&&!pelakPublicMoreAvailable){pager.hidden=true;return;}pager.hidden=false;
- const prev=document.createElement('button');prev.type='button';prev.className='btn outline mini';prev.textContent='→ قبلی';prev.disabled=pelakPublicPage<=1||pelakPublicLoadingMore;
- prev.onclick=()=>{if(pelakPublicPage>1){pelakPublicPage--;renderPublic();$('cars').scrollIntoView({behavior:'smooth',block:'start'});}};
- const label=document.createElement('span');label.className='pelak-page-indicator';label.textContent='صفحه '+pelakPublicPage.toLocaleString('fa-IR')+' • '+total.toLocaleString('fa-IR')+' آگهی بارگذاری‌شده';
- const next=document.createElement('button');next.type='button';next.className='btn outline mini';
- next.textContent=pelakPublicPage*PELAK_PAGE_SIZE<total?'بعدی ←':pelakPublicMoreAvailable?'آگهی‌های بیشتر ←':'پایان آگهی‌ها';
- next.disabled=(!pelakPublicMoreAvailable&&pelakPublicPage*PELAK_PAGE_SIZE>=total)||pelakPublicLoadingMore;
- next.onclick=async()=>{
-  if(pelakPublicLoadingMore)return;
-  if(pelakPublicPage*PELAK_PAGE_SIZE<total){pelakPublicPage++;renderPublic();$('cars').scrollIntoView({behavior:'smooth',block:'start'});return;}
-  next.disabled=true;next.textContent='در حال دریافت…';
-  await pelakFetchMorePublic();
-  renderPublic();
-  const updated=(window.pelakVisiblePublicRows||[]).length;
-  if(pelakPublicPage*PELAK_PAGE_SIZE<updated){pelakPublicPage++;renderPublic();}
-  if(updated>total)$('cars').scrollIntoView({behavior:'smooth',block:'start'});
- };
- pager.append(prev,label,next);
+function pelakUpdatePublicPager(grid){
+ const canLoad=!!db&&pelakPublicMoreAvailable;
+ pelakMoreControl(grid,{show:canLoad||pelakPublicDidLoadMore,busy:pelakPublicLoadingMore,retry:pelakPublicMoreFailed,
+  status:pelakPublicMoreFailed?'دریافت آگهی‌های بیشتر ناموفق بود.':!canLoad&&pelakPublicDidLoadMore?'همهٔ آگهی‌ها نمایش داده شدند.':'',
+  onMore:canLoad?async()=>{
+   if(pelakPublicLoadingMore)return;
+   const generation=pelakPublicGeneration;
+   const task=pelakFetchMorePublic();pelakUpdatePublicPager(grid);
+   await task;
+   if(generation===pelakPublicGeneration)renderPublic();
+  }:null});
 }
 function pelakDrawPublicRows(rows){
  const grid=$('carsGrid');
  const filterIds=['makeFilter','countryFilter','statusFilter','searchText','modelFilter','trimFilter','yearMinFilter','yearMaxFilter','kmMaxFilter','priceMinFilter','priceMaxFilter','currencyFilter','negotiableFilter','engineMinFilter','engineMaxFilter','powerMinFilter','powerMaxFilter','filter_body_condition','filter_technical_condition','filter_comprehensive_insurance','filter_third_party_insurance','customModelFilter','customTrimFilter'];
- const key=filterIds.map(id=>$(id)?.value||'').join('');
- if(key!==pelakPublicKey){pelakPublicPage=1;pelakPublicKey=key;}
+ const key=filterIds.map(id=>$(id)?.value||'').join('\u0001');
  window.pelakVisiblePublicRows=rows;
- pelakPublicPage=Math.min(pelakPublicPage,Math.max(1,Math.ceil(rows.length/PELAK_PAGE_SIZE)));
- if(!rows.length&&pelakPublicLoadState!=='ready'){pelakUpdatePublicPager(0);return;}
- grid.replaceChildren();
- if(!rows.length){const isFiltered=publicRows.length>0;grid.innerHTML='<div class="empty span-all">'+(isFiltered?'آگهی مطابق جست‌وجو پیدا نشد. فیلترها را پاک کنید.':'فعلاً آگهی منتشرشده‌ای برای نمایش وجود ندارد. آگهی‌های پیش‌نویس فقط در حساب فروشنده دیده می‌شوند.')+'</div>';pelakUpdatePublicPager(0);return;}
- rows.slice((pelakPublicPage-1)*PELAK_PAGE_SIZE,pelakPublicPage*PELAK_PAGE_SIZE).forEach(r=>grid.append(card(r)));
- pelakUpdatePublicPager(rows.length);
+ if(!rows.length&&pelakPublicLoadState!=='ready'){pelakMoreControl(grid);return;}
+ if(!rows.length){
+  pelakRenderedFeed={key:null,entries:[]};
+  const isFiltered=publicRows.length>0;
+  grid.innerHTML='<div class="empty span-all">'+(isFiltered?'آگهی مطابق جست‌وجو پیدا نشد. فیلترها را پاک کنید.':'فعلاً آگهی منتشرشده‌ای برای نمایش وجود ندارد. آگهی‌های پیش‌نویس فقط در حساب فروشنده دیده می‌شوند.')+'</div>';
+  pelakUpdatePublicPager(grid);return;
+ }
+ pelakAppendListingCards(grid,'feed:'+pelakPublicGeneration+':'+key,rows);
+ pelakUpdatePublicPager(grid);
 }
 function renderPublic(){pelakDrawPublicRows(pelakFilteredPublic());}
 window.pelakResetPublicFilters=function(){
  const ids=['makeFilter','countryFilter','statusFilter','searchText','modelFilter','trimFilter','yearMinFilter','yearMaxFilter','kmMaxFilter','priceMinFilter','priceMaxFilter','currencyFilter','negotiableFilter','engineMinFilter','engineMaxFilter','powerMinFilter','powerMaxFilter','filter_body_condition','filter_technical_condition','filter_comprehensive_insurance','filter_third_party_insurance','customModelFilter','customTrimFilter','pelakQuickQuery'];
  ids.forEach(id=>{const el=$(id);if(el){el.value='';if(el.tagName==='SELECT'&&!Array.from(el.options).some(o=>o.value===''))el.selectedIndex=0;}});
- window.pelakSyncSearchModelYears?.();pelakPublicPage=1;renderPublic();
+ window.pelakSyncSearchModelYears?.();renderPublic();
 };
 // Give the already-running anonymous edge request a brief head start. If the
 // direct fallback starts, keep the edge candidate alive until either wins.
@@ -1571,7 +1600,7 @@ function pelakRaceFirstFeed(edgeTask, direct, grace=625){
   Promise.resolve(edgeTask).then(edge=>{if(edge)finish({result:{data:edge.rows,error:null},edge});else fallback();},fallback);
  });
 }
-async function loadPublic(){if(!db)return false;const generation=++pelakPublicGeneration;pelakPublicLoadState='loading';pelakInvalidateGlobalSearch();$('carsGrid').innerHTML='<div class="loading">در حال دریافت آگهی‌ها…</div>';
+async function loadPublic(){if(!db)return false;const generation=++pelakPublicGeneration;pelakPublicLoadState='loading';pelakPublicLoadingMore=false;pelakPublicMoreFailed=false;pelakPublicDidLoadMore=false;pelakPublicMoreAvailable=false;pelakInvalidateGlobalSearch();pelakMoreControl($('carsGrid'));$('carsGrid').innerHTML='<div class="loading">در حال دریافت آگهی‌ها…</div>';
 let common='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at';
 const eng=',engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance', contact=',seller_phone,seller_whatsapp,seller_contact_consent';
 const first = window.pelakStartedPublicFeed;
@@ -1596,7 +1625,7 @@ const {data,error}=result;
 window.pelakEngineFieldsReady=hasEngine&&!error;
 window.pelakContactSchemaReady=hasContact&&!error;
 if(error){pelakPublicLoadState='error';msg('publicMessage','دریافت آگهی‌ها ناموفق بود: '+errText(error),'error');$('carsGrid').replaceChildren();return false;}pelakPublicLoadState='ready';$('publicMessage').classList.add('hidden');$('pelakAccessHelp')?.setAttribute('hidden','');const batch=data||[];publicRows=batch.slice(0,PELAK_PAGE_SIZE);pelakPublicSnapshot=edge?.snapshot||null;
-pelakPublicCursor=publicRows.length;pelakPublicMoreAvailable=edge?edge.hasMore:batch.length>PELAK_PAGE_SIZE;pelakPublicPage=1;/* PELAK 5.38: defer image signing to the visible-card gallery. */const selected=$('makeFilter').value;const makes=[...new Set(publicRows.map(x=>x.make).filter(Boolean))].sort();$('makeFilter').replaceChildren(new Option('همه برندها',''),...makes.map(x=>new Option(x,x)));$('makeFilter').value=makes.includes(selected)?selected:'';renderPublic();window.dispatchEvent(new Event('pelak:public-loaded'));return true;}
+pelakPublicCursor=publicRows.length;pelakPublicMoreAvailable=edge?edge.hasMore:batch.length>PELAK_PAGE_SIZE;/* PELAK 5.38: defer image signing to the visible-card gallery. */const selected=$('makeFilter').value;const makes=[...new Set(publicRows.map(x=>x.make).filter(Boolean))].sort();$('makeFilter').replaceChildren(new Option('همه برندها',''),...makes.map(x=>new Option(x,x)));$('makeFilter').value=makes.includes(selected)?selected:'';renderPublic();window.dispatchEvent(new Event('pelak:public-loaded'));return true;}
 async function loadMineLegacy(){if(!db||!user)return;const owner=user.id,grid=$('myGrid');grid.innerHTML='<div class="loading">در حال دریافت آگهی‌های شما…</div>';const {data,error}=await db.from('listings').select('*').eq('user_id',owner).order('created_at',{ascending:false}).limit(100);if(user?.id!==owner)return;if(error){grid.textContent='خطا در دریافت آگهی‌های شما: '+errText(error);return;}myRows=data||[];/* PELAK 5.38: load thumbnails only when displayed. */grid.replaceChildren();if(!myRows.length){grid.innerHTML='<div class="empty span-all">هنوز آگهی‌ای ثبت نکرده‌ای.</div>';return;}{
   const active=myRows.filter(r=>r.listing_status!=='archived');
   const per=PELAK_PAGE_SIZE;
