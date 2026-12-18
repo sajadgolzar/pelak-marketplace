@@ -10,6 +10,9 @@
     "/prices/saina/",
     "/prices/atlas/",
     "/prices/sahand/",
+    "/prices/peugeot-206/",
+    "/prices/peugeot-pars/",
+    "/prices/samand/",
     "/comparisons/tara-vs-dena/",
     "/comparisons/207-vs-runna/",
     "/comparisons/tara-vs-shahin/",
@@ -42,7 +45,7 @@
     "/prices/hyundai-elantra/",
     "/prices/kia-cerato/"
   ],
-  "pricePages": 29,
+  "pricePages": 32,
   "comparisonPages": 5,
   "budgetPages": 3
 }
