@@ -15,14 +15,14 @@ function upstream(data,calls){
     {signedURL:'/object/sign/car-images/demo/photo.jpg?token=synthetic'}:[data]),{headers:{'Content-Type':'application/json'}});
  };
 }
-test('canonical detail preserves search metadata, secure escaping and signed image; ignores query headline',async()=>{
+test('canonical detail preserves search metadata, secure escaping and same-domain cover; ignores query headline',async()=>{
  const calls=[];const rsp=await detail(new Request(origin+'/ads/'+id+'/?title=BAD'),id,upstream(row,calls));
  const page=await rsp.text();
  assert.equal(rsp.status,200);
  assert.ok(page.includes('<meta property="og:title" content="'+escaped+'">'));
- assert.ok(page.includes('<title>هوندا سیویک 2017 | خرید خودرو در پلاک</title>'));
+ assert.ok(page.includes('<title>فروش هوندا سیویک 2017 | پلاک</title>'));
  assert.ok(page.includes('<link rel="canonical" href="'+origin+'/ads/'+id+'/">'));
- assert.ok(page.includes('synthetic'));assert.ok(!page.includes('BAD'));
+ assert.ok(page.includes('content="'+origin+'/ads/'+id+'/cover"'));assert.equal(calls.length,1);assert.ok(!page.includes('BAD'));
  assert.equal(calls[0].searchParams.get('listing_status'),'eq.published');
  assert.match(calls[0].searchParams.get('select'),/\btitle\b/);
 });
@@ -41,13 +41,13 @@ test('legacy query rewrites actual title; homepage, expired and non-public rows 
   globalThis.fetch=upstream(row,calls);
   await onRequestGet({request:new Request(origin+'/?listing='+id+'&model=BAD&title=BAD'),next});
   assert.ok(html.includes('<meta property="og:title" content="'+escaped+'">'));
-  assert.ok(!html.includes('BAD'));assert.ok(html.includes('synthetic'));
+  assert.ok(!html.includes('BAD'));assert.ok(html.includes('content="'+origin+'/ads/'+id+'/cover"'));assert.equal(calls.length,1);
   assert.equal(canonical,origin+'/ads/'+id+'/');
   const count=calls.length;
   await onRequestGet({request:new Request(origin+'/'),next});
   await onRequestGet({request:new Request(origin+'/?listing='+id+'&listing='+id),next});
   assert.equal(calls.length,count);
-  for(const changed of [{listing_status:'draft'},{expires_at:'2000-01-01'},{expires_at:'invalid'}]){
+  for(const changed of [{listing_status:'draft'},{listing_status:'archived'},{expires_at:'2000-01-01'},{expires_at:'invalid'}]){
    html='';globalThis.fetch=upstream({...row,...changed},calls);
    await onRequestGet({request:new Request(origin+'/?listing='+id),next});assert.equal(html,'');
   }

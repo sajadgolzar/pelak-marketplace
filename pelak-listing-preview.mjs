@@ -3,10 +3,20 @@ const publicKey = "sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d";
 const imageRoute = "/object/sign/car-images/";
 const renderedRoute = "/render/image/sign/car-images/";
 
-export async function publicListingPreview(paths, fetcher, {thumbnail=false}={}) {
+const firstPath = paths => {
   const path = Array.isArray(paths) ? paths[0] : null;
-  if (typeof path !== "string" || !path ||
-      path.split("/").some(part => !part || part === "." || part === "..")) return null;
+  return typeof path === "string" && path && !path.split("/").some(
+    part => !part.trim() || part === "." || part === "..") ? path : null;
+};
+
+export function listingShareCover(id, paths) {
+  return /^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id ?? "") && firstPath(paths)
+    ? "https://pelakauto.ir/ads/" + id.toLowerCase() + "/cover" : null;
+}
+
+export async function publicListingPreview(paths, fetcher, {thumbnail=false}={}) {
+  const path = firstPath(paths);
+  if (!path) return null;
   try {
     const object = path.split("/").map(encodeURIComponent).join("/");
     const response = await fetcher(origin + "/storage/v1" + imageRoute + object, {
