@@ -32,7 +32,7 @@ function setup(result, reduced = false, animate = false, saveData = false) {
       hidden: true, isConnected: true, events: {}, attributes: {}, children: [], classList: { add() {} }, clientWidth: 200, scrollWidth: 500, scrollLeft: 0,
       addEventListener(type, listener) { this.events[type] = listener; },
       setAttribute(key, value) { this.attributes[key] = value; },
-      matches: () => false,
+      matches: () => false, querySelector: () => null,
       append(child) { this.children.push(child); },
       replaceChildren(fragment) { this.children = fragment.children; },
       scrollTo({ left }) { this.scrollLeft = left; }
@@ -40,13 +40,15 @@ function setup(result, reduced = false, animate = false, saveData = false) {
   }
   const ids = {
     pelakShowroomStrip: node(),
-    pelakShowroomTrack: node()
+    pelakShowroomTrack: node(),
+    pelakShowroomPlayback: node()
   };
   const timers = [], ticks = [], rpcCalls = [], opened = [], frames = [];
   if (animate) ids.pelakShowroomTrack.animate = keyframes => { frames.push(keyframes); return { finished: Promise.resolve(), cancel() {} }; };
-  const windowEvents = {}, observers = [], fetched = [];
+  const windowEvents = {}, observers = [], fetched = [], docEvents = {}, activeTicks = new Set();
+  const reducedQuery = { matches: reduced, addEventListener(type, fn) { this[type] = fn; } };
   const document = {
-    addEventListener() {},
+    addEventListener(type, fn) { const before = docEvents[type]; docEvents[type] = () => { before?.(); fn(); }; },
     hidden: false, getElementById: id => ids[id], createElement: node, createDocumentFragment: node,
     body: { classList: { contains: () => false } }
   };
@@ -59,15 +61,16 @@ function setup(result, reduced = false, animate = false, saveData = false) {
     },
     db: { rpc: async name => { rpcCalls.push(name); if (result instanceof Error) throw result; return result; } },
     window: {
-      matchMedia: () => ({ matches: reduced }), addEventListener(type, fn) { windowEvents[type] = fn; },
+      matchMedia: query => query.startsWith('(hover') ? { matches: false } : reducedQuery, addEventListener(type, fn) { windowEvents[type] = fn; },
       clearTimeout() {}, fetch: async (url, options) => { fetched.push({ url, options }); throw Error('simulated network failure'); },
-      setTimeout: (fn, delay) => { if (delay === 1250 || delay === 2500 || delay === 3750) ticks.push(fn); else timers.push(fn); },
-      setInterval: () => assert.fail('motion cannot loop'),
+      setTimeout: fn => timers.push(fn),
+      setInterval(fn, delay) { assert.equal(delay, 4500); assert.equal(activeTicks.size, 0); ticks.push(fn); activeTicks.add(fn); return fn; },
+      clearInterval(fn) { assert.ok(activeTicks.delete(fn)); },
       pelakShowFreeShowroom: slug => opened.push(slug)
     }
   };
   vm.runInNewContext(code, ctx);
-  return { ids, timers, ticks, rpcCalls, opened, frames, windowEvents, observers, fetched };
+  return { ids, timers, ticks, rpcCalls, opened, frames, windowEvents, observers, fetched, document, docEvents, activeTicks, reducedQuery };
 }
 test('Homepage entry point loads the existing directory once and opens the existing modal', async () => {
   const row = { slug: 'some-verified', verified: true, name: '<button>نام</button>', city: 'رشت' };
@@ -91,7 +94,7 @@ test('Homepage entry point loads the existing directory once and opens the exist
   ticks[0]();
   assert.equal(track.scrollLeft, -144);
   track.events.pointerdown();
-  ticks[1]();
+  ticks[0]();
   assert.equal(track.scrollLeft, -144);
   track.events.keydown({ target: track, key: 'End', preventDefault() {} });
   assert.equal(track.scrollLeft, -300);
@@ -103,7 +106,7 @@ test('Empty or failed results stay hidden and reduced motion leaves hand scrolli
     assert.equal(ids.pelakShowroomStrip.hidden, true);
     assert.equal(ticks.length, 0);
   }
-  const { ids, timers, ticks } = setup({ data: [{ verified: true, slug: 'some-showroom', name: 'نام' }] }, true);
+  const { ids, timers, ticks } = setup({ data: [{ verified: true, slug: 'some-showroom', name: 'نام' }, { verified: true, slug: 'other-showroom', name: 'نام دو' }] }, true);
   await timers[0]();
   assert.equal(ticks.length, 0);
   assert.equal(ids.pelakShowroomTrack.scrollLeft, 0);
@@ -114,22 +117,54 @@ test('Shared web/PWA homepage mounts the initially hidden RTL strip immediately 
   const index = readFileSync(require.resolve('../index.html'), 'utf8');
   assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
   assert.doesNotMatch(index, /id="pelakShowroom(?:Motion|StripTitle)"/);
-  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=3" defer>/);
+  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=4" defer>/);
+  assert.match(index, /<button id="pelakShowroomPlayback" type="button" aria-controls="pelakShowroomTrack"/);
 });
 
-test('One short automatic pass cycles slide, fade, then card flip without looping', async () => {
-  const { ids, timers, ticks, frames } = setup({ data: [{ verified: true, slug: 'showroom-one', name: 'نام' }, { verified: true, slug: 'showroom-two', name: 'نام دو' }] }, false, true);
+const twoRows = { data: [{ verified: true, slug: 'showroom-one', name: 'نام' }, { verified: true, slug: 'showroom-two', name: 'نام دو' }] };
+test('Slide, fade and flip wrap to start and continue the rotation without another directory request', async () => {
+  const { ids, timers, ticks, frames, rpcCalls } = setup(twoRows, false, true);
   await timers[0]();
-  await ticks[0]();
-  assert.equal(frames.length, 0);
-  await ticks[1]();
-  assert.equal(frames.length, 2);
+  const track = ids.pelakShowroomTrack;
+  const tick = ticks[0];
+  const positions = [];
+  for (let i = 0; i < 5; i++) { await tick(); positions.push(track.scrollLeft); }
+  assert.deepEqual(positions, [-144, -288, -300, 0, -144]);
   assert.equal(frames[1][0].opacity, 0.05);
-  assert.equal(frames[1][0].transform, undefined);
-  await ticks[2]();
-  assert.equal(frames.length, 4);
   assert.match(frames[3][0].transform, /rotateX/);
-  assert.equal(ticks.length, 3);
+  assert.equal(ticks.length, 1);
+  assert.equal(rpcCalls.length, 1);
+});
+
+test('Single showroom has no control or timer; explicit pause, hidden page and reduced motion stop the loop', async () => {
+  const single = setup({ data: twoRows.data.slice(0, 1) });
+  await single.timers[0]();
+  assert.equal(single.ticks.length, 0);
+  assert.equal(single.ids.pelakShowroomPlayback.hidden, true);
+  const { ids, timers, ticks, activeTicks, document, docEvents, observers, reducedQuery } = setup(twoRows);
+  await timers[0]();
+  const btn = ids.pelakShowroomPlayback;
+  assert.equal(btn.hidden, false);
+  btn.events.click();
+  assert.equal(activeTicks.size, 0);
+  assert.match(btn.attributes['aria-label'], /ادامه/);
+  await ticks[0]();
+  assert.equal(ids.pelakShowroomTrack.scrollLeft, 0);
+  btn.events.click();
+  assert.equal(activeTicks.size, 1);
+  document.hidden = true;
+  docEvents.visibilitychange();
+  assert.equal(activeTicks.size, 0);
+  document.hidden = false;
+  docEvents.visibilitychange();
+  observers[0].callback([{ isIntersecting: false }]);
+  assert.equal(activeTicks.size, 0);
+  observers[0].callback([{ isIntersecting: true }]);
+  assert.equal(activeTicks.size, 1);
+  reducedQuery.matches = true;
+  reducedQuery.change();
+  assert.equal(activeTicks.size, 0);
+  assert.equal(btn.hidden, true);
 });
 
 const owner = '76f07044-c02d-4897-874d-d3d5bfa7f851';
