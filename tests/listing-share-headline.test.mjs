@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
 import { onRequestGet } from '../functions/index.js';
 import { detail } from '../pelak-public-ads.mjs';
+import { onRequestGet as followShortLink } from '../functions/a/[code].js';
 import { listingShareTitle } from '../pelak-listing-share-title.mjs';
 
 const id='03683def-d8c6-46b8-8c25-0618e089b610', origin='https://pelakauto.ir';
@@ -57,14 +58,20 @@ test('frontend share and clipboard contain one clean link, with the headline abo
  const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const block=source.match(/ function shareableListing[\s\S]*?(?= function publishLabel)/)[0];
  const calls=[],writes=[];
- const context={ URL,isUUID:value=>value===id,navigator:{share: async x=>calls.push(x),clipboard:{writeText:async x=>writes.push(x)}},alert(){} };
+ const context={ URL,btoa,isUUID:value=>value===id,navigator:{share: async x=>calls.push(x),clipboard:{writeText:async x=>writes.push(x)}},alert(){} };
  runInNewContext(block,context);
  await context.nativeShare(row); await context.pelakCopyLink(row);
- assert.equal(calls[0].text,row.title);assert.equal(calls[0].url,origin+'/?listing='+id+'&src=share');
+ assert.equal(calls[0].text,row.title);assert.equal(calls[0].url,origin+'/a/'+Buffer.from(id.replaceAll('-',''),'hex').toString('base64url'));
+ const code=new URL(calls[0].url).pathname.split('/').at(-1);
+ assert.equal(followShortLink({params:{code}}).headers.get('Location'),origin+'/?listing='+id+'&src=share');
+ assert.ok(calls[0].url.length<(origin+'/?listing='+id+'&src=share').length);
  assert.equal(writes[0],row.title+'\n'+calls[0].url);
  await context.nativeShare({...row,listing_status:'draft'});
  await context.pelakCopyLink({...row,expires_at:'2000-01-01'});
  assert.equal(calls.length,1);assert.equal(writes.length,1);
+ context.btoa=undefined;
+ await context.nativeShare(row);
+ assert.equal(calls[1].url,origin+'/?listing='+id+'&src=share');
 });
 test('headline fallback and safe Unicode truncation',()=>{
  assert.equal(listingShareTitle({title:'\n\u202e',make:'Honda',model:'Civic'}),'Honda Civic');

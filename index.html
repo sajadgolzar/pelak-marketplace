@@ -4397,7 +4397,16 @@ body.pelak-quick-edit-open{overflow:hidden}
  function lookupRow(card){let r=null;const id=card.dataset.listingId;if(!id)return null;
   try{r=(card.closest('#carsGrid')?(window.pelakVisiblePublicRows||publicRows):myRows).find(x=>String(x.id)===String(id));}catch(_){}return r;}
  function shareableListing(row){return isUUID(row?.id)&&row.listing_status==='published'&&Object.prototype.hasOwnProperty.call(row,'expires_at')&&(row.expires_at===null||Date.parse(row.expires_at)>Date.now());}
- function shareUrl(row){const url=new URL('/', 'https://pelakauto.ir');url.searchParams.set('listing',String(row.id).toLowerCase());url.searchParams.set('src','share');return url.toString();}
+ function shareUrl(row){
+  const origin='https://pelakauto.ir',id=String(row.id).toLowerCase();
+  try{
+   const bytes=id.replace(/-/g,'').match(/../g).map(pair=>String.fromCharCode(parseInt(pair,16))).join('');
+   const code=btoa(bytes).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+   if(/^[A-Za-z0-9_-]{21}[AQgw]$/.test(code))return origin+'/a/'+code;
+  }catch(_){}
+  // Older webviews retain the already-published deep link.
+  return origin+'/?listing='+id+'&src=share';
+ }
  function shareHeadline(row){const clean=value=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim():'';const value=clean(row.title)||[clean(row.make),clean(row.model)].filter(Boolean).join(' ')||'آگهی خودرو';const chars=Array.from(value);return chars.length<=120?value:chars.slice(0,119).join('').trimEnd()+'…';}
  function shareMessage(row){return shareHeadline(row)+'\n'+shareUrl(row);}
  async function pelakCopyLink(row){if(!shareableListing(row))return;const message=shareMessage(row);try{await navigator.clipboard.writeText(message);alert('عنوان و لینک آگهی کپی شد.');}catch(_){prompt('عنوان و لینک را کپی کن:',message);}}
