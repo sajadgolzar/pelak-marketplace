@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const html=readFileSync('index.html','utf8');
-const code=html.slice(html.indexOf('const pelakGlobalSearch ='),html.indexOf('let pelakPublicPage='));
+const code=html.slice(html.indexOf('const pelakGlobalSearch ='),html.indexOf('let pelakPublicMoreAvailable='));
 test('filter normalization, numeric ranges and separate server pagination',()=>{
  const fields={filter_body_condition:'clean',engineMinFilter:'1.6',engineMaxFilter:'3'};
  const window={pelakEngineSearchCC:id=>Number(fields[id])*1000};
