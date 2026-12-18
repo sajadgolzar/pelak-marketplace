@@ -794,6 +794,14 @@ header.nav.pelak-premium-header .pelak-big-wordmark span{font-size:clamp(11px,1.
 .pelak-profile-editor .wide{grid-column:1/-1}
 .pelak-profile-editor textarea{min-height:85px;resize:vertical}
 .pelak-profile-editor .btn{max-width:260px}
+#pelakDealerStatusCard[hidden],#pelakDealerStatusText:empty,#pelakProfileNotice:empty{display:none!important}
+.pelak-showroom-form-title{color:white;margin:2px 0 10px}
+#pelakProfileForm .pelak-showroom-upload-box{position:relative;display:flex;align-items:center;gap:8px;min-height:44px;padding:5px 8px;min-width:0;border:1px solid #7690ad;border-radius:11px;background:#132b44;color:#e3edf8}
+#pelakProfileForm .pelak-showroom-upload-box:focus-within{outline:2px solid #f5cd70;outline-offset:2px}
+#pelakProfileForm .pelak-showroom-upload-box input{position:absolute;inset:0;width:100%;height:100%;margin:0;padding:0;opacity:0;cursor:pointer;z-index:1}
+.pelak-showroom-upload-action{padding:4px 8px;background:#e6edf7;color:#162d45;border-radius:7px;white-space:nowrap;font-weight:650}
+.pelak-showroom-file-name{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;unicode-bidi:plaintext}
+
 .pelak-profile-note{white-space:pre-line;font-size:12px;color:#d7e3f1}
 .pelak-bug-form{display:grid;grid-template-columns:1fr;gap:12px;background:#fff;border:1px solid #d0dce8;border-radius:16px;padding:18px;max-width:720px}
 .pelak-bug-form :is(textarea,input){width:100%;border:1px solid #becde0;border-radius:11px;padding:11px;background:#fff}
@@ -1244,8 +1252,8 @@ reveal();
 <section class="section hidden" id="pelakDealerPanel" aria-label="نمایشگاه مجازی پلاک">
  <div class="wrap">
 <div class="p526-head">
- <div class="p526-brand"><span class="p526-mark" aria-hidden="true">♛</span><div><strong>پلاک | نمایشگاه مجازی</strong><small>مدیریت هوشمند کسب‌وکار خودرویی، یک‌جا</small></div></div>
- <div style="display:flex;align-items:center;gap:8px"><button class="btn primary mini" id="pelakDealerSignupCta" type="button">ثبت رایگان نمایشگاه</button><button class="p526-head-exit" type="button" data-pelak-close>✕ بازگشت</button></div>
+ <div class="p526-brand"><span class="p526-mark" aria-hidden="true">♛</span><div><strong>پلاک | نمایشگاه مجازی</strong></div></div>
+ <div style="display:flex;align-items:center;gap:8px"><button class="btn primary mini" id="pelakDealerSignupCta" type="button">ثبت نمایشگاه</button><button class="p526-head-exit" type="button" data-pelak-close>✕ بازگشت</button></div>
 </div>
 <p id="pelakDealerModeNotice" role="status" hidden></p>
 <button class="btn outline" id="pelakDealerAllListings" type="button" hidden>مدیریت همهٔ آگهی‌ها</button>
@@ -1267,10 +1275,10 @@ reveal();
  <button type="button" data-pro-tab="inquiries">مشتریان</button><button type="button" data-pro-tab="analytics">آمار واقعی</button>
  <button type="button" data-pro-tab="team">کارکنان</button></div>
  <h3 id="pelakProTabTitle">صفحه نمایشگاه</h3><div id="pelakProTabContent"></div></div>
-</div><div class="panel pelak-dealer-panel">
-  <div class="section-head"><div><h2>نمایشگاه مجازی</h2><p>عضویت رایگان است و پس از تکمیل و ذخیره پروفایل نمایشگاه فعال می‌شود.</p></div><button type="button" class="pelak-close" data-pelak-close aria-label="بستن پنل">×</button></div>
+</div><div class="panel pelak-dealer-panel" id="pelakDealerStatusCard">
+  <div class="section-head"><div><h2>نمایشگاه مجازی</h2></div><button type="button" class="pelak-close" data-pelak-close aria-label="بستن پنل">×</button></div>
   <div id="pelakDealerNotice" class="notice hidden" role="status"></div>
-  <div id="pelakDealerGuest" class="hidden"><p>برای ساخت نمایشگاه رایگان ابتدا وارد حساب پلاک شو.</p><button id="pelakDealerLogin" class="btn primary" type="button">ورود / ثبت‌نام</button></div>
+  <div id="pelakDealerGuest" class="hidden"><p>برای ثبت نمایشگاه وارد حسابت شو.</p><button id="pelakDealerLogin" class="btn primary" type="button">ورود / ثبت‌نام</button></div>
   <div id="pelakDealerPending" class="hidden"><h3 id="pelakDealerStatusTitle">وضعیت درخواست</h3><p id="pelakDealerStatusText" class="hint"></p></div>
   
   <div id="pelakDealerDashboard" class="hidden">
@@ -3715,7 +3723,7 @@ window.pelakSellerReset();
  const $=id=>document.getElementById(id);
  const note=(message,bad=false)=>{const n=$('pelakDealerNotice');n.textContent=message;n.className='notice '+(bad?'error':'success');};
  const groups=['pelakDealerGuest','pelakDealerPending','pelakDealerDashboard'];
- function reveal(id){groups.forEach(k=>$(k).classList.toggle('hidden',k!==id));}
+ function reveal(id){groups.forEach(k=>$(k).classList.toggle('hidden',k!==id));$('pelakDealerStatusCard').hidden=!id;}
  let inFlight=false,rerun=false;
  async function fetchProfile(){
   let result=await db.rpc('pelak_free_showroom_me');
@@ -3754,18 +3762,13 @@ window.pelakSellerReset();
    const profile=await fetchProfile();
    if(user?.id!==owner)return;
    $('pelakDealerNotice').classList.add('hidden');
-       if(!profile || profile.free_profile_public!==true){
-     reveal('pelakDealerPending');
-     $('pelakDealerStatusTitle').textContent='عضویت رایگان نمایشگاه';
-     $('pelakDealerStatusText').textContent='فرم جداگانه درخواست عضویت حذف شده است. پروفایل نمایشگاه را در بالای همین صفحه تکمیل و ذخیره کن تا عضویت رایگان فعال شود.';
-     return;
-    }
+   if(!profile || profile.free_profile_public!==true){reveal(null);return;}
     reveal('pelakDealerDashboard');
-    $('pelakDealerBrandTitle').textContent='✓ '+profile.business_name+' — عضویت رایگان فعال';
+    $('pelakDealerBrandTitle').textContent='✓ '+profile.business_name;
     await refreshDashboard(owner);
   }catch(err){
    if(user?.id!==owner)return;
-   reveal('pelakDealerPending');$('pelakDealerStatusTitle').textContent='تنظیمات پنل آماده نیست';$('pelakDealerStatusText').textContent='برای فعال‌شدن درخواست‌های نمایشگاهی باید SQL مربوط به نسخه جدید در Supabase اجرا شود.';
+   reveal('pelakDealerPending');$('pelakDealerStatusTitle').textContent='وضعیت نمایشگاه در دسترس نیست';$('pelakDealerStatusText').textContent='دوباره این بخش را باز کن.';
    note('دریافت وضعیت نمایشگاه ناموفق: '+(err?.message||err),true);
   }finally{inFlight=false;if(rerun){rerun=false;void loadDealer();}}
  }
@@ -3780,7 +3783,7 @@ window.pelakSellerReset();
  window.addEventListener('pelak:dealer-panel-open',()=>{
    reveal('pelakDealerPending');
    $('pelakDealerStatusTitle').textContent='در حال بررسی وضعیت نمایشگاه';
-   $('pelakDealerStatusText').textContent='چند لحظه صبر کنید تا وضعیت عضویت دریافت شود.';
+   $('pelakDealerStatusText').textContent='';
    loadDealer();
  });
   // Manual membership approvals retired. Admin moderation of public listings remains unchanged.
@@ -4598,28 +4601,32 @@ body.pelak-quick-edit-open{overflow:hidden}
  const dealer=$('pelakDealerPanel')?.querySelector('.wrap');
  const profileEl=document.createElement('section');profileEl.id='pelakShowroomProfileArea';profileEl.hidden=true;profileEl.className='pelak-showroom-profile';
  profileEl.innerHTML=`<div class="pelak-profile-preview" id="pelakProfilePreview"><img class="pelak-profile-avatar" id="pelakProfileAvatar" alt="تصویر پروفایل نمایشگاه" src="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Crect width='200' height='200' rx='35' fill='%231b4b71'/%3E%3Ctext x='100' y='118' text-anchor='middle' font-size='65' fill='white'%3EP%3C/text%3E%3C/svg%3E"><div class="pelak-profile-preview-label"><strong id="pelakProfilePreviewName">ویترین شخصی شما در پلاک</strong><small id="pelakProfilePreviewCity">برای افراد و نمایشگاه‌های واقعی</small></div></div>
- <h3 style="color:white;margin:2px 0 6px">🏬 پروفایل نمایشگاه مجازی من</h3><p class="pelak-profile-note">عضویت و ثبت آگهی نمایشگاه رایگان است؛ با ذخیره پروفایل، عضویت فعال می‌شود.</p>
+ <h3 class="pelak-showroom-form-title">مشخصات نمایشگاه</h3>
  <form id="pelakProfileForm" class="pelak-profile-editor">
- <p class="wide pelak-profile-note">عضویت پایه برای فروشنده و نمایشگاه رایگان است؛ نشان تأیید مدیریت جداگانه بررسی می‌شود.</p>
- <label>نام نمایشی<input id="pelakProfileName" required maxlength="100" placeholder="مثلاً گالری خودروی من"></label>
+ <label>نام نمایشگاه<input id="pelakProfileName" required maxlength="100" placeholder="مثلاً گالری خودروی من"></label>
  <label>شهر فعالیت<input id="pelakProfileCity" required minlength="2" maxlength="80" placeholder="مثلاً رشت"></label>
  <label>شماره کاری (اختیاری، عمومی)<input id="pelakProfilePhone" maxlength="22" inputmode="tel" placeholder="شماره تماس نمایشگاه"></label>
- <label class="wide">درباره نمایشگاه<textarea id="pelakProfileBio" maxlength="700" placeholder="در چند خط درباره خودت یا نمایشگاهت بگو..."></textarea></label>
- <label>لوگو / عکس پروفایل<input id="pelakProfileAvatarFile" type="file" accept="image/*"></label>
- <label>عکس کاور نمایشگاه<input id="pelakProfileCoverFile" type="file" accept="image/*"></label>
- <div class="wide"><button class="btn primary" type="submit" id="pelakProfileSave">ثبت رایگان نمایشگاه</button></div>
- <p id="pelakProfileNotice" class="wide pelak-profile-note" role="status">پروفایل را تکمیل و ذخیره کن؛ عضویت رایگان بدون فرم درخواست جدا فعال می‌شود.</p></form>`;
+ <label class="wide">درباره نمایشگاه<textarea id="pelakProfileBio" maxlength="700" placeholder="معرفی کوتاه (اختیاری)"></textarea></label>
+ <label class="pelak-showroom-upload">لوگو یا عکس پروفایل<span class="pelak-showroom-upload-box"><input id="pelakProfileAvatarFile" type="file" accept="image/*"><span class="pelak-showroom-upload-action" aria-hidden="true">انتخاب عکس</span><span id="pelakProfileAvatarFileName" class="pelak-showroom-file-name" aria-hidden="true"></span></span></label>
+ <label class="pelak-showroom-upload">عکس کاور<span class="pelak-showroom-upload-box"><input id="pelakProfileCoverFile" type="file" accept="image/*"><span class="pelak-showroom-upload-action" aria-hidden="true">انتخاب عکس</span><span id="pelakProfileCoverFileName" class="pelak-showroom-file-name" aria-hidden="true"></span></span></label>
+ <div class="wide"><button class="btn primary" type="submit" id="pelakProfileSave">ثبت نمایشگاه</button></div>
+ <p id="pelakProfileNotice" class="wide pelak-profile-note" role="status"></p></form>`;
  if(dealer){const head=dealer.querySelector('.p526-head');if(head)head.insertAdjacentElement('afterend',profileEl);else dealer.prepend(profileEl);}
  const avatarPlaceholder=$('pelakProfileAvatar').getAttribute('src');
+ function paintShowroomFileNames(){
+  for(const key of ['Avatar','Cover'])$('pelakProfile'+key+'FileName').textContent=$('pelakProfile'+key+'File').files[0]?.name||'';
+ }
+ for(const key of ['Avatar','Cover'])$('pelakProfile'+key+'File').addEventListener('change',paintShowroomFileNames);
+ $('pelakProfileForm').addEventListener('reset',()=>queueMicrotask(paintShowroomFileNames));
  let lastProfile=null, profileOwner=null, profileRequest=0, profileKnown=false;
  function showroomLabels(){
   const existing=!!lastProfile, manage=pelakDealerIntent==='manage', header=$('pelakDealerSignupCta'), notice=$('pelakDealerModeNotice');
-  header.textContent=user?(existing?'مدیریت نمایشگاه':'ثبت رایگان نمایشگاه'):(manage?'ورود برای مدیریت نمایشگاه':'ثبت رایگان نمایشگاه');
-  $('pelakProfileSave').textContent=existing?'ذخیره تغییرات':'ثبت رایگان نمایشگاه';
+  header.textContent=user?(existing?'مدیریت نمایشگاه':'ثبت نمایشگاه'):(manage?'ورود برای مدیریت نمایشگاه':'ثبت نمایشگاه');
+  $('pelakProfileSave').textContent=existing?'ذخیره تغییرات':'ثبت نمایشگاه';
   profileEl.hidden=!(user&&profileKnown&&(!manage||existing));
   notice.hidden=true;
   if(user&&!profileKnown){notice.textContent='در حال بررسی وضعیت نمایشگاه…';notice.hidden=false;}
-  if(user&&profileKnown&&manage&&!existing){notice.textContent='هنوز نمایشگاهی برای این حساب ثبت نشده است. برای شروع روی «ثبت رایگان نمایشگاه» بزن.';notice.hidden=false;}
+  if(user&&profileKnown&&manage&&!existing){notice.textContent='هنوز نمایشگاهی برای این حساب ثبت نشده است. برای شروع روی «ثبت نمایشگاه» بزن.';notice.hidden=false;}
   if(user&&profileKnown&&!manage&&existing){
    pelakDealerIntent='manage';notice.textContent='این حساب قبلاً نمایشگاه دارد. به‌جای ثبت دوباره، می‌توانی همین نمایشگاه را مدیریت کنی.';notice.hidden=false;
   }
@@ -4664,7 +4671,7 @@ body.pelak-quick-edit-open{overflow:hidden}
    lastProfile=row?.profile||row||null;profileKnown=true;
    if(lastProfile)profilePaint(lastProfile);
    showroomLabels();
-   profNotice(lastProfile?(lastProfile.free_profile_public?'پروفایل رایگان فعال است و قابل ویرایش.':'برای فعال‌کردن نمایشگاه رایگان، پروفایل موجود را ذخیره کن.'):'نام نمایشگاه و شهر را وارد کن و ذخیره بزن.');
+   profNotice('');
   }catch(e){if(user?.id===owner&&profileRequest===request){const notice=$('pelakDealerModeNotice');notice.textContent='بررسی وضعیت نمایشگاه ممکن نشد. دوباره تلاش کن.';notice.hidden=false;}}
  }
  window.addEventListener('pelak:dealer-panel-open',()=>{setTimeout(()=>{if(dealerPageVisible())void getMyProfile();},150);});
@@ -4692,7 +4699,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  async function saveProfile(e){
   e.preventDefault();const owner=user?.id;if(!owner){profNotice('اول وارد حساب شو.');return;}
   const submit=$('pelakProfileSave');submit.disabled=true;
-  profNotice('در حال ذخیره پروفایل رایگان…');
+  profNotice('در حال ذخیره…');
   let mainSaved=false;
   try{
    const name=$('pelakProfileName').value.trim(),city=$('pelakProfileCity').value.trim();
@@ -4727,9 +4734,9 @@ body.pelak-quick-edit-open{overflow:hidden}
       p_avatar_path:uploaded.avatar||null,p_cover_path:uploaded.cover||null
      });
      if(saved.error)throw saved.error;
-     $('pelakProfileAvatarFile').value='';$('pelakProfileCoverFile').value='';
+     $('pelakProfileAvatarFile').value='';$('pelakProfileCoverFile').value='';paintShowroomFileNames();
     }catch(mediaError){
-     mediaNotice=' متن پروفایل ذخیره شد اما عکس ذخیره نشد: '+mediaError.message+' (SQL تکمیلی تصاویر را بررسی کن).';
+     mediaNotice=' عکس ذخیره نشد. دوباره عکس را انتخاب کن.';
     }
    }
    if(user?.id!==owner)return;
@@ -4737,7 +4744,7 @@ body.pelak-quick-edit-open{overflow:hidden}
     bio:$('pelakProfileBio').value.trim(),public_phone:$('pelakProfilePhone').value.trim(),
     free_profile_public:true,slug:data?.slug||lastProfile?.slug};
    await getMyProfile();
-   profNotice('✅ عضویت پایه رایگان نمایشگاه ذخیره و فعال شد.'+mediaNotice);
+   profNotice('مشخصات نمایشگاه ذخیره شد.'+mediaNotice);
    window.dispatchEvent(new Event('pelak:free-dealer-profile-saved'));
   }catch(ex){
    profNotice((mainSaved?'پروفایل ذخیره شد، اما ادامه کار با خطا مواجه شد: ':'ذخیره نشد: ')+(ex?.message||ex));
