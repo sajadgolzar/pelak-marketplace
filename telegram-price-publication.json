@@ -45,6 +45,8 @@
     "status": "sent"
   },
   "2026-12-18:local": {
-    "status": "attempting"
+    "message_id": 18,
+    "rows": 220,
+    "status": "sent"
   }
 }
