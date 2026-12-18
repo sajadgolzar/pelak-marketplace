@@ -102,7 +102,10 @@ test('expired publication preserves unrelated detail actions but never shows sha
 test('direct, edge and favorites public listing queries carry status and expiry',()=>{
  const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const edge=readFileSync(new URL('../functions/api/public-feed.js',import.meta.url),'utf8');
- assert.match(source,/let common='[^']*listing_status[^']*expires_at/);
+ const direct=source.slice(source.indexOf('async function loadPublic()'),source.indexOf('async function loadMineLegacy'));
+ assert.match(direct,/const commonColumns='[^']*listing_status[^']*expires_at/);
+ assert.match(direct,/db\.from\('listings'\)\.select\(fields\)\.eq\('listing_status','published'\)\s*\.or\('expires_at\.is\.null,expires_at\.gt\.'\+snapshot\)[\s\S]*?\.limit\(PELAK_PAGE_SIZE\+1\)/);
+ assert.match(direct,/result=await fetchCols\(common\+eng\+contact\)/);
  assert.match(source,/published_at,listing_status,expires_at'\)\.in\('id',batch\)/);
  assert.match(edge,/const FIELDS[\s\S]*?listing_status[\s\S]*?expires_at/);
 });
