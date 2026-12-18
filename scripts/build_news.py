@@ -35,6 +35,13 @@ def related_html(item):
         f'<li><a href="{e(link["url"])}">{e(link["label"])}</a></li>' for link in links
     ) + '</ul>') if links else ''
 
+def summary_html(item):
+    return ''.join(f'<p>{e(part)}</p>' for part in item['summary'].splitlines() if part.strip())
+
+def source_label(item):
+    label = item.get('linkLabel')
+    return e(label if label else 'منبع: ' + item['source'])
+
 def render(raw):
     entries = json.loads(raw)
     if not isinstance(entries,list) or not entries:
@@ -43,6 +50,10 @@ def render(raw):
     for item in entries:
         if any(not isinstance(item.get(k),str) or not item[k].strip() for k in ('slug','date','faDate','category','title','summary','source','url')):
             raise ValueError('Missing news details')
+        if 'linkLabel' in item and (
+            not isinstance(item['linkLabel'], str) or not 1 <= len(item['linkLabel'].strip()) <= 100
+        ):
+            raise ValueError('Invalid news link label')
         slug = item['slug']
         source = urlparse(item['url'])
         if not re.fullmatch(r'[a-z0-9]+(?:-[a-z0-9]+)*',slug) or slug in by_slug:
@@ -57,7 +68,7 @@ def render(raw):
     newest = [i for i in entries if i['date'][:10] == date[:10]][:3]
     links = ''.join(f'<li><a href="/news/#{e(i["slug"])}">{e(i["title"])}</a></li>' for i in newest)
     banner = f'<aside class="pelak-news-banner" aria-labelledby="pelak-news-label" dir="rtl" lang="fa"><div><h2 id="pelak-news-label">مرور خبرهای خودرو</h2><time datetime="{e(date[:10])}">{fa_date}</time></div><ul>{links}</ul><a class="pelak-news-all" href="/news/">{TITLE} <span aria-hidden="true">←</span></a></aside>'
-    cards = ''.join(f'<article class="news-card" id="{e(i["slug"])}"><p class="news-meta">{e(i["category"])} · <time datetime="{e(i["date"])}">{e(i["faDate"])}</time></p><h2>{e(i["title"])}</h2><p>{e(i["summary"])}</p><a href="{e(i["url"])}">منبع: {e(i["source"])}</a>{related_html(i)}</article>' for i in entries)
+    cards = ''.join(f'<article class="news-card" id="{e(i["slug"])}"><p class="news-meta">{e(i["category"])} · <time datetime="{e(i["date"])}">{e(i["faDate"])}</time></p><h2>{e(i["title"])}</h2>{summary_html(i)}<a href="{e(i["url"])}">{source_label(i)}</a>{related_html(i)}</article>' for i in entries)
     archive = f'''<!doctype html>
 <html lang="fa" dir="rtl">
 <head>
