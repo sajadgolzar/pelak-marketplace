@@ -201,9 +201,11 @@
       var brand = about.querySelector('strong');
       var wordmark = document.querySelector('header.nav.pelak-premium-header .pelak-big-wordmark img');
       if (brand && wordmark) {
-        var mark = wordmark.cloneNode(false);
-        mark.removeAttribute('id');
-        mark.alt = 'PELAK';
+        var picture = wordmark.closest('picture[data-pelak-wordmark-picture]');
+        var mark = picture ? picture.cloneNode(true) : wordmark.cloneNode(false);
+        var image = picture ? mark.querySelector('img') : mark;
+        image.removeAttribute('id');
+        image.alt = 'PELAK';
         brand.replaceChildren(mark);
       }
       more = document.createElement('details');
