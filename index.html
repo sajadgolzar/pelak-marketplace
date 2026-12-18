@@ -102,6 +102,7 @@ if(!['/','/index.html'].includes(location.pathname)||['listing','showroom','noti
 const endpoint=location.hostname==='pelakauto.com'?'https://pelakauto.ir/api/public-feed':'/api/public-feed';
 const controller=new AbortController();
 const timeout=setTimeout(()=>controller.abort(),4750);
+window.pelakCancelStartedPublicFeed=()=>controller.abort();
 window.pelakStartedPublicFeed=fetch(endpoint,{credentials:'omit',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json'}})
  .then(async r=>{if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))return null;const p=await r.json();return p?.v===1&&Array.isArray(p.rows)&&p.rows.length<=9&&p.rows.every(r=>r?.listing_status==='published')&&typeof p.hasMore==='boolean'&&Number.isFinite(Date.parse(p.snapshot))?p:null;})
  .catch(()=>null).finally(()=>clearTimeout(timeout));
@@ -1555,47 +1556,87 @@ window.pelakResetPublicFilters=function(){
  ids.forEach(id=>{const el=$(id);if(el){el.value='';if(el.tagName==='SELECT'&&!Array.from(el.options).some(o=>o.value===''))el.selectedIndex=0;}});
  window.pelakSyncSearchModelYears?.();pelakPublicPage=1;renderPublic();
 };
-// Give the already-running anonymous edge request a brief head start. If the
-// direct fallback starts, keep the edge candidate alive until either wins.
-function pelakRaceFirstFeed(edgeTask, direct, grace=625){
- if(!edgeTask)return Promise.resolve().then(direct).then(result=>({result,edge:null}));
- return new Promise((resolve,reject)=>{
-  let settled=false,started=false,timer;
-  const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value);};
+// Treat fulfilled transport errors as failures, not race winners. An empty
+// successful result is still authoritative. Stop the loser when one succeeds.
+function pelakRaceFirstFeed(edgeTask, direct, {cancelEdge, signal, grace=625}={}){
+ return new Promise(resolve=>{
+  let settled=false,started=false,timer,edgeDone=!edgeTask,directDone=false,directFailure;
+  const controller=new AbortController();
+  const finish=(value,winner)=>{
+   if(settled)return;
+   settled=true;clearTimeout(timer);signal?.removeEventListener('abort',cancel);
+   if(winner!=='direct')controller.abort();
+   if(winner!=='edge')cancelEdge?.();
+   resolve(value);
+  };
+  const cancel=()=>finish(null,'cancel');
+  if(signal?.aborted){cancel();return;}
+  signal?.addEventListener('abort',cancel,{once:true});
+  const failed=()=>{if(edgeDone&&directDone)finish({direct:directFailure,edge:null},'direct');};
   const fallback=()=>{
    if(settled||started)return;
    started=true;
-   Promise.resolve().then(direct).then(result=>finish({result,edge:null}),error=>{if(!settled){settled=true;clearTimeout(timer);reject(error);}});
+   Promise.resolve().then(()=>direct(controller.signal)).then(value=>{
+    if(settled)return;
+    const failure=value?.result?.error;
+    if(!failure&&Array.isArray(value?.result?.data)){
+     finish({direct:value,edge:null},'direct');return;
+    }
+    directDone=true;
+    directFailure={...value,result:{data:null,error:failure||new Error('Public feed unavailable')}};
+    failed();
+   },error=>{
+    if(settled)return;
+    directDone=true;directFailure={result:{data:null,error:error||new Error('Public feed unavailable')}};failed();
+   });
   };
+  if(!edgeTask){fallback();return;}
   timer=setTimeout(fallback,grace);
-  Promise.resolve(edgeTask).then(edge=>{if(edge)finish({result:{data:edge.rows,error:null},edge});else fallback();},fallback);
+  const miss=()=>{if(settled)return;edgeDone=true;fallback();failed();};
+  Promise.resolve(edgeTask).then(edge=>{
+   if(edge&&Array.isArray(edge.rows))finish({direct:null,edge},'edge');else miss();
+  },miss);
  });
 }
-async function loadPublic(){if(!db)return false;const generation=++pelakPublicGeneration;pelakPublicLoadState='loading';pelakInvalidateGlobalSearch();$('carsGrid').innerHTML='<div class="loading">در حال دریافت آگهی‌ها…</div>';
-let common='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at';
-const eng=',engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance', contact=',seller_phone,seller_whatsapp,seller_contact_consent';
-const first = window.pelakStartedPublicFeed;
-window.pelakStartedPublicFeed=null;
-const fetchCols=columns=>{window.pelakPublicFetchColumns=columns;return db.from('listings').select(columns)
- .eq('listing_status','published').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(PELAK_PAGE_SIZE+1);};
-let {result,edge}=await pelakRaceFirstFeed(first,()=>generation===pelakPublicGeneration?fetchCols(common+eng+contact):null);
-if(generation!==pelakPublicGeneration)return false;
-let hasContact=true,hasEngine=true;
-if(edge){window.pelakPublicFetchColumns=common+eng+contact;}
-if(result.error && /published_at/i.test(result.error.message||'')){
- common=common.replace('published_at,','');result=await fetchCols(common+eng+contact);
-}
-const missingContact=e=>e&&/seller_phone|seller_whatsapp/i.test(e.message||'');
-const missingEngine=e=>e&&/engine_cc|engine_power_hp/i.test(e.message||'');
-if(missingContact(result.error)){hasContact=false;result=await fetchCols(common+eng);}
-if(missingEngine(result.error)){hasEngine=false;result=await fetchCols(common+(hasContact?contact:''));}
-if(missingContact(result.error)){hasContact=false;result=await fetchCols(common);}
-if(result.error && /column|does not exist|schema cache|Could not find/i.test(result.error.message||'')){result=await fetchCols('*');}
-if(generation!==pelakPublicGeneration)return false;
-const {data,error}=result;
-window.pelakEngineFieldsReady=hasEngine&&!error;
+let pelakPublicFeedController=null;
+async function loadPublic(){if(!db)return false;
+ const generation=++pelakPublicGeneration;
+ pelakPublicFeedController?.abort();
+ const request=new AbortController();pelakPublicFeedController=request;
+ pelakPublicLoadState='loading';pelakInvalidateGlobalSearch();$('carsGrid').innerHTML='<div class="loading">در حال دریافت آگهی‌ها…</div>';
+ const commonColumns='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at';
+ const eng=',engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance',contact=',seller_phone,seller_whatsapp,seller_contact_consent';
+ const first=window.pelakStartedPublicFeed,cancelEdge=window.pelakCancelStartedPublicFeed;
+ window.pelakStartedPublicFeed=null;window.pelakCancelStartedPublicFeed=null;
+ const snapshot=new Date().toISOString();
+ const entry=await pelakRaceFirstFeed(first,async signal=>{
+  let common=commonColumns,columns,hasContact=true,hasEngine=true;
+  const fetchCols=fields=>{
+   columns=fields;
+   return db.from('listings').select(fields).eq('listing_status','published')
+    .or('expires_at.is.null,expires_at.gt.'+snapshot).order('created_at',{ascending:false})
+    .order('id',{ascending:false}).limit(PELAK_PAGE_SIZE+1).abortSignal(signal);
+  };
+  let result=await fetchCols(common+eng+contact);
+  if(!signal.aborted&&result.error&&/published_at/i.test(result.error.message||'')){
+   common=common.replace('published_at,','');result=await fetchCols(common+eng+contact);
+  }
+  const missingContact=e=>e&&/seller_phone|seller_whatsapp/i.test(e.message||'');
+  const missingEngine=e=>e&&/engine_cc|engine_power_hp/i.test(e.message||'');
+  if(!signal.aborted&&missingContact(result.error)){hasContact=false;result=await fetchCols(common+eng);}
+  if(!signal.aborted&&missingEngine(result.error)){hasEngine=false;result=await fetchCols(common+(hasContact?contact:''));}
+  if(!signal.aborted&&missingContact(result.error)){hasContact=false;result=await fetchCols(common);}
+  if(!signal.aborted&&result.error&&/column|does not exist|schema cache|Could not find/i.test(result.error.message||''))result=await fetchCols('*');
+  return {result,columns,hasContact,hasEngine};
+ },{cancelEdge,signal:request.signal});
+ if(generation!==pelakPublicGeneration||!entry)return false;
+ const {direct,edge}=entry;
+ const {data,error}=edge?{data:edge.rows,error:null}:direct.result;
+ const hasEngine=edge?true:direct.hasEngine===true,hasContact=edge?true:direct.hasContact===true;
+ if(!error)window.pelakPublicFetchColumns=edge?commonColumns+eng+contact:direct.columns;
+ window.pelakEngineFieldsReady=hasEngine&&!error;
 window.pelakContactSchemaReady=hasContact&&!error;
-if(error){pelakPublicLoadState='error';msg('publicMessage','دریافت آگهی‌ها ناموفق بود: '+errText(error),'error');$('carsGrid').replaceChildren();return false;}pelakPublicLoadState='ready';$('publicMessage').classList.add('hidden');$('pelakAccessHelp')?.setAttribute('hidden','');const batch=data||[];publicRows=batch.slice(0,PELAK_PAGE_SIZE);pelakPublicSnapshot=edge?.snapshot||null;
+if(error){pelakPublicLoadState='error';msg('publicMessage','دریافت آگهی‌ها ناموفق بود: '+errText(error),'error');$('carsGrid').replaceChildren();return false;}pelakPublicLoadState='ready';$('publicMessage').classList.add('hidden');$('pelakAccessHelp')?.setAttribute('hidden','');const batch=data||[];publicRows=batch.slice(0,PELAK_PAGE_SIZE);pelakPublicSnapshot=edge?.snapshot||snapshot;
 pelakPublicCursor=publicRows.length;pelakPublicMoreAvailable=edge?edge.hasMore:batch.length>PELAK_PAGE_SIZE;pelakPublicPage=1;/* PELAK 5.38: defer image signing to the visible-card gallery. */const selected=$('makeFilter').value;const makes=[...new Set(publicRows.map(x=>x.make).filter(Boolean))].sort();$('makeFilter').replaceChildren(new Option('همه برندها',''),...makes.map(x=>new Option(x,x)));$('makeFilter').value=makes.includes(selected)?selected:'';renderPublic();window.dispatchEvent(new Event('pelak:public-loaded'));return true;}
 async function loadMineLegacy(){if(!db||!user)return;const owner=user.id,grid=$('myGrid');grid.innerHTML='<div class="loading">در حال دریافت آگهی‌های شما…</div>';const {data,error}=await db.from('listings').select('*').eq('user_id',owner).order('created_at',{ascending:false}).limit(100);if(user?.id!==owner)return;if(error){grid.textContent='خطا در دریافت آگهی‌های شما: '+errText(error);return;}myRows=data||[];/* PELAK 5.38: load thumbnails only when displayed. */grid.replaceChildren();if(!myRows.length){grid.innerHTML='<div class="empty span-all">هنوز آگهی‌ای ثبت نکرده‌ای.</div>';return;}{
   const active=myRows.filter(r=>r.listing_status!=='archived');
