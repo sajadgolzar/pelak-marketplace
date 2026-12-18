@@ -117,7 +117,8 @@ test('Shared web/PWA homepage mounts the initially hidden RTL strip immediately 
   const index = readFileSync(require.resolve('../index.html'), 'utf8');
   assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
   assert.doesNotMatch(index, /id="pelakShowroom(?:Motion|StripTitle)"/);
-  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=4" defer>/);
+  assert.equal((index.match(/<script\b[^>]*\bsrc="\/pelak-showroom-strip\.js\?v=4"[^>]*>/g) ?? []).length, 1);
+  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=4" async><\/script><\/body>/);
   assert.match(index, /<button id="pelakShowroomPlayback" type="button" aria-controls="pelakShowroomTrack"/);
 });
 

@@ -1071,7 +1071,7 @@ html .pelak-quick-search #pelakQuickSubmit{min-width:44px;min-height:44px;backgr
 #pelakShowroomPlayback{display:block;margin:0 auto;border:0;background:transparent;color:inherit;cursor:pointer;font:inherit;font-size:12px;min-height:26px;min-width:44px;border-radius:8px}
 #pelakShowroomStrip :focus-visible{outline:2px solid #1d5baa;outline-offset:-2px}
 </style>
-<script src="/pelak-showroom-strip.js?v=4" defer></script>
+
 </head><body><script id="pelak-early-startup-intro">
 /* PELAK: a short installed-only intro that never waits for the listing service. */
 (()=>{'use strict';
@@ -4533,7 +4533,7 @@ body.pelak-quick-edit-open{overflow:hidden}
   try{let row=publicRows.find(r=>String(r.id).toLowerCase()===id.toLowerCase()&&shareableListing(r));
    if(!row){const {data,error}=await db.from('listings').select('*').eq('id',id).eq('listing_status','published').or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).maybeSingle();if(error)throw error;row=shareableListing(data)&&String(data.id).toLowerCase()===id.toLowerCase()?data:null;}
    if(!row){
-    window.pelakNavigate?.('listings');
+    window.pelakNavigate?.('listings',{scroll:false});
     const model=(new URLSearchParams(location.search).get('model')||'').trim().slice(0,80);
     const url=new URL('/',location.origin);
     if(model)url.searchParams.set('q',model);
@@ -4547,7 +4547,18 @@ body.pelak-quick-edit-open{overflow:hidden}
      save.onclick=()=>{try{localStorage.setItem('pelak_saved_model_search',model);save.textContent='جست‌وجو در این مرورگر ذخیره شد';save.disabled=true;window.pelakShowSavedModel?.();}catch{save.textContent='ذخیره ممکن نشد';}};
      notice.append(save);
     }
-    document.getElementById('carsGrid')?.before(notice);notice.scrollIntoView({block:'nearest'});return;
+    const grid=$('carsGrid');if(!grid)return;grid.before(notice);
+    const revealNotice=()=>notice.scrollIntoView({block:'center',behavior:'instant'});
+    const root=document.documentElement;
+    if(root.classList.contains('pelak-site-layout-pending')){
+     const observer=new MutationObserver(()=>{
+      if(root.classList.contains('pelak-site-layout-pending'))return;
+      observer.disconnect();
+      revealNotice();
+     });
+     observer.observe(root,{attributes:true,attributeFilter:['class']});
+    }else revealNotice();
+    return;
    }
    if(typeof window.pelakNavigate==='function')window.pelakNavigate('listings',{scroll:false});
    if(typeof window.pelakOpenDetails==='function')window.pelakOpenDetails(row,{admin:false});
@@ -6502,4 +6513,4 @@ if(document.getElementById('listingForm'))install();
 else document.addEventListener('DOMContentLoaded',install,{once:true});
 })();
 </script>
-</body></html>
+<script src="/pelak-showroom-strip.js?v=4" async></script></body></html>
