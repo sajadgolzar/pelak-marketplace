@@ -148,7 +148,8 @@
         const rate = g.share_cohort ? num(Math.round(100*g.share_returned/g.share_cohort))+'٪' : 'داده کافی نیست';
         const rows=[
           ['بازکردن راهنمای نصب آیفون',num(g.ios_guide)],
-          ['اولین اجرای وب‌اپ آیفون',num(g.ios_launch)],\n          ['اولین اجرای اپ اندروید',num(g.android_launch)],
+          ['اولین اجرای وب‌اپ آیفون',num(g.ios_launch)],
+          ['اولین اجرای اپ اندروید',num(g.android_launch)],
           ['بازدید از لینک اشتراک',num(g.share_open)],
           ['بازگشت هفت‌روزه',rate]
         ];
