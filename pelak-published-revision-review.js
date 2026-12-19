@@ -25,7 +25,7 @@ function state(){
  wasActive=on;
 }
 async function load(offset){
- const seq=++version,live=()=>seq===version&&active()&&box.open,owner=uid;
+ const seq=++version,live=()=>seq===version&&active()&&!box.hidden,owner=uid;
  box.querySelector('[data-revision-queue]')?.remove();
  const list=el('div');list.dataset.revisionQueue='1';const status=el('p','در حال بارگذاری…');status.setAttribute('role','status');list.append(status);box.append(list);
  try{
