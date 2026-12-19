@@ -50,6 +50,7 @@ function label(kind:string):{title:string;body:string}{
     radar_new_listing:{title:"خودروی موردنظر پیدا شد",body:"برای مشاهده جزئیات به رادار من مراجعه کنید."},
     radar_price_drop:{title:"کاهش قیمت خودرو",body:"خودروی منطبق با رادار شما ارزان‌تر شده است."},
     new_draft:{title:"آگهی جدید برای بررسی",body:"پیش‌نویس جدیدی در پنل مدیریت ثبت شد."},
+    listing_revision_request:{title:"درخواست ویرایش آگهی",body:"یک آگهی منتشرشده برای بررسی ویرایش ارسال کرده است."},
   };
   return messages[kind]||{title:"اعلان جدید پلاک",body:"برای مشاهده جزئیات وارد حساب پلاک شوید."};
 }
