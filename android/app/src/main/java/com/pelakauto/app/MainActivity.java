@@ -75,6 +75,7 @@ public final class MainActivity extends Activity {
             case "mine": return "mine";
             case "listing_report":
             case "new_draft":
+            case "listing_revision_request":
             case "admin": return "admin";
             case "listing_message":
             case "messages": return "messages";
