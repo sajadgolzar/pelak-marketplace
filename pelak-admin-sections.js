@@ -52,7 +52,6 @@
     if(!select)return;
     select.value=value;
     document.getElementById('adminRiskFilter').value='all';
-    document.getElementById('adminPagePrev')?.click();
     select.dispatchEvent(new Event('change',{bubbles:true}));
     for(const item of statusButtons)item.setAttribute('aria-pressed',String(item===button));
    });
