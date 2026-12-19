@@ -47,7 +47,7 @@
     // Called by the native Android shell after the home page is ready.
     window.pelakTrackAndroidLaunch = () => {
       const androidApp = /Android/i.test(navigator.userAgent) &&
-        (/; wv\\)/i.test(navigator.userAgent) || /PelakNative/i.test(navigator.userAgent));
+        (/; wv\)/i.test(navigator.userAgent) || /PelakNative/i.test(navigator.userAgent));
       if (!androidApp || localStorage.getItem('pelak_growth_android_seen')) return;
       void growth('android_launch').then(ok => {
         if (ok) localStorage.setItem('pelak_growth_android_seen','1');
