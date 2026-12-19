@@ -2717,6 +2717,18 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
      if(rows.some(r=>!r._fullReviewAllowed))notice('برخی آگهی‌ها برای بررسی کامل در دسترس نیستند.',true);
     }
    }
+   if(rows.length){
+    const revisionResult=await db.from('pelak_listing_rejections')
+      .select('listing_id,review_state')
+      .in('listing_id',rows.map(r=>r.id));
+    if(!active())return;
+    if(!revisionResult.error){
+     const editedIds=new Set((revisionResult.data||[])
+      .filter(r=>r.review_state==='resubmitted')
+      .map(r=>String(r.listing_id)));
+     rows=rows.map(r=>({...r,_edited:editedIds.has(String(r.id))}));
+    }
+   }
    if(statusFilter==='pending')rows=rows.filter(r=>r.listing_status==='draft');
    adminRows=rows;window.pelakAdminRows=rows;
    get('adminTotal').textContent='کل: '+Number(result.counts?.total||0).toLocaleString('fa-IR');
@@ -2745,6 +2757,13 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
   if(!rows.length){target.textContent='';const empty=document.createElement('div');empty.className='empty';empty.textContent=get('adminStatusFilter').value==='pending'?'آگهی‌ای در انتظار تأیید نیست.':'آگهی‌ای برای نمایش وجود ندارد.';target.append(empty);return;}
   for(const item of rows){const el=document.createElement('article');el.className='car-card';
    el.innerHTML=(item._url?'<img class="pelak-admin-thumb" src="'+escapeHTML(item._url)+'" alt="تصویر خودرو">': '<div class="pelak-admin-no-photo">'+(item._imageError?'تصویر قابل نمایش نیست':'تصویر آگهی موجود نیست')+'</div>')+'<h3>'+escapeHTML(item.title)+'</h3><div class="meta">'+escapeHTML([item.make,item.model,item.trim,item.year].filter(Boolean).join(' · '))+'</div><p class="meta">وضعیت: '+escapeHTML(({draft:'پیش‌نویس',published:'منتشرشده',archived:'غیرفعال / بایگانی',sold:'فروخته‌شده'})[item.listing_status]||item.listing_status)+' | شناسه: <span dir="ltr">'+escapeHTML(item.id)+'</span></p>';
+   if(item._edited){
+    const edited=document.createElement('span');
+    edited.className='badge';
+    edited.textContent='✎ ویرایش‌شده';
+    edited.style.cssText='display:inline-flex;margin:5px 0;background:#fff3d8;color:#80520a;border:1px solid #e8c98f';
+    el.append(edited);
+   }
    if(item.listing_status==='draft'){const risk=document.createElement('p');risk.className='meta';risk.textContent=adminRiskLabel(item)+(adminRiskReasons(item)?' — '+adminRiskReasons(item):'');el.append(risk);}
    const review=document.createElement('button');review.type='button';review.className='btn primary mini';review.textContent='مشاهده و بررسی کامل آگهی';review.disabled=!item._fullReviewAllowed;
    review.onclick=()=>{if(typeof window.pelakOpenDetails==='function')window.pelakOpenDetails(item,{admin:true,role,afterChange:refreshAdmin});};
