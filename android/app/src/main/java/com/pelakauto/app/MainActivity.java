@@ -122,6 +122,9 @@ public final class MainActivity extends Activity {
                 loading.setProgress(2);loading.setVisibility(View.VISIBLE);
             }
             @Override public void onPageFinished(WebView v,String url) {
+                if (trusted(Uri.parse(url))) {
+                    v.evaluateJavascript("(function(){if(window.pelakTrackAndroidLaunch)window.pelakTrackAndroidLaunch();})()", null);
+                }
                 loading.setVisibility(View.GONE);
                 if(!failed)offline.setVisibility(View.GONE);
             }
