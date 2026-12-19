@@ -31,7 +31,37 @@
    actions.append(close);header.append(heading,actions);pane.append(header);
    pane.setAttribute('aria-labelledby',heading.id);
   }
-  panes.listings.append(stats,filter,listing);
+  const listingTabs=document.createElement('div');
+  listingTabs.id='pelakListingStatusTabs';
+  listingTabs.className='pelak-listing-status-tabs';
+  listingTabs.setAttribute('role','group');
+  listingTabs.setAttribute('aria-label','فیلتر وضعیت آگهی‌ها');
+  const statusOptions=[
+   ['pending','🔎 بررسی و انتشار'],
+   ['draft','📝 پیش‌نویس'],
+   ['archived','⌛ منقضی‌شده'],
+   ['published','🟢 منتشرشده']
+  ];
+  const statusButtons=[];
+  for(const [value,label] of statusOptions){
+   const button=document.createElement('button');
+   button.type='button';button.className='btn outline mini';button.textContent=label;
+   button.dataset.status=value;button.setAttribute('aria-pressed',String(value==='pending'));
+   button.addEventListener('click',()=>{
+    const select=document.getElementById('adminStatusFilter');
+    if(!select)return;
+    select.value=value;
+    document.getElementById('adminRiskFilter').value='all';
+    document.getElementById('adminPagePrev')?.click();
+    select.dispatchEvent(new Event('change',{bubbles:true}));
+    for(const item of statusButtons)item.setAttribute('aria-pressed',String(item===button));
+   });
+   statusButtons.push(button);listingTabs.append(button);
+  }
+  const listingStyle=document.createElement('style');
+  listingStyle.textContent='#pelakListingStatusTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#pelakListingStatusTabs button[aria-pressed="true"]{background:#10233f;color:#fff;border-color:#10233f}';
+  document.head.append(listingStyle);
+  panes.listings.append(listingTabs,stats,filter,listing);
   panes.access.append(owner);
 
   // Owner-only showroom management; every RPC repeats the super_admin check.
@@ -365,7 +395,7 @@
    for(const [id,panelId,toggleId] of [['stats','pelakAnalyticsPanel','pelakAnalyticsToggle'],['reports','pelakOwnerReportsPanel','pelakOwnerReportsToggle']]){
     const panel=document.getElementById(panelId),toggle=document.getElementById(toggleId);
     const ready=!!(panel?.dataset.adminPaneReady&&toggle);
-    tabs[id].hidden=hidden||!ready;
+    tabs[id].hidden=hidden||(id==='stats'?!ready:!ready);
     if(ready&&panel.parentElement!==panes[id]){
      panel.dataset.adminIntegrated='1';toggle.dataset.adminIntegrated='1';toggle.dataset.adminLegacyToggle='1';
      panes[id].append(panel,toggle);
