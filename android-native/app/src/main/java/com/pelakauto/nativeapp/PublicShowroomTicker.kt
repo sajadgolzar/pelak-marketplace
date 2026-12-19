@@ -16,6 +16,9 @@ import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.Storefront
+import androidx.compose.material.icons.filled.Pause
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material3.IconButton
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
@@ -44,7 +47,6 @@ import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
-import kotlinx.coroutines.withTimeoutOrNull
 import kotlin.math.abs
 import org.json.JSONArray
 
@@ -141,7 +143,18 @@ internal fun PublicShowroomTicker(
         onDispose { accessibility?.removeAccessibilityStateChangeListener(listener) }
     }
 
-    var introConsumed by rememberSaveable { mutableStateOf(false) }
+    val lifecycle = (context as? LifecycleOwner)?.lifecycle
+    var foreground by remember(lifecycle) {
+        mutableStateOf(lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false)
+    }
+    DisposableEffect(lifecycle) {
+        val observer = LifecycleEventObserver { _, _ ->
+            foreground = lifecycle?.currentState?.isAtLeast(Lifecycle.State.RESUMED) != false
+        }
+        lifecycle?.addObserver(observer)
+        onDispose { lifecycle?.removeObserver(observer) }
+    }
+    var paused by rememberSaveable { mutableStateOf(false) }
     var tickerFocused by remember { mutableStateOf(false) }
     val pager = rememberPagerState(pageCount = { entries.size })
     val dragged by pager.interactionSource.collectIsDraggedAsState()
@@ -149,14 +162,12 @@ internal fun PublicShowroomTicker(
     val visualStep = remember { Animatable(0f) }
     var nextStyle by remember { mutableStateOf(ShowroomTickerMotion.SLIDE) }
     var currentStyle by remember { mutableStateOf(ShowroomTickerMotion.SLIDE) }
-    LaunchedEffect(pager, entries.size, automatic, tickerFocused, dragged) {
-        if (!automatic || introConsumed || tickerFocused || dragged) return@LaunchedEffect
-        introConsumed = true
+    LaunchedEffect(pager, entries.size, automatic, foreground, paused, tickerFocused, dragged) {
+        if (!automatic || !foreground || paused || tickerFocused || dragged) return@LaunchedEffect
         try {
-            // No visible pause control: only run a short, non-looping introduction.
-            withTimeoutOrNull(4400L) { repeat(3) {
-                delay(if (it == 0) 1250L else 900L)
-                if (!view.isShown || !view.hasWindowFocus() || pager.isScrollInProgress || !systemAllowsTickerMotion(context)) return@withTimeoutOrNull
+            while (true) {
+                delay(5500L)
+                if (!view.isShown || !view.hasWindowFocus() || pager.isScrollInProgress || !systemAllowsTickerMotion(context)) continue
                 val next = (pager.currentPage + 1) % entries.size
                 currentStyle = nextStyle
                 if (currentStyle == ShowroomTickerMotion.SLIDE) {
@@ -169,7 +180,7 @@ internal fun PublicShowroomTicker(
                     visualStep.animateTo(0f, tween(180))
                 }
                 nextStyle = nextStyle.next()
-            } }
+            }
         } finally {
             withContext(NonCancellable) { visualStep.snapTo(0f) }
         }
@@ -193,7 +204,7 @@ internal fun PublicShowroomTicker(
             ) { page ->
                 val showroom = entries.getOrNull(page) ?: return@HorizontalPager
                 TextButton(
-                    onClick = { introConsumed = true; onOpen(showroom) },
+                    onClick = { onOpen(showroom) },
                     modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)
                         .onFocusChanged { tickerFocused = it.isFocused }
                 ) {
@@ -204,6 +215,15 @@ internal fun PublicShowroomTicker(
                     Spacer(Modifier.width(6.dp))
                     Text(listOfNotNull(showroom.name, showroom.city).joinToString(" · "),
                         maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+            if (automatic) {
+                IconButton(onClick = { paused = !paused }) {
+                    Icon(
+                        imageVector = if (paused) Icons.Filled.PlayArrow else Icons.Filled.Pause,
+                        contentDescription = if (paused) "ادامه حرکت" else "توقف حرکت",
+                        modifier = Modifier.size(16.dp)
+                    )
                 }
             }
         }
