@@ -2942,7 +2942,7 @@ function prepareAdminPanel(){
  const ready=document.readyState==='loading'?new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true})):Promise.resolve();
  adminPanelTask=ready.then(()=>{
   if(!adminAllowed||viewNow!=='admin')return null;
-  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=1');
+  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=2');
  }).then(result=>{
   if(result===null||!adminAllowed||viewNow!=='admin')return;
   if(window.pelakMountAdminSections?.()!==true)throw new Error('admin sections unavailable');
@@ -5931,7 +5931,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 <script src="./pelak-owner-health.js"></script>
 <script src="/pelak-account-access.js?v=4"></script>
 <script src="/pelak-listing-followup.js?v=2"></script>
-<script defer src="/pelak-published-revision-review.js?v=1"></script>
+<script defer src="/pelak-published-revision-review.js?v=2"></script>
 <script src="./pelak-listing-review.js"></script>
 <script src="/pelak-google-sale-funnel.js?v=1" defer></script><script src="./pelak-analytics.js?v=9"></script>
 <script src="./pelak-listing-reports.js?v=10"></script>
