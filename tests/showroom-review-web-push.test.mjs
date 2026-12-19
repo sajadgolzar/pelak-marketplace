@@ -18,4 +18,12 @@ test('the service worker sends showroom reviews to management, independently of 
  listeners.push({data:{json:()=>({id:'101',kind:'new_draft'})},waitUntil:p=>{work=p}});
  await work;
  assert.match(notifications[1][0],/آگهی جدید/);
+ listeners.push({data:{json:()=>({id:'102',kind:'listing_revision_request'})},waitUntil:p=>{work=p}});
+ await work;
+ assert.match(notifications[2][0],/درخواست ویرایش/);
+ assert.match(notifications[2][1].body,/در انتظار بررسی/);
+ assert.equal(notifications[2][1].data.target,'admin');
+ listeners.notificationclick({notification:{close(){},data:notifications[2][1].data},waitUntil:p=>{work=p}});
+ await work;
+ assert.equal(navigation[1],'https://pelakauto.ir/?pelakView=admin');
 });
