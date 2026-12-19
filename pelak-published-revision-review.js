@@ -5,29 +5,38 @@ const allowed=new Set(['admin','super_admin']);let role,section,uid,version=0,bo
 const account=()=>typeof user==='undefined'?null:user?.id;
 const el=(tag,text)=>{const x=document.createElement(tag);if(text)x.textContent=text;return x;};
 const btn=(text,click)=>{const b=el('button',text);b.type='button';b.className='btn outline mini';b.onclick=click;return b;};
-const active=()=>allowed.has(role)&&uid===account()&&!!uid&&section==='listings';
+const active=()=>allowed.has(role)&&uid===account()&&!!uid&&section==='revisions';
 const rpc=async(name,args)=>{const {data,error}=await db.rpc(name,args);if(error)throw error;return data;};
+let wasActive=false;
 function mount(){
  if(box)return true;
- const pane=document.getElementById('pelakAdminTab-listings');if(!pane)return false;
- box=el('details');box.className='panel';box.hidden=true;
- box.append(el('summary','درخواست‌های ویرایش آگهی منتشرشده'));
- box.ontoggle=()=>{if(box.open&&active())load(0);else{version++;box.querySelector('[data-revision-queue]')?.remove();}};
- pane.prepend(box);return true;
+ const pane=document.getElementById('pelakAdminTab-revisions');if(!pane)return false;
+ box=el('section');box.className='panel';box.hidden=true;
+ const head=el('div');head.className='pelak-admin-pane-header';
+ head.append(el('h3','درخواست‌های ویرایش آگهی منتشرشده'));
+ const refresh=btn('به‌روزرسانی',()=>load(0));refresh.setAttribute('aria-label','به‌روزرسانی درخواست‌های ویرایش');
+ head.append(refresh);box.append(head);pane.append(box);return true;
 }
-function state(){if(!mount())return;box.hidden=!active();if(box.hidden)box.open=false;}
+function state(){
+ if(!mount())return;
+ const on=active();box.hidden=!on;
+ if(on&&!wasActive)load(0);
+ if(!on&&wasActive){version++;box.querySelector('[data-revision-queue]')?.remove();}
+ wasActive=on;
+}
 async function load(offset){
  const seq=++version,live=()=>seq===version&&active()&&box.open,owner=uid;
  box.querySelector('[data-revision-queue]')?.remove();
  const list=el('div');list.dataset.revisionQueue='1';const status=el('p','در حال بارگذاری…');status.setAttribute('role','status');list.append(status);box.append(list);
  try{
-  const rows=await rpc('pelak_admin_published_listing_revisions',{p_offset:offset});
+  const result=await rpc('pelak_admin_published_listing_revisions',{p_offset:offset});
   if(!live())return;
-  status.textContent=rows.length?'':'درخواست ویرایش فعالی نیست.';
+  const rows=Array.isArray(result)?result:[];
+  status.textContent=rows.length?'':'درخواستی در انتظار بررسی نیست.';
   for(const row of rows.slice(0,50))render(row,owner,live,list,()=>load(offset));
   if(offset>0)list.append(btn('صفحهٔ قبل',()=>load(Math.max(0,offset-50))));
   if(rows.length>50)list.append(btn('صفحهٔ بعد',()=>load(offset+50)));
- }catch(e){if(live())status.textContent=['PGRST202','42883'].includes(e?.code)?'بررسی ویرایش آگهی منتشرشده هنوز فعال نشده است.':'بارگذاری ممکن نشد. دوباره بخش را باز کن.';}
+ }catch(e){if(live())status.textContent=['PGRST202','42883'].includes(e?.code)?'سرویس بررسی درخواست‌های ویرایش روی سرور در دسترس نیست؛ با پشتیبانی فنی تماس بگیر.':e?.code==='42501'?'حساب فعلی مجوز بررسی درخواست‌های ویرایش را ندارد.':'بارگذاری درخواست‌ها ناموفق بود. اتصال را بررسی و دوباره به‌روزرسانی کن.';}
 }
 const labels={title:'عنوان',make:'برند',model:'مدل',trim:'تیپ',year:'سال',mileage_km:'کارکرد',price:'قیمت',currency:'ارز',country:'کشور',city:'شهر',description:'توضیحات',vehicle_status:'وضعیت',price_negotiable:'توافقی',engine_cc:'حجم موتور',engine_power_hp:'قدرت موتور',body_condition:'بدنه',technical_condition:'وضعیت فنی',comprehensive_insurance:'بیمه بدنه',third_party_insurance:'بیمه شخص ثالث'};
 function render(row,owner,live,list,refresh){
@@ -93,6 +102,11 @@ function render(row,owner,live,list,refresh){
  approve.disabled=!final.every(Boolean);
  card.append(controls,status,reason,approve,reject);list.append(card);
 }
-window.addEventListener('pelak:admin-role',e=>{role=e.detail?.role;uid=account();version++;state();});
+window.addEventListener('pelak:admin-role',e=>{role=e.detail?.role;uid=account();version++;wasActive=false;state();});
 window.addEventListener('pelak:admin-section',e=>{section=e.detail?.section;state();});
+async function initialiseRole(){
+ if(!account())return;
+ try{role=await rpc('pelak_my_admin_role');uid=account();state();}catch(_){}
+}
+void initialiseRole();
 })();
