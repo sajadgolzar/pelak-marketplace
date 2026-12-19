@@ -9,9 +9,9 @@ const native=readFileSync('android/app/src/main/java/com/pelakauto/app/MainActiv
 
 test('only a new pending published-listing revision creates a deduplicated staff push event',()=>{
  assert.match(migration,/after update of status on pelak_operations\.published_listing_revisions/i);
- assert.match(migration,/new\.status='pending' and old\.status is distinct from new\.status/i);
- assert.match(migration,/a\.role in \('super_admin','admin'\)/i);
- assert.match(migration,/'listing_revision_request',new\.review_token/i);
+ assert.match(migration,/new\.status\s*=\s*'pending'\s+and\s+old\.status\s+is\s+distinct\s+from\s+new\.status/i);
+ assert.match(migration,/a\.role\s+in\s*\('super_admin',\s*'admin'\)/i);
+ assert.match(migration,/'listing_revision_request',\s*new\.review_token/i);
  assert.match(migration,/on conflict \(recipient_id, kind, source_id\) do nothing/i);
  assert.match(migration,/exception when others then[\s\S]*must not block/i);
 });
