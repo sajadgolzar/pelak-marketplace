@@ -19,7 +19,7 @@ test('only a new pending published-listing revision creates a deduplicated staff
 test('web and Android clients render revision-request notifications and route to admin',()=>{
  assert.match(sw,/'listing_revision_request'/);
  assert.match(sw,/درخواست ویرایش آگهی/);
- assert.match(sw,/data\.target,'admin'/);
+ assert.match(sw,/listing_revision_request'\)\s*\? 'admin'/);
  assert.match(android,/listing_revision_request:/);
  assert.match(native,/case "listing_revision_request":[\s\S]*case "admin": return "admin"/);
 });
