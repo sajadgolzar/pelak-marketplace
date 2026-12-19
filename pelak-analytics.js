@@ -44,6 +44,15 @@
       void growth('ios_launch').then(ok => { if (ok) localStorage.setItem('pelak_growth_ios_seen','1'); }).catch(() => {});
     }
     window.pelakTrackIosGuide = () => { if (ios) void growth('ios_guide'); };
+    // Called by the native Android shell after the home page is ready.
+    window.pelakTrackAndroidLaunch = () => {
+      const androidApp = /Android/i.test(navigator.userAgent) &&
+        (/; wv\\)/i.test(navigator.userAgent) || /PelakNative/i.test(navigator.userAgent));
+      if (!androidApp || localStorage.getItem('pelak_growth_android_seen')) return;
+      void growth('android_launch').then(ok => {
+        if (ok) localStorage.setItem('pelak_growth_android_seen','1');
+      }).catch(() => {});
+    };
     window.pelakTrackSharedOpen = row => {
       if (source.get('src') !== 'share' || source.get('listing') !== String(row.id)) return;
       void growth('share_open').then(ok => {
@@ -93,7 +102,7 @@
     '<div class="pa-overflow"><table><thead><tr><th scope="col">آگهی</th><th scope="col">وضعیت</th><th scope="col">بازدید</th></tr></thead><tbody id="paRows"></tbody></table></div><div id="paPager" class="pa-pager"></div></details>',
     '<details class="pa-section"><summary>رشد وب‌اپ و اشتراک‌گذاری · ۳۰ روز</summary><div id="paGrowth" class="pa-growth"></div></details>',
     '<details class="pa-section"><summary>مسیر ثبت آگهی از گوگل</summary><p class="pa-note">فقط نشست‌های وب با ارجاع قابل تشخیص از گوگل، در همان تب و همان روز؛ شمار افراد یکتا یا کل کلیک‌های سرچ کنسول نیست. دادهٔ گذشته بازسازی نمی‌شود.</p><div id="paSaleFunnel" class="pa-growth" aria-live="polite"></div></details>',
-    '<details class="pa-section pa-method"><summary>آمار چطور شمرده می‌شود؟</summary><ul class="pa-note"><li>بازدید هر نشست مرورگر روزی یک‌بار برای سایت و یک‌بار برای هر آگهی ثبت می‌شود. این آمار شمار افراد یکتا نیست و بازدید ربات هم ممکن است.</li><li>کلیک دانلود اندروید از زمان فعال شدن شمارش، روزی یک‌بار برای هر نشست ثبت می‌شود و به معنی دانلود کامل یا نصب نیست.</li></ul></details>'
+    '<details class="pa-section pa-method"><summary>آمار چطور شمرده می‌شود؟</summary><ul class="pa-note"><li>بازدید هر نشست مرورگر روزی یک‌بار برای سایت و یک‌بار برای هر آگهی ثبت می‌شود. این آمار شمار افراد یکتا نیست و بازدید ربات هم ممکن است.</li><li>کلیک روی لینک دانلود اندروید ثبت می‌شود؛ این رویداد به معنی تکمیل دانلود نیست.</li><li>اولین اجرای اپ بومی اندروید پس از آماده‌شدن صفحه اصلی، جداگانه ثبت می‌شود و نشانهٔ نصب و اجرای موفق است؛ نصب بدون اجرای اول قابل مشاهده نیست.</li></ul></details>'
   ].join('');
   const toggle=el('button','btn outline','📊 نمایش آمار');
   toggle.type='button';toggle.id='pelakAnalyticsToggle';toggle.hidden=true;
@@ -139,7 +148,7 @@
         const rate = g.share_cohort ? num(Math.round(100*g.share_returned/g.share_cohort))+'٪' : 'داده کافی نیست';
         const rows=[
           ['بازکردن راهنمای نصب آیفون',num(g.ios_guide)],
-          ['اولین اجرای وب‌اپ آیفون',num(g.ios_launch)],
+          ['اولین اجرای وب‌اپ آیفون',num(g.ios_launch)],\n          ['اولین اجرای اپ اندروید',num(g.android_launch)],
           ['بازدید از لینک اشتراک',num(g.share_open)],
           ['بازگشت هفت‌روزه',rate]
         ];
