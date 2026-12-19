@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 60,
-    "versionName": "0.4.53-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.53-preview.apk",
+    "versionCode": 61,
+    "versionName": "0.4.54-native-preview",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.54-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "نوار عریض‌تر و خلوت‌تر برای نمایشگاه‌های تأییدشده."
+    "notes": "چرخش پیوستهٔ نمایشگاه‌های تأییدشده با امکان توقف و ادامه."
   },
   "web": {
     "version": "2026-12-17.37",
