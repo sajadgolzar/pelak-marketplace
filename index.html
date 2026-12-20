@@ -1764,6 +1764,7 @@ function pelakRememberDealerLogin(route){
  try{if(route)sessionStorage.setItem('pelak_dealer_login',JSON.stringify({route,t:Date.now()}));else sessionStorage.removeItem('pelak_dealer_login');}catch{}
 }
 function pelakReturnHomeAfterLogin(){
+ // Keep the seller's intended destination when authentication is required.
  let dealer=pelakAfterLoginDealer,returnView='';
  try{
   if(!dealer){const saved=JSON.parse(sessionStorage.getItem('pelak_dealer_login')||'null');if(saved&&Date.now()-saved.t<3600000&&['dealer-register','dealer-manage'].includes(saved.route))dealer=saved.route;}
