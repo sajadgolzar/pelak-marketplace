@@ -5,6 +5,7 @@ on:
     paths:
       - 'index.html'
       - 'android.html'
+      - 'ios.html'
       - 'assets/**'
       - 'css/**'
       - 'js/**'
