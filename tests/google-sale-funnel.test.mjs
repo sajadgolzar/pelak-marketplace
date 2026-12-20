@@ -51,3 +51,16 @@ test('submission metric runs only after real review success, report is inserted 
  assert.match(analytics,/paSaleFunnel/);
  assert.match(analytics,/!owner\|\|!open\|\|panel\.hidden/);
 });
+
+test('the sell-car CTA survives the sign-in redirect',()=>{
+ const returnStart=html.indexOf('function pelakReturnHomeAfterLogin()');
+ const returnEnd=html.indexOf('function pelakFinishLogin',returnStart);
+ const returnBlock=html.slice(returnStart,returnEnd);
+ assert.match(returnBlock,/pelak_after_login_view/);
+ assert.ok(returnBlock.includes('window.pelakNavigate(target'));
+ const routeStart=html.indexOf("const legacyView=url.searchParams.get('pelakView')");
+ const routeEnd=html.indexOf("if(document.readyState==='complete')warmUpWorker();",routeStart);
+ const routeBlock=html.slice(routeStart,routeEnd);
+ assert.ok(routeBlock.includes("go==='sell'"));
+ assert.ok(routeBlock.includes("sessionStorage.setItem('pelak_after_login_view'"));
+});
