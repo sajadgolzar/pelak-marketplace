@@ -1252,6 +1252,36 @@ reveal();
 </form><div class="notice hidden" id="sellerMessage" role="status"></div></div></div></section>
 <section id="pelakMineSection" class="section hidden" aria-label="آگهی‌های من"><div class="wrap"><div class="section-head"><h2>آگهی‌های من</h2><div class="row"><button type="button" class="btn outline mini" id="pelakMyShowroomEntry">ساخت یا مدیریت نمایشگاه مجازی</button><button class="btn outline mini" id="myRefresh" type="button">به‌روزرسانی</button><button type="button" class="pelak-close pelak-section-close" data-pelak-close aria-label="بستن آگهی‌های من">×</button></div></div><div class="cards" id="myGrid"></div></div></section>
 
+<style id="pelakShowroomWorkspaceStyle">
+#pelakDealerPanel{--showroom-ink:#eff5ff;--showroom-soft:#bbcedf;--showroom-border:#314a67;padding-block:20px 60px}
+#pelakDealerPanel .p526-head{background:linear-gradient(130deg,#142c48,#10253b 64%,#183649);border:1px solid var(--showroom-border);border-radius:19px;padding:clamp(13px,3vw,25px);margin-bottom:16px}
+#pelakDealerPanel .p526-head button{min-height:44px}
+#pelakDealerPanel .p526-brand strong{line-height:1.55}
+#pelakDealerPanel .p526-mark{width:46px;height:46px;color:#ffdd91}
+#pelakDealerPanel .p526-workspace{display:block}
+#pelakDealerPanel #pelakDealerAllListings:not([hidden]){margin-block:0 12px;min-height:44px}
+#pelakDealerPanel #pelakDealerDashboard .pelak-dealer-stats{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-block:16px}
+#pelakDealerPanel #pelakDealerDashboard .pelak-dealer-stats .badge{display:flex;flex-direction:column;gap:6px;min-width:0;margin:0;padding:12px;background:#1a304a;border:1px solid #3b536d;border-radius:13px;color:var(--showroom-soft);font-size:12px}
+#pelakDealerPanel .pelak-dealer-stats b{font-size:22px;line-height:1.2;color:var(--showroom-ink);font-variant-numeric:tabular-nums}
+#pelakDealerPanel #pelakDealerLive{box-shadow:inset 0 3px #69c5a5}
+#pelakDealerPanel #pelakDealerDraft{box-shadow:inset 0 3px #efc46e}
+#pelakDealerPanel .pelak-dealer-actions{display:flex;gap:9px;flex-wrap:wrap;margin-block:10px 20px}
+#pelakDealerPanel .pelak-dealer-actions button,#pelakDealerPanel .pelak-pro-tabs button{min-height:44px}
+#pelakDealerPanel .pelak-dealer-recent-title{margin:0;font-size:1rem}
+#pelakDealerPanel .pelak-dealer-recent{margin-top:9px}
+#pelakDealerPanel .pelak-dealer-recent>div{background:#152a42;border-color:#334d69;color:var(--showroom-ink);overflow-wrap:anywhere}
+#pelakDealerPanel .pelak-dealer-recent small{color:var(--showroom-soft)}
+#pelakDealerPanel .pelak-dealer-recent small[data-state="published"]{color:#a6e3c9}
+#pelakDealerPanel .pelak-dealer-recent small[data-state="draft"]{color:#ffe0a2}
+#pelakDealerPanel #pelakShowroomProfileArea{border:1px solid var(--showroom-border);border-radius:19px}
+#pelakDealerPanel .pelak-profile-preview{border-radius:14px;overflow:hidden}
+#pelakDealerPanel :is(button,input,textarea,select,summary):focus-visible{outline:2px solid #ffdb82;outline-offset:3px}
+@media(max-width:620px){
+ #pelakDealerPanel #pelakDealerDashboard .pelak-dealer-stats{grid-template-columns:repeat(2,minmax(0,1fr))}
+ #pelakDealerPanel .pelak-dealer-actions .primary{flex-basis:100%}
+ #pelakDealerPanel .pelak-dealer-actions button:not(.primary){flex:1 1 125px}
+}
+</style>
 <section class="section hidden" id="pelakDealerPanel" aria-label="نمایشگاه مجازی پلاک">
  <div class="wrap">
 <div class="p526-head">
@@ -1260,15 +1290,7 @@ reveal();
 </div>
 <p id="pelakDealerModeNotice" role="status" hidden></p>
 <button class="btn outline" id="pelakDealerAllListings" type="button" hidden>مدیریت همهٔ آگهی‌ها</button>
-<div class="p526-workspace"><aside class="p526-side" aria-label="دسترسی سریع بخش‌های پنل">
- <strong>منوی نمایشگاه مجازی</strong>
- <button class="p526-side-btn active" type="button" data-v526-jump="profile"><span>🏛</span>صفحه نمایشگاه</button>
- <button class="p526-side-btn" type="button" data-v526-jump="inventory"><span>🚘</span>مدیریت موجودی</button>
- <button class="p526-side-btn" type="button" data-v526-jump="inquiries"><span>✉</span>پیام‌های مشتریان</button>
- <button class="p526-side-btn" type="button" data-v526-jump="analytics"><span>📊</span>آمار بازدید</button>
- <button class="p526-side-btn" type="button" data-v526-jump="team"><span>👥</span>کارکنان</button>
-
- </aside><div class="p526-work">
+<div class="p526-workspace"><div class="p526-work">
 <div id="pelakProSuite" hidden>
  <div class="pelak-pro-heading"><h3 id="pelakProDealerName">نمایشگاه مجازی · مدیریت حرفه‌ای</h3><span class="pelak-pro-badge" id="pelakProBadge">وضعیت اشتراک</span></div>
  <p class="pelak-pro-note" id="pelakProStatus" hidden role="status"></p>
@@ -1287,8 +1309,14 @@ reveal();
   <div id="pelakDealerDashboard" class="hidden">
    <h3 id="pelakDealerBrandTitle">نمایشگاه ثبت‌شده</h3>
    <p class="hint">داشبورد اختصاصی آگهی‌های نمایشگاه؛ انتشار هر آگهی همچنان تابع تأیید مدیریت است.</p>
-   <div class="row pelak-dealer-stats" style="flex-wrap:wrap"><span class="badge" id="pelakDealerTotal">کل: —</span><span class="badge" id="pelakDealerLive">منتشرشده: —</span><span class="badge" id="pelakDealerDraft">پیش‌نویس: —</span><span class="badge" id="pelakDealerExpired">منقضی / غیرفعال: —</span></div>
-   <div class="row" style="flex-wrap:wrap;margin-top:12px"><button type="button" class="btn primary" id="pelakDealerNewListing">＋ ثبت آگهی نمایشگاه</button><button type="button" class="btn outline" id="pelakDealerMyListings">مدیریت آگهی‌های خودم</button><button type="button" class="btn outline" id="pelakDealerRefresh">به‌روزرسانی آمار</button></div>
+   <div class="pelak-dealer-stats" role="group" aria-label="خلاصه آگهی‌های نمایشگاه">
+    <span class="badge" id="pelakDealerTotal"><span>کل آگهی‌ها</span><b data-dealer-value>—</b></span>
+    <span class="badge" id="pelakDealerLive"><span>منتشرشده</span><b data-dealer-value>—</b></span>
+    <span class="badge" id="pelakDealerDraft"><span>پیش‌نویس</span><b data-dealer-value>—</b></span>
+    <span class="badge" id="pelakDealerExpired"><span>منقضی یا غیرفعال</span><b data-dealer-value>—</b></span>
+   </div>
+   <div class="pelak-dealer-actions"><button type="button" class="btn primary" id="pelakDealerNewListing">＋ ثبت آگهی نمایشگاه</button><button type="button" class="btn outline" id="pelakDealerMyListings">آگهی‌های من</button><button type="button" class="btn outline" id="pelakDealerRefresh">به‌روزرسانی آمار</button></div>
+   <h4 class="pelak-dealer-recent-title">آخرین آگهی‌ها</h4>
    <div id="pelakDealerRecent" class="pelak-dealer-recent"></div>
   </div>
  </div>
@@ -2971,7 +2999,7 @@ function prepareAdminPanel(){
  const ready=document.readyState==='loading'?new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true})):Promise.resolve();
  adminPanelTask=ready.then(()=>{
   if(!adminAllowed||viewNow!=='admin')return null;
-  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=4');
+  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=5');
  }).then(result=>{
   if(result===null||!adminAllowed||viewNow!=='admin')return;
   if(window.pelakMountAdminSections?.()!==true)throw new Error('admin sections unavailable');
@@ -3768,14 +3796,17 @@ window.pelakSellerReset();
   let rows=data||[];
   if(error){const fallback=await db.from('listings').select('id,title,listing_status,created_at').eq('user_id',owner).order('created_at',{ascending:false}).limit(100);if(fallback.error)throw fallback.error;rows=fallback.data||[];}
   if(user?.id!==owner)return;
-  $('pelakDealerTotal').textContent='کل: '+rows.length;
-  $('pelakDealerLive').textContent='منتشرشده: '+rows.filter(x=>x.listing_status==='published').length;
-  $('pelakDealerDraft').textContent='پیش‌نویس: '+rows.filter(x=>x.listing_status==='draft').length;
-  $('pelakDealerExpired').textContent='منقضی / غیرفعال: '+rows.filter(x=>x.listing_status==='archived').length;
+  const value=(id,n)=>{$(id).querySelector('[data-dealer-value]').textContent=n.toLocaleString('fa-IR');};
+  value('pelakDealerTotal',rows.length);
+  value('pelakDealerLive',rows.filter(x=>x.listing_status==='published').length);
+  value('pelakDealerDraft',rows.filter(x=>x.listing_status==='draft').length);
+  value('pelakDealerExpired',rows.filter(x=>x.listing_status==='archived').length);
   const parent=$('pelakDealerRecent');parent.replaceChildren();
+  if(!rows.length){const empty=document.createElement('p');empty.className='hint';empty.textContent='هنوز آگهی‌ای ثبت نشده است.';parent.append(empty);}
   for(const row of rows.slice(0,8)){
    const card=document.createElement('div'),head=document.createElement('span'),detail=document.createElement('small');
    head.textContent=row.title;
+   detail.dataset.state=row.listing_status||'';
    const expiry=row.expires_at?(' · انقضا: '+new Date(row.expires_at).toLocaleDateString('en-GB')):'';
    detail.textContent=({draft:'پیش‌نویس',published:'منتشرشده',archived:'غیرفعال',sold:'فروخته‌شده'})[row.listing_status]||row.listing_status+expiry;
    if(expiry)detail.textContent+=expiry;
@@ -3793,7 +3824,7 @@ window.pelakSellerReset();
    $('pelakDealerNotice').classList.add('hidden');
    if(!profile || profile.free_profile_public!==true){reveal(null);return;}
     reveal('pelakDealerDashboard');
-    $('pelakDealerBrandTitle').textContent='✓ '+profile.business_name;
+    $('pelakDealerBrandTitle').textContent=profile.business_name;
     await refreshDashboard(owner);
   }catch(err){
    if(user?.id!==owner)return;
@@ -4138,24 +4169,7 @@ function resetPublicShowroom(){
 })();
 
 </script>
-<script id="pelak-v526-luxury-actions">
-(function(){'use strict';
- document.querySelectorAll('[data-v526-jump]').forEach(b=>b.addEventListener('click',()=>{
-    const tab=b.getAttribute('data-v526-jump');
-    const suite=document.getElementById('pelakProSuite');
-    const paidControls=document.getElementById('pelakProControls');
-    if(suite&&!suite.hidden&&paidControls&&!paidControls.hidden){
-      const actual=[...document.querySelectorAll('[data-pro-tab]')].find(x=>x.dataset.proTab===tab);
-      if(actual){actual.click(); document.querySelectorAll('.p526-side-btn').forEach(x=>x.classList.toggle('active',x.dataset.v526Jump===tab));
-       suite.scrollIntoView({behavior:'smooth',block:'start'});return;}
-    }
-    document.getElementById('pelakDealerPanel')?.querySelector('.pelak-dealer-panel')?.scrollIntoView({behavior:'smooth',block:'center'});
- }));
- document.querySelectorAll('#pelakDealerPanel [data-pro-tab]').forEach(b=>b.addEventListener('click',()=>{
-   document.querySelectorAll('#pelakDealerPanel .p526-side-btn').forEach(x=>x.classList.toggle('active',x.dataset.v526Jump===b.dataset.proTab));
- }));
-})();
-</script>
+
 
 
 <button type="button" id="pelakResumeReset" class="pelak-reset-resume" hidden>🔑 ادامه تنظیم رمز جدید</button>
