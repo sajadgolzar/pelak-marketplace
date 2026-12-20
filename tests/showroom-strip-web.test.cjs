@@ -40,8 +40,7 @@ function setup(result, reduced = false, animate = false, saveData = false) {
   }
   const ids = {
     pelakShowroomStrip: node(),
-    pelakShowroomTrack: node(),
-    pelakShowroomPlayback: node()
+    pelakShowroomTrack: node()
   };
   const timers = [], ticks = [], rpcCalls = [], opened = [], frames = [];
   if (animate) ids.pelakShowroomTrack.animate = keyframes => { frames.push(keyframes); return { finished: Promise.resolve(), cancel() {} }; };
@@ -117,8 +116,8 @@ test('Shared web/PWA homepage mounts the initially hidden RTL strip immediately 
   const index = readFileSync(require.resolve('../index.html'), 'utf8');
   assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
   assert.doesNotMatch(index, /id="pelakShowroom(?:Motion|StripTitle)"/);
-  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=4" defer>/);
-  assert.match(index, /<button id="pelakShowroomPlayback" type="button" aria-controls="pelakShowroomTrack"/);
+  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=5" defer>/);
+  assert.doesNotMatch(index, /id="pelakShowroomPlayback"/);
 });
 
 const twoRows = { data: [{ verified: true, slug: 'showroom-one', name: 'نام' }, { verified: true, slug: 'showroom-two', name: 'نام دو' }] };
@@ -136,22 +135,16 @@ test('Slide, fade and flip wrap to start and continue the rotation without anoth
   assert.equal(rpcCalls.length, 1);
 });
 
-test('Single showroom has no control or timer; explicit pause, hidden page and reduced motion stop the loop', async () => {
+test('Ticker needs no playback control; a single card, hidden page and reduced motion stop the loop', async () => {
   const single = setup({ data: twoRows.data.slice(0, 1) });
   await single.timers[0]();
   assert.equal(single.ticks.length, 0);
-  assert.equal(single.ids.pelakShowroomPlayback.hidden, true);
   const { ids, timers, ticks, activeTicks, document, docEvents, observers, reducedQuery } = setup(twoRows);
   await timers[0]();
-  const btn = ids.pelakShowroomPlayback;
-  assert.equal(btn.hidden, false);
-  btn.events.click();
-  assert.equal(activeTicks.size, 0);
-  assert.match(btn.attributes['aria-label'], /ادامه/);
-  await ticks[0]();
-  assert.equal(ids.pelakShowroomTrack.scrollLeft, 0);
-  btn.events.click();
+  assert.ok(!ids.pelakShowroomPlayback);
   assert.equal(activeTicks.size, 1);
+  await ticks[0]();
+  assert.equal(ids.pelakShowroomTrack.scrollLeft, -144);
   document.hidden = true;
   docEvents.visibilitychange();
   assert.equal(activeTicks.size, 0);
@@ -164,7 +157,6 @@ test('Single showroom has no control or timer; explicit pause, hidden page and r
   reducedQuery.matches = true;
   reducedQuery.change();
   assert.equal(activeTicks.size, 0);
-  assert.equal(btn.hidden, true);
 });
 
 const owner = '76f07044-c02d-4897-874d-d3d5bfa7f851';
@@ -208,3 +200,4 @@ test('JPEG reader enforces byte limits, media type, and cancels oversized stream
   assert.equal(await read(8193), null);
   assert.equal(await read(1442, { 'content-type': 'text/html' }), null);
 });
+

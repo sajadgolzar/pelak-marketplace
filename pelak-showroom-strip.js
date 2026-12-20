@@ -60,37 +60,28 @@
   }
   const strip = document.getElementById('pelakShowroomStrip');
   const track = document.getElementById('pelakShowroomTrack');
-  const playback = document.getElementById('pelakShowroomPlayback');
-  if (!strip || !track || !playback) return;
+  if (!strip || !track) return;
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const hover = window.matchMedia('(hover: hover)');
-  let inView = true, stopped = false, touchUntil = 0, queued = false, phase = 0, animating = false;
+  let inView = true, touchUntil = 0, queued = false, phase = 0, animating = false;
   let motionTimer = null, multiple = false;
   function canRotate() {
     return multiple && !reduced.matches && track.scrollWidth - track.clientWidth >= 2;
   }
   function paused() {
-    return !canRotate() || stopped || document.hidden || !inView || Date.now() < touchUntil ||
+    return !canRotate() || document.hidden || !inView || Date.now() < touchUntil ||
       (hover.matches && track.matches(':hover')) || track.matches(':focus-visible') || !!track.querySelector(':focus-visible') ||
       document.body.classList.contains('pelak-pro-modal-open') || document.body.classList.contains('pelak-detail-open');
   }
   function syncMotion() {
     const canPlay = canRotate();
-    playback.hidden = !canPlay;
-    playback.textContent = stopped ? '▶' : '⏸';
-    playback.setAttribute('aria-label', stopped ? 'ادامهٔ حرکت خودکار نمایشگاه‌ها' : 'توقف حرکت خودکار نمایشگاه‌ها');
-    if (canPlay && !stopped && !document.hidden && inView) {
+    if (canPlay && !document.hidden && inView) {
       if (motionTimer === null) motionTimer = window.setInterval(advance, 4500);
     } else if (motionTimer !== null) {
       window.clearInterval(motionTimer);
       motionTimer = null;
     }
   }
-  playback.addEventListener('click', () => {
-    stopped = !stopped;
-    if (!stopped) touchUntil = 0;
-    syncMotion();
-  });
   reduced.addEventListener?.('change', syncMotion);
   document.addEventListener('visibilitychange', syncMotion);
   if (typeof ResizeObserver === 'function') new ResizeObserver(syncMotion).observe(track);
@@ -250,3 +241,4 @@
   window.addEventListener('pelak:db-ready', schedule, { once: true });
   schedule();
 })();
+
