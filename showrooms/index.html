@@ -10,7 +10,16 @@
 .showroom-heading{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:8px 18px}
 .showroom-heading h1{margin:0}.showroom-cards .card{min-width:0;overflow-wrap:anywhere}
 .showroom-card-link{display:block;color:inherit;text-decoration:none}.showroom-card-link .hint{display:block;margin-top:8px;text-decoration:underline}
-.showroom-listing{min-height:70px}
+.showroom-listing{min-height:70px;margin-top:18px}
+.showroom-heading{position:relative}
+.showroom-heading .showroom-register-actions{display:flex;align-items:center;gap:9px;flex-wrap:wrap}
+.showroom-help summary{display:grid;place-items:center;min-height:44px;min-width:44px;border:1px solid #aebed0;border-radius:12px;background:#f2f7fc;color:#163d67;font-size:20px;font-weight:800;cursor:pointer;list-style:none}
+.showroom-help summary::-webkit-details-marker{display:none}
+.showroom-help[open] summary{color:#fff;background:#163d67}
+.showroom-help summary:focus-visible{outline:3px solid #296da9;outline-offset:3px}
+.showroom-help .showroom-guide-box{margin-block:15px 3px;padding:15px;border:1px solid #d5e0ec;border-radius:14px;background:#f6f9fd}
+.showroom-help .showroom-guide-box{position:absolute;inset-inline:0;top:100%;z-index:2;max-height:65vh;overflow:auto;box-shadow:0 12px 26px #18345320}
+@media(max-width:540px){.showroom-heading .showroom-register-actions{width:100%}}
 </style>
 <script src="/showrooms/directory.js?v=1" defer></script>
 </head>
@@ -18,16 +27,11 @@
 <header><div><a class="brand" href="/">PEL<span>A</span>K | پلاک</a></div></header>
 <main>
 <section aria-labelledby="showroom-heading">
-<div class="showroom-heading"><h1 id="showroom-heading">نمایشگاه‌های آنلاین</h1><a class="button" href="/?pelakView=dealer-register">ثبت نمایشگاه جدید</a></div>
-<p class="lead">در فهرست زیر نمایشگاه‌های فعال پلاک را پیدا کنید، وارد صفحهٔ هر نمایشگاه شوید و آگهی‌های خودروهای آن را یک‌جا ببینید.</p>
+<div class="showroom-heading"><h1 id="showroom-heading">نمایشگاه‌های آنلاین</h1>
+<div class="showroom-register-actions"><a class="button" href="/?pelakView=dealer-register">ثبت نمایشگاه جدید</a>
+<details class="showroom-help"><summary aria-label="راهنمای ثبت و مشاهدهٔ نمایشگاه" title="راهنمای نمایشگاه"><span aria-hidden="true">؟</span></summary>
+<div class="showroom-guide-box">
 <div class="showroom-intro"><h2>نمایشگاه مجازی خودرو در پلاک چیست؟</h2><p>صفحهٔ نمایشگاه، ویترین آنلاین کسب‌وکار شماست. با تکمیل پروفایل نمایشگاه می‌توانید هویت و اطلاعات تماس کسب‌وکار را معرفی کنید و آگهی‌های منتشرشدهٔ خود را در یک صفحهٔ عمومی در دسترس خریداران قرار دهید.</p><h2>چطور نمایشگاه خود را ثبت کنیم؟</h2><ol><li>وارد حساب کاربری خود در پلاک شوید.</li><li>از دکمهٔ «ثبت نمایشگاه جدید» اقدام کنید.</li><li>اطلاعات و مشخصات نمایشگاه را کامل و بازبینی کنید.</li><li>پس از ثبت، صفحهٔ نمایشگاه و آگهی‌های مرتبط را از همین بخش دنبال کنید.</li></ol><p>برای شروع، می‌توانید ابتدا <a href="/sell-car/">یک آگهی رایگان خودرو</a> ثبت کنید یا <a href="/ads/">آگهی‌های فعال</a> را ببینید.</p></div>
-<div class="showroom-listing">
-<p id="showroom-status" class="hint" role="status" hidden></p>
-<div id="showroom-cards" class="cards showroom-cards"></div>
-<button id="showroom-retry" type="button" hidden>تلاش دوباره</button>
-<noscript><p>برای مشاهدهٔ فهرست نمایشگاه‌ها، جاوااسکریپت مرورگر را فعال کنید.</p></noscript>
-</div>
-</section>
 <section class="showroom-intro" aria-labelledby="showroom-faq">
 <h2 id="showroom-faq">راهنمای انتخاب و استفاده از نمایشگاه‌های آنلاین</h2>
 <p>برای بررسی یک نمایشگاه، وارد صفحهٔ عمومی آن شوید و آگهی‌های منتشرشده را جداگانه ببینید. سال ساخت، تیپ، کارکرد، وضعیت بدنه و مبلغ اعلام‌شده را در هر آگهی با نیاز خود تطبیق دهید؛ صرف حضور خودرو در یک صفحهٔ نمایشگاه به معنی تأیید کارشناسی یا تضمین معامله نیست.</p>
@@ -38,6 +42,16 @@
 <h3>آیا نمایشگاه مجازی جای کارشناسی خودرو را می‌گیرد؟</h3>
 <p>خیر. اطلاعات آگهی برای آشنایی و مقایسه اولیه است. پیش از پرداخت یا نهایی‌کردن معامله، مدارک مالکیت، اصالت خودرو، وضعیت بدنه و فنی و شرایط انتقال را حضوری بررسی کنید و در صورت نیاز از کارشناس مستقل کمک بگیرید.</p>
 </section>
+</div>
+</details></div></div>
+<div class="showroom-listing">
+<p id="showroom-status" class="hint" role="status" hidden></p>
+<div id="showroom-cards" class="cards showroom-cards"></div>
+<button id="showroom-retry" type="button" hidden>تلاش دوباره</button>
+<noscript><p>برای مشاهدهٔ فهرست نمایشگاه‌ها، جاوااسکریپت مرورگر را فعال کنید.</p></noscript>
+</div>
+</section>
+
 <nav class="actions" aria-label="امکانات پلاک"><a href="/showrooms/fuman/">جمعه‌بازار خودرو فومن</a><a href="/ads/">همهٔ آگهی‌های خودرو</a><a href="/prices/">قیمت روز خودرو</a><a href="/">صفحهٔ اصلی</a></nav>
 </main>
 </body>

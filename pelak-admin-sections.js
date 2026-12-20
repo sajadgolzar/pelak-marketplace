@@ -65,6 +65,21 @@
   panes.access.append(owner);
 
   // Owner-only showroom management; every RPC repeats the super_admin check.
+  const showroomTabLabel=document.createElement('span');
+  const showroomBadge=document.createElement('span');
+  showroomBadge.className='pelak-admin-showroom-review-count';
+  showroomBadge.setAttribute('role','status');
+  showroomBadge.hidden=true;
+  tabs.showrooms.append(showroomTabLabel,showroomBadge);
+  const reviewNames={
+   fa:['در انتظار تأیید','شمارش در دسترس نیست','حداقل'],
+   en:['Awaiting approval','Count unavailable','At least'],
+   ar:['بانتظار الموافقة','العدد غير متاح','على الأقل'],
+   ka:['დასამტკიცებელია','რაოდენობა მიუწვდომელია','მინიმუმ']
+  };
+  const badgeStyle=document.createElement('style');
+  badgeStyle.textContent='#pelakAdminButton-showrooms .pelak-admin-showroom-review-count:not([hidden]){display:inline-block;margin-inline-start:.5em;border-radius:20px;padding:2px 8px;background:#ffe5a8;color:#654009;font-size:.81em;font-weight:800}#pelakAdminButton-showrooms .pelak-admin-showroom-review-count[data-state="clear"]{background:#e5f3ed;color:#225a44}';
+  document.head.append(badgeStyle);
   const showroomTitle=document.createElement('h3');showroomTitle.textContent='🏬 مدیریت نمایشگاه‌های ثبت‌شده';
   const showroomHint=document.createElement('p');showroomHint.className='hint';
   showroomHint.textContent='تمام نمایشگاه‌ها؛ مشاهده جزئیات، تغییر وضعیت تأیید و نمایش عمومی. حذف دائمی فقط وقتی داده وابسته‌ای وجود نداشته باشد مجاز است.';
@@ -82,8 +97,31 @@
   const showroomNotice=document.createElement('p');showroomNotice.className='hint';showroomNotice.setAttribute('role','status');
   const showroomList=document.createElement('div');showroomList.className='pelak-admin-showroom-list';
   panes.showrooms.append(showroomTitle,showroomHint,showroomControls,showroomNotice,showroomList);
-  let showroomRows=[],showroomRequest=0;
-  const showroomAllowed=()=>!owner.classList.contains('hidden');
+  let showroomRows=[],showroomRequest=0,showroomState=null,showroomBusy=false,showroomCheckedAt=0,showroomActor=null;
+  const adminUser=()=>typeof user==='undefined'?null:user?.id;
+  const showroomAllowed=()=>!!adminUser()&&!root.classList.contains('hidden')&&!root.hidden&&!owner.classList.contains('hidden');
+  function paintShowroomBadge(){
+   const lang=document.documentElement.lang||'fa';
+   const [label,unavailable,atLeast]=reviewNames[lang]||reviewNames.fa;
+   const count=showroomState?.count;
+   const capped=showroomState?.capped;
+   const value=showroomState?(typeof count!=='number'||(capped&&!count)?unavailable:capped?atLeast+' '+count.toLocaleString(lang)+' '+label:count.toLocaleString(lang)+' '+label):'';
+   if(showroomBadge.textContent!==value)showroomBadge.textContent=value;
+   showroomBadge.hidden=!value||!showroomAllowed();
+   showroomBadge.dataset.state=count===0&&!capped?'clear':'attention';
+  }
+  function clearShowroomState(){
+   showroomRequest++;showroomActor=null;showroomBusy=false;showroomCheckedAt=0;
+   showroomRows=[];showroomState=null;showroomRefresh.disabled=false;
+   if(showroomList.childNodes.length)showroomList.replaceChildren();
+   if(showroomNotice.textContent)showroomNotice.textContent='';
+   paintShowroomBadge();
+  }
+  function maybeLoadShowrooms(){
+   if(!showroomAllowed())return;
+   if(showroomActor&&showroomActor!==adminUser())clearShowroomState();
+   if(!showroomBusy&&(!showroomCheckedAt||Date.now()-showroomCheckedAt>=45000))void loadShowrooms();
+  }
   function renderShowrooms(){
    showroomList.replaceChildren();
    const term=showroomSearch.value.trim().toLocaleLowerCase();
@@ -295,22 +333,27 @@
   }
   async function loadShowrooms(){
    if(!showroomAllowed())return;
-   const request=++showroomRequest;
+   const request=++showroomRequest,actor=adminUser();
+   showroomActor=actor;showroomBusy=true;showroomCheckedAt=Date.now();
    showroomNotice.textContent='در حال دریافت نمایشگاه‌ها…';
    showroomRefresh.disabled=true;
    try{
     if(typeof db==='undefined'||!db)throw Error('اتصال به پایگاه داده آماده نیست.');
     const {data,error}=await db.rpc('pelak_admin_showrooms_list');
     if(error)throw error;
-    if(!showroomAllowed()||request!==showroomRequest)return;
-    showroomRows=Array.isArray(data)?data:[];
-    renderShowrooms();
+    if(!showroomAllowed()||adminUser()!==actor||request!==showroomRequest)return;
+    if(!Array.isArray(data))throw Error('پاسخ فهرست معتبر نیست.');
+    showroomRows=data;
+    showroomState={count:data.filter(r=>r.status==='pending').length,capped:data.length>=500};
+    paintShowroomBadge();
+    if(active==='showrooms')renderShowrooms();
    }catch(e){
-    if(!showroomAllowed()||request!==showroomRequest)return;
+    if(!showroomAllowed()||adminUser()!==actor||request!==showroomRequest)return;
+    showroomRows=[];showroomState={};paintShowroomBadge();
     showroomList.replaceChildren();
-    showroomNotice.textContent='فهرست دریافت نشد: '+(e.message||e)+'. ابتدا SQL مخصوص فهرست مدیریتی نمایشگاه‌ها را نصب کن.';
+    showroomNotice.textContent='فهرست نمایشگاه‌ها دریافت نشد. دوباره تلاش کن.';
    }finally{
-    if(request===showroomRequest)showroomRefresh.disabled=false;
+    if(request===showroomRequest){showroomBusy=false;showroomRefresh.disabled=false;}
    }
   }
   showroomRefresh.addEventListener('click',loadShowrooms);
@@ -335,11 +378,13 @@
    const closeLabel=({fa:'بستن بخش',en:'Close section',ar:'إغلاق القسم',ka:'სექციის დახურვა'})[document.documentElement.lang]||'بستن بخش';
    for(const id in tabs){
     const title=lang()[id];
-    if(tabs[id].textContent!==title)tabs[id].textContent=title;
+    const caption=id==='showrooms'?showroomTabLabel:tabs[id];
+    if(caption.textContent!==title)caption.textContent=title;
     if(headings[id].textContent!==title)headings[id].textContent=title;
     const label=closeLabel+': '+title;
     if(closers[id].getAttribute('aria-label')!==label)closers[id].setAttribute('aria-label',label);
    }
+   paintShowroomBadge();
    for(const id of ['support','bugs']){
     const note=panes[id].querySelector('[data-admin-wait]');
     if(note&&note.textContent!==lang().waiting)note.textContent=lang().waiting;
@@ -347,9 +392,7 @@
   }
   function show(id=null){
    if(id&&(!panes[id]||tabs[id].hidden))return;
-   const previous=active;
-   if(previous===id)return;
-   if(previous==='showrooms'){showroomRequest++;showroomRefresh.disabled=false;}
+   if(active===id)return;
    active=id;
    for(const key of Object.keys(panes)){
     const on=key===id;panes[key].hidden=!on;
@@ -359,7 +402,13 @@
     document.getElementById('adminStatusFilter').value='pending';
     for(const button of statusButtons)button.setAttribute('aria-pressed',String(button.dataset.status==='pending'));
    }
-   if(id==='showrooms')void loadShowrooms();
+   if(id==='showrooms'){
+    const pending=!showroomState||showroomState.count>0;
+    showroomSearch.value='';
+    showroomFilter.value=pending?'pending':'';
+    if(typeof showroomState?.count==='number')renderShowrooms();
+    maybeLoadShowrooms();
+   }
    window.dispatchEvent(new CustomEvent('pelak:admin-section',{detail:{section:id==='followup'?'listing-followup':id}}));
   }
   function closeActive(restoreFocus=false){
@@ -378,8 +427,11 @@
    }
   });
   new MutationObserver(()=>{
-   if(root.classList.contains('hidden'))closeActive();
-  }).observe(root,{attributes:true,attributeFilter:['class']});
+   if(root.classList.contains('hidden')||root.hidden){closeActive();clearShowroomState();}
+   else maybeLoadShowrooms();
+  }).observe(root,{attributes:true,attributeFilter:['class','hidden']});
+  window.addEventListener('focus',maybeLoadShowrooms);
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeLoadShowrooms();});
   function relocate(){
    const support=document.getElementById('s47AdminBox');
    if(support&&support.parentElement!==panes.support)panes.support.append(support);
@@ -405,12 +457,8 @@
      panes[id].append(panel,toggle);
     }
    }
-   if(hidden){
-    showroomRequest++;
-    showroomRows=[];
-    if(showroomList.childNodes.length)showroomList.replaceChildren();
-    if(showroomNotice.textContent)showroomNotice.textContent='';
-   }
+   if(!showroomAllowed()){if(showroomActor||showroomState||showroomRows.length)clearShowroomState();}
+   else maybeLoadShowrooms();
    if(active&&tabs[active].hidden)closeActive(root.contains(document.activeElement));
    translate();
   }
