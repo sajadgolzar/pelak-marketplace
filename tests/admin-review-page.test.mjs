@@ -15,7 +15,7 @@ function fixture({rpc}={}){
 }
 test('administrator receives a bounded page with server totals',async()=>{
  const f=fixture();await f.ctx.refreshAdmin();
- assert.equal(f.calls[0].p_limit,30);assert.equal(f.calls[0].p_status,'draft');
+ assert.equal(f.calls[0].p_risk,'all');assert.equal(f.calls[0].p_limit,30);assert.equal(f.calls[0].p_status,'draft');
  assert.equal(f.ctx.adminRows.length,1);assert.equal(f.ctx.adminRows[0]._fullReviewAllowed,true);
  assert.equal(f.get('adminPagePrev').disabled,true);assert.equal(f.get('adminPageNext').disabled,false);
  assert.equal(f.get('adminTotal').textContent,'کل: '+(150).toLocaleString('fa-IR'));
@@ -41,7 +41,8 @@ test('no full-list RPC and thumbnail loading is viewport driven',()=>{
  assert.ok(admin.includes("rpc('pelak_admin_review_page_v1'"));assert.ok(!admin.includes("rpc('pelak_admin_list_listings'"));
  assert.ok(admin.includes('adminPhotoObserver.observe(el)'));assert.ok(admin.includes('if(entry.isIntersecting)'));
 });test('pending is the selected status; reopening Listings resets the view',()=>{
- assert.match(html,/<select id="adminStatusFilter"><option value="pending" selected>در انتظار تأیید<\/option>/);
+ assert.match(html,/<input type="hidden" id="adminStatusFilter" value="pending">/);
+ assert.doesNotMatch(html,/id="adminRiskFilter"|for="adminStatusFilter"/);
  assert.match(html,/pelak:admin-section.*section!=='listings'.*value='pending'/);
 });
 test('pending requests keep published listings out even after a concurrent status change',async()=>{
