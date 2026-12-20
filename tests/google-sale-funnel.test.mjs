@@ -53,6 +53,7 @@ test('submission metric runs only after real review success, report is inserted 
 });
 
 test('the sell-car CTA survives the sign-in redirect',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const returnStart=html.indexOf('function pelakReturnHomeAfterLogin()');
  const returnEnd=html.indexOf('function pelakFinishLogin',returnStart);
  const returnBlock=html.slice(returnStart,returnEnd);
