@@ -14,10 +14,10 @@
       ios: '<svg viewBox="0 0 24 24" role="img" focusable="false"><path fill="currentColor" d="M16.8 12.4c0-2 1.7-3 1.8-3.1-.9-1.4-2.2-1.6-2.7-1.7-1.2-.1-2.4.8-3 .8-.7 0-1.7-.8-2.8-.8-1.5.1-2.9.9-3.6 2.2-1.6 2.7-.4 6.6 1.1 8.8.7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7 1.3 0 1.6.7 2.8.7 1.3 0 2.1-1.1 2.8-2.2.9-1.3 1.3-2.5 1.3-2.6-.1 0-2.4-.9-2.4-3.8zM14.7 5.6c.6-.8 1-1.9.9-2.9-1 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1.1.1 2.1-.5 2.8-1.3z"/></svg>'
     };
     const i18n = {
-      fa: {title:'دریافت پلاک برای گوشی',desc:'نسخهٔ اندروید را دانلود کن یا راهنمای نصب پلاک روی آیفون را ببین.',android:'اندروید',androidNote:'دریافت نسخه آزمایشی جدید',ios:'آی‌او‌اس',iosNote:'راهنمای نصب روی آیفون',footer:'دریافت اپلیکیشن پلاک',iosTitle:'پلاک روی آیفون',iosGuide:'در Safari همین وب‌سایت را باز کن، روی Share (اشتراک‌گذاری) بزن و Add to Home Screen (افزودن به صفحه اصلی) را انتخاب کن. اپ بومی iOS هنوز منتشر نشده است.',close:'بستن'},
-      en: {title:'Get PELAK on your phone',desc:'Choose your platform. Android APK is a preview; no native iOS app has been released.',android:'Android',androidNote:'Latest native APK · Preview',ios:'iOS',iosNote:'iPhone install guide',footer:'Get PELAK',iosTitle:'PELAK on iPhone',iosGuide:'Open this website in Safari, tap Share, then Add to Home Screen. A native iOS app has not been released.',close:'Close'},
-      ar: {title:'احصل على بلاك لهاتفك',desc:'اختر نسختك. تطبيق أندرويد تجريبي؛ تطبيق iOS الأصلي غير متاح بعد.',android:'أندرويد',androidNote:'أحدث نسخة APK · تجريبية',ios:'آي أو إس',iosNote:'دليل التثبيت على آيفون',footer:'تطبيق بلاك',iosTitle:'بلاك على آيفون',iosGuide:'افتح الموقع في Safari ثم اختر مشاركة ← إضافة إلى الشاشة الرئيسية. تطبيق iOS الأصلي غير متاح بعد.',close:'إغلاق'},
-      ka: {title:'PELAK თქვენს ტელეფონზე',desc:'აირჩიეთ პლატფორმა. Android APK სატესტოა; iOS-ის native აპი ჯერ არ გამოსულა.',android:'Android',androidNote:'უახლესი APK · სატესტო',ios:'iOS',iosNote:'iPhone-ის ინსტრუქცია',footer:'PELAK აპლიკაცია',iosTitle:'PELAK iPhone-ზე',iosGuide:'გახსენით საიტი Safari-ში, დააჭირეთ Share-ს და აირჩიეთ Add to Home Screen. iOS-ის native აპი ჯერ არ არსებობს.',close:'დახურვა'}
+      fa: {title:'دریافت پلاک برای گوشی',desc:'نسخهٔ اندروید را دانلود کن یا راهنمای نصب پلاک روی آیفون را ببین.',android:'اندروید',androidNote:'دریافت نسخهٔ اندروید',ios:'آی‌او‌اس',iosNote:'راهنمای نصب روی آیفون',footer:'دریافت اپلیکیشن پلاک',iosTitle:'پلاک روی آیفون',iosGuide:'در Safari همین وب‌سایت را باز کن، روی Share (اشتراک‌گذاری) بزن و Add to Home Screen (افزودن به صفحه اصلی) را انتخاب کن. اپ بومی iOS هنوز منتشر نشده است.',close:'بستن'},
+      en: {title:'Get PELAK on your phone',desc:'Choose your platform: Android app or iPhone web app installation guide.',android:'Android',androidNote:'Download Android app',ios:'iOS',iosNote:'iPhone install guide',footer:'Get PELAK',iosTitle:'PELAK on iPhone',iosGuide:'Open this website in Safari, tap Share, then Add to Home Screen. A native iOS app has not been released.',close:'Close'},
+      ar: {title:'احصل على بلاك لهاتفك',desc:'اختر تطبيق أندرويد أو دليل تثبيت تطبيق الويب على آيفون.',android:'أندرويد',androidNote:'تنزيل تطبيق أندرويد',ios:'آي أو إس',iosNote:'دليل التثبيت على آيفون',footer:'تطبيق بلاك',iosTitle:'بلاك على آيفون',iosGuide:'افتح الموقع في Safari ثم اختر مشاركة ← إضافة إلى الشاشة الرئيسية. تطبيق iOS الأصلي غير متاح بعد.',close:'إغلاق'},
+      ka: {title:'PELAK თქვენს ტელეფონზე',desc:'აირჩიეთ Android აპი ან iPhone ვებაპის დაყენების ინსტრუქცია.',android:'Android',androidNote:'Android აპის ჩამოტვირთვა',ios:'iOS',iosNote:'iPhone-ის ინსტრუქცია',footer:'PELAK აპლიკაცია',iosTitle:'PELAK iPhone-ზე',iosGuide:'გახსენით საიტი Safari-ში, დააჭირეთ Share-ს და აირჩიეთ Add to Home Screen. iOS-ის native აპი ჯერ არ არსებობს.',close:'დახურვა'}
     };
     const current = () => i18n[document.documentElement.lang] || i18n.fa;
     const style = document.createElement('style');
@@ -80,7 +80,7 @@
     }
     render();
     // Keep this release number, the HTML marker and pelak-release.json in sync.
-    const bundledWebBuild = 37;
+    const bundledWebBuild = 38;
     // The executing HTML, not a separately cached JS file, determines the installed build.
     const loadedWebBuild = Number.isInteger(window.pelakLoadedWebBuild) ? window.pelakLoadedWebBuild : null;
     const updateWords = {

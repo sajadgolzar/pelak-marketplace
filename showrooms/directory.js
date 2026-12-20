@@ -49,12 +49,26 @@
   function updateRotation() {
     if (!rail) return;
     stopTimer();
-    const overflow = distance() > 5 && entries.filter(e => !e.card.hidden).length > 1;
+    const several = entries.filter(e => !e.card.hidden).length > 1;
+    const overflow = several && distance() > 5;
     rail.tabIndex = overflow ? 0 : -1;
     if (busy || reduced.matches || hovering || touching || rail.contains(document.activeElement) ||
         document.activeElement === search || normalize(search?.value || '') ||
-        !inView || document.hidden || !overflow) return;
-    rotation = setTimeout(() => { move(1); updateRotation(); }, Math.max(6500, resumeAt - Date.now()));
+        !inView || document.hidden || !several) return;
+    rotation = setTimeout(() => {
+      if (distance() > 5) move(1);
+      else rotateFittingCards();
+      updateRotation();
+    }, Math.max(6500, resumeAt - Date.now()));
+  }
+  function rotateFittingCards() {
+    // All cards fit: advance the actual first card to the end without cloning
+    // it, refetching images, or introducing a scroll rail where none exists.
+    const first = entries.shift();
+    if (!first) return;
+    entries.push(first);
+    cards.append(first.card);
+    first.card.animate?.([{opacity: .45}, {opacity: 1}], {duration: 380, easing: 'ease-out'});
   }
   function move(direction) {
     const rows = entries.filter(e => !e.card.hidden).map(e => e.card);
@@ -170,3 +184,4 @@
   retry.addEventListener('click', load);
   void load();
 })();
+
