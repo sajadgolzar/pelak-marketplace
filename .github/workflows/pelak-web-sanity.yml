@@ -11,6 +11,8 @@ on:
       - 'pelak-listing-reports.js'
       - 'pelak-listing-review.js'
       - 'index.html'
+      - 'pelak-google-sale-funnel.js'
+      - 'tests/google-sale-funnel.test.mjs'
       - 'pelak-platform-downloads.js'
       - 'pelak-visual-polish.js'
       - 'pelak-visual-polish.css'
@@ -24,6 +26,8 @@ on:
       - 'pelak-listing-reports.js'
       - 'pelak-listing-review.js'
       - 'index.html'
+      - 'pelak-google-sale-funnel.js'
+      - 'tests/google-sale-funnel.test.mjs'
       - 'pelak-platform-downloads.js'
       - 'pelak-visual-polish.js'
       - 'pelak-visual-polish.css'
@@ -41,7 +45,7 @@ jobs:
       - name: Verify JS parses
         run: |
           set -euo pipefail
-          for f in pelak-simple.js pelak-android-bridge.js pelak-sw.js pelak-analytics.js pelak-listing-reports.js pelak-listing-review.js pelak-platform-downloads.js pelak-visual-polish.js; do
+          for f in pelak-simple.js pelak-android-bridge.js pelak-sw.js pelak-analytics.js pelak-listing-reports.js pelak-listing-review.js pelak-platform-downloads.js pelak-visual-polish.js pelak-google-sale-funnel.js; do
             node --check "$f"
           done
       - name: Parse inline JavaScript, including support screenshot handlers
@@ -71,6 +75,8 @@ jobs:
                   subprocess.run(['node', '--check', str(p)], check=True)
           print('Verified', len(parser.scripts), 'inline scripts')
           PY
+      - name: Test Google sale funnel and sign-in return flow
+        run: node --test tests/google-sale-funnel.test.mjs
       - name: Verify website entrypoints exist
         run: |
           set -euo pipefail
