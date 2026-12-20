@@ -42,15 +42,16 @@ test('undefined published endpoint or revoked execute is detected without treati
  assert.equal(fn({code:'42501',message:'not the listing owner'}),false);
  assert.equal(fn(new Error('offline')),false);
 });
-test('published edit requests have a dedicated admin tab and load when that tab opens',()=>{
+test('published edits appear in the pending listings queue only with the edited badge',()=>{
  const admin=readFileSync('pelak-admin-sections.js','utf8');
- assert.match(admin,/const sections=\['listings','revisions'/);
- assert.match(admin,/revisions:'📝 درخواست‌های ویرایش'/);
- assert.match(staff,/getElementById\('pelakAdminTab-revisions'\)/);
- assert.match(staff,/section==='revisions'/);
+ assert.match(admin,/const sections=\['listings','stats'/);
+ assert.doesNotMatch(admin,/revisions:/);
+ assert.match(admin,/panes\.listings\.append\(listingTabs,stats,pendingEdits,filter,listing\)/);
+ assert.match(staff,/getElementById\('pelakAdminPendingRevisions'\)/);
+ assert.match(staff,/section==='listings'&&document\.getElementById\('adminStatusFilter'\)\?\.value==='pending'/);
+ assert.match(staff,/el\('span','ویرایش‌شده'\)/);
  assert.match(staff,/!box\.hidden/);
  assert.match(staff,/pelak_my_admin_role/);
- assert.doesNotMatch(staff,/section==='listings'/);
 });
 test('admin queue displays 50 rows and consumes the lookahead without overlapping the next page',()=>{
  assert.match(staff,/rows\.slice\(0,50\)/);

@@ -1,9 +1,9 @@
 (function(){'use strict';
  const titles={
-  fa:{followup:'✎ ثبت‌های ناتمام',revisions:'📝 درخواست‌های ویرایش',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 نمایشگاه‌ها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
-  en:{followup:'✎ Unfinished listings',revisions:'📝 Edit requests',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
-  ar:{followup:'✎ إعلانات غير مكتملة',revisions:'📝 طلبات التعديل',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 المعارض',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
-  ka:{followup:'✎ დაუსრულებელი განცხადებები',revisions:'📝 რედაქტირების მოთხოვნები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ავტოსალონები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
+  fa:{followup:'✎ ثبت‌های ناتمام',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 نمایشگاه‌ها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
+  en:{followup:'✎ Unfinished listings',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
+  ar:{followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 المعارض',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
+  ka:{followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ავტოსალონები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
  };
  function init(){
   const root=document.getElementById('adminPanel');
@@ -11,14 +11,14 @@
   if(document.getElementById('pelakAdminTabs'))return true;
   if(!main)return false;
   const stats=document.getElementById('adminTotal')?.parentElement;
-  const filter=document.getElementById('adminStatusFilter')?.closest('.field');
+  const filter=document.getElementById('adminReviewPagination');
   const listing=document.getElementById('adminListings');
   const owner=document.getElementById('adminOwnerTools');
   if(!stats||!filter||!listing||!owner)return false;
   const nav=document.createElement('div');nav.id='pelakAdminTabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','بخش‌های مدیریت');
   const panes={},tabs={},headings={},closers={};
   const adminRefresh=document.getElementById('adminRefresh');
-  const sections=['listings','revisions','stats','accounts','followup','showrooms','reports','support','bugs','access'];
+  const sections=['listings','stats','accounts','followup','showrooms','reports','support','bugs','access'];
   for(const id of sections){
    const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.hidden=true;panes[id]=pane;
    const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-expanded','false');tabs[id]=tab;nav.append(tab);
@@ -51,16 +51,17 @@
     const select=document.getElementById('adminStatusFilter');
     if(!select)return;
     select.value=value;
-    document.getElementById('adminRiskFilter').value='all';
     select.dispatchEvent(new Event('change',{bubbles:true}));
     for(const item of statusButtons)item.setAttribute('aria-pressed',String(item===button));
+    window.dispatchEvent(new CustomEvent('pelak:admin-listing-status',{detail:{status:value}}));
    });
    statusButtons.push(button);listingTabs.append(button);
   }
   const listingStyle=document.createElement('style');
   listingStyle.textContent='#pelakListingStatusTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#pelakListingStatusTabs button[aria-pressed="true"]{background:#10233f;color:#fff;border-color:#10233f}';
   document.head.append(listingStyle);
-  panes.listings.append(listingTabs,stats,filter,listing);
+  const pendingEdits=document.createElement('div');pendingEdits.id='pelakAdminPendingRevisions';pendingEdits.hidden=true;
+  panes.listings.append(listingTabs,stats,pendingEdits,filter,listing);
   panes.access.append(owner);
 
   // Owner-only showroom management; every RPC repeats the super_admin check.
@@ -353,6 +354,10 @@
    for(const key of Object.keys(panes)){
     const on=key===id;panes[key].hidden=!on;
     tabs[key].setAttribute('aria-expanded',String(on));
+   }
+   if(id==='listings'){
+    document.getElementById('adminStatusFilter').value='pending';
+    for(const button of statusButtons)button.setAttribute('aria-pressed',String(button.dataset.status==='pending'));
    }
    if(id==='showrooms')void loadShowrooms();
    window.dispatchEvent(new CustomEvent('pelak:admin-section',{detail:{section:id==='followup'?'listing-followup':id}}));
