@@ -15,8 +15,12 @@
     return node;
   };
   const rail = document.getElementById('showroom-rail');
-  const controls = document.getElementById('showroom-rail-actions');
-  const play = document.getElementById('showroom-play');
+  const search = document.getElementById('showroom-search');
+  const searchWrap = document.getElementById('showroom-search-wrap');
+  const normalize = value => String(value).normalize('NFKC').toLocaleLowerCase()
+    .replace(/[يى]/g,'ی').replace(/ك/g,'ک').replace(/[\u064b-\u065f\u0670\u0640]/g,'')
+    .replace(/[\s\u200c\u200d]+/g,' ').trim();
+  let entries = [];
   const UUID = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
   const avatarPath = new RegExp('^(' + UUID + ')/avatar-(?:[0-9]{13}-[a-z0-9]{4,12}|' + UUID + ')\\.jpg$');
   function addAvatar(row, name, slug) {
@@ -36,24 +40,24 @@
   }
   const compact = matchMedia('(max-width:620px)');
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-  let paused = reduced.matches, inView = false, rotation = 0;
-  let busy = false;
+  let inView = !('IntersectionObserver' in window), rotation = 0;
+  let busy = false, hovering = false, touching = false, resumeAt = 0;
   function distance() {
     return compact.matches ? rail.scrollHeight - rail.clientHeight : rail.scrollWidth - rail.clientWidth;
   }
   function stopTimer() { clearTimeout(rotation); rotation = 0; }
   function updateRotation() {
-    if (!rail || !controls) return;
+    if (!rail) return;
     stopTimer();
-    const overflow = distance() > 5 && cards.childElementCount > 1;
-    controls.hidden = !overflow;
+    const overflow = distance() > 5 && entries.filter(e => !e.card.hidden).length > 1;
     rail.tabIndex = overflow ? 0 : -1;
-    play.textContent = paused ? 'پخش' : 'مکث';
-    play.setAttribute('aria-label', paused ? 'پخش خودکار نمایشگاه‌ها' : 'مکث حرکت خودکار نمایشگاه‌ها');
-    if (!paused && inView && !document.hidden && overflow) rotation = setTimeout(() => { move(1); updateRotation(); }, 6500);
+    if (busy || reduced.matches || hovering || touching || rail.contains(document.activeElement) ||
+        document.activeElement === search || normalize(search?.value || '') ||
+        !inView || document.hidden || !overflow) return;
+    rotation = setTimeout(() => { move(1); updateRotation(); }, Math.max(6500, resumeAt - Date.now()));
   }
   function move(direction) {
-    const rows = [...cards.children];
+    const rows = entries.filter(e => !e.card.hidden).map(e => e.card);
     if (rows.length < 2 || distance() <= 5) return;
     const y = compact.matches;
     const position = y ? rail.scrollTop : Math.abs(rail.scrollLeft);
@@ -68,16 +72,35 @@
       : (position <= 5 ? limit : ([...stops].reverse().find(p => p < position - 5) ?? 0));
     rail.scrollTo(y ? {top:target,behavior:reduced.matches?'auto':'smooth'} : {left:-target,behavior:reduced.matches?'auto':'smooth'});
   }
-  function pause() { if (!paused) { paused = true; updateRotation(); } }
-  if (rail && controls && play) {
-    for (const event of ['pointerdown','wheel','focusin','keydown']) rail.addEventListener(event,pause,{passive:true});
-    rail.addEventListener('pointerenter',e => { if(e.pointerType==='mouse')pause(); },{passive:true});
-    controls.addEventListener('focusin', e => { if(e.target!==play)pause(); });
-    document.getElementById('showroom-prev').addEventListener('click',()=>{pause();move(-1);});
-    document.getElementById('showroom-next').addEventListener('click',()=>{pause();move(1);});
-    play.addEventListener('click',()=>{paused=!paused;updateRotation();});
+  function deferMotion() { resumeAt = Date.now() + 12000; updateRotation(); }
+  function filter() {
+    const q = normalize(search?.value || '');
+    const terms = q.split(' ').filter(Boolean);
+    let count = 0;
+    for (const entry of entries) {
+      entry.card.hidden = !terms.every(term => entry.key.includes(term) || entry.compactKey.includes(term));
+      if (!entry.card.hidden) count++;
+    }
+    status.textContent = q
+      ? (count ? fa.format(count) + ' نمایشگاه پیدا شد' : 'نمایشگاهی با این نام یا شهر پیدا نشد.')
+      : (entries.length ? fa.format(entries.length) + ' نمایشگاه آنلاین' : 'فعلاً نمایشگاه عمومی برای نمایش وجود ندارد.');
+    rail.scrollTo({top:0,left:0,behavior:'auto'});
+    updateRotation();
+  }
+  if (rail && search) {
+    search.addEventListener('input', filter);
+    search.addEventListener('focus', deferMotion);
+    search.addEventListener('blur', deferMotion);
+    rail.addEventListener('pointerdown',()=>{touching=true;deferMotion();},{passive:true});
+    for (const event of ['pointerup','pointercancel']) window.addEventListener(event,()=>{if(touching){touching=false;deferMotion();}},{passive:true});
+    rail.addEventListener('wheel',deferMotion,{passive:true});
+    rail.addEventListener('keydown',deferMotion);
+    rail.addEventListener('focusin',deferMotion);
+    rail.addEventListener('focusout',()=>setTimeout(updateRotation,0));
+    rail.addEventListener('pointerenter',e=>{if(e.pointerType==='mouse'){hovering=true;updateRotation();}},{passive:true});
+    rail.addEventListener('pointerleave',e=>{if(e.pointerType==='mouse'){hovering=false;deferMotion();}},{passive:true});
     compact.addEventListener?.('change',()=>{rail.scrollTo({top:0,left:0,behavior:'auto'});updateRotation();});
-    reduced.addEventListener?.('change',()=>{ if(reduced.matches)pause(); });
+    reduced.addEventListener?.('change',updateRotation);
     document.addEventListener('visibilitychange',updateRotation);
     if ('IntersectionObserver' in window) {
       new IntersectionObserver(([entry])=>{inView=entry.isIntersecting;updateRotation();},{threshold:.2}).observe(rail);
@@ -89,6 +112,7 @@
     if (busy) return;
     busy = true;
     retry.hidden = true;
+    if (searchWrap) searchWrap.hidden = true;
     status.hidden = false;
     status.textContent = 'در حال دریافت نمایشگاه‌ها…';
     cards.setAttribute('aria-busy', 'true');
@@ -103,7 +127,7 @@
       if (!result.ok) throw new Error('Public showroom directory unavailable');
       const rows = await result.json();
       if (!Array.isArray(rows)) throw new Error('Unexpected public showroom directory response');
-      const nodes = document.createDocumentFragment(), seen = new Set();
+      const nodes = document.createDocumentFragment(), seen = new Set(), nextEntries = [];
       for (const row of rows) {
         const slug = typeof row?.slug === 'string' ? row.slug : '';
         const name = typeof row?.name === 'string' ? row.name.trim() : '';
@@ -126,9 +150,13 @@
         link.append(addAvatar(row,name,slug), body, chevron);
         card.append(link);
         nodes.append(card);
+        const key = normalize(name + ' ' + city);
+        nextEntries.push({card, key, compactKey:key.replace(/ /g,'')});
       }
       cards.replaceChildren(nodes);
-      status.textContent = seen.size ? fa.format(seen.size) + ' نمایشگاه آنلاین' : 'فعلاً نمایشگاه عمومی برای نمایش وجود ندارد.';
+      entries = nextEntries;
+      if (searchWrap) searchWrap.hidden = entries.length === 0;
+      filter();
     } catch {
       status.textContent = 'دریافت نمایشگاه‌ها ممکن نشد. دوباره تلاش کنید.';
       retry.hidden = false;

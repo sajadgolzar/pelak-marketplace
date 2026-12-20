@@ -17,17 +17,21 @@
 .showroom-help[open] summary{color:#fff;background:#163d67}
 .showroom-help .showroom-guide-box{position:absolute;inset-inline:0;top:100%;z-index:2;max-height:65vh;overflow:auto;margin-block:8px 0;padding:15px;border:1px solid #d5e0ec;border-radius:14px;background:#f6f9fd;box-shadow:0 12px 26px #18345320}
 .showroom-listing{min-height:70px;margin-top:18px}
-.showroom-list-bar{min-height:40px;display:flex;align-items:center;justify-content:space-between;gap:6px;flex-wrap:wrap;margin-bottom:8px}
+.showroom-list-bar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:8px 12px;margin-bottom:8px}
 .showroom-list-bar p{margin:0;font-size:13px}
-.showroom-rail-actions{display:flex;align-items:center;gap:6px}
-.showroom-rail-actions button{min-width:44px;min-height:44px;padding:3px 8px;border:1px solid #c5d5e4;border-radius:11px;background:#fff;color:#203e5c;font:inherit;font-size:12px;cursor:pointer}
-.showroom-rail-actions [hidden],.showroom-rail-actions[hidden]{display:none}
+.showroom-search{display:flex;flex-direction:row;align-items:center;gap:9px;min-width:0;min-height:44px;padding:0 12px;background:#fff;border:1px solid #c5d5e4;border-radius:12px;color:#476887}
+.showroom-search[hidden]{display:none}
+.showroom-search:focus-within{outline:2px solid #2e6798;outline-offset:1px}
+.showroom-search svg{flex:0 0 18px}
+.showroom-search input{appearance:none;min-width:0;width:100%;height:44px;min-height:44px;border:0;background:transparent;color:#172d43;font:inherit;font-size:16px;outline:none;padding:0}
+.showroom-search input::placeholder{color:#607386}
+.showroom-cards .card[hidden]{display:none}
 .showroom-rail{overflow-x:auto;overflow-y:hidden;scroll-snap-type:x proximity;scrollbar-color:#b9cddd transparent;scrollbar-width:thin;padding:4px}
 .showroom-cards{display:grid;grid-template-columns:none;grid-auto-flow:column;grid-auto-columns:minmax(232px,calc((100% - 24px) / 3));gap:10px}
 .showroom-cards .card{min-width:0;padding:0;margin:0;scroll-snap-align:start;border-radius:16px;border:1px solid #d8e6f0;background:#fff;box-shadow:0 2px 6px #1734510b}
 .showroom-card-link{display:grid;grid-template-columns:44px minmax(0,1fr) 16px;align-items:center;gap:10px;min-height:79px;padding:10px 12px;border-radius:inherit;color:#172d43;text-decoration:none}
 .showroom-card-link:hover{background:#f3f8fc}
-.showroom-card-link:focus-visible,.showroom-rail:focus-visible,.showroom-rail-actions button:focus-visible,.showroom-help summary:focus-visible{outline:2px solid #2e6798;outline-offset:2px}
+.showroom-card-link:focus-visible,.showroom-rail:focus-visible,.showroom-help summary:focus-visible{outline:2px solid #2e6798;outline-offset:2px}
 .showroom-avatar{display:grid;place-items:center;position:relative;width:44px;height:44px;border-radius:12px;overflow:hidden;background:#e6eff9;color:#244a70;border:1px solid #d5e2ef;font-weight:800;font-size:17px}
 .showroom-avatar img{position:absolute;inset:0;display:block;width:100%;height:100%;object-fit:cover;background:#edf3f8}
 .showroom-avatar img:not(.ready){visibility:hidden}
@@ -40,12 +44,13 @@
 @media(max-width:620px){
  .showroom-heading{align-items:flex-start}
  .showroom-register-actions{width:100%}
- .showroom-rail{overflow-y:auto;overflow-x:hidden;max-block-size:267px;scroll-snap-type:y proximity}
+ .showroom-list-bar{grid-template-columns:minmax(0,1fr);gap:8px}
+ .showroom-rail{overflow-y:auto;overflow-x:hidden;max-block-size:max(267px,calc(100vh - 315px));max-block-size:max(267px,calc(100dvh - 315px));scroll-snap-type:y proximity}
  .showroom-cards{grid-auto-flow:row;grid-template-columns:minmax(0,1fr);grid-auto-columns:auto;gap:8px}
 }
 @media(prefers-reduced-motion:reduce){.showroom-rail{scroll-behavior:auto}}
 </style>
-<script src="/showrooms/directory.js?v=2" defer></script>
+<script src="/showrooms/directory.js?v=3" defer></script>
 </head>
 <body>
 <header><div><a class="brand" href="/">PEL<span>A</span>K | پلاک</a></div></header>
@@ -69,10 +74,9 @@
 </div>
 </details></div></div>
 <div class="showroom-listing">
-<div class="showroom-list-bar"><p id="showroom-status" class="hint" role="status" hidden></p>
-<div class="showroom-rail-actions" id="showroom-rail-actions" role="group" aria-label="کنترل حرکت نمایشگاه‌ها" hidden>
-<button id="showroom-prev" type="button" aria-controls="showroom-cards">قبلی</button><button id="showroom-next" type="button" aria-controls="showroom-cards">بعدی</button><button id="showroom-play" type="button" aria-controls="showroom-cards">مکث</button>
-</div></div>
+<div class="showroom-list-bar">
+<label class="showroom-search" id="showroom-search-wrap" hidden><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input id="showroom-search" type="search" aria-label="جستجوی نمایشگاه به نام یا شهر" placeholder="جستجوی نمایشگاه" autocomplete="off" aria-controls="showroom-cards"></label>
+<p id="showroom-status" class="hint" role="status" hidden></p></div>
 <div id="showroom-rail" class="showroom-rail" role="region" aria-label="فهرست نمایشگاه‌ها" tabindex="0"><div id="showroom-cards" class="showroom-cards"></div></div>
 <button id="showroom-retry" type="button" hidden>تلاش دوباره</button>
 <noscript><p>برای مشاهدهٔ فهرست نمایشگاه‌ها، جاوااسکریپت مرورگر را فعال کنید.</p></noscript>
