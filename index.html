@@ -1764,11 +1764,18 @@ function pelakRememberDealerLogin(route){
  try{if(route)sessionStorage.setItem('pelak_dealer_login',JSON.stringify({route,t:Date.now()}));else sessionStorage.removeItem('pelak_dealer_login');}catch{}
 }
 function pelakReturnHomeAfterLogin(){
- let dealer=pelakAfterLoginDealer;
- try{if(!dealer){const saved=JSON.parse(sessionStorage.getItem('pelak_dealer_login')||'null');if(saved&&Date.now()-saved.t<3600000&&['dealer-register','dealer-manage'].includes(saved.route))dealer=saved.route;}}catch{}
+ let dealer=pelakAfterLoginDealer,returnView='';
+ try{
+  if(!dealer){const saved=JSON.parse(sessionStorage.getItem('pelak_dealer_login')||'null');if(saved&&Date.now()-saved.t<3600000&&['dealer-register','dealer-manage'].includes(saved.route))dealer=saved.route;}
+  const intent=JSON.parse(sessionStorage.getItem('pelak_after_login_view')||'null');
+  const age=Date.now()-Number(intent?.t);
+  if(!dealer&&intent?.route==='sell'&&Number.isFinite(age)&&age>=0&&age<1800000)returnView='sell';
+ }catch{}
+ try{sessionStorage.removeItem('pelak_after_login_view');}catch{}
  pelakRememberDealerLogin('');
- if(typeof window.pelakNavigate==='function')window.pelakNavigate(dealer||'listings',{noHistory:true,scroll:!!dealer});
- if(!dealer)window.scrollTo(0,0);
+ const target=dealer||returnView||'listings';
+ if(typeof window.pelakNavigate==='function')window.pelakNavigate(target,{noHistory:true,scroll:!!dealer});
+ if(!dealer&&!returnView)window.scrollTo(0,0);
 }
  function pelakFinishLogin(u,verified=false){user=u;pelakEmailCloseCode();$('password').value='';updateAuth();msg('sellerMessage',verified?'✅ ایمیلت تأیید شد و وارد پلاک شدی. خوش آمدی!':'✅ با موفقیت وارد پلاک شدی.','success');pelakReturnHomeAfterLogin();}
 /* PELAK: exact common domain typos only; never change an address silently. */
@@ -5630,6 +5637,7 @@ html body #pelakDrawer #pelakPushToggle{box-sizing:border-box;display:flex;align
   const url=new URL(location.href);const legacyView=url.searchParams.get('pelakView');const go=legacyView==='messages'?'listings':legacyView;
   if(go&&['admin','listings','support','sell','dealer','dealer-register','dealer-manage'].includes(go)){
    const attempt=()=>{if(typeof window.pelakNavigate==='function'){
+    if(go==='sell'&&!(typeof user!=='undefined'&&user)){try{sessionStorage.setItem('pelak_after_login_view',JSON.stringify({route:'sell',t:Date.now()}));}catch{}}
     window.pelakNavigate(go);url.searchParams.delete('pelakView');history.replaceState(null,'',url.pathname+url.search+url.hash);return true;}return false;};
    if(!attempt())setTimeout(attempt,1600);
   }
