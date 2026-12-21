@@ -1475,7 +1475,9 @@ function pelakInvalidateGlobalSearch(){
  Object.assign(pelakGlobalSearch,{key:'',page:0,busy:false,rows:[],more:false,failed:false});
  pelakGlobalSearch.generation++;
 }
-// Share the same button and live status between the public feed and filtered search.
+// One shared near-end sentinel for the public feed and filtered search.
+let pelakMoreObserver=null;
+const PELAK_FEED_PREFETCH_MARGIN=600;
 function pelakMoreControl(grid,{show=false,busy=false,retry=false,status='',onMore=null}={}){
  let pager=$('pelakPublicPager');
  if(!pager){
@@ -1483,11 +1485,31 @@ function pelakMoreControl(grid,{show=false,busy=false,retry=false,status='',onMo
   const label=document.createElement('span');label.className='pelak-page-indicator';label.setAttribute('role','status');
   const more=document.createElement('button');more.type='button';more.className='btn outline mini';pager.append(label,more);
  }
+ // Every render invalidates the previous callback, including on filter/reset.
+ pelakMoreObserver?.disconnect();pelakMoreObserver=null;
  const [label,more]=pager.children;
- pager.hidden=!show;label.textContent=status;
+ pager.hidden=!show;pager.setAttribute('aria-busy',String(busy));
+ label.textContent=status||(busy?'در حال دریافت آگهی‌ها…':'');
  more.textContent=busy?'در حال دریافت…':retry?'تلاش دوباره':'آگهی‌های بیشتر';
  more.setAttribute('aria-disabled',String(busy));
- more.hidden=!onMore;more.style.display=onMore?'':'none';more.onclick=()=>{if(!busy&&onMore)void onMore();};
+ const canAuto=show&&!busy&&!retry&&!!onMore&&typeof window.IntersectionObserver==='function';
+ let auto=false;
+ if(canAuto){
+  try{
+   const observer=new window.IntersectionObserver(entries=>{
+    if(pelakMoreObserver!==observer||pager.hidden||!pager.getClientRects().length||
+       !entries.some(entry=>entry.target===pager&&entry.isIntersecting))return;
+    // Disarm before requesting; the busy/finished render rearms only if needed.
+    observer.disconnect();pelakMoreObserver=null;void onMore();
+   },{root:null,rootMargin:'0px 0px '+PELAK_FEED_PREFETCH_MARGIN+'px 0px',threshold:0});
+   pelakMoreObserver=observer;observer.observe(pager);auto=true;
+  }catch(_){pelakMoreObserver?.disconnect();pelakMoreObserver=null;}
+ }
+ // A failed request never auto-retries. Keep the explicit retry and old-browser fallback.
+ const manual=show&&!!onMore&&!auto&&(!busy||typeof window.IntersectionObserver!=='function');
+ more.hidden=!manual;more.style.display=manual?'':'none';
+ more.onclick=()=>{if(manual&&!busy&&onMore)void onMore();};
+ if(auto&&!status)label.textContent='آگهی‌های بعدی خودکار نمایش داده می‌شوند.';
 }
 let pelakRenderedFeed={key:null,entries:[]};
 function pelakAppendListingCards(grid,key,rows,renderLeading){
@@ -5986,8 +6008,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 38;</script>
-<script src="./pelak-platform-downloads.js?v=38" defer></script>
+<script>window.pelakLoadedWebBuild = 39;</script>
+<script src="./pelak-platform-downloads.js?v=39" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=35">
 <style id="pelak-footer-social-style">
@@ -5997,7 +6019,7 @@ footer.foot .pelak-footer-social a:focus-visible{outline:2px solid currentColor;
 </style>
 <script src="./pelak-visual-polish.js?v=36" defer></script>
 <script src="./pelak-price-entry.js?v=20261217-1" defer></script>
-<script src="./pelak-discovery-entry.js?v=38" defer></script>
+<script src="./pelak-discovery-entry.js?v=39" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
