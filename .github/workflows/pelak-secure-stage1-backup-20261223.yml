@@ -1,0 +1,164 @@
+name: PELAK one-time encrypted recovery backup
+on:
+  push:
+    branches: [ops/secure-stage1-backup-20261223]
+    paths: ['.github/workflows/pelak-secure-stage1-backup-20261223.yml']
+permissions: {}
+concurrency:
+  group: pelak-secure-stage1-backup-20261223
+  cancel-in-progress: false
+jobs:
+  secure_backup:
+    if: github.run_attempt == 1 && github.event.created == true && github.repository == 'sajadgolzar/pelak-marketplace'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - name: Export database and Storage, validate and encrypt
+        id: backup
+        env:
+          SUPABASE_ACCESS_TOKEN: ${{ secrets.SUPABASE_ACCESS_TOKEN }}
+        run: |
+          set -euo pipefail
+          umask 077
+          scratch="$RUNNER_TEMP/pelak-stage1-secure"
+          mkdir -p "$scratch/payload/storage" "$scratch/project" "$scratch/export"
+          cd "$scratch/project"
+          ref=wzhnkciopeqdbnbknwun
+          export REF="$ref" BACKUP_PAYLOAD="$scratch/payload"
+          test -n "$SUPABASE_ACCESS_TOKEN"
+          cat > "$scratch/recipient.pem" <<'PELAK_CERT'
+          -----BEGIN CERTIFICATE-----
+          MIIENTCCAp2gAwIBAgIUJ8+fvnSBD0V89lNXVzpxibNChuEwDQYJKoZIhvcNAQEL
+          BQAwKjEoMCYGA1UEAwwfUEVMQUsgU3RhZ2UgMSBCYWNrdXAgMjAyNi0xMi0yMzAe
+          Fw0yNjEyMjIyMDUyNDdaFw0yNzEyMjIyMDUyNDdaMCoxKDAmBgNVBAMMH1BFTEFL
+          IFN0YWdlIDEgQmFja3VwIDIwMjYtMTItMjMwggGiMA0GCSqGSIb3DQEBAQUAA4IB
+          jwAwggGKAoIBgQC9MW627I3BoKGcQhT7fiqLrZELCwrs8Tzt713nzy+nQPJTlR7l
+          kyDAqJHxzAu6eR6xAjpWOY9VrUBpvW5ttWFIS9pBDp7TCGhX/V+7GLuSEXZ/D+l2
+          x5NK6GyqNHmwR5WE82N75NwZhkOv9TLTplCHYD2cYmUWGF9ItBiQ5j/ZcPuEVL1g
+          a0rlnoDmkNGd4Eg1K0W8H8XEqt+PHdgwjb0Mfi2A0h7rUisKt5vxAydFWPBbysT8
+          c0VQZD72W36rND5JmzFTaJRt/BEl9q9B23ARkFyUUl1Nl8RJtqFgy1KX4v67grv3
+          BkTBMkTbX/jr0ExiommbaHyHlyu0jiwUoEefqC/JZHKSeemuBFbh86HoaUgCIQCi
+          XrB17ogGDq+Ce20E/rbm/dYQW/vXSOrfChE0XRcAGmtIkLwlwA6pPhLqFYEFgf7E
+          EIkwhLwvjHbjd9pWaUzChqi0O7/M6nFEQ5G2xvClSt0HO3ntcxfN1ak6Giy5mV17
+          JVbhfjY34Lwrax8CAwEAAaNTMFEwHQYDVR0OBBYEFPNG6P4WGucku+VoBKol6Fip
+          DBGCMB8GA1UdIwQYMBaAFPNG6P4WGucku+VoBKol6FipDBGCMA8GA1UdEwEB/wQF
+          MAMBAf8wDQYJKoZIhvcNAQELBQADggGBAI1CwdTyiiM2TPbtKSh/gZC0yo5Rgmcc
+          93WjmumslQQx+EdX8H+svtLJS8U4yxHVCXithg4PYZxmybXVU/4EvHAe2voAvNcn
+          GIQZVqOBtj9gNoiy+jlsiGzYmihzv02l1slD/z04LMZu57P1PzkmORAnetMcUknH
+          EtWUJwsTIh/lCm50aLsWBBh2OXjQ3qFZ8wN8rteOpcREVyVo4ARMmnD4KuYJS3FU
+          Ov7niaOYpIboWHrsxipDh4++BznCxXlWTHCAMM562pzoT9sgNyYR+/PMAgj5WV/K
+          MHPQazok8BdPqeQOA29JcsELawEPwHnHEMMjGTeDZPjDaOMc2BAma0wKfR6z0AAJ
+          gjwc3yZnkrPazVWNNnBEBJU96DnDcwkXCQpWLa1PF37Ux8qm2lTmhnge+VQuLmOV
+          6n3mxhwkCSzO1oyURyh9pzQrGO45NbB0cipBmg2XQWw5iCZXFMyzG0/YmHFGTz5w
+          Qf97h2GVnfbnBGHhyFe4ksyB5gfpZg1JrQ==
+          -----END CERTIFICATE-----
+          PELAK_CERT
+          supabase init > "$scratch/init.log" 2>&1 || { echo 'CLI initialization failed; no data exported.'; exit 1; }
+          # Use official read-only metadata endpoint, never print object names or user records.
+          cat > "$scratch/inventory.py" <<'PY'
+          import os,json,urllib.request,pathlib,re,sys
+          q="SELECT b.id AS bucket, o.name AS object_name, CASE WHEN (o.metadata->>'size') ~ '^[0-9]+$' THEN (o.metadata->>'size')::bigint ELSE NULL END AS bytes FROM storage.buckets b LEFT JOIN storage.objects o ON o.bucket_id=b.id ORDER BY b.id,o.name"
+          req=urllib.request.Request('https://api.supabase.com/v1/projects/'+os.environ['REF']+'/database/query/read-only',data=json.dumps({'query':q}).encode(),headers={'Authorization':'Bearer '+os.environ['SUPABASE_ACCESS_TOKEN'],'Content-Type':'application/json'})
+          with urllib.request.urlopen(req,timeout=40) as r: rows=json.load(r)
+          if isinstance(rows,dict):
+           rows=rows.get('result',rows.get('data',rows.get('rows')))
+          if not isinstance(rows,list): raise SystemExit('Inventory format unavailable')
+          for x in rows:
+           b=x['bucket']; n=x['object_name']; z=x['bytes']
+           if not isinstance(b,str) or not re.fullmatch(r'[A-Za-z0-9_-]+',b):raise SystemExit('Unsupported bucket name')
+           if n is not None and (not isinstance(n,str) or n.startswith('/') or '\\' in n or any(v in ('','..','.') for v in n.split('/')) or z is None):raise SystemExit('Unsafe or unverified object metadata')
+           if n is not None: x['bytes']=int(z)
+          if sum(x['bytes'] or 0 for x in rows)>200*1024*1024:raise SystemExit('Backup exceeds approved low-traffic cap')
+          pathlib.Path(sys.argv[1]).write_text(json.dumps(rows,ensure_ascii=False),encoding='utf-8')
+          PY
+          python "$scratch/inventory.py" "$scratch/payload/storage-inventory.json" >"$scratch/inventory.log" 2>&1 || { echo 'Read-only Storage inventory unavailable.'; exit 1; }
+          run_dump(){
+           name="$1"; shift
+           if ! supabase db dump --remote="$ref" -f "$scratch/payload/$name.sql" "$@" > "$scratch/$name.log" 2>&1; then
+             echo "Logical backup failed in $name; details not printed to public logs."
+             exit 1
+           fi
+           test -s "$scratch/payload/$name.sql"
+           echo "Logical backup $name complete."
+          }
+          run_dump roles --role-only
+          run_dump schema
+          run_dump data --data-only --use-copy -x storage.buckets_vectors -x storage.vector_indexes
+          # Custom auth/storage policies/triggers may be excluded by default; preserve separate metadata schema dump.
+          run_dump platform-schema --schema auth,storage
+          run_dump migration-schema --schema supabase_migrations
+          run_dump migration-data --data-only --use-copy --schema supabase_migrations
+          cd "$scratch"
+          # Clone each nonempty bucket using the official CLI; no private filenames are logged.
+          python - <<'PY'
+          import json,pathlib,subprocess,os
+          root=pathlib.Path(os.environ['BACKUP_PAYLOAD'])
+          rows=json.loads((root/'storage-inventory.json').read_text())
+          for b in sorted({r['bucket'] for r in rows}):
+           dst=root/'storage'/b
+           dst.mkdir(parents=True,exist_ok=True)
+           expected={r['object_name']:r['bytes'] for r in rows if r['bucket']==b and r['object_name'] is not None}
+           if not expected:continue
+           r=subprocess.run(['supabase','storage','cp','--remote='+os.environ['REF'],'--experimental','--recursive','ss:///'+b+'/',str(dst)],cwd=root.parent/'project',stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
+           if r.returncode:raise SystemExit('Storage copy did not complete')
+           found={str(p.relative_to(dst)):p.stat().st_size for p in dst.rglob('*') if p.is_file()}
+           if found!=expected:
+            sub=dst/b
+            if sub.is_dir() and {str(p.relative_to(sub)):p.stat().st_size for p in sub.rglob('*') if p.is_file()}==expected:
+             # Normalize the CLI's possible extra bucket directory locally, never touch remote objects.
+             for p in list(sub.iterdir()):p.rename(dst/p.name)
+             sub.rmdir()
+            else:raise SystemExit('Storage objects did not exactly match inventory')
+          print('Storage verified:',sum(x['object_name'] is not None for x in rows),'objects',sum(x['bytes'] or 0 for x in rows),'bytes')
+          PY
+          python "$scratch/inventory.py" "$scratch/storage-after.json" >"$scratch/inventory-after.log" 2>&1 || { echo 'Final read-only inventory unavailable.'; exit 1; }
+          cmp -s "$scratch/storage-after.json" "$scratch/payload/storage-inventory.json" || { echo 'Storage changed during backup; stop before release.'; exit 1; }
+          # Confirm logical data includes core production auth/listing/storage tables without exposing rows.
+          python - <<'PY'
+          import pathlib,os,re
+          p=pathlib.Path(os.environ['BACKUP_PAYLOAD'])
+          data=(p/'data.sql').read_text(errors='replace')
+          for table in ['auth.users','storage.objects','public.listings','public.pelak_category_listing_drafts']:
+           if not re.search(r'(?m)^COPY\s+'+r'\.'.join('"?'+re.escape(part)+'"?' for part in table.split('.'))+r'\s*\(',data):raise SystemExit('Expected core table absent from data dump: '+table)
+          print('Core data tables present; no records logged.')
+          PY
+          (cd "$scratch/payload"; find . -type f -print0 | sort -z | xargs -0 sha256sum > "$scratch/payload-checksums.txt")
+          cp "$scratch/payload-checksums.txt" "$scratch/payload/SHA256SUMS"
+          tar -C "$scratch/payload" -czf "$scratch/backup.tar.gz" .
+          openssl cms -encrypt -binary -aes-256-gcm -outform DER -in "$scratch/backup.tar.gz" -out "$scratch/export/PELAK-DB-Storage-20261223.cms" "$scratch/recipient.pem"
+          sha256sum "$scratch/export/PELAK-DB-Storage-20261223.cms" | awk '{print $1"  PELAK-DB-Storage-20261223.cms"}' > "$scratch/export/PELAK-DB-Storage-20261223.sha256"
+          test -s "$scratch/export/PELAK-DB-Storage-20261223.cms"
+          echo "encrypted=true" >> "$GITHUB_OUTPUT"
+          echo 'Encrypted backup ready. Plaintext is never uploaded.'
+          
+      - name: Store only encrypted recovery artifact
+        if: steps.backup.outputs.encrypted == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: PELAK-encrypted-recovery-20261223
+          path: ${{ runner.temp }}/pelak-stage1-secure/export/
+          retention-days: 1
+          if-no-files-found: error
+      - name: Verify database restore in isolated local stack
+        if: steps.backup.outputs.encrypted == 'true'
+        run: |
+          set -euo pipefail
+          umask 077
+          scratch="$RUNNER_TEMP/pelak-stage1-secure"
+          mkdir "$scratch/isolated"
+          cd "$scratch/isolated"
+          # Never link this isolated project to production.
+          supabase init > "$scratch/restore-init.log" 2>&1 || { echo 'Isolated restore initialization failed.'; exit 1; }
+          supabase start -x studio,logflare,vector,realtime,imgproxy,inbucket,edge-runtime,supavisor >"$scratch/restore-start.log" 2>&1 || { echo 'Isolated restore server unavailable.'; exit 1; }
+          supabase status -o json > "$scratch/restore-local.json"
+          qa_db="$(jq -er .DB_URL "$scratch/restore-local.json")"
+          [[ "$qa_db" == postgresql://*@127.0.0.1:54322/postgres ]]
+          psql "$qa_db" --single-transaction --set ON_ERROR_STOP=1 --file "$scratch/payload/roles.sql" --file "$scratch/payload/schema.sql" --command 'SET session_replication_role = replica' --file "$scratch/payload/data.sql" >"$scratch/restore.log" 2>&1 || { echo 'Isolated SQL restore did not complete; encrypted backup retained.'; exit 1; }
+          psql "$qa_db" -At -v ON_ERROR_STOP=1 -c "select count(*) from auth.users; select count(*) from public.listings; select count(*) from public.pelak_category_listing_drafts; select count(*) from storage.objects;" >"$scratch/restore-counts.txt"
+          test "$(wc -l < "$scratch/restore-counts.txt")" -eq 4
+          echo 'RESTORE VERIFIED: core tables read in isolated local Supabase; no records logged.'
+          supabase stop >"$scratch/restore-stop.log" 2>&1 || true
+          
