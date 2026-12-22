@@ -14,8 +14,8 @@ const server=createServer(async(req,res)=>{
 
  import {mountCategorySeller} from '/staging/category-listings/pelak-category-drafts.mjs';
  const db={storage:{from:()=>({})},auth:{getUser:async()=>({data:{user:{id:'fixture-owner'}}})},from:table=>query(table),rpc:async(name,params)=>{if(name==='pelak_storefront_review'){window.sent++;window.row.status='pending';}return {data:name==='pelak_property_market_ready_v1'?true:[],error:null}}};
- window.row=null;window.writes=[];window.sent=0;
- function query(table){let payload,mode='read';let q=new Proxy({then:r=>r({data:table==='pelak_storefront_drafts'?window.row:[],error:null}),maybeSingle:async()=>({data:mode==='read'?window.row:persist(),error:null}),single:async()=>({data:persist(),error:null})},{get(t,k){if(k in t)return t[k];return (...args)=>{if(k==='insert'||k==='update'){mode=k;payload=args[0];}return q;}}});function persist(){window.writes.push(payload);window.row={...window.row,...payload,id:'fixture-id',status:'draft'};return window.row;}return q;}
+ window.row=null;window.writes=[];window.sent=0;window.reads=[];window.queryOps=[];
+ function query(table){window.reads.push(table);let payload,mode='read';let q=new Proxy({then:r=>r({data:table==='pelak_storefront_drafts'?window.row:[],error:null}),maybeSingle:async()=>({data:mode==='read'?window.row:persist(),error:null}),single:async()=>({data:persist(),error:null})},{get(t,k){if(k in t)return t[k];return (...args)=>{window.queryOps.push([table,k,...args]);if(k==='insert'||k==='update'){mode=k;payload=args[0];}return q;}}});function persist(){window.writes.push(payload);window.row={...window.row,...payload,id:'fixture-id',status:'draft'};return window.row;}return q;}
  window.pelakNavigate=()=>{};window.cleanup=await window.PelakCategories.activateHome(db);window.runListing=()=>{window.cleanup();const root=document.querySelector('#home');root.replaceChildren();mountCategorySeller(root,db,{category:'property',mediaEnabled:false});};window.ready=true;
  </script></body></html>`);return;
  }
@@ -40,6 +40,33 @@ try{for(const width of [320,390,1365]){
  if(width===390){await form.getByRole('button',{name:'ذخیرهٔ پیش‌نویس'}).click();await p.waitForFunction(()=>window.writes.length===1);assert.equal(await p.evaluate(()=>window.writes[0].city),'فومن');}
  await form.getByRole('button',{name:'ارسال برای بررسی',exact:true}).click();await p.waitForFunction(()=>window.sent===1);assert.equal(await p.evaluate(()=>window.writes.length),width===390?2:1);assert.equal(await p.evaluate(()=>window.writes.at(-1).city),'فومن');assert.equal(errors.length,0,errors.join(';'));
 
+
+ // Supported categories have exactly two equal-sized actions, listing and store.
+ for(const [category,ads,stores] of [['motor','آگهی‌های موتورسیکلت','فروشگاه‌های موتور'],['parts','آگهی‌های لوازم یدکی','فروشگاه‌های لوازم یدکی'],['services','آگهی‌های خدمات','ارائه‌دهندگان خدمات'],['business','آگهی‌های کسب‌وکار','کسب‌وکارها']]){
+  await p.locator('#pelakRealCategoryTabs button[data-category='+category+']').click();
+  const pair=p.locator('#pelakRealCategoryHost .pelak-category-switch');
+  assert.equal(await pair.getByRole('button').count(),2);
+  const a=pair.getByRole('button',{name:ads,exact:true}),b=pair.getByRole('button',{name:stores,exact:true});
+  assert(Math.abs((await a.boundingBox()).width-(await b.boundingBox()).width)<=1);
+  await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');
+  await p.getByRole('button',{name:category==='services'||category==='business'?'ثبت کسب‌وکار':'ثبت فروشگاه',exact:true}).waitFor();
+  await a.click();assert.equal(await a.getAttribute('aria-pressed'),'true');assert.equal(await b.getAttribute('aria-pressed'),'false');
+  await p.getByRole('button',{name:'＋ ثبت آگهی'}).waitFor();
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
+ }
+
+ // One public lost-and-found group retains both old data types, while document registration never accepts photos.
+ await p.locator('#pelakRealCategoryTabs button[data-category=newspaper]').click();
+ const paper=p.locator('#pelakRealCategoryHost .pelak-paper-subtabs');
+ assert.equal(await paper.getByRole('button').count(),4);
+ assert.equal(await paper.getByRole('button',{name:'مدارک مفقودی',exact:true}).count(),0);
+ await paper.getByRole('button',{name:'گمشده و پیداشده',exact:true}).click();
+ await p.waitForFunction(()=>window.queryOps.some(op=>op[0]==='pelak_category_public_listings'&&op[1]==='in'&&op[2]==='category'&&op[3].join(',')==='lost_items,lost_documents'));
+ await p.getByRole('button',{name:'ثبت گمشده یا پیداشده',exact:true}).click();
+ const kind=p.getByLabel('نوع مورد گمشده یا پیداشده',{exact:true});await kind.waitFor();
+ assert.equal(await kind.inputValue(),'');assert.equal(await p.getByRole('form',{name:'فرم ثبت آگهی'}).count(),0);
+ await kind.selectOption('lost_documents');const docForm=p.getByRole('form',{name:'فرم ثبت آگهی'});await docForm.waitFor();assert.equal(await docForm.locator('input[type=file]').count(),0);
+ await kind.selectOption('lost_items');const itemForm=p.getByRole('form',{name:'فرم ثبت آگهی'});assert.equal(await itemForm.locator('input[type=file]').count(),1);
  // New listing uses its selected category and has no owner-management navigation or inventory.
  await p.locator('#pelakRealCategoryTabs button[data-category=parts]').click();
  await p.getByRole('button',{name:'＋ ثبت آگهی'}).click();
