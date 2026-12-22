@@ -1,0 +1,35 @@
+name: PELAK stage 1 isolated category Storage QA
+on:
+  pull_request:
+    paths:
+      - 'staging/category-listings/pelak-category-reservation-v2-STAGING.sql'
+      - 'tests/category-reservation-local-stack.*'
+      - '.github/workflows/pelak-stage1-category-local-stack-qa.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-category:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - name: Start isolated local Supabase (never link a hosted project)
+        run: |
+          scratch="$(mktemp -d)"
+          cd "$scratch"
+          supabase init
+          supabase start -x studio,logflare,vector,realtime,imgproxy,inbucket,edge-runtime,supavisor >"$RUNNER_TEMP/supabase-stage1-start.log" 2>&1 || { tail -n 25 "$RUNNER_TEMP/supabase-stage1-start.log" | sed -E 's/(eyJ|sb_)[A-Za-z0-9._-]+/[redacted]/g'; exit 1; }
+          supabase status -o json > "$RUNNER_TEMP/supabase-stage1-local.json"
+      - name: Apply only the isolated schema fixture and test real Auth, REST and Storage
+        run: |
+          qa_db="$(jq -er .DB_URL "$RUNNER_TEMP/supabase-stage1-local.json")"
+          [[ "$qa_db" == postgresql://*@127.0.0.1:54322/postgres ]]
+          psql "$qa_db" -v ON_ERROR_STOP=1 -f tests/category-reservation-local-stack.sql -f staging/category-listings/pelak-category-foundation.sql -f staging/category-listings/pelak-category-safety-release.sql -f staging/category-listings/pelak-property-market-release.sql -f staging/category-listings/pelak-category-reservation-v2-STAGING.sql -c "NOTIFY pgrst, 'reload schema';"
+          mkdir "$RUNNER_TEMP/pelak-stage1-qa-jpeg"
+          ffmpeg -y -loglevel error -f lavfi -i 'color=c=white:size=128x96' -frames:v 1 -threads 1 "$RUNNER_TEMP/pelak-stage1-qa-jpeg/raw.jpg"
+          QA_LOCAL_STATUS="$RUNNER_TEMP/supabase-stage1-local.json" QA_MEDIA="$RUNNER_TEMP/pelak-stage1-qa-jpeg" node tests/category-reservation-local-stack.mjs

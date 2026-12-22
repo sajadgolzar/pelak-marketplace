@@ -2,7 +2,7 @@
 self.addEventListener('install', () => self.skipWaiting());
 
 // Only cache public site assets. Never cache Supabase API, private photos or auth.
-const PELAK_CACHE = 'pelak-public-shell-v16';
+const PELAK_CACHE = 'pelak-public-shell-v17';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
@@ -12,6 +12,8 @@ const PELAK_STATIC = new Set([
   '/pelak-app-icon-v6-192.png', '/pelak-app-icon-v6-512.png',
   '/pelak-app-icon-v6-180.png', '/pelak-app-icon-v6-maskable.png',
   '/apple-touch-icon.png', '/apple-touch-icon-180x180.png', '/apple-touch-icon-precomposed.png',
+  '/pelak-category-live.js', '/pelak-category-shell.css', '/pelak-location.js', '/pelak-location.css',
+  '/pelak-local-draft-recovery.mjs', '/pelak-listing-image.mjs', '/pelak-heic-worker.mjs',
   '/pelak-font.css', '/fonts/Vazirmatn-variable.woff2', '/discovery.css', '/pelak-car-price.css'
 ]);
 
@@ -33,14 +35,15 @@ self.addEventListener('fetch', event => {
 
   const isHome = url.pathname === '/' || url.pathname === '/index.html';
   const pinnedSdk = url.pathname === '/vendor/supabase.js' && url.search === '?v=2.120.0';
-  const isStatic = PELAK_STATIC.has(url.pathname) || pinnedSdk;
+  const pinnedDecoder = url.pathname === '/vendor/libheif-1.23.7.mjs' && !url.search;
+  const isStatic = PELAK_STATIC.has(url.pathname) || pinnedSdk || pinnedDecoder;
   if (!(isStatic || (isHome && request.mode === 'navigate'))) return;
 
   event.respondWith((async () => {
     const key = isHome ? new URL('/', self.registration.scope).href : request;
     try {
       // A pinned public library is immutable. The existing retry URL deliberately bypasses this cache.
-      if(pinnedSdk){
+      if(pinnedSdk || pinnedDecoder){
         try{const saved=await (await caches.open(PELAK_CACHE)).match(key);if(saved)return saved;}catch(_){}
       }
       const controller = new AbortController();

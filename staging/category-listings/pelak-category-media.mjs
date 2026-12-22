@@ -1,3 +1,4 @@
+import {prepareListingJpeg} from '../../pelak-listing-image.mjs';
 const bucketName='pelak-category-photos';
 const draftTable='pelak_category_listing_drafts';
 const publicTable='pelak_category_public_listings';
@@ -7,53 +8,58 @@ const publicCols='id,category,title,city,details,photo_paths,contact_phone,publi
 function checkedId(id){if(typeof id!=='string'||!uuidRE.test(id))throw new Error('آگهی معتبر نیست.');return id;}
 function checkedPath(path,id){if(typeof path!=='string'||!photoRE.test(path)||!path.startsWith(checkedId(id)+'/'))throw new Error('عکس معتبر نیست.');return path;}
 function unwrap(result,text='انجام نشد. دوباره تلاش کن.'){if(result.error){const e=new Error(text);e.code=result.error.code;throw e;}return result.data;}
-export async function makeListingJpeg(file){
- if(!file || !['image/jpeg','image/webp','image/png'].includes(file.type)||file.size<1||file.size>12*1024*1024)throw new Error('عکس JPEG، WebP یا PNG تا ۱۲ مگابایت انتخاب کن.');
- let bitmap;let objectUrl='';
- try{
-  if(typeof createImageBitmap==='function'){
-   try{bitmap=await createImageBitmap(file,{imageOrientation:'from-image'});}catch{}
-  }
-  if(!bitmap){
-   objectUrl=URL.createObjectURL(file);
-   const img=new Image();img.src=objectUrl;try{await img.decode();}catch{throw new Error('عکس قابل خواندن نیست؛ یک عکس JPEG، PNG یا WebP دیگر انتخاب کن.');}bitmap=img;
-  }
-  const w=bitmap.naturalWidth??bitmap.width,h=bitmap.naturalHeight??bitmap.height;
-  if(!w||!h||w*h>50_000_000)throw new Error('ابعاد عکس بیش از حد بزرگ است.');
-  const scale=Math.min(1,1440/Math.max(w,h)),canvas=document.createElement('canvas');
-  canvas.width=Math.max(1,Math.round(w*scale));canvas.height=Math.max(1,Math.round(h*scale));
-  const ctx=canvas.getContext('2d',{alpha:false});
-  if(!ctx)throw new Error('آماده‌سازی عکس روی این دستگاه ممکن نیست.');
-  ctx.fillStyle='#fff';ctx.fillRect(0,0,canvas.width,canvas.height);ctx.drawImage(bitmap,0,0,canvas.width,canvas.height);
-  const jpeg=await new Promise(resolve=>canvas.toBlob(resolve,'image/jpeg',.84));
-  if(!jpeg||jpeg.type!=='image/jpeg'||jpeg.size>5*1024*1024)throw new Error('عکس آماده نشد؛ عکس سبک‌تری انتخاب کن.');
-  return jpeg;
- }finally{if(objectUrl)URL.revokeObjectURL(objectUrl);bitmap?.close?.();}
-}
+export async function makeListingJpeg(file){return prepareListingJpeg(file,{maxBytes:12*1024*1024,maxEdge:1440,quality:.84,maxPixels:50_000_000,maxOutputBytes:5*1024*1024});}
 export function createCategoryMediaAPI(db){
  const bucket=db.storage.from(bucketName);
- async function draft(id){
+ async function draft(id,expected){
   const u=unwrap(await db.auth.getUser(),'اول وارد حساب پلاک شو.')?.user?.id;
-  if(!u)throw new Error('اول وارد حساب پلاک شو.');
+  if(!u)throw new Error('اول وارد حساب پلاک شو.');if(expected&&u!==expected)throw Error('حساب کاربری تغییر کرده است.');
   const d=unwrap(await db.from(draftTable).select('id,status,photo_paths').eq('id',checkedId(id)).eq('owner_id',u).in('status',['draft','returned']).maybeSingle());
   if(!d)throw new Error('این پیش‌نویس قابل ویرایش نیست.');
   return {d,u};
  }
+ async function putStable(id,path,jpeg){
+  const result=await bucket.upload(path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false});
+  if(result.error){
+   const found=await bucket.list?.(id,{search:path.split('/')[1]}).catch(()=>null);
+   if(found?.error||!found?.data?.some(x=>x.name===path.split('/')[1]&&Number(x.metadata?.size)===jpeg.size))throw Error('بارگذاری عکس ناموفق بود. عکس محفوظ است؛ دوباره تلاش کن.');
+  }
+ }
  return Object.freeze({
-  async upload(id,file){
-   const {d,u}=await draft(id);const paths=d.photo_paths??[];
+  async removeReserved(id,photoId,owner){
+   const u=unwrap(await db.auth.getUser(),'اول وارد حساب پلاک شو.')?.user?.id;
+   if(!u||u!==owner)throw Error('حساب کاربری تغییر کرده است.');
+   return unwrap(await bucket.remove([checkedPath(checkedId(id)+'/'+checkedId(photoId)+'.jpg',id)]),'حذف عکس انجام نشد. دوباره تلاش کن.');
+  },
+  async uploadReserved(id,file,{photoId,jpeg,owner}={}){
+   const u=unwrap(await db.auth.getUser(),'اول وارد حساب پلاک شو.')?.user?.id;
+   if(!u||u!==owner)throw Error('حساب کاربری تغییر کرده است.');
+   const path=checkedPath(checkedId(id)+'/'+checkedId(photoId)+'.jpg',id);
+   jpeg=jpeg??await makeListingJpeg(file);await putStable(id,path,jpeg);return path;
+  },
+  async upload(id,file,{photoId=crypto.randomUUID(),jpeg,owner}={}){
+   const {d,u}=await draft(id,owner);const paths=d.photo_paths??[];
+   const path=checkedPath(id+'/'+checkedId(photoId)+'.jpg',id);
+   if(paths.includes(path))return paths;
    if(paths.length>=8)throw new Error('برای هر آگهی حداکثر ۸ عکس.');
-   const jpeg=await makeListingJpeg(file),path=checkedPath(id+'/'+crypto.randomUUID()+'.jpg',id);
-   unwrap(await bucket.upload(path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false}),'بارگذاری عکس ناموفق بود.');
+   jpeg=jpeg??await makeListingJpeg(file);
+   await putStable(id,path,jpeg);
+   await draft(id,u);
    try{
     const attached=unwrap(await db.from(draftTable).update({photo_paths:[...paths,path]}).eq('id',id).eq('owner_id',u)
      .eq('photo_paths','{'+paths.map(x=>checkedPath(x,id)).join(',')+'}').in('status',['draft','returned']).select('photo_paths').maybeSingle());
     if(!attached)throw new Error('پیش‌نویس هم‌زمان تغییر کرد؛ دوباره تلاش کن.');
     return attached.photo_paths;
-   }catch(e){try{await bucket.remove([path]);}catch{}throw e;}
+   }catch(e){const current=await draft(id,u).catch(()=>null);if(current?.d?.photo_paths?.includes(path))return current.d.photo_paths;throw e;}
   },
-  async remove(id,path){
-   const {d,u}=await draft(id);checkedPath(path,id);const paths=d.photo_paths??[];
+  async discardCandidate(id,photoId,owner){
+   const {d}=await draft(id,owner);const path=checkedPath(id+'/'+checkedId(photoId)+'.jpg',id);
+   if(d.photo_paths?.includes(path))return this.remove(id,path,{owner});
+   unwrap(await bucket.remove([path]),'حذف عکس انجام نشد. دوباره تلاش کن.');
+   return d.photo_paths??[];
+  },
+  async remove(id,path,{owner}={}){
+   const {d,u}=await draft(id,owner);checkedPath(path,id);const paths=d.photo_paths??[];
    if(!paths.includes(path))return paths;
    const updated=unwrap(await db.from(draftTable).update({photo_paths:paths.filter(x=>x!==path)}).eq('id',id)
     .eq('owner_id',u).eq('photo_paths','{'+paths.map(x=>checkedPath(x,id)).join(',')+'}').in('status',['draft','returned']).select('photo_paths').maybeSingle());

@@ -49,8 +49,8 @@ try{for(const width of [320,390,1365]){
  const propertyReg=p.locator('dialog.pelak-real-category-dialog--register');const propertyForm=propertyReg.getByRole('form',{name:'فرم ثبت آگهی'});await propertyForm.waitFor();
  const propertyStatus=propertyReg.locator('.pelak-ad-editor__message'),next=propertyForm.getByRole('button',{name:'مرحلهٔ بعد',exact:true}),previewBtn=propertyForm.getByRole('button',{name:'پیش‌نمایش و ارسال',exact:true});
  const assertFeedback=async fragment=>{await propertyStatus.filter({hasText:fragment}).waitFor({state:'visible'});const box=await propertyStatus.boundingBox();assert(box&&box.y+box.height>0&&box.y<900);};
- // HEIC is not yet a supported input; show an explicit format error rather than losing the photo silently.
- await propertyForm.locator('input[type=file]').setInputFiles({name:'fixture.heic',mimeType:'image/heic',buffer:Buffer.from('fixture')});
+ // Unsupported input must show an explicit format error rather than losing the photo silently; actual HEIC is covered separately.
+ await propertyForm.locator('input[type=file]').setInputFiles({name:'fixture.txt',mimeType:'text/plain',buffer:Buffer.from('fixture')});
  await assertFeedback('فقط عکس JPEG');
  await next.click();await propertyForm.getByLabel('عنوان آگهی',{exact:true}).fill('آپارتمان آزمایشی رشت');
  await next.click();await assertFeedback('استان محل آگهی');
