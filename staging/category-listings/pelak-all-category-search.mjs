@@ -5,7 +5,7 @@ import {bindNearEnd} from './pelak-near-end.mjs';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const terms=s=>String(s??'').normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100);
 const groups={auto:'خودرو',...categoryLabels,business:'فروشگاه و کسب‌وکار'};
-const allowed=new Set(['motor','parts','car_wanted','services','newspaper','jobs','lost_items','lost_documents','roommates']);
+const allowed=new Set(['motor','parts','property','car_wanted','services','newspaper','jobs','lost_items','lost_documents','roommates']);
 const el=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
 const btn=(label,fn)=>{const b=el('button',label);b.type='button';if(fn)b.onclick=fn;return b;};
 const size={car:12,catalog:24,shops:12};
@@ -17,7 +17,7 @@ export function applySearchLocation(q,location={}){
 export function buildAllCategoryQueries(db,{capabilities={},term='',location={},pages={}}={}){
  const q=terms(term),enabled=new Set(capabilities.public??[]),categories=new Set([...enabled].filter(k=>allowed.has(k)));
  if(enabled.has('newspaper'))for(const k of ['jobs','lost_items','lost_documents','roommates'])categories.add(k);
- const storeCategories=['motor','parts','business'].filter(k=>enabled.has(k));
+ const storeCategories=['motor','parts','business','property'].filter(k=>enabled.has(k));
  const tradeIds=q?findTrades(q).slice(0,8).map(t=>t.id).filter(k=>/^[a-z0-9-]+$/.test(k)):[];
  const window=(source,b,time)=>{const from=pages[source]?.offset??0;if(!Number.isSafeInteger(from)||from<0)throw new Error('صفحه نامعتبر');return applySearchLocation(b,location).order(time,{ascending:false}).order('id',{ascending:false}).range(from,from+size[source]);};
  let car=null,catalog=null,shops=null;

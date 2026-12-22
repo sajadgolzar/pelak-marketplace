@@ -18,6 +18,16 @@
   <script>
     (() => {
       if (!/^(?:www\.)?pelakauto\.com$/i.test(location.hostname)) return;
+      const market = /^\/market\/(ad|shop)\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/i.exec(location.pathname);
+      if (market) {
+        const marketUrl = 'https://pelakauto.ir/market/' + market[1].toLowerCase() + '/' + market[2].toLowerCase() + '/';
+        const marketLink = document.getElementById('pelak-missing-link');
+        marketLink.href = marketUrl;
+        marketLink.textContent = 'باز کردن همین صفحه در پلاک';
+        document.getElementById('pelak-missing-note').textContent = 'این صفحه روی دامنهٔ اصلی پلاک باز می‌شه.';
+        location.replace(marketUrl);
+        return;
+      }
       const match = /^\/ads\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/i.exec(location.pathname);
       if (!match) return;
       const url = 'https://pelakauto.ir/ads/' + match[1].toLowerCase() + '/';

@@ -3,7 +3,7 @@ import {createCategoryMediaAPI} from './pelak-category-media.mjs';
 
 export const queueLabels=Object.freeze({...categoryLabels});
 const statuses=Object.freeze({pending:['pending'],draft:['draft','returned']});
-const canPublish=new Set(['services','car_wanted','motor','parts','newspaper','jobs','lost_items','lost_documents','roommates']);
+const canPublish=new Set(['services','car_wanted','motor','parts','property','newspaper','jobs','lost_items','lost_documents','roommates']);
 const table='pelak_category_listing_drafts';
 function applyScope(query,status,category){
  const valid=statuses[status];
@@ -22,7 +22,7 @@ export async function categoryReviewCount(db,{status,category='all'}){
 }
 export async function categoryReviewRows(db,{status,category='all',offset,limit}){
  if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>30)throw new TypeError('صفحهٔ بررسی معتبر نیست.');
- const {data,error}=await applyScope(db.from(table).select('id,category,title,city,status,details,photo_paths,intent,amount_toman,created_at'),status,category).order('created_at',{ascending:true}).order('id',{ascending:true}).range(offset,offset+limit-1);
+ const {data,error}=await applyScope(db.from(table).select('id,category,title,city,status,details,photo_paths,intent,amount_toman,created_at'+(globalThis.PelakCategorySafetyReady?',resubmitted_after_return':'')),status,category).order('created_at',{ascending:true}).order('id',{ascending:true}).range(offset,offset+limit-1);
  if(error||!Array.isArray(data)||data.length>limit)throw new Error('فهرست دسته‌های تازه در دسترس نیست.');
  return data.map(item=>({...item,_pelakCategoryReview:true}));
 }
@@ -31,7 +31,7 @@ export function categoryReviewCard(doc,db,item,{active,refresh,notice}){
  const card=node('article');card.className='car-card';card.dataset.queueCategory=item.category;
  const badge=node('span',queueLabels[item.category]??'آگهی');badge.className='badge';
  const label={pending:'منتظر بررسی',draft:'پیش‌نویس',returned:'برگشت برای اصلاح'}[item.status]??'';
- card.append(badge,node('h3',item.title),node('p',[item.city,label,item.intent==='wanted'?'درخواست خرید / خدمات':''].filter(Boolean).join(' · ')));
+ card.append(badge);if(item.resubmitted_after_return===true){const changed=node('span','ویرایش‌شده');changed.className='badge';card.append(changed);}card.append(node('h3',item.title),node('p',[item.city,label,item.intent==='wanted'?'درخواست خرید / خدمات':''].filter(Boolean).join(' · ')));
  if(item.amount_toman!==null&&item.amount_toman!==undefined&&Number.isFinite(Number(item.amount_toman)))card.append(node('p',Number(item.amount_toman).toLocaleString('fa-IR')+' تومان'));
  const details=node('details');details.append(node('summary','مشاهدهٔ جزئیات'));
  let parsed;try{parsed=JSON.parse(item.details);}catch{}
@@ -39,6 +39,7 @@ export function categoryReviewCard(doc,db,item,{active,refresh,notice}){
  if(!parsed&&item.details)details.append(node('p',item.details));
  card.append(details);
  if(item.status!=='pending')return card;
+ if(globalThis.PelakCategorySafetyReady)details.addEventListener('toggle',async function hint(){if(!details.open||!active()||!card.isConnected)return;details.removeEventListener('toggle',hint);try{const r=await db.rpc('pelak_category_duplicate_hint',{p_id:item.id});if(!active()||!card.isConnected||r.error||!Number.isSafeInteger(r.data)||r.data<=0)return;const x=node('p','آگهی مشابه همین حساب: '+(r.data>20?'۲۰+':r.data.toLocaleString('fa-IR'))+' · صرفاً برای بررسی');x.className='badge';details.append(x);}catch{}});
  const media=createCategoryMediaAPI(db),buttons=[];
  const act=(label,action,success)=>{
   const button=node('button',label);button.type='button';button.className='btn outline mini';buttons.push(button);
