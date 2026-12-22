@@ -14,7 +14,7 @@ export const categoryFields = Object.freeze({
  newspaper:['متن آگهی'],
  jobs:['نام کارفرما','رستهٔ شغلی','نوع همکاری','شیوهٔ کار','شرح موقعیت'],
  lost_items:['وضعیت','نوع وسیله','محدودهٔ تقریبی','توضیحات'],
- lost_documents:['نوع مدرک','محدودهٔ تقریبی','توضیحات'],
+ lost_documents:['وضعیت','نوع مدرک','محدودهٔ تقریبی','توضیحات'],
  roommates:['نوع درخواست','محلهٔ تقریبی','سهم ماهانه (تومان)','توضیحات']
 });
 const table='pelak_category_listing_drafts';

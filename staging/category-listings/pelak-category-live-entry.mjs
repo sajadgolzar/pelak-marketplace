@@ -7,8 +7,15 @@ import {mountCategoryHeader} from './pelak-category-ticker.mjs';
 import {categoryDirectoryLoaders} from './pelak-category-directory-loaders.mjs';
 
 export const publicRoutes=Object.freeze({'/services/':'services','/motorcycles/':'motor','/parts/':'parts','/wanted-cars/':'car_wanted','/newspaper/':'newspaper','/businesses/':'business','/property/':'property'});
+export const categoryViews=Object.freeze({
+ property:{ads:'آگهی‌های املاک',stores:'مشاوران املاک',adCategory:'property',store:'property'},
+ motor:{ads:'آگهی‌های موتورسیکلت',stores:'فروشگاه‌های موتور',adCategory:'motor',store:'motor'},
+ parts:{ads:'آگهی‌های لوازم یدکی',stores:'فروشگاه‌های لوازم یدکی',adCategory:'parts',store:'parts'},
+ services:{ads:'آگهی‌های خدمات',stores:'ارائه‌دهندگان خدمات',adCategory:'services',store:'business'},
+ business:{ads:'آگهی‌های کسب‌وکار',stores:'کسب‌وکارها',adCategory:'services',store:'business'}
+});
 export function categoryAtPath(path){return typeof path==='string'&&Object.hasOwn(publicRoutes,path)?publicRoutes[path]:null;}
-export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',openLogin,onOpenOwner,geography,onOpenStore}={}){
+export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',openLogin,onOpenOwner,geography,onOpenStore,onModeChange}={}){
  if(!root?.ownerDocument||!db?.auth?.getUser||!db?.from||!db?.rpc)throw TypeError('Existing PELAK client and host required');
  const d=root.ownerDocument,status=d.createElement('p'),content=d.createElement('section');status.setAttribute('role','status');root.replaceChildren(status,content);
  let stop=null,listener=null,generation=0,closed=false;
@@ -18,12 +25,23 @@ export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities=
   const category=categoryAtPath(path);
   if(category==='property'&&capabilities.privateDrafts?.includes('property')&&!capabilities.public?.includes('property')){
    const title=d.createElement('h2');title.textContent='املاک';const text=d.createElement('p');text.textContent='در حال حاضر آگهی منتشرشده‌ای وجود ندارد. می‌توانی مشخصات ملک یا دفتر مشاور املاک را به صورت پیش‌نویس خصوصی ذخیره کنی.';const controls=d.createElement('div');controls.className='pelak-category-registration-options';const btn=(label,fn)=>{const a=d.createElement('button');a.type='button';a.textContent=label;a.onclick=fn;controls.append(a);};btn('ثبت فروش یا اجاره ملک',()=>onOpenOwner?.('property','offer'));btn('درخواست خرید یا اجاره ملک',()=>onOpenOwner?.('property','wanted'));btn('ثبت دفتر مشاور املاک',()=>onOpenStore?.('property'));content.append(title,text,controls);
-  }else if(category==='property'&&capabilities.public?.includes('property')){
-   const nav=d.createElement('div'),pane=d.createElement('section');nav.className='pelak-category-subtabs';content.append(nav,pane);let current=null;const choose=mode=>{current?.();pane.replaceChildren();for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));current=mode==='stores'?mountStorefrontDirectory(pane,db,{category:'property',initialStoreId:params?.get?.('store')??null,location:geography}):mountCategoryCatalog(pane,db,{category:'property',initialId:params?.get?.('ad')??null,onRegister:capabilities.owner===true?onOpenOwner:undefined,location:geography});};
-   for(const [mode,label] of [['ads','آگهی‌های املاک'],['stores','مشاوران املاک']]){const b=d.createElement('button');b.type='button';b.dataset.mode=mode;b.textContent=label;b.onclick=()=>choose(mode);nav.append(b);}choose(params?.get?.('store')||params?.get?.('stores')==='1'?'stores':'ads');stop=()=>current?.();
   }else if(!category||!Array.isArray(capabilities.public)||!capabilities.public.includes(category))unavailable();
   else if(category==='newspaper')stop=mountNewspaper(content,db,{initialId:params?.get?.('ad')??null,initialSection:params?.get?.('section')??null,canSubmit:capabilities.owner===true,openLogin,location:geography});
-  else if(category==='business'||(['motor','parts'].includes(category)&&params?.get?.('store')))stop=mountStorefrontDirectory(content,db,{category,initialStoreId:params?.get?.('store')??null,location:geography});
+  else if(Object.hasOwn(categoryViews,category)){
+   const config=categoryViews[category],nav=d.createElement('nav'),pane=d.createElement('section');nav.className='pelak-category-switch';nav.setAttribute('aria-label','نوع نمایش '+config.ads);content.append(nav,pane);
+   let current=null,activeMode=null,initial=true;
+   const choose=mode=>{
+    if(activeMode===mode)return;activeMode=mode;current?.();pane.replaceChildren();
+    for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
+    if(mode==='stores')current=mountStorefrontDirectory(pane,db,{category:config.store,heading:config.stores,initialStoreId:initial?params?.get?.('store')??null:null,location:geography});
+    else current=mountCategoryCatalog(pane,db,{category:config.adCategory,storefrontOnly:category==='business',initialId:initial?params?.get?.('ad')??null:null,onRegister:capabilities.owner===true?onOpenOwner:undefined,location:geography});
+    initial=false;onModeChange?.(mode);
+   };
+   for(const [mode,label,glyph] of [['ads',config.ads,'M4 5h16v14H4zM7 9h10m-10 4h10m-10 3h7'],['stores',config.stores,'M3 9l2-5h14l2 5v3h-2v8H5v-8H3zm2 3h14m-9 8v-5h4v5']]){
+    const b=d.createElement('button');b.type='button';b.dataset.mode=mode;const svg=d.createElementNS('http://www.w3.org/2000/svg','svg'),line=d.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');line.setAttribute('d',glyph);svg.append(line);b.append(svg,d.createTextNode(label));b.onclick=()=>choose(mode);nav.append(b);
+   }
+   choose(params?.get?.('store')||params?.get?.('stores')==='1'?'stores':params?.get?.('ad')?'ads':params?.get?.('mode')==='stores'?'stores':params?.get?.('mode')==='ads'?'ads':category==='business'?'stores':'ads');stop=()=>current?.();
+  }
   else stop=mountCategoryCatalog(content,db,{category,initialId:params?.get?.('ad')??null,location:geography,onRegister:capabilities.owner===true?onOpenOwner:undefined});
  }else if(view==='owner'&&capabilities.owner===true){
   stop=mountCategoryOwnerRoute(content,db,{params,mediaEnabled:capabilities.media===true,initialIntent,onSignIn:openLogin});

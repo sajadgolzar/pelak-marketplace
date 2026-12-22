@@ -4,8 +4,8 @@ import { mountStorefrontOwner } from './pelak-storefronts.mjs';
 
 export const STOREFRONT_CATEGORIES = Object.freeze(['motor','parts','business','property']);
 const channels = new Set(['listing','store']);
-const listingOptions=Object.entries(categoryLabels).filter(([key])=>key!=='stay');
-const publicListings=new Set(listingOptions.map(([key])=>key));
+const listingOptions=Object.entries(categoryLabels).filter(([key])=>key!=='stay'&&key!=='lost_documents');
+const publicListings=new Set([...listingOptions.map(([key])=>key),'lost_documents']);
 const ownerListings=publicListings;const ownerStores=STOREFRONT_CATEGORIES;
 export function readOwnerCategory(params) {
  const category=params.get('category'), panel=params.get('panel')??'listing';
@@ -35,7 +35,7 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
   }
   const filter=node('select');filter.setAttribute('aria-label','انتخاب دسته');filter.className='pelak-category-owner-select';
   for(const [category,label] of options){const opt=node('option',label);opt.value=category;filter.append(opt);}
-  filter.value=selected.category;filter.onchange=()=>{if(writeInProgress()){filter.value=selected.category;return;}selected={...selected,category:filter.value};void reload();};
+  filter.value=selected.category==='lost_documents'?'lost_items':selected.category;filter.onchange=()=>{if(writeInProgress()){filter.value=selected.category==='lost_documents'?'lost_items':selected.category;return;}selected={...selected,category:filter.value};void reload();};
   const label=node('label');label.className='pelak-owner-shell__category';label.append(node('span','دسته‌بندی'),filter);menu.replaceChildren(tabs,label);
  }
  async function reload(){
@@ -45,7 +45,17 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
   actor=res&&!res.error?res.data?.user?.id??null:null;
   if(!actor){status.textContent=registrationOnly?'برای ثبت آگهی وارد پلاک شو.':'برای مدیریت آگهی و فروشگاه وارد پلاک شو.';if(onSignIn){const b=node('button','ورود به پلاک');b.type='button';b.className='pelak-owner-shell__signin';b.onclick=onSignIn;view.append(b);}return;}
   const mount=selected.panel==='store'?mountStore:mountSeller;
-  const childRoot=node('div');view.replaceChildren(childRoot);status.textContent='';head.hidden=registrationOnly;if(!registrationOnly)build();try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
+  const childRoot=node('div');view.replaceChildren(childRoot);status.textContent='';head.hidden=registrationOnly;if(!registrationOnly)build();
+  if(selected.panel==='listing'&&['lost_items','lost_documents'].includes(selected.category)){
+   const select=node('select'),label=node('label'),legend=node('span','نوع مورد *'),panes=new Map();let type=registrationOnly&&selected.category==='lost_items'?'':selected.category;
+   select.setAttribute('aria-label','نوع مورد گمشده یا پیداشده');select.required=true;label.className='pelak-ad-editor__field pelak-lost-kind-field';label.append(legend,select);
+   for(const [key,text] of [['','انتخاب نوع مورد'],['lost_items','وسیله'],['lost_documents','مدرک']]){const opt=node('option',text);opt.value=key;select.append(opt);}
+   const box=node('div');box.className='pelak-ad-editor pelak-lost-kind';const header=node('section');header.className='pelak-ad-editor__section';header.append(node('h3','گمشده و پیداشده'),label);box.append(header);childRoot.append(box);
+   function chooseType(next){if(writeInProgress()){select.value=type;return;}type=next;select.value=type;for(const [k,p] of panes)p.root.hidden=k!==type;if(!type)return;selected.category=type;
+    if(!panes.has(type)){const pane=node('div');pane.className='pelak-lost-kind-pane';childRoot.append(pane);try{const cleanup=mountSeller(pane,db,{category:type,mediaEnabled,initialIntent,registrationOnly});panes.set(type,{root:pane,cleanup});}catch{pane.remove();head.hidden=false;status.textContent='این بخش در دسترس نیست.';}}
+   }
+   select.onchange=()=>chooseType(select.value);chooseType(type);child=()=>{for(const p of panes.values())p.cleanup?.();panes.clear();childRoot.replaceChildren();};
+  }else try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
  }
  const listener=db.auth.onAuthStateChange?.((event,session)=>{
   const uid=session?.user?.id??null;

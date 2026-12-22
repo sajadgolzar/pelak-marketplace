@@ -34,8 +34,8 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
  function add(key,row,store=false){
   if(!uuid.test(String(row.id)))return;
   const mark=(store?'store:':key+':')+row.id;if(seen.has(mark))return;seen.add(mark);
-  const group=store?'store':key;let grid=boxes.get(group);
-  if(!grid){const section=el('section'),head=el('div');section.className='pelak-all-category-group';head.className='pelak-category-catalog-controls';head.append(el('h3',store?'فروشگاه‌ها و کسب‌وکارها':groups[key]??key));if(onOpenCategory&&key!=='auto'&&!store)head.append(btn('مشاهدهٔ این دسته',()=>onOpenCategory(key)));grid=el('div');grid.className='pelak-category-catalog-grid'+(key==='auto'&&!store?' pelak-global-car-grid':'');section.append(head,grid);boxes.set(group,grid);results.append(section);}
+  const group=store?'store':key==='lost_documents'?'lost_items':key;let grid=boxes.get(group);
+  if(!grid){const section=el('section'),head=el('div');section.className='pelak-all-category-group';head.className='pelak-category-catalog-controls';head.append(el('h3',store?'فروشگاه‌ها و کسب‌وکارها':groups[group]??group));if(onOpenCategory&&key!=='auto'&&!store)head.append(btn('مشاهدهٔ این دسته',()=>onOpenCategory(group)));grid=el('div');grid.className='pelak-category-catalog-grid'+(key==='auto'&&!store?' pelak-global-car-grid':'');section.append(head,grid);boxes.set(group,grid);results.append(section);}
   if(key==='auto'&&!store&&typeof window.pelakRenderMarketplaceCarCard==='function'){
    const same=window.pelakRenderMarketplaceCarCard(row);if(same){cards.push(same);grid.append(same.node);same.activate();return;}
   }

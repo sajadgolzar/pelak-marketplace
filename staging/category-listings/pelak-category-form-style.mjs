@@ -5,7 +5,7 @@ export function installCategoryFormStyle(doc){
 .pelak-real-category-dialog.pelak-real-category-dialog--register{width:min(94vw,760px);box-sizing:border-box}
 .pelak-owner-shell,.pelak-ad-editor{direction:rtl;min-width:0;width:100%;max-width:760px;margin-inline:auto;box-sizing:border-box;color:#10233f;font:inherit;--p-line:#dae4ee;--p-green:#17683f;--p-muted:#54667c}
 .pelak-owner-shell *,.pelak-ad-editor *{box-sizing:border-box;min-width:0}
-.pelak-owner-shell [hidden],.pelak-ad-editor [hidden]{display:none!important}
+.pelak-owner-shell [hidden],.pelak-ad-editor [hidden],.pelak-lost-kind-pane[hidden]{display:none!important}.pelak-lost-kind{margin-bottom:9px}.pelak-lost-kind h3{margin:0 0 8px;font-size:15px}
 .pelak-owner-shell h1,.pelak-ad-editor h2{margin:0 0 7px;font:inherit;font-weight:850;font-size:clamp(17px,4.4vw,23px);line-height:1.55}
 .pelak-ad-editor p,.pelak-owner-shell p{overflow-wrap:anywhere}
 .pelak-owner-shell__head{margin-block:0 12px;padding:12px;border:1px solid var(--p-line);border-radius:14px;background:#fff}
