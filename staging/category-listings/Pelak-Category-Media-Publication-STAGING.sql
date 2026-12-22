@@ -17,7 +17,7 @@ INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 
 CREATE TABLE public.pelak_category_public_listings (
  id uuid PRIMARY KEY REFERENCES public.pelak_category_listing_drafts(id) ON DELETE CASCADE,
- category text NOT NULL CHECK(category IN ('motor','parts')),
+ category text NOT NULL CHECK(category IN ('motor','parts','newspaper')),
  title text NOT NULL, city text NOT NULL, details text NOT NULL,
  photo_paths text[] NOT NULL CHECK(cardinality(photo_paths) BETWEEN 1 AND 8),
  contact_phone text NOT NULL CHECK(contact_phone ~ '^\+98[0-9]{10}$'),
@@ -72,7 +72,15 @@ CREATE FUNCTION pelak_category_private.submit(p_id uuid) RETURNS void
    WHERE id=p_id AND owner_id=auth.uid() AND status IN('draft','returned') FOR UPDATE;
   IF NOT FOUND THEN RAISE exception 'Draft is unavailable' USING errcode='22023'; END IF;
   PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths);
-  IF d.category IN('motor','parts') AND NOT d.share_verified_phone THEN
+  IF d.category='newspaper' THEN
+   IF NOT pg_input_is_valid(d.details,'jsonb') THEN RAISE exception 'A valid body is required' USING errcode='22023'; END IF;
+   IF jsonb_typeof(d.details::jsonb) IS DISTINCT FROM 'object'
+    OR jsonb_typeof(d.details::jsonb -> 'متن آگهی') IS DISTINCT FROM 'string'
+    OR char_length(btrim(d.details::jsonb ->> 'متن آگهی')) NOT BETWEEN 10 AND 1300 THEN
+    RAISE exception 'A valid body is required' USING errcode='22023';
+   END IF;
+  END IF;
+  IF d.category IN('motor','parts','newspaper') AND NOT d.share_verified_phone THEN
    RAISE exception 'Contact consent is required' USING errcode='22023';
   END IF;
   UPDATE public.pelak_category_listing_drafts SET status='pending' WHERE id=p_id;
@@ -87,10 +95,18 @@ CREATE FUNCTION pelak_category_private.approve(p_id uuid) RETURNS void
   IF auth.uid() IS NULL OR public.pelak_my_admin_role()::text IS DISTINCT FROM 'super_admin'
   THEN RAISE insufficient_privilege; END IF;
   SELECT * INTO d FROM public.pelak_category_listing_drafts WHERE id=p_id AND status='pending' FOR UPDATE;
-  IF NOT FOUND OR d.category NOT IN('motor','parts') THEN
+  IF NOT FOUND OR d.category NOT IN('motor','parts','newspaper') THEN
    RAISE exception 'This category is not enabled for public listing' USING errcode='22023';
   END IF;
   PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths);
+  IF d.category='newspaper' THEN
+   IF NOT pg_input_is_valid(d.details,'jsonb') THEN RAISE exception 'A valid body is required' USING errcode='22023'; END IF;
+   IF jsonb_typeof(d.details::jsonb) IS DISTINCT FROM 'object'
+    OR jsonb_typeof(d.details::jsonb -> 'متن آگهی') IS DISTINCT FROM 'string'
+    OR char_length(btrim(d.details::jsonb ->> 'متن آگهی')) NOT BETWEEN 10 AND 1300 THEN
+    RAISE exception 'A valid body is required' USING errcode='22023';
+   END IF;
+  END IF;
   IF d.share_verified_phone THEN SELECT '+'||ltrim(phone,'+') INTO seller_phone
    FROM auth.users WHERE id=d.owner_id AND phone_confirmed_at IS NOT NULL; END IF;
   IF seller_phone IS NULL OR seller_phone !~ '^\+98[0-9]{10}$' THEN

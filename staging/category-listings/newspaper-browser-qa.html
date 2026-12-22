@@ -1,0 +1,14 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href=pelak-newspaper.css><div id="target"></div><script type=module>
+import {mountNewspaper} from './pelak-newspaper.mjs';
+let n=0;const ck=v=>{if(!v)throw Error('check '+n);n++};const tick=()=>new Promise(r=>setTimeout(r,25));const $=s=>document.querySelector(s);
+const id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',src='data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7';
+const row={id,category:'newspaper',title:'تیتر نمونهٔ روزنامه',details:JSON.stringify({'متن آگهی':'توضیحات واقعی در نسخهٔ آزمایشی <img src=x>'}),city:'رشت',photo_paths:[id+'/'+id+'.jpg'],published_at:'2026-12-22T00:00:00Z'};
+const db={storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:src}})})},from:()=>{const f={select:()=>f,eq:()=>f,order:()=>f,limit:()=>f,then:(resolve)=>resolve({data:[row]}),maybeSingle:async()=>({data:row})};return f;}};
+try{
+ mountNewspaper($('#target'),db);await tick();ck($('.pelak-paper-card').textContent.includes(row.title));
+ ck($('.pelak-paper-copy p').textContent.includes('<img src=x>')&&document.querySelectorAll('img').length===1);
+ $('.pelak-paper-card-link').click();await tick();ck($('.pelak-paper-grid').hidden&&$('.pelak-paper-detail h2').textContent===row.title);
+ $('.pelak-paper-detail button').click();ck(!$('.pelak-paper-grid').hidden&&!$('.pelak-paper-detail').children.length);
+ ck(document.documentElement.scrollWidth<=innerWidth);document.body.dataset.result='pass:'+n;
+}catch(error){document.body.dataset.result='fail:'+error.message;}
+</script>

@@ -1,12 +1,13 @@
 import { createCategoryMediaAPI } from './pelak-category-media.mjs';
 // Staging adapter, using the existing authenticated Supabase client.
 // Deliberately never provisions a client or writes to production by itself.
-export const categoryLabels = Object.freeze({motor:'موتورسیکلت',parts:'لوازم یدکی',property:'املاک',stay:'اقامت'});
+export const categoryLabels = Object.freeze({motor:'موتورسیکلت',parts:'لوازم یدکی',property:'املاک',stay:'اقامت',newspaper:'آگهی روزنامه‌ای'});
 export const categoryFields = Object.freeze({
  motor:['مدل','سال ساخت','کارکرد (کیلومتر)','قیمت (تومان)'],
  parts:['نام قطعه','سازگار با چه خودرویی؟','وضعیت قطعه','قیمت (تومان)'],
  property:['فروش یا رهن‌واجاره','محله','متراژ','قیمت یا ودیعه و اجاره'],
- stay:['نوع اقامتگاه','ظرفیت','تعداد اتاق','قیمت هر شب']
+ stay:['نوع اقامتگاه','ظرفیت','تعداد اتاق','قیمت هر شب'],
+ newspaper:['متن آگهی']
 });
 const table='pelak_category_listing_drafts';
 function exactCategory(key){if(!Object.hasOwn(categoryLabels,key))throw new Error('دستهٔ آگهی معتبر نیست.');return key;}
@@ -45,7 +46,7 @@ const node=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)
 const button=(text,action)=>{const a=node('button',text);a.type='button';a.addEventListener('click',action);return a;};
 export function mountCategorySeller(root,db,{category,mediaEnabled=false}){
  const k=exactCategory(category),api=createCategoryDraftAPI(db,{mediaEnabled}),media=mediaEnabled?createCategoryMediaAPI(db):null;
- const form=node('form'),list=node('div'),status=node('p'),title=node('input'),city=node('input'),details=Object.fromEntries(categoryFields[k].map(s=>[s,node('input')]));
+ const form=node('form'),list=node('div'),status=node('p'),title=node('input'),city=node('input'),details=Object.fromEntries(categoryFields[k].map(s=>[s,node(k==='newspaper'?'textarea':'input')]));
  let edit=null,busy=false,epoch=0,photos=[];
  const consent=node('input');consent.type='checkbox';
  const picture=node('input');picture.type='file';picture.accept='image/jpeg,image/png,image/webp';
@@ -53,11 +54,11 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false}){
  title.required=city.required=true;title.maxLength=100;city.maxLength=80;
  status.setAttribute('role','status');
  function field(c,a){const l=node('label',c);l.append(a);return l;}
- for(const a of Object.values(details))a.maxLength=180;
+ for(const a of Object.values(details)){a.maxLength=k==='newspaper'?1300:180;if(k==='newspaper'){a.minLength=10;a.required=true;a.rows=6;}}
  const save=node('button','ذخیرهٔ پیش‌نویس');save.type='submit';
  const reset=button('فرم جدید',()=>{edit=null;photos=[];form.reset();paintPhotos();});
- form.append(field('عنوان',title),field('شهر',city),...Object.entries(details).map(([s,a])=>field(s,a)));
- if(media && ['motor','parts'].includes(k))form.append(field('اجازه می‌دهم شمارهٔ تأییدشدهٔ حسابم بعد از تأیید آگهی به خریدار نمایش داده شود.',consent));
+ form.append(field(k==='newspaper'?'تیتر آگهی':'عنوان',title),field('شهر',city),...Object.entries(details).map(([s,a])=>field(s,a)));
+ if(media && ['motor','parts','newspaper'].includes(k))form.append(field('اجازه می‌دهم شمارهٔ تأییدشدهٔ حسابم بعد از تأیید آگهی به خریدار نمایش داده شود.',consent));
  form.append(save,reset);if(media)form.append(photoPanel);
  function paintPhotos(){
   if(!media)return;
@@ -107,7 +108,7 @@ export function mountCategoryReview(root,db,{mediaEnabled=false}={}){
     if(media){
      const preview=node('div');row.append(preview);
      for(const path of (x.photo_paths??[]).slice(0,8))media.preview(path,x.id).then(url=>{if(v!==epoch)return;const img=node('img');img.src=url;img.alt='عکس پیوست';img.width=120;img.loading='lazy';preview.append(img);}).catch(()=>{});
-     if(['motor','parts'].includes(x.category)){const publish=button('تأیید و انتشار',async()=>{publish.disabled=true;try{await media.approve(x.id);await sync();}catch(error){status.textContent=error.message;publish.disabled=false;}});row.append(publish);}
+     if(['motor','parts','newspaper'].includes(x.category)){const publish=button('تأیید و انتشار',async()=>{publish.disabled=true;try{await media.approve(x.id);await sync();}catch(error){status.textContent=error.message;publish.disabled=false;}});row.append(publish);}
     }
     return row;}));
   }catch(e){if(v===epoch){for(const [a,b] of Object.entries(buttons))b.textContent=categoryLabels[a];status.textContent=e.message;}}

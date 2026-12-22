@@ -37,10 +37,10 @@ const stay=await api.save('stay',{title:'سوئیت ساختگی',city:'رشت',
 await api.submit(motor.id);await api.submit(part.id);assert.equal((await api.mine()).length,3);
 await assert.rejects(()=>api.pending('motor'));await assert.rejects(()=>api.save('motor',{title:'نباید',city:'رشت'},motor.id));
 await as(B);assert.deepEqual(await api.mine(),[]);await assert.rejects(()=>api.submit(stay.id));
-await as(M);assert.deepEqual(await api.counts(),{motor:1,parts:1,property:0,stay:0});
+await as(M);assert.deepEqual(await api.counts(),{motor:1,parts:1,property:0,stay:0,newspaper:0});
 assert.equal((await api.pending('motor'))[0].id,motor.id);
 await api.returnForEdit(motor.id);
-assert.deepEqual(await api.counts(),{motor:0,parts:1,property:0,stay:0});
+assert.deepEqual(await api.counts(),{motor:0,parts:1,property:0,stay:0,newspaper:0});
 await as(A);assert.equal((await api.save('motor',{title:'اصلاح',city:'رشت'},motor.id)).title,'اصلاح');
 await api.submit(motor.id);await as(M);assert.equal((await api.pending('motor'))[0].title,'اصلاح');
 assert.equal((await api.pending('parts'))[0].id,part.id);
