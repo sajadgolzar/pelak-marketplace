@@ -1,0 +1,83 @@
+/* Newspaper subcategories use the same compact, accessible design as PELAK's main tabs. */
+.pelak-paper-section {
+  direction: rtl; min-width: 0; width: 100%; max-width: 1100px;
+  margin: 0 auto; color: #10233f; box-sizing: border-box;
+}
+.pelak-paper-section > h1 {
+  font: inherit !important; font-size: clamp(18px, 4.7vw, 22px) !important;
+  font-weight: 850 !important; line-height: 1.65 !important;
+  margin: 6px 0 2px !important; padding: 0 !important;
+}
+.pelak-paper-section > h1 + p {
+  margin: 0 0 10px !important; color: #52647a; font-size: 13px !important;
+  line-height: 1.65 !important;
+}
+.pelak-paper-section > .pelak-paper-subtabs {
+  display: grid !important; grid-template-columns: repeat(6,minmax(0,1fr));
+  align-items: stretch !important; gap: 6px !important;
+  margin: 0 0 10px !important; padding: 0 !important; background: transparent !important;
+  width: 100% !important; max-width: none !important;
+}
+.pelak-paper-section .pelak-paper-subtabs > button {
+  grid-column: span 2; display: flex !important; flex-direction: column !important;
+  align-items: center !important; justify-content: center !important; gap: 4px !important;
+  box-sizing: border-box !important; width: 100% !important; min-width: 0 !important;
+  height: 72px !important; min-height: 72px !important; margin: 0 !important;
+  padding: 5px 3px !important; border: 1px solid #d5dbe3 !important;
+  border-radius: 12px !important; background: #fff !important; color: #42546a !important;
+  box-shadow: none !important; font: inherit !important; font-size: 12px !important;
+  font-weight: 700 !important; line-height: 1.35 !important; text-align: center !important;
+  white-space: normal !important; overflow-wrap: anywhere !important;
+  appearance: none; -webkit-appearance: none;
+}
+.pelak-paper-section .pelak-paper-subtabs > button:nth-last-child(-n+2) {grid-column:span 3}
+.pelak-paper-section .pelak-paper-subtabs > button[aria-pressed="true"] {
+  border-color: #228351 !important; background: #e2f5e9 !important; color: #14633a !important;
+}
+.pelak-paper-section .pelak-paper-subtabs > button > svg {
+  display: block !important; width: 22px !important; height: 22px !important;
+  flex: 0 0 22px !important; max-width: 22px !important; max-height: 22px !important;
+  overflow: visible !important; margin: 0 !important; fill: none !important;
+  stroke: currentColor !important; stroke-width: 1.7 !important;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.pelak-paper-section .pelak-paper-subtabs > button > svg > path {
+  fill: none !important; stroke: currentColor !important; stroke-width: 1.7 !important;
+  stroke-linecap: round; stroke-linejoin: round;
+}
+.pelak-paper-section [hidden] {display: none !important}
+.pelak-paper-section .pelak-paper-job-filters:not([hidden]) {
+  display: grid !important; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 6px;
+  margin-bottom: 10px;
+}
+.pelak-paper-section .pelak-paper-job-filters > :is(input,select) {
+  min-width: 0; width: 100%; min-height: 44px; margin: 0; border: 1px solid #d5dbe3;
+  border-radius: 10px; padding: 6px; background: white; font: inherit; font-size: 16px;
+  color: #10233f;
+}
+.pelak-paper-section > .pelak-paper-job-filters + div {margin: 0 0 10px}
+.pelak-paper-section > .pelak-paper-job-filters + div:empty {display: none}
+.pelak-paper-section > .pelak-paper-job-filters + div > button {
+  width: 100% !important; min-height: 44px !important; margin: 0 !important;
+  padding: 8px 12px !important; border: 1px solid #16836b !important;
+  border-radius: 10px !important; background: #16836b !important; color: white !important;
+  font: inherit !important; font-size: 14px !important; font-weight: 800 !important;
+  line-height: 1.6 !important; box-shadow: none !important;
+}
+.pelak-paper-section > .pelak-paper-job-filters + div > button::before {content: "＋ "; font-size: 16px}
+.pelak-paper-section > p[role="status"]:empty {display:none}
+.pelak-paper-section > p[role="status"]:not(:empty) {
+  color: #52647a; font-size: 13px !important; text-align: center; padding: 12px;
+  margin: 8px 0 !important; border: 1px solid #dfe6ee; border-radius: 12px; background: #fff;
+}
+.pelak-paper-section > .pelak-paper-grid {display:grid; grid-template-columns:minmax(0,1fr); gap:9px}
+.pelak-paper-section button:focus-visible {outline:2px solid #1f7e50; outline-offset:2px}
+main:has(#category-content .pelak-paper-section) > :is(h1,.intro) {display:none}
+@media(min-width: 761px) {
+  .pelak-paper-section > .pelak-paper-subtabs {grid-template-columns:repeat(5,minmax(0,1fr))}
+  .pelak-paper-section .pelak-paper-subtabs > button,
+  .pelak-paper-section .pelak-paper-subtabs > button:nth-last-child(-n+2) {grid-column:span 1}
+  .pelak-paper-section .pelak-paper-job-filters:not([hidden]) {grid-template-columns:repeat(4,minmax(0,1fr))}
+  .pelak-paper-section > .pelak-paper-job-filters + div > button {width:auto !important; min-width:220px}
+  .pelak-paper-section > .pelak-paper-grid {grid-template-columns:repeat(3,minmax(0,1fr))}
+}
