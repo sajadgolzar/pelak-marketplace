@@ -70,9 +70,9 @@
     const r=await op.select(fields).maybeSingle();if(r.error||!r.data)throw fail();if(active)await refresh();
    }catch(e){if(active)status.textContent=e.message;}finally{busy=false;save.disabled=false;}
   };
-  const sub=db.auth.onAuthStateChange?.((event)=>{
-   if(event==='SIGNED_OUT'){++epoch;actor=null;row=null;form.reset();form.hidden=true;actions.replaceChildren();contents.replaceChildren();status.textContent='از حساب خارج شدی.';}
-   if(event==='SIGNED_IN')setTimeout(()=>{if(active)void refresh();},0);
+  const sub=db.auth.onAuthStateChange?.((event,session)=>{
+   if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&actor&&session?.user?.id!==actor)){++epoch;actor=null;row=null;form.reset();form.hidden=true;actions.replaceChildren();contents.replaceChildren();status.textContent='از حساب خارج شدی.';}
+   if(event==='SIGNED_IN'&&session?.user?.id&&!actor)setTimeout(()=>{if(active)void refresh();},0);
   });
   status.textContent='در حال بررسی دسترسی…';void refresh();
   return ()=>{active=false;++epoch;sub?.data?.subscription?.unsubscribe?.();root.replaceChildren();};
