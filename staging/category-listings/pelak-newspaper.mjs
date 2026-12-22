@@ -1,3 +1,5 @@
+import {applySearchLocation} from './pelak-all-category-search.mjs';
+import {bindNearEnd} from './pelak-near-end.mjs';
 import {createCategoryCard} from './pelak-category-card.mjs';
 import {tradeGroups,tradeById,findTrades,normalizeTrade} from './pelak-trade-taxonomy.mjs';
 import {createCategoryMediaAPI} from './pelak-category-media.mjs';
@@ -15,7 +17,7 @@ function noticeFacts(kind,data){
  return (keys[kind]??[]).map(k=>data[k]).filter(v=>typeof v==='string'&&v.trim());
 }
 function jobFacts(data){return [tradeById[data['رستهٔ شغلی']]?.label,data['نام کارفرما'],data['نوع همکاری'],data['شیوهٔ کار']].filter(v=>typeof v==='string'&&v.trim());}
-export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null,initialSection=null}={}){
+export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null,initialSection=null,location}={}){
  const api=createCategoryMediaAPI(db),grid=e('div'),detail=e('section'),message=e('p'),controls=e('div'),editor=e('section');
  const wrapper=e('section');wrapper.className='pelak-paper-section';grid.className='pelak-paper-grid';detail.className='pelak-paper-detail';
  root.replaceChildren(wrapper);message.setAttribute('role','status');
@@ -29,9 +31,9 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
  function opt(target,value,label){const a=e('option',label);a.value=value;target.append(a);}
  opt(work,'','همهٔ شیوه‌های کار');for(const mode of ['حضوری','دورکاری','ترکیبی'])opt(work,mode,mode);
  opt(trade,'','همهٔ رسته‌ها');for(const group of tradeGroups){const og=e('optgroup');og.label=group.label;for(const t of group.trades)opt(og,t.id,t.label);trade.append(og);}
- filters.append(jobSearch,jobCity,work,trade);
- wrapper.append(h,intro,sections,filters,controls,message,grid,detail,editor);
- let alive=true,active=0,unmountEditor=null,kind='newspaper',displayedRows=[],cards=[];
+ filters.append(jobSearch,...(!location?[jobCity]:[]),work,trade);
+ const more=button('آگهی‌های بیشتر',()=>{});more.onclick=null;wrapper.append(h,intro,sections,filters,controls,message,grid,more,detail,editor);const pager=bindNearEnd(more,fetchPage);
+ let alive=true,active=0,unmountEditor=null,kind='newspaper',displayedRows=[],cards=[],offset=0,hasMore=false;const seen=new Set();
  const modes=Object.fromEntries(Object.entries(names).map(([key,label])=>{const b=button(label,()=>choose(key));b.prepend(sectionIcon(key));return [key,b];}));
  sections.append(...Object.values(modes));
  function choose(key){
@@ -40,9 +42,9 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   for(const [id,b] of Object.entries(modes))b.setAttribute('aria-pressed',String(id===kind));
   filters.hidden=kind!=='jobs';jobSearch.value='';work.value='';trade.value='';
   intro.textContent=intros[kind];
-  if(register)register.textContent=registerLabels[kind];void load();
+  if(register)register.textContent=registerLabels[kind];if(!initialId)void load();
  }
- for(const field of [jobSearch,jobCity,work,trade])field.addEventListener(field===jobSearch?'input':'change',draw);
+ let filterTimer;for(const field of [jobSearch,jobCity,work,trade])field.addEventListener(field===jobSearch?'input':'change',()=>{clearTimeout(filterTimer);++active;pager.reset(false);filterTimer=setTimeout(load,field===jobSearch?280:0);});
  const register=(canSubmit||openLogin)?button('ثبت آگهی روزنامه‌ای',()=>{
    if(!canSubmit){openLogin?.();return;}
    if(unmountEditor){unmountEditor();unmountEditor=null;return;}
@@ -64,13 +66,13 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   if(observer){waiting.set(img,load);observer.observe(img);}else void load();
  }
  async function view(id){
-  const turn=++active;message.textContent='در حال دریافت آگهی…';
+  const turn=++active;pager.reset(false);message.textContent='در حال دریافت آگهی…';
   try{
    const row=await api.detail(id);if(!alive||turn!==active)return;
    if(!row||row.category!==kind){message.textContent='آگهی در دسترس نیست.';return;}
    grid.hidden=true;message.textContent='';
    const headline=e('h2',row.title);headline.tabIndex=-1;
-   const back=button('بازگشت به آگهی‌ها',()=>{++active;detail.replaceChildren();grid.hidden=false;grid.querySelector('button')?.focus();});
+   const back=button('بازگشت به آگهی‌ها',()=>{++active;detail.replaceChildren();grid.hidden=false;if(!seen.size)load();else pager.reset(hasMore);grid.querySelector('button')?.focus();});
    const gallery=e('div');gallery.className='pelak-paper-gallery';
    for(const path of (kind==='lost_documents'?[]:(row.photo_paths??[])).slice(0,8)){const figure=e('div');figure.className='pelak-paper-photo';gallery.append(figure);photo(path,row.id,'عکس آگهی '+row.title,figure);}
    const body=e('p',bodyOf(row.details,kind));body.className='pelak-paper-body';
@@ -79,24 +81,17 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
    headline.focus();
   }catch(error){if(alive&&turn===active)message.textContent=error.message;}
  }
- function draw(){
-  const q=normalizeTrade(jobSearch.value), matches=new Set(findTrades(jobSearch.value).map(x=>x.id));
-  const rows=kind==='jobs'?displayedRows.filter(r=>{
-   const d=readFields(r.details), k=d['رستهٔ شغلی'];
-   return (!q||normalizeTrade([r.title,d['نام کارفرما']].join(' ')).includes(q)||matches.has(k))
-    &&(!jobCity.value||r.city===jobCity.value)&&(!work.value||d['شیوهٔ کار']===work.value)&&(!trade.value||k===trade.value);
-  }):displayedRows;
-  message.textContent=rows.length?'':kind==='jobs'?'فرصت شغلی با این فیلترها پیدا نشد.':'هنوز در این بخش آگهی منتشر نشده.';
-  cards.splice(0).forEach(c=>c.dispose());grid.replaceChildren();
-  for(const row of rows){const card=createCategoryCard({...row,category:kind},{db,category:kind,onOpen:()=>void view(row.id)});cards.push(card);grid.append(card.node);}
-
+ function draw(rows){
+  for(const row of rows){if(seen.has(row.id))continue;seen.add(row.id);const card=createCategoryCard({...row,category:kind},{db,category:kind,onOpen:()=>void view(row.id)});cards.push(card);grid.append(card.node);}
+  message.textContent=seen.size?'':kind==='jobs'?'فرصت شغلی با این فیلترها پیدا نشد.':'هنوز در این بخش آگهی منتشر نشده.';
  }
- async function load(){
-  const turn=++active;displayedRows=[];grid.hidden=false;cards.splice(0).forEach(c=>c.dispose());grid.replaceChildren();detail.replaceChildren();message.textContent='در حال دریافت آگهی‌ها…';
-  try{
-   const rows=await api.list(kind);if(!alive||turn!==active)return;
-   displayedRows=rows;jobCity.replaceChildren();opt(jobCity,'','همهٔ شهرها');for(const city of [...new Set(rows.map(r=>r.city).filter(Boolean))])opt(jobCity,city,city);draw();
-  }catch(error){if(alive&&turn===active)message.replaceChildren(e('span',error.message+' '),button('تلاش دوباره',()=>void load()));}
+ async function fetchPage(){const turn=active,old=offset,k=kind;message.textContent='در حال دریافت آگهی‌ها…';
+  try{let q=db.from('pelak_category_public_listings').select('id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at,expires_at,storefront_id').eq('category',k);
+   if(location)q=applySearchLocation(q,location);else if(jobCity.value)q=q.eq('city',jobCity.value);
+   if(k==='jobs'){const term=String(jobSearch.value).normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100);if(term){const ids=findTrades(term).slice(0,8).map(x=>x.id).filter(x=>/^[a-z0-9-]+$/.test(x));q=q.or(['title','details'].map(f=>f+'.ilike.%'+term+'%').concat(ids.map(x=>'details.ilike.%'+x+'%')).join(','));}if(trade.value)q=q.ilike('details','%'+trade.value+'%');if(work.value)q=q.ilike('details','%'+work.value+'%');}
+   const r=await q.order('published_at',{ascending:false}).order('id',{ascending:false}).range(old,old+9);if(!alive||turn!==active)return false;if(r.error||!Array.isArray(r.data))throw new Error('دریافت آگهی‌ها ناموفق بود.');const batch=r.data.slice(0,9);offset=old+batch.length;hasMore=r.data.length>9;draw(batch);return hasMore;
+  }catch(e){if(alive&&turn===active)message.textContent=e.message;throw e;}
  }
- choose(Object.hasOwn(names,initialSection)?initialSection:'newspaper');if(initialId&&/^[0-9a-f-]{36}$/i.test(initialId))void view(initialId);return ()=>{alive=false;++active;cards.splice(0).forEach(c=>c.dispose());observer?.disconnect();unmountEditor?.();root.replaceChildren();};
+ function load(){++active;offset=0;hasMore=false;seen.clear();displayedRows=[];grid.hidden=false;cards.splice(0).forEach(c=>c.dispose());grid.replaceChildren();detail.replaceChildren();pager.reset();void pager.start();}
+ choose(Object.hasOwn(names,initialSection)?initialSection:'newspaper');if(initialId&&/^[0-9a-f-]{36}$/i.test(initialId)){void view(initialId);initialId=null;}else if(initialId){initialId=null;load();}return ()=>{alive=false;++active;clearTimeout(filterTimer);pager.close();cards.splice(0).forEach(c=>c.dispose());observer?.disconnect();unmountEditor?.();root.replaceChildren();};
 }

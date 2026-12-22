@@ -1484,6 +1484,7 @@ function pelakGlobalSearchFilters(){
   if(!Number.isFinite(n)||n<0)throw Error('بازه عددی جست‌وجو معتبر نیست.');
   f[key]=n;
  }
+ const local=window.PelakLocation?.get();if(local?.cities?.length){f._pelakCities=local.cities;f.country='ایران';}
  if(('min_price' in f||'max_price' in f)&&!f.currency)throw Error('برای فیلتر قیمت، ارز را انتخاب کنید.');
  for(const k of ['year','cc','hp','price'])if(f['min_'+k]!=null&&f['max_'+k]!=null&&f['min_'+k]>f['max_'+k])throw Error('حداقل بازه نباید بیشتر از حداکثر باشد.');
  return f;
@@ -1574,7 +1575,7 @@ async function pelakLoadGlobalSearchPage(page){
   const offset=page*PELAK_PAGE_SIZE;
   const cols=window.pelakPublicFetchColumns;
   if(!cols||cols==='*')throw Error('ستون‌های جست‌وجو آماده نیستند.');
-  let query=db.rpc('pelak_search_public_v1',{p_filters:JSON.parse(key)}).select(cols);
+  const {_pelakCities,...filters}=JSON.parse(key);let query=db.rpc('pelak_search_public_v1',{p_filters:filters}).select(cols);if(_pelakCities?.length)query=query.in('city',_pelakCities);
   if(state.sort!=='newest')query=query.order('price',{ascending:state.sort==='cheap',nullsFirst:false});
   const {data,error}=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+PELAK_PAGE_SIZE);
   if(gen!==state.generation||key!==state.key)return;
@@ -2722,8 +2723,38 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
 /* PELAK admin extension. Authorization MUST be enforced by database RPCs. */
 (function(){
  const get=id=>document.getElementById(id);
+ let ownerHealthLoad=null;
+ function syncOwnerHealth(){
+  const owner=role==='super_admin'&&roleUserId===user?.id;
+  if(window.pelakSyncOwnerHealth){window.pelakSyncOwnerHealth(owner?'super_admin':null);return;}
+  if(!owner||ownerHealthLoad)return;
+  ownerHealthLoad=window.pelakLoadScreenScript('/pelak-owner-health.js?v=2')
+   .then(()=>window.pelakSyncOwnerHealth?.(role==='super_admin'&&roleUserId===user?.id?'super_admin':null))
+   .catch(()=>{}).finally(()=>{ownerHealthLoad=null;});
+ }
+ window.pelakLazyOwnerHealthV2=true;
+ window.addEventListener('pelak:admin-role',syncOwnerHealth);
  let role=null, adminRows=[], roleUserId=null, retryTimer=null, retryCount=0, roleRequest=0;
  let reviewOffset=0,reviewMatching=0,reviewRequest=0,adminPhotoObserver=null;const reviewPageSize=30;
+ let reviewCategory='all',categoryReviewControls=null;
+ function syncCategoryReviewControls(){
+  const api=window.PelakCategories?.adminQueue,status=get('adminStatusFilter').value;
+  const enabled=api&&role==='super_admin'&&['pending','draft'].includes(status);
+  if(!enabled){if(categoryReviewControls)categoryReviewControls.hidden=true;reviewCategory='all';return null;}
+  if(!categoryReviewControls){
+   const label=document.createElement('label'),select=document.createElement('select');
+   label.textContent='دستهٔ آگهی ';label.style.display='block';label.style.marginBottom='8px';
+   select.setAttribute('aria-label','فیلتر دستهٔ آگهی‌های مدیریت');
+   for(const [value,name] of Object.entries({all:'همهٔ دسته‌ها',car:'خودرو',...api.queueLabels})){
+    const o=document.createElement('option');o.value=value;o.textContent=name;select.append(o);
+   }
+   select.onchange=()=>{reviewCategory=select.value;reviewOffset=0;void refreshAdmin();};
+   label.append(select);get('adminReviewPagination').prepend(label);categoryReviewControls=label;
+  }
+  categoryReviewControls.hidden=false;categoryReviewControls.querySelector('select').value=reviewCategory;
+  return api;
+ }
+
  const escapeHTML=x=>String(x??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
  function notice(s,error=false){const n=get('adminMessage');n.textContent=s;n.className='notice '+(error?'error':'success');}
  async function rpc(name,args={}){const {data,error}=await db.rpc(name,args);if(error)throw error;return data;}
@@ -2760,7 +2791,7 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
   reviewRequest++;reviewOffset=0;reviewMatching=0;adminRows=[];window.pelakAdminRows=[];
   adminPhotoObserver?.disconnect();adminPhotoObserver=null;
   get('adminListings')?.replaceChildren();
-  get('adminStatusFilter').value='pending';
+  get('adminStatusFilter').value='pending';reviewCategory='all';if(categoryReviewControls)categoryReviewControls.hidden=true;
   for(const [id,label] of [['adminTotal','کل: —'],['adminDraft','پیش‌نویس: —'],['adminPublished','منتشرشده: —'],['adminPageInfo','—']])if(get(id))get(id).textContent=label;
   for(const id of ['adminPagePrev','adminPageNext'])if(get(id))get(id).disabled=true;
  }
@@ -2787,11 +2818,17 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
   adminPhotoObserver?.disconnect();adminPhotoObserver=null;adminRows=[];window.pelakAdminRows=[];get('adminListings').replaceChildren();reviewControls(true);
   try{
    const statusFilter=get('adminStatusFilter').value;
-   const result=await rpc('pelak_admin_review_page_v1',{p_status:statusFilter,p_risk:'all',p_offset:reviewOffset,p_limit:reviewPageSize});
+   const queue=syncCategoryReviewControls(),category=reviewCategory;
+   const includeCars=!queue||category==='all'||category==='car',includeCategories=!!queue&&category!=='car';
+   const scope={status:statusFilter,category};
+   const [result,categoryCount]=await Promise.all([
+    includeCars?rpc('pelak_admin_review_page_v1',{p_status:statusFilter,p_risk:'all',p_offset:reviewOffset,p_limit:reviewPageSize}):Promise.resolve({rows:[],matching:0,counts:null}),
+    includeCategories?queue.categoryReviewCount(db,scope).catch(()=>null):Promise.resolve(0)
+   ]);
    if(!active())return;
    if(!result||!Array.isArray(result.rows)||result.rows.length>reviewPageSize||!Number.isSafeInteger(Number(result.matching)))throw Error('پاسخ صفحه مدیریت معتبر نیست.');
-   reviewMatching=Number(result.matching);
-   if(reviewOffset>0&&reviewOffset>=reviewMatching){reviewOffset=reviewMatching?Math.floor((reviewMatching-1)/reviewPageSize)*reviewPageSize:0;return refreshAdmin();}
+   const carMatching=Number(result.matching);reviewMatching=carMatching+(categoryCount??0);
+   if(categoryCount!==null&&reviewOffset>0&&reviewOffset>=reviewMatching){reviewOffset=reviewMatching?Math.floor((reviewMatching-1)/reviewPageSize)*reviewPageSize:0;return refreshAdmin();}
    let rows=result.rows;
    get('adminMessage').classList.add('hidden');
    if(rows.length){
@@ -2817,10 +2854,21 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
     }
    }
    if(statusFilter==='pending')rows=rows.filter(r=>r.listing_status==='draft');
-   adminRows=rows;window.pelakAdminRows=rows;
-   get('adminTotal').textContent='کل: '+Number(result.counts?.total||0).toLocaleString('fa-IR');
-   get('adminDraft').textContent='پیش‌نویس: '+Number(result.counts?.draft||0).toLocaleString('fa-IR');
-   get('adminPublished').textContent='منتشرشده: '+Number(result.counts?.published||0).toLocaleString('fa-IR');
+   let categoryRows=[],categoryError=categoryCount===null;
+   if(includeCategories&&categoryCount){
+    const page=queue.partitionReviewPage({offset:reviewOffset,limit:reviewPageSize,carCount:carMatching,carRows:rows.length,includeCars,includeCategories});
+    if(page.limit&&page.offset<categoryCount){
+     try{categoryRows=await queue.categoryReviewRows(db,{...scope,...page});}catch{categoryError=true;}
+     if(!active())return;
+    }
+   }
+   if(categoryError)notice('دسته‌های تازه موقتاً در دسترس نیستند؛ دوباره تلاش کن.',true);
+   adminRows=[...rows,...categoryRows];window.pelakAdminRows=rows;
+   const carCounts=result.counts;
+   get('adminTotal').textContent=carCounts?'کل خودرو: '+Number(carCounts.total||0).toLocaleString('fa-IR'):'';
+   get('adminDraft').textContent=carCounts?'پیش‌نویس خودرو: '+Number(carCounts.draft||0).toLocaleString('fa-IR'):'';
+   get('adminPublished').textContent=carCounts?'خودروی منتشرشده: '+Number(carCounts.published||0).toLocaleString('fa-IR'):'';
+   for(const id of ['adminTotal','adminDraft','adminPublished'])get(id).hidden=!carCounts;
    renderAdmin();reviewControls();
   }catch(e){if(active()){reviewMatching=0;reviewControls();notice('خطا در دریافت فهرست مدیریت: '+e.message,true);}}
  }
@@ -2842,8 +2890,17 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
   if(typeof IntersectionObserver==='function')adminPhotoObserver=new IntersectionObserver(entries=>{for(const entry of entries)if(entry.isIntersecting){adminPhotoObserver?.unobserve(entry.target);entry.target._pelakLoadAdminPhoto?.();}},{rootMargin:'160px'});
   const rows=adminRows,request=reviewRequest,uid=user?.id;
   if(!rows.length){target.textContent='';const empty=document.createElement('div');empty.className='empty';empty.textContent=get('adminStatusFilter').value==='pending'?'آگهی تازه‌ای در انتظار تأیید نیست.':'آگهی‌ای برای نمایش وجود ندارد.';target.append(empty);return;}
-  for(const item of rows){const el=document.createElement('article');el.className='car-card';
+  for(const item of rows){
+   if(item._pelakCategoryReview){
+    if(role==='super_admin'&&window.PelakCategories?.adminQueue){
+     const active=()=>request===reviewRequest&&uid===user?.id&&role==='super_admin';
+     target.append(window.PelakCategories.adminQueue.categoryReviewCard(document,db,item,{active,refresh:refreshAdmin,notice}));
+    }
+    continue;
+   }
+   const el=document.createElement('article');el.className='car-card';
    el.innerHTML=(item._url?'<img class="pelak-admin-thumb" src="'+escapeHTML(item._url)+'" alt="تصویر خودرو">': '<div class="pelak-admin-no-photo">'+(item._imageError?'تصویر قابل نمایش نیست':'تصویر آگهی موجود نیست')+'</div>')+'<h3>'+escapeHTML(item.title)+'</h3><div class="meta">'+escapeHTML([item.make,item.model,item.trim,item.year].filter(Boolean).join(' · '))+'</div><p class="meta">وضعیت: '+escapeHTML(({draft:'پیش‌نویس',published:'منتشرشده',archived:'غیرفعال / بایگانی',sold:'فروخته‌شده'})[item.listing_status]||item.listing_status)+' | شناسه: <span dir="ltr">'+escapeHTML(item.id)+'</span></p>';
+   if(categoryReviewControls&&!categoryReviewControls.hidden){const label=document.createElement('span');label.className='badge';label.textContent='خودرو';el.prepend(label);}
    if(item._edited){
     const edited=document.createElement('span');
     edited.className='badge';
@@ -2900,6 +2957,7 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
  }
  get('adminRefresh').onclick=refreshAdmin;
  get('adminStatusFilter').onchange=()=>{reviewOffset=0;refreshAdmin();};
+ window.addEventListener('pelak:category-admin-ready',()=>{if(role==='super_admin'&&!get('adminPanel').classList.contains('hidden')){reviewOffset=0;void refreshAdmin();}});
  window.addEventListener('pelak:admin-section',e=>{if(e.detail?.section!=='listings'||!role)return;reviewOffset=0;get('adminStatusFilter').value='pending';refreshAdmin();});
  get('adminPagePrev').onclick=()=>{reviewOffset=Math.max(0,reviewOffset-reviewPageSize);refreshAdmin();};
  get('adminPageNext').onclick=()=>{if(reviewOffset+reviewPageSize<reviewMatching){reviewOffset+=reviewPageSize;refreshAdmin();}};
@@ -3047,7 +3105,7 @@ function prepareAdminPanel(){
  const ready=document.readyState==='loading'?new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true})):Promise.resolve();
  adminPanelTask=ready.then(()=>{
   if(!adminAllowed||viewNow!=='admin')return null;
-  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=7');
+  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=8');
  }).then(result=>{
   if(result===null||!adminAllowed||viewNow!=='admin')return;
   if(window.pelakMountAdminSections?.()!==true)throw new Error('admin sections unavailable');
@@ -6011,7 +6069,6 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 </script>
 
-<script src="./pelak-owner-health.js"></script>
 <script src="/pelak-account-access.js?v=4"></script>
 <script src="/pelak-listing-followup.js?v=2"></script>
 <script defer src="/pelak-published-revision-review.js?v=3"></script>
@@ -6689,6 +6746,9 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner{padding-b
  }if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 })();
 </script>
-<script src="/pelak-category-live.js?v=1" defer></script>
+<link rel="stylesheet" href="/pelak-location.css?v=1">
+<script src="/pelak-location.js?v=1" defer></script>
+<script src="/pelak-category-live.js?v=2" defer></script>
+<script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

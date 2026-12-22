@@ -18,7 +18,7 @@
   const nav=document.createElement('div');nav.id='pelakAdminTabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','بخش‌های مدیریت');
   const panes={},tabs={},headings={},closers={};
   const adminRefresh=document.getElementById('adminRefresh');
-  const sections=['listings','stats','accounts','followup','showrooms','propertyPilot','categoryPreview','reports','support','bugs','access'];
+  const sections=['listings','stats','accounts','followup','showrooms','reports','support','bugs','access'];
   for(const id of sections){
    const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.hidden=true;panes[id]=pane;
    const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-expanded','false');tabs[id]=tab;nav.append(tab);
@@ -53,6 +53,7 @@
     select.value=value;
     select.dispatchEvent(new Event('change',{bubbles:true}));
     for(const item of statusButtons)item.setAttribute('aria-pressed',String(item===button));
+    syncDraftArea();
     window.dispatchEvent(new CustomEvent('pelak:admin-listing-status',{detail:{status:value}}));
    });
    statusButtons.push(button);listingTabs.append(button);
@@ -61,7 +62,13 @@
   listingStyle.textContent='#pelakListingStatusTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#pelakListingStatusTabs button[aria-pressed="true"]{background:#10233f;color:#fff;border-color:#10233f}';
   document.head.append(listingStyle);
   const pendingEdits=document.createElement('div');pendingEdits.id='pelakAdminPendingRevisions';pendingEdits.hidden=true;
-  panes.listings.append(listingTabs,stats,pendingEdits,filter,listing);
+  const draftArea=document.createElement('section');draftArea.id='pelakUnifiedDrafts';draftArea.hidden=true;
+  const propertyDetails=document.createElement('details');propertyDetails.id='pelakDraftProperty';
+  const propertySummary=document.createElement('summary');propertySummary.textContent='🏠 املاک · پیش‌نویس خصوصی';propertyDetails.append(propertySummary);
+  draftArea.append(propertyDetails);
+  const draftStyle=document.createElement('style');draftStyle.textContent='#pelakUnifiedDrafts[hidden],#pelakDraftProperty[hidden]{display:none!important}#pelakDraftProperty{border:1px solid #d6e0eb;border-radius:12px;padding:10px;margin:12px 0;background:#f7f9fc}#pelakDraftProperty summary{cursor:pointer;font-weight:750;color:#16304d}';
+  document.head.append(draftStyle);
+  panes.listings.append(listingTabs,draftArea,stats,pendingEdits,filter,listing);
   panes.access.append(owner);
 
   // Owner-only showroom management; every RPC repeats the super_admin check.
@@ -373,39 +380,33 @@
    else window.addEventListener('resize',syncHeader,{passive:true});
   }
   let active=null,scheduled=false,pilotEpoch=0,pilotUnmount=null;
-  let previewEpoch=0,previewUnmount=null;
-  const previewPanel=document.createElement('div');panes.categoryPreview.append(previewPanel);
-  function closeCategoryPreview(){++previewEpoch;previewUnmount?.();previewUnmount=null;previewPanel.replaceChildren();}
-  async function openCategoryPreview(){
-   const epoch=++previewEpoch;previewPanel.textContent='در حال آماده‌سازی پیش‌نمایش…';
-   try{
-    if(!showroomAllowed())return;
-    if(!document.getElementById('pelak-category-owner-preview-css')){
-     const style=document.createElement('link');style.id='pelak-category-owner-preview-css';style.rel='stylesheet';
-     style.href='/pelak-category-owner-preview.css?v=1';document.head.append(style);
-    }
-    await window.pelakLoadScreenScript('/pelak-category-owner-preview.js?v=1');
-    if(epoch!==previewEpoch||active!=='categoryPreview'||!showroomAllowed())return;
-    if(typeof window.pelakMountCategoryPreview!=='function')throw new Error('module');
-    previewUnmount=window.pelakMountCategoryPreview(previewPanel,db);
-   }catch{if(epoch===previewEpoch&&active==='categoryPreview')previewPanel.textContent='پیش‌نمایش باز نشد. تب را ببند و دوباره باز کن.';}
-  }
-  const pilotPanel=document.createElement('div');panes.propertyPilot.append(pilotPanel);
+  let pilotOpen=false;
+  const pilotPanel=document.createElement('div');propertyDetails.append(pilotPanel);
   function disposePilot(){++pilotEpoch;pilotUnmount?.();pilotUnmount=null;pilotPanel.replaceChildren();}
   async function openPilot(){
    const epoch=++pilotEpoch;pilotPanel.textContent='در حال آماده‌سازی فرم…';
    try{
     await window.pelakLoadScreenScript('/pelak-property-pilot.js?v=1');
-    if(epoch!==pilotEpoch||active!=='propertyPilot'||!showroomAllowed())return;
+    if(epoch!==pilotEpoch||active!=='listings'||!pilotOpen||draftArea.hidden||!showroomAllowed())return;
     if(typeof window.pelakMountPrivatePropertyPilot!=='function')throw new Error('module');
     pilotUnmount=window.pelakMountPrivatePropertyPilot(pilotPanel,db);
-   }catch{if(epoch===pilotEpoch&&active==='propertyPilot')pilotPanel.textContent='فرم باز نشد. تب را ببند و دوباره باز کن.';}
+   }catch{if(epoch===pilotEpoch&&active==='listings'&&pilotOpen)pilotPanel.textContent='فرم باز نشد. تب را ببند و دوباره باز کن.';}
   }
+  function syncDraftArea(){
+   const on=active==='listings'&&document.getElementById('adminStatusFilter').value==='draft'&&showroomAllowed();
+   draftArea.hidden=!on;
+   if(!on)propertyDetails.open=false;
+   propertyDetails.hidden=!on;
+   const wantPilot=on&&!propertyDetails.hidden&&propertyDetails.open;
+   if(wantPilot!==pilotOpen){pilotOpen=wantPilot;if(wantPilot)void openPilot();else disposePilot();}
+  }
+  propertyDetails.addEventListener('toggle',syncDraftArea);
+  document.getElementById('adminStatusFilter').addEventListener('change',syncDraftArea);
   const lang=()=>titles[document.documentElement.lang]||titles.fa;
   function translate(){
    const closeLabel=({fa:'بستن بخش',en:'Close section',ar:'إغلاق القسم',ka:'სექციის დახურვა'})[document.documentElement.lang]||'بستن بخش';
    for(const id in tabs){
-    const title=id==='categoryPreview'?({fa:'🧩 پیش‌نمایش دسته‌های تازه',en:'🧩 Category preview',ar:'🧩 معاينة الأقسام',ka:'🧩 კატეგორიების წინასწარი ნახვა'}[document.documentElement.lang]||'🧩 پیش‌نمایش دسته‌های تازه'):id==='propertyPilot'?(({fa:'🏠 پیش‌نویس املاک',en:'🏠 Private property draft',ar:'🏠 مسودة عقار خاصة',ka:'🏠 უძრავი ქონების მონახაზი'})[document.documentElement.lang]||'🏠 پیش‌نویس املاک'):lang()[id];
+    const title=lang()[id];
     const caption=id==='showrooms'?showroomTabLabel:tabs[id];
     if(caption.textContent!==title)caption.textContent=title;
     if(headings[id].textContent!==title)headings[id].textContent=title;
@@ -421,8 +422,7 @@
   function show(id=null){
    if(id&&(!panes[id]||tabs[id].hidden))return;
    if(active===id)return;
-   if(active==='propertyPilot')disposePilot();
-   if(active==='categoryPreview')closeCategoryPreview();
+   if(active==='listings'){pilotOpen=false;disposePilot();}
    active=id;
    for(const key of Object.keys(panes)){
     const on=key===id;panes[key].hidden=!on;
@@ -432,8 +432,7 @@
     document.getElementById('adminStatusFilter').value='pending';
     for(const button of statusButtons)button.setAttribute('aria-pressed',String(button.dataset.status==='pending'));
    }
-   if(id==='propertyPilot')void openPilot();
-   if(id==='categoryPreview')void openCategoryPreview();
+   syncDraftArea();
    if(id==='showrooms'){
     const pending=!showroomState||showroomState.count>0;
     showroomSearch.value='';
@@ -478,8 +477,7 @@
    const hidden=owner.classList.contains('hidden');
    tabs.access.hidden=hidden;
    tabs.showrooms.hidden=hidden;
-   tabs.propertyPilot.hidden=hidden;
-   tabs.categoryPreview.hidden=hidden;
+   if(hidden&&!draftArea.hidden)syncDraftArea();
    tabs.accounts.hidden=hidden||!panes.accounts.dataset.accountActivityMounted;
    tabs.followup.hidden=hidden||typeof window.pelakMountListingFollowup!=='function';
    for(const [id,panelId,toggleId] of [['stats','pelakAnalyticsPanel','pelakAnalyticsToggle'],['reports','pelakOwnerReportsPanel','pelakOwnerReportsToggle']]){

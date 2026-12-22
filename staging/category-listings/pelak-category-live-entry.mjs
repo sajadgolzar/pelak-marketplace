@@ -8,7 +8,7 @@ import {categoryDirectoryLoaders} from './pelak-category-directory-loaders.mjs';
 
 export const publicRoutes=Object.freeze({'/services/':'services','/motorcycles/':'motor','/parts/':'parts','/wanted-cars/':'car_wanted','/newspaper/':'newspaper','/businesses/':'business'});
 export function categoryAtPath(path){return typeof path==='string'&&Object.hasOwn(publicRoutes,path)?publicRoutes[path]:null;}
-export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',openLogin,onOpenOwner}={}){
+export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',openLogin,onOpenOwner,geography}={}){
  if(!root?.ownerDocument||!db?.auth?.getUser||!db?.from||!db?.rpc)throw TypeError('Existing PELAK client and host required');
  const d=root.ownerDocument,status=d.createElement('p'),content=d.createElement('section');status.setAttribute('role','status');root.replaceChildren(status,content);
  let stop=null,listener=null,generation=0,closed=false;
@@ -17,9 +17,9 @@ export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities=
  if(view==='public'){
   const category=categoryAtPath(path);
   if(!category||!Array.isArray(capabilities.public)||!capabilities.public.includes(category))unavailable();
-  else if(category==='newspaper')stop=mountNewspaper(content,db,{initialId:params?.get?.('ad')??null,initialSection:params?.get?.('section')??null,canSubmit:capabilities.owner===true,openLogin});
-  else if(category==='business'||(['motor','parts'].includes(category)&&params?.get?.('store')))stop=mountStorefrontDirectory(content,db,{category,initialStoreId:params?.get?.('store')??null});
-  else stop=mountCategoryCatalog(content,db,{category,initialId:params?.get?.('ad')??null,onRegister:capabilities.owner===true?onOpenOwner:undefined});
+  else if(category==='newspaper')stop=mountNewspaper(content,db,{initialId:params?.get?.('ad')??null,initialSection:params?.get?.('section')??null,canSubmit:capabilities.owner===true,openLogin,location:geography});
+  else if(category==='business'||(['motor','parts'].includes(category)&&params?.get?.('store')))stop=mountStorefrontDirectory(content,db,{category,initialStoreId:params?.get?.('store')??null,location:geography});
+  else stop=mountCategoryCatalog(content,db,{category,initialId:params?.get?.('ad')??null,location:geography,onRegister:capabilities.owner===true?onOpenOwner:undefined});
  }else if(view==='owner'&&capabilities.owner===true){
   stop=mountCategoryOwnerRoute(content,db,{params,mediaEnabled:capabilities.media===true,initialIntent,onSignIn:openLogin});
  }else if(view==='admin'&&capabilities.review===true){
