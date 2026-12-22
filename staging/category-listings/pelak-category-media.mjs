@@ -16,7 +16,7 @@ export async function makeListingJpeg(file){
   }
   if(!bitmap){
    objectUrl=URL.createObjectURL(file);
-   const img=new Image();img.src=objectUrl;await img.decode();bitmap=img;
+   const img=new Image();img.src=objectUrl;try{await img.decode();}catch{throw new Error('عکس قابل خواندن نیست؛ یک عکس JPEG، PNG یا WebP دیگر انتخاب کن.');}bitmap=img;
   }
   const w=bitmap.naturalWidth??bitmap.width,h=bitmap.naturalHeight??bitmap.height;
   if(!w||!h||w*h>50_000_000)throw new Error('ابعاد عکس بیش از حد بزرگ است.');

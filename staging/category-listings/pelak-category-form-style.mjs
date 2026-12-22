@@ -43,6 +43,12 @@ export function installCategoryFormStyle(doc){
 .pelak-ad-editor button.pelak-ad-editor__primary,.pelak-owner-shell__signin{background:var(--p-green)!important;border-color:var(--p-green)!important;color:white!important}
 .pelak-ad-editor button:disabled{opacity:.6}
 .pelak-ad-editor__message{min-height:0;margin:6px 0;padding:7px 9px;border-radius:8px;background:#f0f7f3;color:#214e38;font-size:13px;line-height:1.6}
+.pelak-ad-editor__message{grid-column:1/-1;scroll-margin:10px}
+.pelak-ad-editor__message[data-kind=error]{background:#fff1f1;color:#8e2020;border:1px solid #e8b3b3;font-weight:700}
+.pelak-required-star{color:#c62828!important;font-weight:800;display:inline;margin-inline-start:3px}
+.pelak-contact-notice{margin:6px 0;padding:8px 10px;border-radius:8px;background:#edf3f8;color:#354b65;font-size:13px;line-height:1.75}
+.pelak-ad-editor__message[data-kind=busy]{background:#eef4fa;color:#26496c}
+.pelak-ad-editor__message:focus-visible{outline:2px solid currentColor;outline-offset:2px}
 .pelak-ad-editor__message:empty,.pelak-owner-shell__status:empty{display:none}
 .pelak-ad-editor__preview{padding:11px;border:1px solid #b7d4c2;border-radius:12px;background:#f5fbf7;margin-top:8px}
 .pelak-ad-editor__preview h3,.pelak-ad-editor__list-title{margin:0 0 7px;font-size:15px}

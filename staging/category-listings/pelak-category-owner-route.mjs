@@ -47,8 +47,8 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
   const mount=selected.panel==='store'?mountStore:mountSeller;
   const childRoot=node('div');view.replaceChildren(childRoot);status.textContent='';head.hidden=registrationOnly;if(!registrationOnly)build();
   if(selected.panel==='listing'&&['lost_items','lost_documents'].includes(selected.category)){
-   const select=node('select'),label=node('label'),legend=node('span','نوع مورد *'),panes=new Map();let type=registrationOnly&&selected.category==='lost_items'?'':selected.category;
-   select.setAttribute('aria-label','نوع مورد گمشده یا پیداشده');select.required=true;label.className='pelak-ad-editor__field pelak-lost-kind-field';label.append(legend,select);
+   const select=node('select'),label=node('label'),legend=node('span','نوع مورد'),panes=new Map();let type=registrationOnly&&selected.category==='lost_items'?'':selected.category;
+   select.setAttribute('aria-label','نوع مورد گمشده یا پیداشده');select.required=true;label.className='pelak-ad-editor__field pelak-lost-kind-field';const required=node('span',' *');required.className='pelak-required-star';required.setAttribute('aria-hidden','true');legend.append(required);label.append(legend,select);
    for(const [key,text] of [['','انتخاب نوع مورد'],['lost_items','وسیله'],['lost_documents','مدرک']]){const opt=node('option',text);opt.value=key;select.append(opt);}
    const box=node('div');box.className='pelak-ad-editor pelak-lost-kind';const header=node('section');header.className='pelak-ad-editor__section';header.append(node('h3','گمشده و پیداشده'),label);box.append(header);childRoot.append(box);
    function chooseType(next){if(writeInProgress()){select.value=type;return;}type=next;select.value=type;for(const [k,p] of panes)p.root.hidden=k!==type;if(!type)return;selected.category=type;

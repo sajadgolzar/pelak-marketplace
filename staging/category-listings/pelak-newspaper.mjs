@@ -17,7 +17,7 @@ function noticeFacts(kind,data){
  return (keys[kind]??[]).map(k=>data[k]).filter(v=>typeof v==='string'&&v.trim());
 }
 function jobFacts(data){return [tradeById[data['رستهٔ شغلی']]?.label,data['نام کارفرما'],data['نوع همکاری'],data['شیوهٔ کار']].filter(v=>typeof v==='string'&&v.trim());}
-export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null,initialSection=null,location}={}){
+export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null,initialSection=null,location,onSectionChange}={}){
  const api=createCategoryMediaAPI(db),grid=e('div'),detail=e('section'),message=e('p'),controls=e('div'),editor=e('section');
  const wrapper=e('section');wrapper.className='pelak-paper-section';grid.className='pelak-paper-grid';detail.className='pelak-paper-detail';
  root.replaceChildren(wrapper);message.setAttribute('role','status');
@@ -42,7 +42,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   for(const [id,b] of Object.entries(modes))b.setAttribute('aria-pressed',String(id===kind));
   filters.hidden=kind!=='jobs';jobSearch.value='';work.value='';trade.value='';
   intro.textContent=intros[kind];
-  if(register)register.textContent=registerLabels[kind];if(!initialId)void load();
+  if(register)register.textContent=registerLabels[kind];if(!initialId)void load();onSectionChange?.(kind);
  }
  let filterTimer;for(const field of [jobSearch,jobCity,work,trade])field.addEventListener(field===jobSearch?'input':'change',()=>{clearTimeout(filterTimer);++active;pager.reset(false);filterTimer=setTimeout(load,field===jobSearch?280:0);});
  const register=(canSubmit||openLogin)?button('ثبت آگهی روزنامه‌ای',()=>{
