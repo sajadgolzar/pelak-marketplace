@@ -104,6 +104,7 @@ if(!['/','/index.html'].includes(location.pathname)||['listing','showroom','noti
 const endpoint=location.hostname==='pelakauto.com'?'https://pelakauto.ir/api/public-feed':'/api/public-feed';
 const controller=new AbortController();
 const timeout=setTimeout(()=>controller.abort(),4750);
+window.pelakPublicFeedStartedAt=Date.now();
 window.pelakStartedPublicFeed=fetch(endpoint,{credentials:'omit',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json'}})
  .then(async r=>{if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))return null;const p=await r.json();return p?.v===1&&Array.isArray(p.rows)&&p.rows.length<=9&&p.rows.every(r=>r?.listing_status==='published')&&typeof p.hasMore==='boolean'&&Number.isFinite(Date.parse(p.snapshot))?p:null;})
  .catch(()=>null).finally(()=>clearTimeout(timeout));
@@ -1703,25 +1704,34 @@ window.pelakResetPublicFilters=function(){
 function pelakRaceFirstFeed(edgeTask, direct, grace=625){
  if(!edgeTask)return Promise.resolve().then(direct).then(result=>({result,edge:null}));
  return new Promise((resolve,reject)=>{
-  let settled=false,started=false,timer;
+  let settled=false,started=false,timer,edgeDone=false,directDone=false,directResult,directError,directRejected=false;
   const finish=value=>{if(settled)return;settled=true;clearTimeout(timer);resolve(value);};
+  const finishFailure=()=>{if(settled||!edgeDone||!directDone)return;if(directRejected){settled=true;clearTimeout(timer);reject(directError);}else finish({result:directResult,edge:null});};
   const fallback=()=>{
    if(settled||started)return;
    started=true;
-   Promise.resolve().then(direct).then(result=>finish({result,edge:null}),error=>{if(!settled){settled=true;clearTimeout(timer);reject(error);}});
+   Promise.resolve().then(direct).then(result=>{
+    directDone=true;directResult=result;
+    if(result&&!result.error)finish({result,edge:null});else finishFailure();
+   },error=>{directDone=true;directRejected=true;directError=error;finishFailure();});
   };
-  timer=setTimeout(fallback,grace);
-  Promise.resolve(edgeTask).then(edge=>{if(edge)finish({result:{data:edge.rows,error:null},edge});else fallback();},fallback);
+  const edgeFailed=()=>{edgeDone=true;fallback();finishFailure();};
+  timer=setTimeout(fallback,Math.max(0,grace));
+  Promise.resolve(edgeTask).then(edge=>{edgeDone=true;if(edge)finish({result:{data:edge.rows,error:null},edge});else edgeFailed();},edgeFailed);
  });
 }
 async function loadPublic(){if(!db)return false;const generation=++pelakPublicGeneration;pelakPublicLoadState='loading';pelakPublicLoadingMore=false;pelakPublicMoreFailed=false;pelakPublicDidLoadMore=false;pelakPublicMoreAvailable=false;pelakInvalidateGlobalSearch();pelakMoreControl($('carsGrid'));$('carsGrid').innerHTML='<div class="loading">در حال دریافت آگهی‌ها…</div>';
 let common='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at';
 const eng=',engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance', contact=',seller_phone,seller_whatsapp,seller_contact_consent';
 const first = window.pelakStartedPublicFeed;
-window.pelakStartedPublicFeed=null;
+// The early edge request may already have waited while the SDK and page load.
+// Spend the grace window once, not again after the SDK becomes ready.
+const elapsed=Number.isFinite(window.pelakPublicFeedStartedAt)?Math.max(0,Date.now()-window.pelakPublicFeedStartedAt):0;
+const grace=Math.max(0,625-elapsed);
+window.pelakStartedPublicFeed=null;window.pelakPublicFeedStartedAt=null;
 const fetchCols=columns=>{window.pelakPublicFetchColumns=columns;return db.from('listings').select(columns)
  .eq('listing_status','published').order('created_at',{ascending:false}).order('id',{ascending:false}).limit(PELAK_PAGE_SIZE+1);};
-let {result,edge}=await pelakRaceFirstFeed(first,()=>generation===pelakPublicGeneration?fetchCols(common+eng+contact):null);
+let {result,edge}=await pelakRaceFirstFeed(first,()=>generation===pelakPublicGeneration?fetchCols(common+eng+contact):null,grace);
 if(generation!==pelakPublicGeneration)return false;
 let hasContact=true,hasEngine=true;
 if(edge){window.pelakPublicFetchColumns=common+eng+contact;}

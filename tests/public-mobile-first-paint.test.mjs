@@ -89,3 +89,26 @@ test('public detail reuses only the loaded same-listing cover and clears it on a
  assert.match(html,/discardCover\(\);showPreview\(i,url\)/);
  assert.match(html,/img\.dataset\.pelakLoadedPhoto=paths\[frame\]/);
 });
+
+test('direct failure does not invalidate a still-pending anonymous edge success',async()=>{
+ const code=html.slice(html.indexOf('function pelakRaceFirstFeed('),html.indexOf('async function loadPublic()'));
+ const ctx=vm.createContext({setTimeout,clearTimeout});vm.runInContext(code,ctx);
+ for(const direct of [()=>Promise.resolve({error:{message:'offline'}}),()=>Promise.reject(Error('offline'))]){
+  let resolveEdge;const edge=new Promise(r=>resolveEdge=r);
+  let completed=false;const task=ctx.pelakRaceFirstFeed(edge,direct,0).then(r=>{completed=true;return r;});
+  await new Promise(r=>setTimeout(r,15));assert.equal(completed,false);
+  resolveEdge({rows:[]});const r=await task;assert.deepEqual(r.edge.rows,[]);
+ }
+});
+test('both failed sources retain the original direct error and never hang',async()=>{
+ const code=html.slice(html.indexOf('function pelakRaceFirstFeed('),html.indexOf('async function loadPublic()'));
+ const ctx=vm.createContext({setTimeout,clearTimeout});vm.runInContext(code,ctx);
+ const result={error:{message:'missing column'}};
+ assert.equal((await ctx.pelakRaceFirstFeed(Promise.resolve(null),()=>result,0)).result,result);
+ await assert.rejects(ctx.pelakRaceFirstFeed(Promise.resolve(null),()=>Promise.reject(Error('offline')),0),/offline/);
+});
+test('early edge grace is based on actual request age, not SDK readiness',()=>{
+ assert.match(html,/window\.pelakPublicFeedStartedAt=Date\.now\(\);\s*window\.pelakStartedPublicFeed=fetch/);
+ assert.match(html,/const grace=Math\.max\(0,625-elapsed\)/);
+ assert.match(html,/pelakRaceFirstFeed\(first,\(\)=>generation===pelakPublicGeneration\?fetchCols\(common\+eng\+contact\):null,grace\)/);
+});
