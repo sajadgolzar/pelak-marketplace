@@ -34,7 +34,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
  filters.append(jobSearch,...(!location?[jobCity]:[]),work,trade);
  const more=button('آگهی‌های بیشتر',()=>{});more.onclick=null;wrapper.append(h,intro,sections,filters,controls,message,grid,more,detail,editor);const pager=bindNearEnd(more,fetchPage);
  let alive=true,active=0,unmountEditor=null,kind='newspaper',displayedRows=[],cards=[],offset=0,hasMore=false;const seen=new Set();
- const modes=Object.fromEntries(Object.entries(names).map(([key,label])=>{const b=button(label,()=>choose(key));b.prepend(sectionIcon(key));return [key,b];}));
+ const modes=Object.fromEntries(Object.entries(names).map(([key,label])=>{const b=button(label,()=>choose(key));b.dataset.newspaperCategory=key;b.prepend(sectionIcon(key));return [key,b];}));
  sections.append(...Object.values(modes));
  function choose(key){
   if(!Object.hasOwn(modes,key))return;

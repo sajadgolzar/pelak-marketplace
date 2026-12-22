@@ -1,4 +1,5 @@
-const paths={auto:'/ads/',car_wanted:'/wanted-cars/',motor:'/motorcycles/',parts:'/parts/',services:'/services/',business:'/businesses/',newspaper:'/newspaper/',jobs:'/newspaper/',lost_items:'/newspaper/',lost_documents:'/newspaper/',roommates:'/newspaper/'};
+import {showCategoryReport} from './pelak-category-reports.mjs';
+const paths={auto:'/ads/',car_wanted:'/wanted-cars/',motor:'/motorcycles/',parts:'/parts/',services:'/services/',business:'/businesses/',newspaper:'/newspaper/',jobs:'/newspaper/',lost_items:'/newspaper/',lost_documents:'/newspaper/',roommates:'/newspaper/',property:'/property/'};
 const names={auto:'خودرو',car_wanted:'درخواست خرید خودرو',motor:'موتورسیکلت',parts:'لوازم یدکی',services:'خدمات',business:'کسب‌وکار',newspaper:'آگهی روزنامه‌ای',jobs:'فرصت شغلی',lost_items:'گمشده',lost_documents:'مدارک مفقودی',roommates:'هم‌خانه',property:'املاک',stay:'اقامت'};
 const car='M3 16v-4l2-5h14l2 5v4M3 12h18M5 16v3m14-3v3';
 const icons={auto:car,car_wanted:car,motor:'M7 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0m15 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M4 16l6-7h4l5 7',parts:'M14 6 18 2a6 6 0 0 1-7 9l-7 7a2 2 0 0 0 3 3l7-7a6 6 0 0 0 8-8l-4 4z',services:'M14 6 18 2a6 6 0 0 1-7 9l-7 7a2 2 0 0 0 3 3l7-7a6 6 0 0 0 8-8l-4 4z',business:'M4 10l2-5h12l2 5v3h-2v7H6v-7H4Zm2 3h12m-8 7v-4h4v4',newspaper:'M5 3h14v18H5zM8 7h8v4H8zM8 15h8m-8 3h5',jobs:'M3 7h18v13H3zM8 7V4h8v3M3 12h18',lost_items:'M4 7h16v13H4zM8 7V3h8v4M9 12h6',lost_documents:'M5 3h11l3 3v15H5zM8 10h8m-8 4h8m-8 3h5',roommates:'M3 11l9-8 9 8v10H3zM9 21v-7h6v7',property:'M3 11l9-8 9 8v10H3zM9 21v-7h6v7',stay:'M3 6v14m18-7v7M3 16h18v-3a2 2 0 0 0-2-2h-7v5M3 16v-5h6v5'};
@@ -7,7 +8,7 @@ const el=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.
 const btn=(label,fn)=>{const b=el('button',label);b.type='button';b.onclick=fn;return b;};
 function symbol(category){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d',icons[category]||icons.newspaper);svg.append(p);return svg;}
 export function publicAdURL(row,{store=false}={}){
- const category=store?(row.category==='motor'?'motor':row.category==='parts'?'parts':'business'):row.category;
+ const category=store?(row.category==='motor'?'motor':row.category==='parts'?'parts':row.category==='property'?'property':'business'):row.category;
  if(!paths[category]||!idPattern.test(String(row.id)))return null;
  if(category==='auto')return '/ads/'+String(row.id).toLowerCase()+'/';
  const params=new URLSearchParams(store?{store:row.id}:{ad:row.id});
@@ -36,13 +37,17 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  }
  image.addEventListener('error',()=>{image.hidden=true;fallback.hidden=false;});
  const copy=el('div');copy.className='pelak-category-card-copy';copy.append(el('h3',row.title??row.name??''),el('p',[row.city,names[category],row.intent==='wanted'?(category==='services'?'درخواست خدمات':'درخواست خرید'):null].filter(Boolean).join(' · ')));
- const price=amount(row);if(price)copy.append(el('strong',price));
+ const price=amount(row);if(price)copy.append(el('strong',price));if(category==='property'&&!store){copy.append(el('p','مالکیت ملک توسط پلاک استعلام نشده است.'));let facts;try{facts=JSON.parse(row.details)}catch{}if(facts&&typeof facts==='object'){const extra=['نوع معامله','نوع درخواست خرید یا اجاره','نوع ملک','متراژ (متر مربع)','تعداد اتاق','مبلغ رهن یا ودیعه (تومان)','اجاره ماهانه (تومان)'].map(k=>typeof facts[k]==='string'&&facts[k]?k+': '+facts[k]:null).filter(Boolean);if(extra.length)copy.append(el('p',extra.slice(0,5).join(' · ')));}}
  const actions=el('div');actions.className='pelak-category-card-actions';
  const url=publicAdURL(row,{store});
+ // Use canonical .ir links only for sharing new categories; preserve the gallery click paths.
+ const shareUrl=url&&row.category!=='auto'?'https://pelakauto.ir/market/'+(store?'shop':'ad')+'/'+String(row.id).toLowerCase()+'/':url;
  if(onOpen)actions.append(btn(store?'مشاهدهٔ فروشگاه':'مشاهدهٔ آگهی کامل',onOpen));
  else if(url){const a=el('a',store?'مشاهدهٔ فروشگاه':'مشاهدهٔ آگهی کامل');a.href=url;actions.append(a);}
  if(/^\+98[0-9]{10}$/.test(row.contact_phone??'')){const a=el('a','تماس');a.href='tel:'+row.contact_phone;actions.append(a);}
- if(share&&url){const b=btn('اشتراک‌گذاری',async()=>{const link=new URL(url,location.origin).href;try{if(navigator.share){await navigator.share({title:row.title??row.name,url:link});return;}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(link);b.textContent='لینک کپی شد';return;}}catch(e){if(e?.name==='AbortError')return;}const field=el('input');field.readOnly=true;field.value=link;field.setAttribute('aria-label','لینک آگهی');actions.append(field);field.select();});actions.append(b);}
+ if(share&&shareUrl){const b=btn('اشتراک‌گذاری',async()=>{const link=new URL(shareUrl,location.origin).href;try{if(navigator.share){await navigator.share({title:row.title??row.name,url:link});return;}if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(link);b.textContent='لینک کپی شد';return;}}catch(e){if(e?.name==='AbortError')return;}const field=el('input');field.readOnly=true;field.value=link;field.setAttribute('aria-label','لینک آگهی');actions.append(field);field.select();});actions.append(b);}
+ let reportButton=null;const enableReport=()=>{if(closed||reportButton||store||category==='auto'||!idPattern.test(String(row.id))||!window.PelakCategorySafetyReady)return;reportButton=btn('گزارش',()=>void showCategoryReport(db,row.id));reportButton.setAttribute('aria-label','گزارش تخلف آگهی');actions.append(reportButton);};
+ enableReport();if(!reportButton)window.addEventListener('pelak:category-safety-ready',enableReport,{once:true});
  card.append(media,copy,actions);
- return {node:card,dispose(){closed=true;epoch++;observer?.disconnect();}};
+ return {node:card,dispose(){closed=true;epoch++;observer?.disconnect();window.removeEventListener('pelak:category-safety-ready',enableReport);}};
 }

@@ -8,7 +8,7 @@ const table='pelak_storefront_drafts',pub='pelak_public_category_storefronts';
 const select='id,category,trade_key,name,city,neighborhood,description,status,share_verified_phone';
 const el=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
 const btn=(label,action)=>{const x=el('button',label);x.type='button';x.onclick=action;return x;};
-function unpack(r){if(r.error)throw new Error('عملیات انجام نشد. دسترسی یا اطلاعات را بررسی کن.');return r.data;}
+function unpack(r){if(r.error)throw new Error(r.error.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'?'PELAK_VERIFIED_IR_PHONE_REQUIRED':'عملیات انجام نشد. دسترسی یا اطلاعات را بررسی کن.');return r.data;}
 function key(k){if(!Object.hasOwn(labels,k))throw new Error('دسته معتبر نیست.');return k;}
 function fillTradeSelect(select,q,empty,value=''){
  const ids=new Set(findTrades(q).map(t=>t.id));if(value)ids.add(value);
@@ -38,8 +38,8 @@ export function storefrontAPI(db){
   async counts(){await actor();return Object.fromEntries((unpack(await db.rpc('pelak_storefront_review_count'))??[]).map(r=>[r.category,Number(r.pending_count)]));},
   async pending(k){await this.counts();return unpack(await db.from(table).select(select).eq('category',key(k)).eq('status','pending').order('created_at',{ascending:true}).limit(50))??[];},
   async publish(id,on){await actor();return unpack(await db.rpc('pelak_storefront_publish',{p_id:id,p_publish:on===true}));},
-  async directory(k,location){key(k);if(['property','stay'].includes(k))return [];let q=db.from(pub).select('id,name,city,neighborhood,description,contact_phone,trade_key').eq('category',k);if(location)q=applySearchLocation(q,location);return unpack(await q.order('city').order('name').limit(100))??[];},
-  async searchDirectory(k,{query='',trade='',city='',offset=0,limit=25,location}={}){key(k);if(['property','stay'].includes(k))return [];const text=String(query??'').trim().slice(0,100);const matches=k==='business'&&text?findTrades(text).slice(0,30).map(t=>t.id):[];if(location?.cities?.length){const term=String(text).normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();let q=applySearchLocation(db.from(pub).select('id,category,name,city,neighborhood,description,contact_phone,trade_key').eq('category',k),location);if(trade)q=q.eq('trade_key',trade);if(term)q=q.or(['name','city','description'].map(f=>f+'.ilike.%'+term+'%').concat(matches.filter(t=>/^[a-z0-9-]+$/.test(t)).map(t=>'trade_key.eq.'+t)).join(','));return unpack(await q.order('city').order('name').order('id').range(offset,offset+limit-1))??[];}return unpack(await db.rpc('pelak_search_storefronts_v1',{p_category:k,p_query:text,p_trade_matches:matches,p_trade:trade,p_city:city,p_offset:offset,p_limit:limit}))??[];}
+  async directory(k,location){key(k);if(k==='stay')return [];let q=db.from(pub).select('id,name,city,neighborhood,description,contact_phone,trade_key').eq('category',k);if(location)q=applySearchLocation(q,location);return unpack(await q.order('city').order('name').limit(100))??[];},
+  async searchDirectory(k,{query='',trade='',city='',offset=0,limit=25,location}={}){key(k);if(k==='stay')return [];const text=String(query??'').trim().slice(0,100);const matches=k==='business'&&text?findTrades(text).slice(0,30).map(t=>t.id):[];if(location?.cities?.length){const term=String(text).normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();let q=applySearchLocation(db.from(pub).select('id,category,name,city,neighborhood,description,contact_phone,trade_key').eq('category',k),location);if(trade)q=q.eq('trade_key',trade);if(term)q=q.or(['name','city','description'].map(f=>f+'.ilike.%'+term+'%').concat(matches.filter(t=>/^[a-z0-9-]+$/.test(t)).map(t=>'trade_key.eq.'+t)).join(','));return unpack(await q.order('city').order('name').order('id').range(offset,offset+limit-1))??[];}return unpack(await db.rpc('pelak_search_storefronts_v1',{p_category:k,p_query:text,p_trade_matches:matches,p_trade:trade,p_city:city,p_offset:offset,p_limit:limit}))??[];}
  };
 }
 export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,location}){
@@ -69,7 +69,7 @@ export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,l
  function debounce(){clearTimeout(timer);epoch++;pager.reset(false);paintSuggestions();timer=setTimeout(reset,260);}
  search.addEventListener('input',debounce);city.addEventListener('input',debounce);sector.addEventListener('change',reset);
  root.replaceChildren(el('h2',labels[k]),btn(k==='property'?'ثبت دفتر مشاور املاک':k==='stay'?'ثبت اقامتگاه':k==='business'?'ثبت کسب‌وکار':'ثبت فروشگاه',()=>{cleanup?.();cleanup=mountStorefrontOwner(registration,db,{category:k});}),search,suggestions,...(!location?[city]:[]),...(k==='business'?[sector]:[]),message,grid,more,detail,registration);
- if(['property','stay'].includes(k))message.textContent='فهرست عمومی این بخش هنوز فعال نیست.';
+ if(k==='stay')message.textContent='فهرست عمومی این بخش هنوز فعال نیست.';
  else if(initialStoreId&&/^[a-f0-9-]{36}$/i.test(initialStoreId)){const v=++epoch;message.textContent='در حال دریافت فروشگاه…';void db.from(pub).select('id,category,name,city,neighborhood,description,contact_phone,trade_key').eq('id',initialStoreId).eq('category',k).maybeSingle().then(r=>{if(!active||epoch!==v)return;if(r.error||!r.data){message.textContent='فروشگاه در دسترس نیست.';return;}message.textContent='';openStore(r.data,null);}).catch(()=>{if(active)message.textContent='فروشگاه در دسترس نیست.';});}else reset();
  return ()=>{active=false;epoch++;clearTimeout(timer);pager.close();clearCards();inventoryCleanup?.();cleanup?.();root.replaceChildren();};
 }
@@ -87,9 +87,9 @@ export function mountStorefrontOwner(root,db,{category}){
   form.append(label('جست‌وجوی رسته',tradeSearch),label('رستهٔ شغلی',fields.tradeKey));
  }
  for(const [a,text] of [['name','نام دفتر یا فروشگاه'],['city','شهر'],['neighborhood','محله'],['description','معرفی کوتاه']])form.append(label(text,fields[a]));
- if(!['property','stay'].includes(k))form.append(label('اجازه می‌دهم بعد از تأیید، شمارهٔ تأییدشدهٔ حسابم نمایش داده شود.',fields.consent));
+ if(k!=='stay')form.append(label('اجازه می‌دهم بعد از تأیید، شمارهٔ تأییدشدهٔ حسابم نمایش داده شود.',fields.consent));
  const save=el('button','ذخیرهٔ پیش‌نویس');save.type='submit';form.append(save);
- async function doAction(f){if(busy)return;busy=true;try{await f();await refresh();}catch(e){if(active)status.textContent=e.message;}finally{busy=false;}}
+ async function doAction(f){if(busy)return;busy=true;try{await f();await refresh();}catch(e){if(active)status.textContent=e.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'?'پیش‌نویس ذخیره شد؛ برای ارسال، شمارهٔ همراه ایران را در پلاک من تأیید کن.':e.message;}finally{busy=false;}}
  async function refresh(){
   row=await api.mine(k);if(!active)return;
   for(const a of ['name','city','neighborhood','description'])fields[a].value=row?.[a]??'';
@@ -97,7 +97,7 @@ export function mountStorefrontOwner(root,db,{category}){
   form.hidden=!!row&&!['draft','returned'].includes(row.status);
   status.textContent=row?({draft:'پیش‌نویس',pending:'منتظر بررسی',returned:'برگشت برای اصلاح',approved:'نمایش عمومی فعال است'}[row.status]??''):'';
   controls.replaceChildren();
-  if(row&&['draft','returned'].includes(row.status))controls.append(btn('ارسال برای بررسی',()=>void doAction(()=>api.send(row.id))));
+  if(row&&['draft','returned'].includes(row.status)&&k!=='stay')controls.append(btn('ارسال برای بررسی',()=>void doAction(()=>api.send(row.id))));
   if(row?.status==='approved')controls.append(btn('توقف نمایش عمومی',()=>void doAction(()=>api.publish(row.id,false))));
  }
  form.onsubmit=e=>{e.preventDefault();void doAction(()=>api.save(k,Object.fromEntries(Object.entries(fields).map(([a,i])=>[a,a==='consent'?i.checked:i.value])),row?.id));};
@@ -117,7 +117,7 @@ export function mountStorefrontReview(root,db){
    list.replaceChildren(...rows.map(x=>{const row=el('article');
     const action=(label,fn)=>btn(label,async ev=>{ev.currentTarget.disabled=true;const b=ev.currentTarget;try{await fn();await render();}catch(e){if(current===epoch){status.textContent=e.message;b.disabled=false;}}});
     row.append(el('strong',x.name),el('p',[x.city,tradeById[x.trade_key]?.label].filter(Boolean).join(' · ')),el('p',x.description),action('برگرداندن برای اصلاح',()=>api.return(x.id)));
-    if(!['property','stay'].includes(category)&&!(category==='business'&&tradeById[x.trade_key]?.review))row.append(action('تأیید و نمایش عمومی',()=>api.publish(x.id,true)));
+    if(category!=='stay'&&!(category==='business'&&tradeById[x.trade_key]?.review))row.append(action('تأیید و نمایش عمومی',()=>api.publish(x.id,true)));
     if(category==='business'&&tradeById[x.trade_key]?.review)row.append(el('p','این رسته نیاز به بررسی جداگانه دارد.'));
     return row;
    }));

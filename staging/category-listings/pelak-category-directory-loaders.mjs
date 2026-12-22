@@ -9,6 +9,6 @@ export function categoryDirectoryLoaders(db){
    return (Array.isArray(r.data)?r.data:[]).filter(x=>x?.verified===true&&typeof x.slug==='string'&&/^showroom-[a-z0-9-]{4,90}$/.test(x.slug))
     .map(x=>({category:'auto',approved:true,id:x.slug,name:x.name,city:x.city}));
   },
-  motor:shop('motor'),parts:shop('parts'),business:shop('business')
+  motor:shop('motor'),parts:shop('parts'),business:shop('business'),property:shop('property')
  };
 }

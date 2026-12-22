@@ -2,4 +2,5 @@
 
 .pelak-city-picker select{font:inherit;width:100%;min-height:44px;margin:4px 0;border:1px solid #d6e0e6;border-radius:8px;padding:5px}.pelak-location-bar[hidden]{display:none!important}
 
-.pelak-real-category-tabs{scroll-margin-top:calc(65px + env(safe-area-inset-top));}.pelak-location-bar{scroll-margin-top:calc(65px + env(safe-area-inset-top));}#pelakApprovedTools>h2:has(.pelak-wanted-inline){display:flex;align-items:center;justify-content:space-between;gap:8px}.pelak-wanted-inline{font-size:11px!important;white-space:nowrap;min-height:36px!important;padding:4px 8px!important}.pelak-real-category-tabs button{min-height:44px!important}
+.pelak-real-category-tabs{scroll-margin-top:calc(65px + env(safe-area-inset-top));}.pelak-location-bar{scroll-margin-top:calc(65px + env(safe-area-inset-top));}.pelak-real-category-tabs button{min-height:44px!important}
+.pelak-category-registration-options{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.pelak-category-registration-options button{min-height:44px!important}

@@ -1,0 +1,56 @@
+export function installCategoryFormStyle(doc){
+ if(doc.getElementById('pelak-category-owner-form-style'))return;
+ const style=doc.createElement('style');style.id='pelak-category-owner-form-style';
+ style.textContent=`
+.pelak-owner-shell,.pelak-ad-editor{direction:rtl;min-width:0;width:100%;max-width:760px;margin-inline:auto;box-sizing:border-box;color:#10233f;font:inherit;--p-line:#dae4ee;--p-green:#17683f;--p-muted:#54667c}
+.pelak-owner-shell *,.pelak-ad-editor *{box-sizing:border-box;min-width:0}
+.pelak-owner-shell [hidden],.pelak-ad-editor [hidden]{display:none!important}
+.pelak-owner-shell h1,.pelak-ad-editor h2{margin:0 0 7px;font:inherit;font-weight:850;font-size:clamp(17px,4.4vw,23px);line-height:1.55}
+.pelak-ad-editor p,.pelak-owner-shell p{overflow-wrap:anywhere}
+.pelak-owner-shell__head{margin-block:0 12px;padding:12px;border:1px solid var(--p-line);border-radius:14px;background:#fff}
+.pelak-owner-shell__nav{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin:9px 0 0}
+.pelak-owner-shell__tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;padding:4px;border:1px solid var(--p-line);border-radius:12px;background:#f3f6fa}
+.pelak-owner-shell__tabs button{border:0!important;margin:0!important;background:transparent!important;color:#374d66!important}
+.pelak-owner-shell__tabs button[aria-pressed=true]{background:#e5f4ec!important;color:#145634!important;box-shadow:inset 0 0 0 1px #b4d7c3}
+.pelak-owner-shell__category{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin:0!important;font-size:13px;font-weight:750}
+.pelak-ad-editor form{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin:0}
+.pelak-ad-editor__section{padding:10px;border:1px solid var(--p-line);border-radius:13px;background:#fff}
+.pelak-ad-editor__heading{margin:0 0 8px;display:flex;align-items:center;gap:6px;font-size:14px;line-height:1.5;font-weight:800}
+.pelak-ad-editor__num{display:inline-grid;width:24px;height:24px;place-items:center;flex:none;border-radius:8px;background:#e8f4ed;color:#17603b;font-size:12px}
+.pelak-ad-editor__grid,.pelak-ad-editor__fields{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+.pelak-ad-editor .pelak-ad-editor__field{display:grid;gap:3px;margin:0!important;font-size:13px;font-weight:700;line-height:1.55}
+.pelak-ad-editor .pelak-ad-editor__field--wide,.pelak-ad-editor__hint{grid-column:1/-1}
+.pelak-owner-shell__category select,.pelak-ad-editor :is(input:not([type=checkbox]):not([type=file]),select,textarea){
+ width:100%;max-width:100%;margin:0!important;border:1px solid #d5e0eb;border-radius:10px;background:#fff;color:#10233f;min-height:44px;padding:8px 10px;font:inherit;font-size:16px}
+.pelak-ad-editor textarea{min-height:92px;resize:vertical;line-height:1.65}
+.pelak-ad-editor :is(button,input,select,textarea):focus-visible,.pelak-owner-shell :is(button,select):focus-visible{outline:2px solid #27794e;outline-offset:2px}
+.pelak-ad-editor__hint,.pelak-owner-shell__status{margin:4px 0 0;color:var(--p-muted);font-size:12px;line-height:1.65}
+.pelak-ad-editor__consent{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:start;gap:8px;margin:0!important;font-size:13px;line-height:1.6}
+.pelak-ad-editor__consent input{inline-size:20px;block-size:20px;min-height:0!important;accent-color:var(--p-green);margin:2px 0}
+.pelak-ad-editor__photos{display:flex;gap:7px;flex-wrap:wrap;margin-top:7px}
+.pelak-ad-editor__photo{position:relative;display:grid;align-content:start;width:clamp(72px,24vw,100px);padding:4px;border:1px solid var(--p-line);border-radius:10px;overflow:hidden;background:#f6f9fc}
+.pelak-ad-editor__photo :is(img,.pelak-ad-editor__placeholder){width:100%;aspect-ratio:1.25;object-fit:cover;border-radius:6px;background:#edf3f7;display:grid;place-items:center;font-size:11px;color:var(--p-muted)}
+.pelak-ad-editor__photo button{width:100%;padding:3px!important;font-size:12px!important;margin-top:3px!important}
+.pelak-ad-editor__file{position:relative;display:inline-flex!important;align-items:center;justify-content:center;min-height:44px;max-width:100%;width:fit-content;padding:6px 11px;border:1px dashed #88b69f;border-radius:10px;background:#f3fbf7;color:#175d39;font-weight:800;margin:3px 0!important;overflow:hidden}
+.pelak-ad-editor__file input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.pelak-ad-editor__file:focus-within{outline:2px solid #27794e;outline-offset:2px}
+.pelak-ad-editor__file:has(input:disabled){opacity:.6}
+.pelak-ad-editor__actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+.pelak-ad-editor button,.pelak-owner-shell__tabs button,.pelak-owner-shell__signin{border:1px solid var(--p-line);background:#f8fafc;color:#16304d;min-height:44px;border-radius:10px;padding:7px 10px;font:inherit;font-size:13px;font-weight:750;margin:0!important;white-space:normal;line-height:1.45;overflow-wrap:anywhere}
+.pelak-ad-editor button.pelak-ad-editor__primary,.pelak-owner-shell__signin{background:var(--p-green)!important;border-color:var(--p-green)!important;color:white!important}
+.pelak-ad-editor button:disabled{opacity:.6}
+.pelak-ad-editor__message{min-height:0;margin:6px 0;padding:7px 9px;border-radius:8px;background:#f0f7f3;color:#214e38;font-size:13px;line-height:1.6}
+.pelak-ad-editor__message:empty,.pelak-owner-shell__status:empty{display:none}
+.pelak-ad-editor__preview{padding:11px;border:1px solid #b7d4c2;border-radius:12px;background:#f5fbf7;margin-top:8px}
+.pelak-ad-editor__preview h3,.pelak-ad-editor__list-title{margin:0 0 7px;font-size:15px}
+.pelak-ad-editor__preview p{margin:4px 0;white-space:pre-wrap}
+.pelak-ad-editor__preview .pelak-ad-editor__actions{margin-top:8px}
+.pelak-ad-editor__list{display:grid;gap:6px;margin-top:12px}
+.pelak-ad-editor__list:empty{display:none}
+.pelak-ad-editor__list article{padding:9px;border:1px solid var(--p-line);border-radius:10px;background:white}
+.pelak-ad-editor__list article p{margin:0 0 6px;line-height:1.55}
+.pelak-ad-editor__list button{margin-inline-end:5px!important}
+@media(min-width:650px){.pelak-ad-editor__grid,.pelak-ad-editor__fields{grid-template-columns:repeat(2,minmax(0,1fr))}.pelak-owner-shell__nav{grid-template-columns:1fr 1fr}.pelak-ad-editor__section{padding:13px}}
+`;
+ doc.head.append(style);
+}
