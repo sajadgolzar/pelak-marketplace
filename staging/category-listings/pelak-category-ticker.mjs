@@ -1,11 +1,12 @@
-const labels=Object.freeze({auto:'خودرو',property:'املاک',stay:'اقامت',newspaper:'آگهی روزنامه‌ای',payments:'خدمات پرداخت',motor:'موتورسیکلت',parts:'لوازم یدکی'});
-const main=['auto','property','stay','newspaper','payments'], vehicle=['auto','motor','parts'];
+const labels=Object.freeze({auto:'خودرو',property:'املاک',stay:'اقامت',newspaper:'آگهی روزنامه‌ای',payments:'خدمات پرداخت',motor:'موتورسیکلت',parts:'لوازم یدکی',business:'کسب‌وکارها و خدمات'});
+const main=['auto','property','stay','business','newspaper','payments'], vehicle=['auto','motor','parts'];
 const make=(t,s)=>{const a=document.createElement(t);if(s!==undefined)a.textContent=s;return a;};
 const button=(s)=>{const b=make('button',s);b.type='button';return b;};
 const strokes=Object.freeze({
  auto:'M3 15v-3l2-5h14l2 5v3H3Zm0 0v2m18-2v2M5 11h14M6 13h2m8 0h2',
  property:'m3 11 9-7 9 7M5 10v10h14V10M10 20v-6h4v6',
  stay:'M3 6v14m18-7v7M3 16h18v-3a2 2 0 0 0-2-2h-7v5M3 16v-5h6v5',
+ business:'M4 10l2-5h12l2 5v3h-2v7H6v-7H4Zm2 3h12m-8 7v-4h4v4',
  newspaper:'M5 3h14v18H5zM8 7h8v4H8zM8 15h8m-8 3h5',
  payments:'M3 6h18v12H3zM3 10h18m-14 5h4',
  motor:'M8 17a3 3 0 1 1-6 0 3 3 0 1 1 6 0Zm14 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0ZM5 17l4-6h6l4 6m-10-6 2 6h4m0-6-2-4h3m-9 4H5',
