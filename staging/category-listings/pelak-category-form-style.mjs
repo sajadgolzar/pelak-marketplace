@@ -2,6 +2,7 @@ export function installCategoryFormStyle(doc){
  if(doc.getElementById('pelak-category-owner-form-style'))return;
  const style=doc.createElement('style');style.id='pelak-category-owner-form-style';
  style.textContent=`
+.pelak-real-category-dialog.pelak-real-category-dialog--register{width:min(94vw,760px);box-sizing:border-box}
 .pelak-owner-shell,.pelak-ad-editor{direction:rtl;min-width:0;width:100%;max-width:760px;margin-inline:auto;box-sizing:border-box;color:#10233f;font:inherit;--p-line:#dae4ee;--p-green:#17683f;--p-muted:#54667c}
 .pelak-owner-shell *,.pelak-ad-editor *{box-sizing:border-box;min-width:0}
 .pelak-owner-shell [hidden],.pelak-ad-editor [hidden]{display:none!important}

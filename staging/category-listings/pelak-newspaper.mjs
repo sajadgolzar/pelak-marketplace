@@ -3,7 +3,7 @@ import {bindNearEnd} from './pelak-near-end.mjs';
 import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
 import {tradeGroups,tradeById,findTrades,normalizeTrade} from './pelak-trade-taxonomy.mjs';
 import {createCategoryMediaAPI} from './pelak-category-media.mjs';
-import {mountCategorySeller} from './pelak-category-drafts.mjs';
+import {mountCategoryOwnerRoute} from './pelak-category-owner-route.mjs';
 const e=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
 function readFields(details){try{const x=JSON.parse(details);return x&&typeof x==='object'&&!Array.isArray(x)?x:{};}catch{return {};}}
 function bodyOf(details,kind){const x=readFields(details)[kind==='jobs'?'شرح موقعیت':kind==='newspaper'?'متن آگهی':'توضیحات'];return typeof x==='string'?x.trim():'';}
@@ -48,7 +48,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
  const register=(canSubmit||openLogin)?button('ثبت آگهی روزنامه‌ای',()=>{
    if(!canSubmit){openLogin?.();return;}
    if(unmountEditor){unmountEditor();unmountEditor=null;return;}
-   unmountEditor=mountCategorySeller(editor,db,{category:kind,mediaEnabled:true});
+   unmountEditor=mountCategoryOwnerRoute(editor,db,{params:new URLSearchParams({category:kind,panel:'listing',mode:'register'}),mediaEnabled:true,onSignIn:openLogin});
   }):null;
  if(register)controls.append(register);
  const observer='IntersectionObserver' in window?new IntersectionObserver(es=>{

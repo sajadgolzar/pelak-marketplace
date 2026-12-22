@@ -54,7 +54,7 @@ export function createCategoryDraftAPI(db,{mediaEnabled=false}={}){
 }
 const node=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
 const button=(text,action)=>{const a=node('button',text);a.type='button';a.addEventListener('click',action);return a;};
-export function mountCategorySeller(root,db,{category,mediaEnabled=false,initialIntent='offer'}){
+export function mountCategorySeller(root,db,{category,mediaEnabled=false,initialIntent='offer',registrationOnly=false}){
  const k=exactCategory(category),api=createCategoryDraftAPI(db,{mediaEnabled}),media=mediaEnabled?createCategoryMediaAPI(db):null;
  installCategoryFormStyle(root.ownerDocument);
  const editor=node('div');editor.className='pelak-ad-editor';
@@ -154,7 +154,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
    try{
     const row=await saveCurrent(fields);
     if(closed)return;await api.submit(row.id);if(closed)return;
-    resetForm();status.textContent='آگهی برای بررسی ارسال شد. وضعیت را همین‌جا ببین.';await sync();
+    resetForm();status.textContent=registrationOnly?'آگهی برای بررسی ارسال شد. وضعیت را در پلاک من ببین.':'آگهی برای بررسی ارسال شد. وضعیت را همین‌جا ببین.';await sync();
    }catch(e){status.textContent=e.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'?'پیش‌نویس ذخیره شد؛ برای ارسال، شمارهٔ همراه ایران را در پلاک من تأیید کن.':e.message;await sync();}
    finally{setBusy(false);send.disabled=false;back.disabled=false;save.disabled=false;previewButton.disabled=false;}
   });
@@ -232,6 +232,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  });
   paintPhotos();
  async function sync(){
+  if(registrationOnly)return;
   const v=++epoch;
   try {const rows=await api.mine(k);if(v!==epoch)return;
    list.replaceChildren(...(rows.length?[listHeading]:[]),...rows.map(x=>{const row=node('article');row.append(node('p',x.title+' · '+(x.intent==='wanted'?'خریدار · ':'')+({draft:'پیش‌نویس',pending:'منتظر بررسی',returned:'برگشت برای اصلاح',approved:'منتشرشده',sold:'فروخته‌شده / تکمیل‌شده'}[x.status]??'')));if(x.status==='approved'&&media){row.append(button(x.intent==='wanted'||k==='services'?'درخواست تکمیل شد':'فروخته شد',async()=>{if(busy)return;busy=true;try{await dataOrThrow(await db.rpc('pelak_category_mark_sold',{p_id:x.id}));status.textContent='آگهی از نمایش عمومی خارج شد.';await sync();}catch(e){status.textContent=e.message;}finally{busy=false;}}),button('برداشتن آگهی از نمایش عمومی',async()=>{if(busy)return;busy=true;try{await media.withdraw(x.id);status.textContent='نمایش عمومی متوقف شد.';await sync();}catch(e){status.textContent=e.message;}finally{busy=false;}}));}
@@ -244,8 +245,8 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
   try{closePreview();await saveCurrent(readFields());if(closed)return;if(!media)resetForm();status.textContent='پیش‌نویس ذخیره شد.';await sync();}
   catch(e){if(!closed)status.textContent=e.message;}finally{setBusy(false);save.disabled=false;}
  });
- const titleHeading=node('h2',categoryLabels[k]),listHeading=node('h3','آگهی‌های همین دسته');listHeading.className='pelak-ad-editor__list-title';
- editor.append(titleHeading,form,preview,status,list);root.replaceChildren(editor);void sync();
+ const titleHeading=node('h2',registrationOnly?('ثبت '+(/^(آگهی|درخواست)/.test(categoryLabels[k])?'':'آگهی ')+categoryLabels[k]):categoryLabels[k]),listHeading=node('h3','آگهی‌های همین دسته');listHeading.className='pelak-ad-editor__list-title';
+ editor.append(titleHeading,form,preview,status);if(!registrationOnly)editor.append(list);root.replaceChildren(editor);void sync();
  return ()=>{closed=true;++epoch;flushQueue();root.replaceChildren();};
 }
 export function mountCategoryReview(root,db,{mediaEnabled=false}={}){
