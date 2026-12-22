@@ -36,7 +36,9 @@ async function testViewport(width, height, label) {
   for(const href of ['/radar.html','/prices/','/car-price','/comparisons/','/showrooms/']){
     assert.ok(await tools.locator('a[href="'+href+'"]').isVisible(), label + ': visible '+href);
   }
-  assert.ok(await tools.locator('button[data-pelak-view="mine"]').isVisible());
+  assert.ok(await tools.locator('button[data-pelak-view="search"]').isVisible());
+  assert.equal(await page.locator('.pelak-sort-row button').count(),3);
+  assert.ok(await page.locator('.pelak-sort-row [data-sort="newest"]').isVisible());
   assert.ok(await page.locator('#pelakHomeFreeListing').isVisible(), label + ': free listing stays by search');
   assert.ok(await page.locator('.pelak-header-account').isVisible(), label + ': account access');
   assert.ok(await page.locator('#pelakQuickQuery').isVisible(), label + ': search access');
@@ -76,7 +78,7 @@ async function testViewport(width, height, label) {
     label + ': menu groups can expand');
   await page.locator('#pelakCloseMenu').click();
 
-  await page.locator('.pelak-filter-chips button[data-status="filter"]').click();
+  await tools.locator('button[data-pelak-view="search"]').click();
   const showMore = page.locator('.pv-search-expand-button');
   assert.ok(await showMore.isVisible(), label + ': specialist filters control exists');
   assert.equal(await page.locator('#engineMinFilter').isVisible(), false,
