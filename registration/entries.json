@@ -26,5 +26,33 @@
     "sourcePublished": "2026-12-13",
     "registrationUrl": "https://customer.ecodalucano.com/",
     "capacityDependent": true
+  },
+  {
+    "slug": "zam-yad-ex-sale-1405-09-29",
+    "maker": "سایپا / زامیاد",
+    "model": "زامیاد EX تک‌سوز با باربند فلزی",
+    "plan": "فروش فوری نقدی",
+    "startsAt": "2026-12-20T10:00:00+03:30",
+    "endsAt": null,
+    "delivery": "جزئیات در بخشنامهٔ اصلاح‌شده؛ تحویل ۳۰ روزه طبق گزارش نبض قیمت",
+    "sourceName": "بخشنامهٔ اصلاح‌شدهٔ رسمی سایپا",
+    "sourceUrl": "https://t.me/saipagroup_ir/4644",
+    "sourcePublished": "2026-12-20",
+    "registrationUrl": "https://saipa.iranecar.com/",
+    "capacityDependent": true
+  },
+  {
+    "slug": "saipa-quick-s-1405-09-29",
+    "maker": "سایپا",
+    "model": "کوییک S با استاندارد ۸۵گانه و SBR",
+    "plan": "فروش فوق‌العاده؛ عادی، جوانی جمعیت، فرسوده",
+    "startsAt": "2026-12-20T14:00:00+03:30",
+    "endsAt": "2026-12-23T14:00:00+03:30",
+    "delivery": "۹۰ روزه طبق گزارش شرایط فروش",
+    "sourceName": "اطلاعیهٔ رسمی سایپا",
+    "sourceUrl": "https://t.me/saipagroup_ir/4646",
+    "sourcePublished": "2026-12-20",
+    "registrationUrl": "https://saipa.iranecar.com/",
+    "capacityDependent": true
   }
 ]
