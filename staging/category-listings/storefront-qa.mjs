@@ -64,7 +64,7 @@ await denied(()=>transition(office,true),'42501');
 await as('authenticated',B);assert.equal((await q('SELECT * FROM '+at)).rows.length,0);
 await denied(()=>transition(office,false),'22023');
 await as('authenticated',M);const count=async()=>Object.fromEntries((await q('SELECT * FROM public.pelak_storefront_review_count()')).rows.map(x=>[x.category,Number(x.pending_count)]));
-assert.deepEqual(await count(),{property:1,motor:1,parts:1,business:0});await transition(office,true);assert.deepEqual(await count(),{property:0,motor:1,parts:1,business:0});
+assert.deepEqual(await count(),{property:1,motor:1,parts:1,business:0,stay:0});await transition(office,true);assert.deepEqual(await count(),{property:0,motor:1,parts:1,business:0,stay:0});
 const publish=(id,on)=>q('SELECT public.pelak_storefront_publish($1,$2)',[id,on]);
 await denied(()=>publish(office,true),'22023');await denied(()=>publish(partsShop,true),'22023');
 await publish(shop,true);

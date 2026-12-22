@@ -97,7 +97,7 @@ INSERT INTO pelak_category_private.trade_catalog VALUES
 CREATE TABLE public.pelak_storefront_drafts(
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  owner_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
- category text NOT NULL CHECK(category IN('property','motor','parts','business')),
+ category text NOT NULL CHECK(category IN('property','stay','motor','parts','business')),
  trade_key text REFERENCES pelak_category_private.trade_catalog(trade_key),
  CHECK((category='business' AND trade_key IS NOT NULL) OR (category<>'business' AND trade_key IS NULL)),
  UNIQUE(owner_id,category),
@@ -140,7 +140,7 @@ CREATE FUNCTION public.pelak_storefront_review_count() RETURNS TABLE(category te
  LANGUAGE plpgsql STABLE SECURITY INVOKER SET search_path='' AS $$
  BEGIN
   IF public.pelak_my_admin_role()::text IS DISTINCT FROM 'super_admin' THEN RAISE insufficient_privilege; END IF;
-  RETURN QUERY SELECT k.name,count(d.id) FROM (VALUES ('property'::text),('motor'),('parts'),('business')) k(name) LEFT JOIN public.pelak_storefront_drafts d ON d.category=k.name AND d.status='pending' GROUP BY k.name;
+  RETURN QUERY SELECT k.name,count(d.id) FROM (VALUES ('property'::text),('stay'),('motor'),('parts'),('business')) k(name) LEFT JOIN public.pelak_storefront_drafts d ON d.category=k.name AND d.status='pending' GROUP BY k.name;
  END $$;
 REVOKE ALL ON FUNCTION pelak_category_private.storefront_review(uuid,boolean),public.pelak_storefront_review(uuid,boolean),
  public.pelak_storefront_review_count() FROM PUBLIC,anon,authenticated;

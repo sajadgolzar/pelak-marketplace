@@ -1,0 +1,25 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href="bundle/pelak-category-owner-preview.css"><div id="target"></div><script src="bundle/pelak-category-owner-preview.js"></script><script>
+(async()=>{
+ const $=s=>document.querySelector(s),root=$('#target');let n=0,role='super_admin',auth;
+ const ck=v=>{if(!v)throw Error('check '+n);n++};const tick=(ms=25)=>new Promise(r=>setTimeout(r,ms));
+ const real={rpc:async name=>({data:name==='pelak_my_admin_role'?role:null,error:null}),auth:{onAuthStateChange:f=>(auth=f,{data:{subscription:{unsubscribe(){auth=null;}}}})}};
+ function click(text){const b=[...root.querySelectorAll('button')].find(x=>x.textContent.trim()===text);if(!b)throw Error('missing '+text);b.click();}
+ try{
+  const cleanup=pelakMountCategoryPreview(root,real);await tick();
+  ck(root.textContent.includes('داده‌ها نمونه‌اند')&&$('[data-category=auto]').getAttribute('aria-pressed')==='true');
+  $('[data-category=stay]').click();await tick();ck(root.textContent.includes('ثبت و بررسی خصوصی'));
+  click('پنل مالک اقامتگاه');await tick();ck(root.textContent.includes('نام دفتر یا فروشگاه'));
+  const f=root.querySelector('form');f.querySelector('input').value='اقامتگاه تست';f.querySelectorAll('input')[1].value='رشت';f.requestSubmit();await tick();
+  ck(root.textContent.includes('ارسال برای بررسی'));click('ارسال برای بررسی');await tick();ck(root.textContent.includes('منتظر بررسی'));
+  click('آگهی‌های من');await tick();ck(root.textContent.includes('ظرفیت'));
+  click('بازگشت به بخش');$('[data-category=newspaper]').click();await tick();click('فرصت‌های شغلی');await tick();
+  ck(root.textContent.includes('طراح سایت برای تیم نمونه')&&!root.textContent.includes('نمایشگاه صنایع دستی گیلان'));
+  click('مدیریت پلاک (نمونه)');await tick();click('صف دفتر، فروشگاه و اقامتگاه');await tick();click('اقامتگاه‌ها (۱)');await tick();
+  ck(root.textContent.includes('اقامتگاه تست')&&root.textContent.includes('برگرداندن برای اصلاح')&&!root.textContent.includes('تأیید و نمایش عمومی'));
+  role='editor';auth('SIGNED_OUT');ck(root.textContent.includes('از حساب خارج شدی')&&!root.querySelector('form'));
+  cleanup();ck(!root.children.length);
+  const c=pelakMountCategoryPreview(root,real);await tick();ck(root.textContent.includes('فقط برای مدیر اصلی')&&!root.querySelector('nav'));
+  c();ck(document.documentElement.scrollWidth<=innerWidth);document.body.dataset.result='pass:'+n;
+ }catch(error){document.body.dataset.result='fail:'+error.message;}
+})();
+</script>

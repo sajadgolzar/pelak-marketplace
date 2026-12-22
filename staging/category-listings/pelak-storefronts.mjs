@@ -1,5 +1,5 @@
 import {tradeGroups,tradeById,findTrades,normalizeTrade} from './pelak-trade-taxonomy.mjs';
-const labels=Object.freeze({property:'مشاوران املاک',motor:'فروشگاه‌های موتورسیکلت',parts:'فروشگاه‌های قطعات',business:'کسب‌وکارها و خدمات'});
+const labels=Object.freeze({property:'مشاوران املاک',stay:'اقامتگاه‌ها',motor:'فروشگاه‌های موتورسیکلت',parts:'فروشگاه‌های قطعات',business:'کسب‌وکارها و خدمات'});
 const table='pelak_storefront_drafts',pub='pelak_public_category_storefronts';
 const select='id,category,trade_key,name,city,neighborhood,description,status,share_verified_phone';
 const el=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
@@ -34,7 +34,7 @@ export function storefrontAPI(db){
   async counts(){await actor();return Object.fromEntries((unpack(await db.rpc('pelak_storefront_review_count'))??[]).map(r=>[r.category,Number(r.pending_count)]));},
   async pending(k){await this.counts();return unpack(await db.from(table).select(select).eq('category',key(k)).eq('status','pending').order('created_at',{ascending:true}).limit(50))??[];},
   async publish(id,on){await actor();return unpack(await db.rpc('pelak_storefront_publish',{p_id:id,p_publish:on===true}));},
-  async directory(k){key(k);if(k==='property')return [];return unpack(await db.from(pub).select('id,name,city,neighborhood,description,contact_phone,trade_key').eq('category',k).order('city').order('name').limit(100))??[];}
+  async directory(k){key(k);if(['property','stay'].includes(k))return [];return unpack(await db.from(pub).select('id,name,city,neighborhood,description,contact_phone,trade_key').eq('category',k).order('city').order('name').limit(100))??[];}
  };
 }
 export function mountStorefrontDirectory(root,db,{category}){
@@ -53,11 +53,11 @@ export function mountStorefrontDirectory(root,db,{category}){
    if(digits.test(x.contact_phone??'')){const a=el('a','تماس با فروشگاه');a.href='tel:'+x.contact_phone;detail.append(a);}
    heading.focus();
   })));
-  message.textContent=hits.length?'':k==='property'?'فهرست عمومی مشاوران هنوز فعال نیست.':'فروشگاهی برای نمایش پیدا نشد.';
+  message.textContent=hits.length?'':['property','stay'].includes(k)?'فهرست عمومی این بخش هنوز فعال نیست.':'فروشگاهی برای نمایش پیدا نشد.';
  };
  search.oninput=draw;city.onchange=draw;sector.onchange=draw;
  let cleanup;
- root.replaceChildren(el('h2',labels[k]),btn(k==='property'?'ثبت دفتر مشاور املاک':k==='business'?'ثبت کسب‌وکار':'ثبت فروشگاه',()=>{cleanup?.();cleanup=mountStorefrontOwner(registration,db,{category:k});}),search,city,...(k==='business'?[sector]:[]),message,grid,detail,registration);
+ root.replaceChildren(el('h2',labels[k]),btn(k==='property'?'ثبت دفتر مشاور املاک':k==='stay'?'ثبت اقامتگاه':k==='business'?'ثبت کسب‌وکار':'ثبت فروشگاه',()=>{cleanup?.();cleanup=mountStorefrontOwner(registration,db,{category:k});}),search,city,...(k==='business'?[sector]:[]),message,grid,detail,registration);
  api.directory(k).then(ret=>{if(!active)return;rows=ret;const o=el('option','همهٔ شهرها');o.value='';city.replaceChildren(o,...[...new Set(rows.map(x=>x.city))].map(x=>{const a=el('option',x);a.value=x;return a;}));draw();}).catch(error=>{if(active)message.textContent=error.message;});
  return ()=>{active=false;cleanup?.();root.replaceChildren();};
 }
@@ -75,7 +75,7 @@ export function mountStorefrontOwner(root,db,{category}){
   form.append(label('جست‌وجوی رسته',tradeSearch),label('رستهٔ شغلی',fields.tradeKey));
  }
  for(const [a,text] of [['name','نام دفتر یا فروشگاه'],['city','شهر'],['neighborhood','محله'],['description','معرفی کوتاه']])form.append(label(text,fields[a]));
- if(k!=='property')form.append(label('اجازه می‌دهم بعد از تأیید، شمارهٔ تأییدشدهٔ حسابم نمایش داده شود.',fields.consent));
+ if(!['property','stay'].includes(k))form.append(label('اجازه می‌دهم بعد از تأیید، شمارهٔ تأییدشدهٔ حسابم نمایش داده شود.',fields.consent));
  const save=el('button','ذخیرهٔ پیش‌نویس');save.type='submit';form.append(save);
  async function doAction(f){if(busy)return;busy=true;try{await f();await refresh();}catch(e){if(active)status.textContent=e.message;}finally{busy=false;}}
  async function refresh(){
@@ -105,7 +105,7 @@ export function mountStorefrontReview(root,db){
    list.replaceChildren(...rows.map(x=>{const row=el('article');
     const action=(label,fn)=>btn(label,async ev=>{ev.currentTarget.disabled=true;const b=ev.currentTarget;try{await fn();await render();}catch(e){if(current===epoch){status.textContent=e.message;b.disabled=false;}}});
     row.append(el('strong',x.name),el('p',[x.city,tradeById[x.trade_key]?.label].filter(Boolean).join(' · ')),el('p',x.description),action('برگرداندن برای اصلاح',()=>api.return(x.id)));
-    if(category!=='property'&&!(category==='business'&&tradeById[x.trade_key]?.review))row.append(action('تأیید و نمایش عمومی',()=>api.publish(x.id,true)));
+    if(!['property','stay'].includes(category)&&!(category==='business'&&tradeById[x.trade_key]?.review))row.append(action('تأیید و نمایش عمومی',()=>api.publish(x.id,true)));
     if(category==='business'&&tradeById[x.trade_key]?.review)row.append(el('p','این رسته نیاز به بررسی جداگانه دارد.'));
     return row;
    }));
