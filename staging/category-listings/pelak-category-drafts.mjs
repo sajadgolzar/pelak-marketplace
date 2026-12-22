@@ -1,3 +1,4 @@
+import { createCategoryMediaAPI } from './pelak-category-media.mjs';
 // Staging adapter, using the existing authenticated Supabase client.
 // Deliberately never provisions a client or writes to production by itself.
 export const categoryLabels = Object.freeze({motor:'موتورسیکلت',parts:'لوازم یدکی',property:'املاک',stay:'اقامت'});
@@ -11,17 +12,17 @@ const table='pelak_category_listing_drafts';
 function exactCategory(key){if(!Object.hasOwn(categoryLabels,key))throw new Error('دستهٔ آگهی معتبر نیست.');return key;}
 function tidy(value,min,max){if(typeof value!=='string')throw new Error('ورودی معتبر نیست.');const s=value.trim();if(s.length<min||s.length>max)throw new Error('طول ورودی معتبر نیست.');return s;}
 function dataOrThrow(res){if(res.error){const e=new Error('دریافت یا ذخیره انجام نشد. دوباره تلاش کن.'); e.code=res.error.code;throw e;}return res.data;}
-export function createCategoryDraftAPI(db){
+export function createCategoryDraftAPI(db,{mediaEnabled=false}={}){
  if(!db?.auth?.getUser||!db?.from||!db?.rpc)throw new TypeError('An existing Supabase client is required');
  async function owner(){const res=await db.auth.getUser();if(res.error||!res.data?.user?.id)throw new Error('اول وارد حساب پلاک شو.');return res.data.user.id}
- const selected='id,category,title,city,details,status,created_at';
+ const selected='id,category,title,city,details,status,created_at'+(mediaEnabled?',photo_paths,share_verified_phone':'');
  return Object.freeze({
   async mine(){
    const id=await owner();return dataOrThrow(await db.from(table).select(selected).eq('owner_id',id).order('created_at',{ascending:false}).limit(50))??[];
   },
   async save(category,fields,id){
    const actor=await owner(); const k=exactCategory(category);
-   const payload={title:tidy(fields.title,1,100),city:tidy(fields.city,1,80),details:tidy(fields.details??'',0,1500)};
+   const payload={title:tidy(fields.title,1,100),city:tidy(fields.city,1,80),details:tidy(fields.details??'',0,1500)};if(mediaEnabled)payload.share_verified_phone=fields.shareVerifiedPhone===true;
    if(!id)return dataOrThrow(await db.from(table).insert({category:k,...payload}).select(selected).single());
    const row=dataOrThrow(await db.from(table).update(payload).eq('id',id).eq('owner_id',actor).eq('category',k).in('status',['draft','returned']).select(selected).maybeSingle());
    if(!row)throw new Error('این پیش‌نویس قابل ویرایش نیست.');return row;
@@ -42,35 +43,53 @@ export function createCategoryDraftAPI(db){
 }
 const node=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
 const button=(text,action)=>{const a=node('button',text);a.type='button';a.addEventListener('click',action);return a;};
-export function mountCategorySeller(root,db,{category}){
- const k=exactCategory(category),api=createCategoryDraftAPI(db);
+export function mountCategorySeller(root,db,{category,mediaEnabled=false}){
+ const k=exactCategory(category),api=createCategoryDraftAPI(db,{mediaEnabled}),media=mediaEnabled?createCategoryMediaAPI(db):null;
  const form=node('form'),list=node('div'),status=node('p'),title=node('input'),city=node('input'),details=Object.fromEntries(categoryFields[k].map(s=>[s,node('input')]));
- let edit=null, busy=false,epoch=0;
+ let edit=null,busy=false,epoch=0,photos=[];
+ const consent=node('input');consent.type='checkbox';
+ const picture=node('input');picture.type='file';picture.accept='image/jpeg,image/png,image/webp';
+ const photoPanel=node('div');
  title.required=city.required=true;title.maxLength=100;city.maxLength=80;
  status.setAttribute('role','status');
  function field(c,a){const l=node('label',c);l.append(a);return l;}
  for(const a of Object.values(details))a.maxLength=180;
  const save=node('button','ذخیرهٔ پیش‌نویس');save.type='submit';
- const reset=button('فرم جدید',()=>{edit=null;form.reset();});
- form.append(field('عنوان',title),field('شهر',city),...Object.entries(details).map(([s,a])=>field(s,a)),save,reset);
+ const reset=button('فرم جدید',()=>{edit=null;photos=[];form.reset();paintPhotos();});
+ form.append(field('عنوان',title),field('شهر',city),...Object.entries(details).map(([s,a])=>field(s,a)));
+ if(media && ['motor','parts'].includes(k))form.append(field('اجازه می‌دهم شمارهٔ تأییدشدهٔ حسابم بعد از تأیید آگهی به خریدار نمایش داده شود.',consent));
+ form.append(save,reset);if(media)form.append(photoPanel);
+ function paintPhotos(){
+  if(!media)return;
+  photoPanel.replaceChildren(node('p',edit?'عکس‌های پیوست: '+photos.length:'برای افزودن عکس اول پیش‌نویس را ذخیره کن.'));
+  if(!edit)return;
+  photoPanel.append(field('افزودن عکس',picture),...photos.map((path,i)=>{const a=button('حذف عکس '+(i+1),async()=>{
+   if(busy)return;busy=true;try{photos=await media.remove(edit,path);paintPhotos();await sync();}catch(e){status.textContent=e.message;}finally{busy=false;}
+  });return a;}));
+ }
+ picture.addEventListener('change',async()=>{if(!media||!edit||busy||!picture.files?.[0])return;busy=true;picture.disabled=true;
+  try{photos=await media.upload(edit,picture.files[0]);paintPhotos();status.textContent='عکس اضافه شد.';await sync();}catch(e){status.textContent=e.message;}finally{picture.value='';picture.disabled=false;busy=false;}
+ });
+ paintPhotos();
  async function sync(){
   const v=++epoch;
   try {const rows=(await api.mine()).filter(x=>x.category===k);if(v!==epoch)return;
-   list.replaceChildren(...rows.map(x=>{const row=node('article');row.append(node('p',x.title+' · '+({draft:'پیش‌نویس',pending:'منتظر بررسی',returned:'برگشت برای اصلاح'}[x.status]??'')));if(x.status!=='pending'){
-    row.append(button('ویرایش',()=>{edit=x.id;title.value=x.title;city.value=x.city;let p={};try{p=JSON.parse(x.details)}catch{}for(const [s,a] of Object.entries(details))a.value=typeof p?.[s]==='string'?p[s]:'';title.focus();}),
+   list.replaceChildren(...rows.map(x=>{const row=node('article');row.append(node('p',x.title+' · '+({draft:'پیش‌نویس',pending:'منتظر بررسی',returned:'برگشت برای اصلاح',approved:'منتشرشده'}[x.status]??'')));if(x.status==='approved'&&media){row.append(button('برداشتن آگهی از نمایش عمومی',async()=>{if(busy)return;busy=true;try{await media.withdraw(x.id);status.textContent='نمایش عمومی متوقف شد.';await sync();}catch(e){status.textContent=e.message;}finally{busy=false;}}));}
+   if(['draft','returned'].includes(x.status)){
+    row.append(button('ویرایش',()=>{edit=x.id;photos=x.photo_paths??[];consent.checked=x.share_verified_phone===true;paintPhotos();title.value=x.title;city.value=x.city;let p={};try{p=JSON.parse(x.details)}catch{}for(const [s,a] of Object.entries(details))a.value=typeof p?.[s]==='string'?p[s]:'';title.focus();}),
       button('ارسال برای بررسی',async()=>{if(busy)return;busy=true;try {await api.submit(x.id);status.textContent='برای بررسی ارسال شد.';await sync();}catch(e){status.textContent=e.message;}finally{busy=false;}}));
    }return row;}));
   }catch(e){if(v===epoch){list.replaceChildren();status.textContent=e.message;}}
  }
  form.addEventListener('submit',async e=>{e.preventDefault();if(busy)return;busy=true;save.disabled=true;
-  try{await api.save(k,{title:title.value,city:city.value,details:JSON.stringify(Object.fromEntries(Object.entries(details).map(([s,a])=>[s,a.value.trim()])))},edit);edit=null;form.reset();status.textContent='پیش‌نویس ذخیره شد.';await sync();}
+  try{const row=await api.save(k,{title:title.value,city:city.value,shareVerifiedPhone:consent.checked,details:JSON.stringify(Object.fromEntries(Object.entries(details).map(([s,a])=>[s,a.value.trim()])))},edit);if(media){edit=row.id;photos=row.photo_paths??[];paintPhotos();}else{edit=null;form.reset();}status.textContent='پیش‌نویس ذخیره شد.';await sync();}
   catch(e){status.textContent=e.message;}finally{busy=false;save.disabled=false;}
  });
  root.replaceChildren(node('h2','ثبت آگهی '+categoryLabels[k]),form,status,list);void sync();
  return ()=>{++epoch;root.replaceChildren();};
 }
-export function mountCategoryReview(root,db){
- const api=createCategoryDraftAPI(db),tabs=node('nav'),list=node('div'),status=node('p');status.setAttribute('role','status');
+export function mountCategoryReview(root,db,{mediaEnabled=false}={}){
+ const api=createCategoryDraftAPI(db,{mediaEnabled}),media=mediaEnabled?createCategoryMediaAPI(db):null,tabs=node('nav'),list=node('div'),status=node('p');status.setAttribute('role','status');
  let active='motor',epoch=0;
  const buttons=Object.fromEntries(Object.keys(categoryLabels).map(k=>[k,button(categoryLabels[k],()=>{active=k;void sync();})]));
  tabs.setAttribute('aria-label','صف‌های دسته‌های تازه');tabs.append(...Object.values(buttons));
@@ -84,7 +103,13 @@ export function mountCategoryReview(root,db){
    }
    const rows=await api.pending(k);if(v!==epoch)return;
    status.textContent=rows.length===0?'آگهی جدیدی منتظر بررسی نیست.':counts[k]>rows.length?'۵۰ آگهی اول نمایش داده شده‌اند.':'';
-   list.replaceChildren(...rows.map(x=>{const row=node('article');const review=node('pre',x.details);const a=button('برگرداندن برای اصلاح',async()=>{a.disabled=true;try{await api.returnForEdit(x.id);await sync();}catch(e){status.textContent=e.message;a.disabled=false;}});row.append(node('strong',x.title),node('p',x.city),review,a);return row;}));
+   list.replaceChildren(...rows.map(x=>{const row=node('article');const review=node('pre',x.details);const a=button('برگرداندن برای اصلاح',async()=>{a.disabled=true;try{await api.returnForEdit(x.id);await sync();}catch(e){status.textContent=e.message;a.disabled=false;}});row.append(node('strong',x.title),node('p',x.city),review,a);
+    if(media){
+     const preview=node('div');row.append(preview);
+     for(const path of (x.photo_paths??[]).slice(0,8))media.preview(path,x.id).then(url=>{if(v!==epoch)return;const img=node('img');img.src=url;img.alt='عکس پیوست';img.width=120;img.loading='lazy';preview.append(img);}).catch(()=>{});
+     if(['motor','parts'].includes(x.category)){const publish=button('تأیید و انتشار',async()=>{publish.disabled=true;try{await media.approve(x.id);await sync();}catch(error){status.textContent=error.message;publish.disabled=false;}});row.append(publish);}
+    }
+    return row;}));
   }catch(e){if(v===epoch){for(const [a,b] of Object.entries(buttons))b.textContent=categoryLabels[a];status.textContent=e.message;}}
  }
  root.replaceChildren(node('h2','صف بررسی دسته‌های تازه'),tabs,status,list);
