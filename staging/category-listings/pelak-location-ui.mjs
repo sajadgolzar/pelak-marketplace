@@ -6,7 +6,7 @@ function bindCityInput(input){
  if(!input?.parentNode)return null;if(legacy.has(input))return legacy.get(input);
  const doc=input.ownerDocument,wrap=doc.createElement('div'),province=doc.createElement('select'),city=doc.createElement('select'),country=input.id==='city'?doc.getElementById('country'):null;
  wrap.className='pelak-registration-location';province.id=input.id+'Province';city.id=input.id+'Selection';
- const field=(title,a)=>{const label=doc.createElement('label');label.htmlFor=a.id;label.append(title,a);return label;};
+ const field=(title,a)=>{const label=doc.createElement('label'),name=doc.createElement('span'),star=doc.createElement('span');name.textContent=title.replace(/\s*\*\s*$/,'');star.textContent=' *';star.className='pelak-required-star';star.setAttribute('aria-hidden','true');name.append(star);label.htmlFor=a.id;a.setAttribute('aria-label',title);label.append(name,a);return label;};
  wrap.append(field('استان *',province),field('شهر *',city));input.after(wrap);
  const picker=bindRegistrationLocation(registry,province,city);let domestic=null;
  const title=doc.querySelector('label[for="'+input.id+'"]');

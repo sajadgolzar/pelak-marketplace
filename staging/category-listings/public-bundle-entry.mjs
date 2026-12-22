@@ -25,7 +25,7 @@ export async function activateStandalone(root,db,path){
  const browse=()=>{if(owner)return;stop?.();const geography=window.PelakLocation?.get();
   if(path==='/all/'){stop=mountAllCategorySearch(root,db,{capabilities,location:geography,onOpenCategory:k=>{const dest={auto:'/',motor:'/motorcycles/',parts:'/parts/',property:'/property/',services:'/services/',car_wanted:'/wanted-cars/',business:'/businesses/',newspaper:'/newspaper/',jobs:'/newspaper/?section=jobs',lost_items:'/newspaper/?section=lost_items',lost_documents:'/newspaper/?section=lost_documents',roommates:'/newspaper/?section=roommates'}[k];if(dest)location.assign(dest)},onOpenStore:(k,id)=>location.assign((k==='business'?'/businesses/':k==='motor'?'/motorcycles/':k==='property'?'/property/':'/parts/')+'?store='+encodeURIComponent(id))});return;}
   if(!categoryAtPath(path))throw Error('این دسته در دسترس نیست.');
-  stop=mountLiveCategoryEntry(root,db,{path,capabilities,params,openLogin,onOpenOwner:showOwner,onOpenStore:c=>showOwner(c,'offer','store'),geography,onModeChange:mode=>{params.set('mode',mode);params.delete('store');params.delete('stores');params.delete('ad');}});
+  stop=mountLiveCategoryEntry(root,db,{path,capabilities,params,openLogin,onOpenOwner:showOwner,onOpenStore:c=>showOwner(c,'offer','store'),geography,onSectionChange:section=>{params.set('section',section);params.delete('ad');},onModeChange:mode=>{params.set('mode',mode);params.delete('store');params.delete('stores');params.delete('ad');}});
  };
  try{if(!await backendReady(db))throw Error('این بخش هنوز در دسترس نیست.');capabilities=await propertyCapabilities(db);browse();window.addEventListener('pelak:location-change',browse);}
  catch(e){if(status)status.textContent=e.message;else root.textContent=e.message;}

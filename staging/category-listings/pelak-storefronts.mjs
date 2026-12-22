@@ -85,13 +85,13 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
  section.className='pelak-ad-editor__section';grid.className='pelak-ad-editor__grid';controls.className='pelak-ad-editor__actions';
  status.setAttribute('role','status');status.className='pelak-ad-editor__message';
  form.setAttribute('aria-label','فرم ثبت دفتر یا فروشگاه');form.hidden=true;
- const fields={tradeKey:el('select'),name:el('input'),province:el('select'),city:el('select'),neighborhood:el('input'),description:el('textarea'),consent:el('input')};
- fields.province.setAttribute('aria-label','استان *');fields.city.setAttribute('aria-label','شهر *');fields.consent.type='checkbox';fields.name.required=fields.province.required=fields.city.required=true;fields.name.minLength=2;
+ const fields={tradeKey:el('select'),name:el('input'),province:el('select'),city:el('select'),neighborhood:el('input'),description:el('textarea')};
+ fields.province.setAttribute('aria-label','استان *');fields.city.setAttribute('aria-label','شهر *');fields.name.required=fields.province.required=fields.city.required=true;fields.name.minLength=2;
  fields.name.maxLength=100;fields.name.placeholder=k==='property'?'نام دفتر مشاور املاک':'نام کسب‌وکار یا فروشگاه';
  fields.neighborhood.maxLength=100;fields.neighborhood.placeholder='مثلاً گلسار';fields.description.maxLength=700;fields.description.rows=4;fields.description.placeholder='معرفی کوتاه فعالیت و خدمات';
  const location=window.PelakLocation?.bindRegistrationSelect(fields.province,fields.city);
  if(!location){fields.province.append(el('option','فهرست استان‌ها در دسترس نیست'));fields.province.firstChild.value='';fields.city.disabled=true;}
- function label(text,a,wide=false){const l=el('label');l.className='pelak-ad-editor__field'+(wide?' pelak-ad-editor__field--wide':'');l.append(el('span',text),a);return l;}
+ function label(text,a,wide=false){const l=el('label'),name=el('span',text.replace(/\s*\*\s*$/,''));l.className='pelak-ad-editor__field'+(wide?' pelak-ad-editor__field--wide':'');if(!a.hasAttribute('aria-label'))a.setAttribute('aria-label',text);if(a.required){const star=el('span',' *');star.className='pelak-required-star';star.setAttribute('aria-hidden','true');name.append(star);}l.append(name,a);return l;}
  if(k==='business'){
   const tradeSearch=el('input');tradeSearch.type='search';tradeSearch.placeholder='مثلاً لوله‌کش';
   fields.tradeKey.name='tradeKey';fields.tradeKey.required=true;fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن');
@@ -100,21 +100,21 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
  }
  grid.append(label(k==='property'?'نام دفتر مشاور املاک *':'نام فروشگاه یا کسب‌وکار *',fields.name,true),label('استان *',fields.province),label('شهر *',fields.city),label('محله (اختیاری)',fields.neighborhood,true),label('معرفی کوتاه (اختیاری)',fields.description,true));
  section.append(grid);
- if(k!=='stay'){const consent=el('label');consent.className='pelak-ad-editor__consent pelak-storefront-consent';consent.append(fields.consent,el('span','اجازه می‌دهم بعد از تأیید، شمارهٔ تأییدشدهٔ حسابم نمایش داده شود.'));section.append(consent);}
+ if(k!=='stay'){const notice=el('p','با ارسال برای بررسی، شمارهٔ تأییدشدهٔ حسابت پس از انتشار برای همه نمایش داده می‌شود.');notice.className='pelak-contact-notice';section.append(notice);}
  const save=el('button','ذخیرهٔ پیش‌نویس');save.type='submit';
  const actions=el('div');actions.className='pelak-ad-editor__actions pelak-storefront-actions';
- if(k!=='stay'){const send=btn('ارسال برای بررسی',()=>{if(!validate())return;void doAction(async()=>{row=await api.save(k,payload(),row?.id);await api.send(row.id);});});send.className='pelak-ad-editor__primary';actions.append(send);}
+ if(k!=='stay'){const send=btn('ارسال برای بررسی',()=>{if(!validate())return;void doAction(async()=>{row=await api.save(k,payload(true),row?.id);await api.send(row.id);});});send.className='pelak-ad-editor__primary';actions.append(send);}
  else save.className='pelak-ad-editor__primary';actions.append(save);
 
  form.append(section,actions);
- function payload(){return Object.fromEntries(Object.entries(fields).map(([a,i])=>[a,a==='consent'?i.checked:i.value]));}
+ function payload(send=false){return {...Object.fromEntries(Object.entries(fields).map(([a,i])=>[a,i.value])),consent:send||row?.share_verified_phone===true};}
  function validate(){if(!location?.valid()){status.textContent='ابتدا استان و سپس شهر را از فهرست انتخاب کنید.';(!fields.province.value?fields.province:fields.city).focus();return false;}return form.reportValidity();}
  async function doAction(f){if(busy)return;busy=true;form.inert=true;form.setAttribute('aria-busy','true');for(const b of controls.querySelectorAll('button'))b.disabled=true;try{await f();await refresh();}catch(e){if(active)status.textContent=e.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'?'پیش‌نویس ذخیره شد؛ برای ارسال، شمارهٔ همراه ایران را در پلاک من تأیید کن.':e.message;}finally{busy=false;form.inert=false;form.setAttribute('aria-busy','false');for(const b of controls.querySelectorAll('button'))b.disabled=false;}}
  async function refresh(){
   row=await api.mine(k);if(!active)return;
   for(const a of ['name','neighborhood','description'])fields[a].value=row?.[a]??'';
   location?.setCity(row?.city??'',fields.province.value);
-  fields.consent.checked=row?.share_verified_phone===true;if(k==='business'){fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن',row?.trade_key??'');}
+  if(k==='business'){fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن',row?.trade_key??'');}
   form.hidden=!!row&&!['draft','returned'].includes(row.status);
   status.textContent=row?({draft:'پیش‌نویس',pending:'منتظر بررسی',returned:'برگشت برای اصلاح',approved:'نمایش عمومی فعال است'}[row.status]??''):'';
   controls.replaceChildren();

@@ -17,7 +17,7 @@ export function attachPelakCategoryHome({db,capabilities={},doc=document,win=win
  installCategoryShellStyles(doc);const descriptors=categoryShellDescriptors;
  const routes=Object.fromEntries(Object.entries(publicRoutes).map(([p,k])=>[k,p]));
  const live=Object.keys(descriptors).filter(k=>k==='all'||k==='auto'||k==='payments'||capabilities.public.includes(k)||capabilities.privateDrafts?.includes(k));
- const byCategory={},selectedViews={};const vehicleTabs=doc.getElementById('pelakVehicleSubtabs');let current='auto',activeView='ads',stop=null,version=0,closed=false,carouselTimer=null,loadingStores=false;
+ const byCategory={},selectedViews={};const vehicleTabs=doc.getElementById('pelakVehicleSubtabs');let current='auto',activeView='ads',newspaperSection='newspaper',stop=null,version=0,closed=false,carouselTimer=null,loadingStores=false;
  const nav=win.pelakNavigate;const getLocation=()=>win.PelakLocation?.get();const payment=doc.getElementById('pelakPaymentServices'),originalPaymentHidden=payment?.hidden??false;if(payment)payment.hidden=true;
  const loaders=categoryDirectoryLoaders(db);
  function close(){++version;clearInterval(carouselTimer);carouselTimer=null;stop?.();stop=null;contents.replaceChildren();banner.replaceChildren();host.hidden=true;doc.documentElement.classList.remove('pelak-real-category-active','pelak-payments-active');if(payment)payment.hidden=true;current='auto';paint();}
@@ -44,14 +44,15 @@ export function attachPelakCategoryHome({db,capabilities={},doc=document,win=win
   const target=current==='services'&&k==='business'?'services':k;
   selectedViews[target]='stores';select(target,id);
  }
- function select(k,storeId=null){
+ const newspaperSections=new Set(['jobs','lost_items','lost_documents','roommates']);
+ function select(k,storeId=null,section=null){
   if(closed||!live.includes(k)&&k!=='car_wanted')return;
   if(k==='auto'){close();nav?.('listings',{scroll:false});return;}
   if(k==='payments'){close();nav?.('listings',{scroll:false});current='payments';paint();doc.documentElement.classList.add('pelak-real-category-active','pelak-payments-active');if(payment){payment.hidden=false;payment.open=true;payment.scrollIntoView({block:'center'});}return;}
   if(k!=='all'&&!capabilities.public.includes(k)&&!capabilities.privateDrafts?.includes(k))return;
-  nav?.('listings',{scroll:false});close();current=k;paint();host.hidden=false;doc.documentElement.classList.add('pelak-real-category-active');const v=++version;
-  if(k==='all'){stop=mountAllCategorySearch(contents,db,{capabilities,location:getLocation(),onOpenCategory:k=>select(['jobs','lost_items','lost_documents','roommates'].includes(k)?'newspaper':k),onOpenStore:(c,id)=>showShop(c,id)});return;}
-  activeView=selectedViews[k]||(k==='business'?'stores':'ads');stop=mountLiveCategoryEntry(contents,db,{path:routes[k],capabilities,params:new URLSearchParams({mode:activeView,...(storeId?{store:storeId}:{})}),onModeChange:mode=>{activeView=mode;selectedViews[k]=mode;},geography:getLocation(),openLogin:()=>{close();nav?.('auth');},onOpenOwner:(c,i)=>modal('owner',c,i,'listing',true),onOpenStore:c=>modal('owner',c,'offer','store',true)});
+  nav?.('listings',{scroll:false});close();current=k;if(k==='newspaper')newspaperSection=section==='lost_documents'?'lost_items':newspaperSections.has(section)?section:'newspaper';paint();host.hidden=false;doc.documentElement.classList.add('pelak-real-category-active');const v=++version;
+  if(k==='all'){stop=mountAllCategorySearch(contents,db,{capabilities,location:getLocation(),onOpenCategory:k=>newspaperSections.has(k)?select('newspaper',null,k):select(k),onOpenStore:(c,id)=>showShop(c,id)});return;}
+  activeView=selectedViews[k]||(k==='business'?'stores':'ads');stop=mountLiveCategoryEntry(contents,db,{path:routes[k],capabilities,params:new URLSearchParams({mode:activeView,...(storeId?{store:storeId}:{}),...(k==='newspaper'?{section:newspaperSection}:{})}),onSectionChange:section=>{newspaperSection=section;},onModeChange:mode=>{activeView=mode;selectedViews[k]=mode;},geography:getLocation(),openLogin:()=>{close();nav?.('auth');},onOpenOwner:(c,i)=>modal('owner',c,i,'listing',true),onOpenStore:c=>modal('owner',c,'offer','store',true)});
   void showStores(k,v);
  }
  for(const k of live){const [label,path]=descriptors[k],b=make('button');b.type='button';b.dataset.category=k;
@@ -70,7 +71,7 @@ export function attachPelakCategoryHome({db,capabilities={},doc=document,win=win
  }
  const ob=new MutationObserver(relocate);ob.observe(home,{childList:true,subtree:true});relocate();
  const watcher=new MutationObserver(()=>{if(cars.classList.contains('hidden')){close();tabs.hidden=true;}else tabs.hidden=false;paint();});watcher.observe(cars,{attributes:true,attributeFilter:['class']});
- const onRoute=e=>{const show=e.detail?.view==='listings';const locationBar=doc.getElementById('pelakLocationBar');if(locationBar)locationBar.hidden=!show;if(!show){close();tabs.hidden=true;}else tabs.hidden=false;paint();};win.addEventListener('pelak:pwa-route',onRoute);const onLocation=()=>{if(current!=='auto'&&current!=='payments')select(current);};win.addEventListener('pelak:location-change',onLocation);
+ const onRoute=e=>{const show=e.detail?.view==='listings';const locationBar=doc.getElementById('pelakLocationBar');if(locationBar)locationBar.hidden=!show;if(!show){close();tabs.hidden=true;}else tabs.hidden=false;paint();};win.addEventListener('pelak:pwa-route',onRoute);const onLocation=()=>{if(current!=='auto'&&current!=='payments')select(current,null,current==='newspaper'?newspaperSection:null);};win.addEventListener('pelak:location-change',onLocation);
  if(win.location?.hash==='#pelakPaymentServices')queueMicrotask(()=>select('payments'));
  const linkedNav=new URLSearchParams(win.location?.search||'').get('pelakCategoryNav');
  if(['account','favorites'].includes(linkedNav))queueMicrotask(()=>{const target=doc.querySelector('#pelakPwaBottomNav [data-route="'+linkedNav+'"]');if(target)target.click();else if(linkedNav==='favorites')doc.querySelector('.pelak-shortcuts .pelak-fav-launch')?.click();else nav?.('mine');});
