@@ -1,6 +1,6 @@
 import {applySearchLocation} from './pelak-all-category-search.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
-import {createCategoryCard} from './pelak-category-card.mjs';
+import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
 import {tradeGroups,tradeById,findTrades,normalizeTrade} from './pelak-trade-taxonomy.mjs';
 import {createCategoryMediaAPI} from './pelak-category-media.mjs';
 import {mountCategorySeller} from './pelak-category-drafts.mjs';
@@ -70,15 +70,8 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   try{
    const row=await api.detail(id);if(!alive||turn!==active)return;
    if(!row||row.category!==kind){message.textContent='آگهی در دسترس نیست.';return;}
-   grid.hidden=true;message.textContent='';
-   const headline=e('h2',row.title);headline.tabIndex=-1;
-   const back=button('بازگشت به آگهی‌ها',()=>{++active;detail.replaceChildren();grid.hidden=false;if(!seen.size)load();else pager.reset(hasMore);grid.querySelector('button')?.focus();});
-   const gallery=e('div');gallery.className='pelak-paper-gallery';
-   for(const path of (kind==='lost_documents'?[]:(row.photo_paths??[])).slice(0,8)){const figure=e('div');figure.className='pelak-paper-photo';gallery.append(figure);photo(path,row.id,'عکس آگهی '+row.title,figure);}
-   const body=e('p',bodyOf(row.details,kind));body.className='pelak-paper-body';
-   detail.replaceChildren(back,headline,e('p',[row.city,...(kind==='jobs'?jobFacts(readFields(row.details)):noticeFacts(kind,readFields(row.details)))].filter(Boolean).join(' · ')),...(gallery.children.length?[gallery]:[]),body);
-   if(/^\+98[0-9]{10}$/.test(row.contact_phone??'')){const a=e('a',kind==='jobs'?'تماس با کارفرما':'تماس با آگهی‌دهنده');a.href='tel:'+row.contact_phone;detail.append(a);}
-   headline.focus();
+   message.textContent='';openCategoryDetail(row,{db});if(!seen.size)load();else pager.reset(hasMore);
+
   }catch(error){if(alive&&turn===active)message.textContent=error.message;}
  }
  function draw(rows){
@@ -93,5 +86,5 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   }catch(e){if(alive&&turn===active)message.textContent=e.message;throw e;}
  }
  function load(){++active;offset=0;hasMore=false;seen.clear();displayedRows=[];grid.hidden=false;cards.splice(0).forEach(c=>c.dispose());grid.replaceChildren();detail.replaceChildren();pager.reset();void pager.start();}
- choose(Object.hasOwn(names,initialSection)?initialSection:'newspaper');if(initialId&&/^[0-9a-f-]{36}$/i.test(initialId)){void view(initialId);initialId=null;}else if(initialId){initialId=null;load();}return ()=>{alive=false;++active;clearTimeout(filterTimer);pager.close();cards.splice(0).forEach(c=>c.dispose());observer?.disconnect();unmountEditor?.();root.replaceChildren();};
+ choose(Object.hasOwn(names,initialSection)?initialSection:'newspaper');if(initialId&&/^[0-9a-f-]{36}$/i.test(initialId)){void view(initialId);initialId=null;}else if(initialId){initialId=null;load();}return ()=>{closeCategoryDetail();alive=false;++active;clearTimeout(filterTimer);pager.close();cards.splice(0).forEach(c=>c.dispose());observer?.disconnect();unmountEditor?.();root.replaceChildren();};
 }
