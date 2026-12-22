@@ -1,0 +1,17 @@
+<!doctype html><meta charset=utf-8><html lang=fa dir=rtl><header class="nav pelak-premium-header"></header><main id=home><div id=pelakApprovedTools></div><section id=cars>واقعی خودرو</section><details id=pelakPaymentServices><summary>خدمات</summary></details><section id=pelakPwaAccount><div class=wrap></div></section><div id=pelakListingStatusTabs></div><div id=adminOwnerTools class=hidden></div></main><script type=module>
+import {attachPelakCategoryHome} from './pelak-category-live-host.mjs';
+let calls=[];const ck=v=>{if(!v)throw Error('assert')},tick=()=>new Promise(r=>setTimeout(r,50));
+const db={auth:{getUser:async()=>({data:{user:null}})},rpc:async()=>({data:[],error:null}),from(table){let q={select(){return q},eq(k,v){calls.push([table,k,v]);return q},order(){return q},range(){return Promise.resolve({data:[],error:null})},limit(){return Promise.resolve({data:[],error:null})},ilike(){return q},then(a,b){return Promise.resolve({data:[],error:null}).then(a,b)}};return q;}};
+window.pelakNavigate=()=>true;
+try{
+const no=attachPelakCategoryHome({db});ck(!document.getElementById('pelakRealCategoryTabs'));no();
+const destroy=attachPelakCategoryHome({db,capabilities:{public:['motor','parts','car_wanted','newspaper','business'],owner:true,media:true,review:true}});
+ck(!document.querySelector('[data-category="property"]'));ck(document.querySelector('[data-category="motor"]'));ck(document.getElementById('pelakPwaAccount').textContent.includes('مدیریت آگهی و فروشگاه'));ck(!document.getElementById('pelakListingStatusTabs').textContent);
+document.querySelector('[data-category="motor"]').click();await tick();ck(document.documentElement.classList.contains('pelak-real-category-active'));ck(document.querySelector('#pelakRealCategoryHost').textContent.includes('هنوز آگهی'));ck(calls.some(x=>x[1]==='category'&&x[2]==='motor'));
+document.querySelector('[data-category="auto"]').click();await tick();ck(!document.documentElement.classList.contains('pelak-real-category-active'));
+document.getElementById('pelakApprovedTools').querySelector('button').click();await tick();ck(calls.some(x=>x[1]==='category'&&x[2]==='car_wanted'));
+document.querySelector('[data-category="auto"]').click();await tick();
+document.querySelector('#pelakPwaAccount button').click();await tick();ck(document.querySelector('dialog').textContent.includes('وارد پلاک'));document.querySelector('dialog button').click();await tick();ck(!document.querySelector('dialog'));
+destroy();ck(!document.getElementById('pelakRealCategoryTabs'));document.body.dataset.result='pass';
+}catch(e){console.error(e);document.body.dataset.result='fail:'+e.message;}
+</script>

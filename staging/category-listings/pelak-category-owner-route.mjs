@@ -11,7 +11,7 @@ export function readOwnerCategory(params) {
 }
 
 // Existing authenticated client only. Server RLS is authoritative.
-export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(location.search),mediaEnabled=false,mountSeller=mountCategorySeller,mountStore=mountStorefrontOwner,onSignIn}={}) {
+export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(location.search),mediaEnabled=false,initialIntent='offer',mountSeller=mountCategorySeller,mountStore=mountStorefrontOwner,onSignIn}={}) {
  const node=(tag,text)=>{const a=root.ownerDocument.createElement(tag);if(text)a.textContent=text;return a;};
  const title=node('h1','مدیریت آگهی و فروشگاه'),status=node('p','در حال بررسی ورود…'),menu=node('nav'),view=node('section');
  status.setAttribute('role','status');menu.setAttribute('aria-label','دسته‌های قابل مدیریت');menu.className='pelak-category-tabs';
@@ -36,7 +36,7 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
   actor=res&&!res.error?res.data?.user?.id??null:null;
   if(!actor){status.textContent='برای مدیریت آگهی و فروشگاه وارد پلاک شو.';if(onSignIn){const b=node('button','ورود به پلاک');b.type='button';b.onclick=onSignIn;view.append(b);}return;}
   const mount=selected.panel==='store'?mountStore:mountSeller;
-  const childRoot=node('div');view.replaceChildren(childRoot);status.textContent='';build();try{child=mount(childRoot,db,{category:selected.category,mediaEnabled});}catch{status.textContent='این بخش در دسترس نیست.';}
+  const childRoot=node('div');view.replaceChildren(childRoot);status.textContent='';build();try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent});}catch{status.textContent='این بخش در دسترس نیست.';}
  }
  const listener=db.auth.onAuthStateChange?.((event,session)=>{
   const uid=session?.user?.id??null;
