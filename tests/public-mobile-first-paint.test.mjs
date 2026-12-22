@@ -38,7 +38,8 @@ test('first input shell, search RPC, guest thumbnails and exact fallback remain 
  assert.match(html,/\.range\(offset,offset\+PELAK_PAGE_SIZE\)/);
  assert.match(html,/publicGallery\?paintPublicImages\(r,opts\.publicCard\):paintImages\(urls\)/);
  assert.match(html,/const \{urls,fail\}=publicGallery\?\{urls:\[\],fail:\[\]\}:await signedPhotos\(r\)/);
- assert.match(html,/preview\?\{transform:\{width:640,quality:68,resize:'contain'\}\}:undefined/);
+ assert.match(html,/const transform=preview\?\{width:compact\?480:640,quality:compact\?58:68,resize:'contain'\}:null/);
+ assert.match(html,/createSignedUrl\(path,600,transform\?\{transform\}:undefined\)/);
  assert.match(html,/catch\(_\)\{await original\(\);\}/);
  assert.doesNotMatch(html,/<script[^>]+src="[^"]*pelak-admin-plate-editor/);
  assert.match(html,/pelakLoadScreenScript\('\/pelak-admin-plate-editor/);

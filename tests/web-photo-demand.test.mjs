@@ -22,3 +22,19 @@ test('photo requests are viewport driven, bounded and separated from private car
  assert.ok(vm.runInContext('imgCache.size',ctx)<=160);
  const gone={isConnected:false};ctx.deferPhoto(gone,()=>started++);ctx.prunePhotoObservers();observer.cb([{target:gone,isIntersecting:true}]);assert.equal(started,1);
 });
+
+test('mobile/data saver thumbs lower transfer size, originals and private paths remain original',async()=>{
+ const code=html.slice(html.indexOf('const imgCache=new Map();'),html.indexOf(' const isUUID=v=>',html.indexOf('const imgCache=new Map();')));
+ const fn=html.slice(html.indexOf(' function imageUrl(r,idx,publicCard'),html.indexOf(' function makeGallery(card,row)'));
+ const calls=[];let narrow=false;
+ const ctx={navigator:{connection:{effectiveType:'4g',saveData:false}},matchMedia:()=>({matches:narrow}),db:{storage:{from:()=>({createSignedUrl:async(path,ttl,opts)=>{calls.push(JSON.parse(JSON.stringify({path,ttl,opts:opts??null})));return {data:{signedUrl:'url'+calls.length}};}})}},imgPaths:r=>r.image_paths};
+ vm.createContext(ctx);vm.runInContext(code+fn,ctx);
+ const row={id:'x',listing_status:'published',image_paths:['a']};
+ await ctx.imageUrl(row,0,true);assert.deepEqual(calls.at(-1).opts,{transform:{width:640,quality:68,resize:'contain'}});
+ narrow=true;await ctx.imageUrl(row,0,true);assert.deepEqual(calls.at(-1).opts,{transform:{width:480,quality:58,resize:'contain'}});
+ assert.equal(calls.length,2,'distinct resolutions must not share cache');await ctx.imageUrl(row,0,true);assert.equal(calls.length,2);
+ narrow=false;ctx.navigator.connection.saveData=true;await ctx.imageUrl({...row,id:'saver'},0,true);assert.equal(calls.at(-1).opts.transform.width,480);
+ ctx.navigator.connection.saveData=false;ctx.navigator.connection.effectiveType='3g';await ctx.imageUrl({...row,id:'slow'},0,true);assert.equal(calls.at(-1).opts.transform.width,480);
+ await ctx.imageUrl(row,0,true,false,false);assert.equal(calls.at(-1).opts,null,'public full image untouched');
+ await ctx.imageUrl({...row,listing_status:'draft'},0,false);assert.equal(calls.at(-1).opts,null,'private owner image untouched');
+});

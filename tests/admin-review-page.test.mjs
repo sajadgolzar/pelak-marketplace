@@ -3,13 +3,14 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const html=readFileSync('index.html','utf8');
-const code=html.slice(html.indexOf(' function reviewControls(busy=false)'),html.indexOf(' function adminPhotoOnDemand('));
-function fixture({rpc}={}){
+const controls=html.slice(html.indexOf(' function syncCategoryReviewControls()'),html.indexOf(' const escapeHTML=',html.indexOf(' function syncCategoryReviewControls()')));
+const code=controls+html.slice(html.indexOf(' function reviewControls(busy=false)'),html.indexOf(' function adminPhotoOnDemand('));
+function fixture({rpc,rejections=[]}={}){
  const nodes=new Map();
- const get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',value:id==='adminRiskFilter'?'all':'draft',disabled:false,replaceChildren(){},classList:{add(){}}});return nodes.get(id)};
+ const get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',value:'draft',disabled:false,replaceChildren(){},classList:{add(){}}});return nodes.get(id)};
  let rendered=0;const calls=[];const notices=[];
  const sample={matching:61,counts:{total:150,draft:61,published:80},rows:[{id:'one',listing_status:'draft',risk_score:70}]};
- const ctx=vm.createContext({get,role:'admin',user:{id:'u'},reviewRequest:0,reviewOffset:0,reviewMatching:0,reviewPageSize:30,adminRows:[],adminPhotoObserver:null,window:{},rpc:async(name,args)=>{calls.push(args);return rpc?rpc(name,args):sample},db:{from:()=>({select:()=>({in:async()=>({data:[{id:'one',title:'test'}],error:null})})})},notice:(s)=>notices.push(s),renderAdmin:()=>rendered++});
+ const ctx=vm.createContext({get,role:'admin',user:{id:'u'},reviewRequest:0,reviewOffset:0,reviewMatching:0,reviewPageSize:30,adminRows:[],adminPhotoObserver:null,reviewCategory:'all',categoryReviewControls:null,window:{},rpc:async(name,args)=>{calls.push(args);return rpc?rpc(name,args):sample},db:{from:table=>({select:()=>({in:async()=>({data:table==='pelak_listing_rejections'?rejections:[{id:'one',title:'test'}],error:null})})})},notice:(s)=>notices.push(s),renderAdmin:()=>rendered++});
  vm.runInContext(code,ctx);
  return {ctx,get,calls,notices,rendered:()=>rendered};
 }
@@ -18,7 +19,7 @@ test('administrator receives a bounded page with server totals',async()=>{
  assert.equal(f.calls[0].p_risk,'all');assert.equal(f.calls[0].p_limit,30);assert.equal(f.calls[0].p_status,'draft');
  assert.equal(f.ctx.adminRows.length,1);assert.equal(f.ctx.adminRows[0]._fullReviewAllowed,true);
  assert.equal(f.get('adminPagePrev').disabled,true);assert.equal(f.get('adminPageNext').disabled,false);
- assert.equal(f.get('adminTotal').textContent,'کل: '+(150).toLocaleString('fa-IR'));
+ assert.equal(f.get('adminTotal').textContent,'کل خودرو: '+(150).toLocaleString('fa-IR'));
 });
 test('risk labels do not imply verified fraud or approval',()=>{
  const f=fixture();assert.equal(f.ctx.adminRiskLabel({listing_status:'draft',risk_score:null}),'هنوز امتیازدهی نشده');
@@ -54,4 +55,8 @@ test('only public published details omit the redundant listing status',()=>{
  assert.match(html,/const publicGallery=!opts\.admin&&r\.listing_status==='published';/);
  assert.match(html,/if\(publicGallery&&key==='وضعیت آگهی'\)return;/);
  assert.match(html,/if\(opts\.admin\?value!==undefined:pelakListingHasValue\(value\)\)/);
+});
+
+test('resubmitted listings keep their edited badge in the pending queue',async()=>{
+ const f=fixture({rejections:[{listing_id:'one',review_state:'resubmitted'}]});f.get('adminStatusFilter').value='pending';await f.ctx.refreshAdmin();assert.equal(f.ctx.adminRows[0]._edited,true);assert.equal(f.ctx.adminRows[0].listing_status,'draft');
 });
