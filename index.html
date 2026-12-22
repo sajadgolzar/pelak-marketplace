@@ -5026,12 +5026,12 @@ body.pelak-quick-edit-open{overflow:hidden}
   let b=card.querySelector('button.pelak-heart');if(!b){b=makeBookmark(id,isPublic);target.append(b);}else if(b.parentNode!==target){target.append(b);}
   if(isPublic)b.classList.add('pelak-bookmark');paintHearts();
  }
+ window.pelakMountDetailBookmark=(row,host)=>{if(!idOk(row?.id)||!host||row.listing_status!=='published'||(typeof user!=='undefined'&&user?.id===row.user_id))return;const strip=document.createElement('div');strip.className='pelak-detail-bookmark-row';const b=makeBookmark(row.id,true);b.classList.add('pelak-detail-bookmark');strip.append(b);host.append(strip);paintHearts();};
  window.pelakMountGlobalCarBookmark=card=>{
   const id=card?.dataset.listingId;if(!idOk(id)||card.dataset.pelakGlobalCar!=='1'||card.querySelector('button.pelak-heart'))return;
   const target=card.querySelector('.pelak-feed-social')||card.querySelector('.pelak-card-bottom');if(!target)return;
   target.append(makeBookmark(id,true));paintHearts();
  };
- window.pelakMountDetailBookmark=(row,host)=>{if(!idOk(row?.id)||!host||row.listing_status!=='published'||(typeof user!=='undefined'&&user?.id===row.user_id))return;const strip=document.createElement('div');strip.className='pelak-detail-bookmark-row';const b=makeBookmark(row.id,true);b.classList.add('pelak-detail-bookmark');strip.append(b);host.append(strip);paintHearts();};
  function scanCards(){document.querySelectorAll('#carsGrid .car-card, #myGrid .car-card').forEach(addHeart);}
  let observerQueued=false;function deferScan(){if(observerQueued)return;observerQueued=true;queueMicrotask(()=>{observerQueued=false;scanCards();});}
  for(const host of [$('carsGrid'),$('myGrid')])if(host)new MutationObserver(deferScan).observe(host,{childList:true});
