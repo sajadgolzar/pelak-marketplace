@@ -200,7 +200,9 @@ async function testDelayedShellGeometry() {
     });
     await page.goto('http://127.0.0.1:8765/',{waitUntil:'commit'});
     await page.locator('html.pelak-site-fallback').waitFor({state:'attached',timeout:12000});
-    await page.locator('#pelak-site-startup').waitFor({state:'hidden',timeout:5000});
+    assert.equal(await page.locator('#pelak-site-startup').count(),0,'normal website has no startup overlay');
+    await page.locator('#pelakMenuTrigger').waitFor({state:'visible',timeout:5000});
+    assert.equal(await page.locator('html.pelak-site-layout-pending').count(),0,'normal website never hides the body');
     const geometry=()=>page.evaluate(()=>{
       const header=document.querySelector('header.nav.pelak-premium-header .navin').getBoundingClientRect();
       const tools=document.querySelector('#pelakApprovedTools').getBoundingClientRect();

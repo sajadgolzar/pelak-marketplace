@@ -18,3 +18,13 @@ test('installed branding cannot keep menus locked while waiting for listings',()
  assert.doesNotMatch(intro,/pelak:public-loaded|pelak:startup-settled/);
  assert.match(intro,/prefers-reduced-motion: reduce/);
 });
+
+test('website never creates a launch cover; installed home retains its animation',()=>{
+ const gate=html.match(/<script id="pelak-pwa-startup-gate">([\s\S]*?)<\/script>/)[1];
+ assert.match(gate,/const installedLaunch=standalone&&approved&&!matchMedia/);
+ assert.match(gate,/if\(installedLaunch\)\{root\.classList\.add\('pelak-startup-pending'/);
+ assert.match(gate,/else if\(approved\)\{[\s\S]*root\.classList\.add\('pelak-site-fallback'\)/);
+ assert.doesNotMatch(html,/pelak-site-layout-pending|pelak-site-startup-controller|#pelak-site-startup/);
+ assert.match(html,/id="pelak-early-startup-intro"/);
+ assert.ok(html.indexOf('id="pelak-fallback-shell-geometry"')<html.indexOf('</head>'));
+});
