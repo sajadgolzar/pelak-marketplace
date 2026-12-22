@@ -22,3 +22,17 @@ test('details and card actions resolve visible server results rather than home f
  assert.equal(html.split("(card.closest('#carsGrid')?(window.pelakVisiblePublicRows||publicRows):myRows).find").length,4);
  assert.ok(!html.includes("(card.closest('#carsGrid')?publicRows:myRows).find"));
 });
+test('price ordering is server-side and compares one currency, ties by creation and ID',async()=>{
+ const orders=[],requests=[];
+ const q={select(){return this},order(k,o){orders.push([k,o]);return this},range(){return Promise.resolve({data:[],error:null})}};
+ const fields={};const window={pelakPublicFetchColumns:'id,price,currency,created_at',dispatchEvent(){}};
+ const ctx={window,db:{rpc(name,args){requests.push([name,args]);return q}},document:{getElementById:id=>({value:fields[id]||''})},CustomEvent:function(){},setTimeout(){},clearTimeout(){},PELAK_PAGE_SIZE:9};
+ vm.createContext(ctx);vm.runInContext(code,ctx);ctx.pelakRenderGlobalSearch=()=>{};
+ vm.runInContext("pelakListingSort='cheap'",ctx);assert.equal(ctx.pelakUseGlobalSearch(),true);
+ await ctx.pelakLoadGlobalSearchPage(0);
+ assert.equal(JSON.stringify(requests[0][1].p_filters),'{"currency":"IRR","negotiable":"fixed","min_price":1}');
+ assert.equal(orders[0][0],'price');assert.equal(orders[0][1].ascending,true);assert.equal(orders[1][0],'created_at');assert.equal(orders[2][0],'id');
+ fields.currencyFilter='USD';vm.runInContext("pelakListingSort='expensive'",ctx);ctx.pelakUseGlobalSearch();await ctx.pelakLoadGlobalSearchPage(0);
+ assert.equal(requests[1][1].p_filters.currency,'USD');assert.equal(orders[3][1].ascending,false);
+ fields.negotiableFilter='negotiable';ctx.pelakUseGlobalSearch();assert.equal(vm.runInContext('pelakListingSort',ctx),'newest');
+});
