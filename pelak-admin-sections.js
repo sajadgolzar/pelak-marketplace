@@ -18,7 +18,7 @@
   const nav=document.createElement('div');nav.id='pelakAdminTabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','بخش‌های مدیریت');
   const panes={},tabs={},headings={},closers={};
   const adminRefresh=document.getElementById('adminRefresh');
-  const sections=['listings','stats','accounts','followup','showrooms','propertyPilot','reports','support','bugs','access'];
+  const sections=['listings','stats','accounts','followup','showrooms','propertyPilot','categoryPreview','reports','support','bugs','access'];
   for(const id of sections){
    const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.hidden=true;panes[id]=pane;
    const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-expanded','false');tabs[id]=tab;nav.append(tab);
@@ -373,6 +373,23 @@
    else window.addEventListener('resize',syncHeader,{passive:true});
   }
   let active=null,scheduled=false,pilotEpoch=0,pilotUnmount=null;
+  let previewEpoch=0,previewUnmount=null;
+  const previewPanel=document.createElement('div');panes.categoryPreview.append(previewPanel);
+  function closeCategoryPreview(){++previewEpoch;previewUnmount?.();previewUnmount=null;previewPanel.replaceChildren();}
+  async function openCategoryPreview(){
+   const epoch=++previewEpoch;previewPanel.textContent='در حال آماده‌سازی پیش‌نمایش…';
+   try{
+    if(!showroomAllowed())return;
+    if(!document.getElementById('pelak-category-owner-preview-css')){
+     const style=document.createElement('link');style.id='pelak-category-owner-preview-css';style.rel='stylesheet';
+     style.href='/pelak-category-owner-preview.css?v=1';document.head.append(style);
+    }
+    await window.pelakLoadScreenScript('/pelak-category-owner-preview.js?v=1');
+    if(epoch!==previewEpoch||active!=='categoryPreview'||!showroomAllowed())return;
+    if(typeof window.pelakMountCategoryPreview!=='function')throw new Error('module');
+    previewUnmount=window.pelakMountCategoryPreview(previewPanel,db);
+   }catch{if(epoch===previewEpoch&&active==='categoryPreview')previewPanel.textContent='پیش‌نمایش باز نشد. تب را ببند و دوباره باز کن.';}
+  }
   const pilotPanel=document.createElement('div');panes.propertyPilot.append(pilotPanel);
   function disposePilot(){++pilotEpoch;pilotUnmount?.();pilotUnmount=null;pilotPanel.replaceChildren();}
   async function openPilot(){
@@ -388,7 +405,7 @@
   function translate(){
    const closeLabel=({fa:'بستن بخش',en:'Close section',ar:'إغلاق القسم',ka:'სექციის დახურვა'})[document.documentElement.lang]||'بستن بخش';
    for(const id in tabs){
-    const title=id==='propertyPilot'?(({fa:'🏠 پیش‌نویس املاک',en:'🏠 Private property draft',ar:'🏠 مسودة عقار خاصة',ka:'🏠 უძრავი ქონების მონახაზი'})[document.documentElement.lang]||'🏠 پیش‌نویس املاک'):lang()[id];
+    const title=id==='categoryPreview'?({fa:'🧩 پیش‌نمایش دسته‌های تازه',en:'🧩 Category preview',ar:'🧩 معاينة الأقسام',ka:'🧩 კატეგორიების წინასწარი ნახვა'}[document.documentElement.lang]||'🧩 پیش‌نمایش دسته‌های تازه'):id==='propertyPilot'?(({fa:'🏠 پیش‌نویس املاک',en:'🏠 Private property draft',ar:'🏠 مسودة عقار خاصة',ka:'🏠 უძრავი ქონების მონახაზი'})[document.documentElement.lang]||'🏠 پیش‌نویس املاک'):lang()[id];
     const caption=id==='showrooms'?showroomTabLabel:tabs[id];
     if(caption.textContent!==title)caption.textContent=title;
     if(headings[id].textContent!==title)headings[id].textContent=title;
@@ -405,6 +422,7 @@
    if(id&&(!panes[id]||tabs[id].hidden))return;
    if(active===id)return;
    if(active==='propertyPilot')disposePilot();
+   if(active==='categoryPreview')closeCategoryPreview();
    active=id;
    for(const key of Object.keys(panes)){
     const on=key===id;panes[key].hidden=!on;
@@ -415,6 +433,7 @@
     for(const button of statusButtons)button.setAttribute('aria-pressed',String(button.dataset.status==='pending'));
    }
    if(id==='propertyPilot')void openPilot();
+   if(id==='categoryPreview')void openCategoryPreview();
    if(id==='showrooms'){
     const pending=!showroomState||showroomState.count>0;
     showroomSearch.value='';
@@ -460,6 +479,7 @@
    tabs.access.hidden=hidden;
    tabs.showrooms.hidden=hidden;
    tabs.propertyPilot.hidden=hidden;
+   tabs.categoryPreview.hidden=hidden;
    tabs.accounts.hidden=hidden||!panes.accounts.dataset.accountActivityMounted;
    tabs.followup.hidden=hidden||typeof window.pelakMountListingFollowup!=='function';
    for(const [id,panelId,toggleId] of [['stats','pelakAnalyticsPanel','pelakAnalyticsToggle'],['reports','pelakOwnerReportsPanel','pelakOwnerReportsToggle']]){
