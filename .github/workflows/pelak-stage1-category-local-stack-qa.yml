@@ -30,6 +30,10 @@ jobs:
           qa_db="$(jq -er .DB_URL "$RUNNER_TEMP/supabase-stage1-local.json")"
           [[ "$qa_db" == postgresql://*@127.0.0.1:54322/postgres ]]
           psql "$qa_db" -v ON_ERROR_STOP=1 -f tests/category-reservation-local-stack.sql -f staging/category-listings/pelak-category-foundation.sql -f staging/category-listings/pelak-category-safety-release.sql -f staging/category-listings/pelak-property-market-release.sql -f staging/category-listings/pelak-category-reservation-v2-STAGING.sql -c "NOTIFY pgrst, 'reload schema';"
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
           mkdir "$RUNNER_TEMP/pelak-stage1-qa-jpeg"
           ffmpeg -y -loglevel error -f lavfi -i 'color=c=white:size=128x96' -frames:v 1 -threads 1 "$RUNNER_TEMP/pelak-stage1-qa-jpeg/raw.jpg"
           QA_LOCAL_STATUS="$RUNNER_TEMP/supabase-stage1-local.json" QA_MEDIA="$RUNNER_TEMP/pelak-stage1-qa-jpeg" node tests/category-reservation-local-stack.mjs
