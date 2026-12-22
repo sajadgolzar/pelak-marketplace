@@ -1,0 +1,69 @@
+name: Publish requested showroom reel to Telegram
+on:
+  push:
+    branches: [ops/telegram-showroom-reel-20261222]
+    paths: ['.github/workflows/pelak-telegram-showroom-reel-20261222.yml']
+permissions: {}
+concurrency:
+  group: pelak-tg-showroom-reel-20261222
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.run_attempt == 1 && github.event.created == true && github.repository == 'sajadgolzar/pelak-marketplace'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Send exact requested Reel to the verified Pelak channel
+        env:
+          BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, uuid, datetime
+          if datetime.datetime.now(datetime.timezone.utc) > datetime.datetime.fromisoformat('2026-12-22T20:20:00+00:00'):
+              raise SystemExit('Outside one-time requested publishing window')
+          token = os.environ.get('BOT_TOKEN', '')
+          if not token:
+              raise SystemExit('Configured bot credential unavailable')
+          def request(method, payload=None, data=None, content_type='application/json'):
+              if data is None: data=json.dumps(payload,ensure_ascii=False).encode()
+              req=urllib.request.Request('https://api.telegram.org/bot'+token+'/'+method,data=data,headers={'Content-Type':content_type})
+              try:
+                  with urllib.request.urlopen(req,timeout=60) as resp:
+                      body=json.load(resp)
+              except Exception as e:
+                  raise SystemExit(f'{method}: unconfirmed ({type(e).__name__} {getattr(e,"code","")}); do not retry before checking channel') from None
+              if not body.get('ok'):
+                  raise SystemExit(f'{method}: not confirmed')
+              return body['result']
+          bot=request('getMe',{})
+          if bot.get('username','').lower()!='pelakautonewsbot' or bot.get('is_bot') is not True:
+              raise SystemExit('Bot identity mismatch')
+          chat=request('getChat',{'chat_id':'@pelakauto'})
+          if chat.get('username','').lower()!='pelakauto' or chat.get('type')!='channel':
+              raise SystemExit('Channel identity mismatch')
+          # The source is the exact public Reel belonging to PELAK, returned by its connected Instagram account.
+          url="https://scontent-fra9-1.cdninstagram.com/o1/v/t2/f2/m86/AQPS3mmKCg5DeJeDIFD4DMO3fLRZ47UoCswTLPlZSWter1DAEEHiKiZcc9qBkG9Fk7gYSkJm3-YfF4ERMEfBbw4Xtl5Chy88AjvWpCQ.mp4?_nc_cat=102&_nc_sid=5e9851&_nc_ht=scontent-fra9-1.cdninstagram.com&_nc_ohc=6Y7zuSCmlvUQ7kNvwFhmZIw&efg=eyJ2ZW5jb2RlX3RhZyI6Inhwdl9wcm9ncmVzc2l2ZS5JTlNUQUdSQU0uQ0xJUFMuQzMuNzIwLmRhc2hfYmFzZWxpbmVfMV92MSIsInhwdl9hc3NldF9pZCI6MTE4NzE1ODE0NzE1OTQzNywiYXNzZXRfYWdlX2RheXMiOjEwLCJ2aV91c2VjYXNlX2lkIjoxMDA5OSwiZHVyYXRpb25fcyI6MTUsInVybGdlbl9zb3VyY2UiOiJ3d3cifQ%3D%3D&ccb=17-1&vs=8b14508b89151f35&_nc_vs=HBksFQIYUmlnX3hwdl9yZWVsc19wZXJtYW5lbnRfc3JfcHJvZC82MkMyMzVBM0ZBQjQ0NTMxOEIwQzEwNkI5RkVFRjNEQV92aWRlb19kYXNoaW5pdC5tcDQVAALIARIAFQIYUWlnX3hwdl9wbGFjZW1lbnRfcGVybWFuZW50X3YyLzI4Rjk1QjdBOTM5RDQ4MThCRjFGNUFCQ0VCQzBDQjM5X2F1ZGlvX2Rhc2hpbml0Lm1wNBUCAsgBEgAoABgAGwOIB3VzZV9vaWwBMRJwcm9ncmVzc2l2ZV9yZWNpcGUBMRJjb3B5X3NhbXBsZV9ncm91cHMBMRUAACaa1rq62e2bBBUCKAJDMywXQC4AAAAAAAAYEmRhc2hfYmFzZWxpbmVfMV92MREAdf4HZeadAQA&_nc_gid=6DZ7G-IikMG6ljNVUSJluA&edm=AFF3FJ0EAAAA&_nc_map=urlgen_bucketless&_nc_zt=28&_nc_ct=FQQlBhUKAA&_nc_enc=Ux9SRMhx5OI8DUfQ91raMGazFvhsrw5IwwZ6ZwMzGsvA4wC0yrBxd8RCorTF_1P0ecdGem9K2TMmCDlmVBgLdfIOi2PfWrWYe_KVDRRkNb8QZw1P4V3LBaBQqsIMZcaU7bg4&oh=00_AQUrrIFQ5qZUhCu__1VmYjpZEWkCCTjfPZhFahljhX8w9g&oe=6B2CAD03"
+          try:
+              req=urllib.request.Request(url,headers={'User-Agent':'Mozilla/5.0'})
+              with urllib.request.urlopen(req,timeout=45) as resp:
+                  video=resp.read(49*1024*1024+1)
+          except Exception as e:
+              raise SystemExit(f'Media retrieval failed before sending: {type(e).__name__} {getattr(e,"code","")}') from None
+          if len(video)>49*1024*1024 or len(video)<1024 or video[4:8]!=b'ftyp':
+              raise SystemExit('Source did not return a valid, size-limited MP4; no send performed')
+          caption="🚘 نمایشگاه‌داری؟ برای معرفی همهٔ خودروهات یه لینک کافیه!\n\nدر پلاک نمایشگاه مجازی خودت رو بساز و همهٔ آگهی‌های خودروهات رو در یک صفحه به مشتری‌ها معرفی کن.\n\n🌐 https://pelakauto.ir/showrooms/\n📱 https://www.instagram.com/reel/Dg27g14Bedm/"
+          boundary=uuid.uuid4().hex
+          parts=[]
+          def field(name,value):
+              parts.append(('--'+boundary+'\r\nContent-Disposition: form-data; name="'+name+'"\r\n\r\n'+str(value)+'\r\n').encode())
+          field('chat_id',chat['id'])
+          field('caption',caption)
+          field('supports_streaming','true')
+          field('disable_notification','true')
+          parts.append(('--'+boundary+'\r\nContent-Disposition: form-data; name="video"; filename="pelak-showroom.mp4"\r\nContent-Type: video/mp4\r\n\r\n').encode()+video+b'\r\n')
+          parts.append(('--'+boundary+'--\r\n').encode())
+          post=request('sendVideo',data=b''.join(parts),content_type='multipart/form-data; boundary='+boundary)
+          if post.get('chat',{}).get('id')!=chat['id'] or post.get('caption')!=caption or not post.get('video') or not isinstance(post.get('message_id'),int):
+              raise SystemExit('Unexpected receipt; check channel before retrying')
+          print(f'CONFIRMED https://t.me/pelakauto/{post["message_id"]}')
+          PY
