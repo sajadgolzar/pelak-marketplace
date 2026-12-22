@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href=pelak-newspaper.css><div id="target"></div><script type=module>
+import {mountNewspaper} from './pelak-newspaper.mjs';
+let n=0;const ck=v=>{if(!v)throw Error('check '+n);n++};const $=s=>document.querySelector(s),tick=()=>new Promise(r=>setTimeout(r,25));
+const a='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',b='bbbbbbbb-aaaa-cccc-dddd-eeeeeeeeeeee';
+const news={id:a,category:'newspaper',title:'تیتر روزنامه',details:JSON.stringify({'متن آگهی':'توضیحات آگهی ساختگی'}),city:'رشت',photo_paths:[]};
+const job={id:b,category:'jobs',title:'طراح سایت',details:JSON.stringify({'نام کارفرما':'شرکت نمونه','رستهٔ شغلی':'web','نوع همکاری':'تمام‌وقت','شیوهٔ کار':'دورکاری','شرح موقعیت':'موقعیت آزمایشی طراحی سایت'}),city:'فومن',photo_paths:[],contact_phone:'+989000000001'};
+let selectCalls=[];
+const db={
+ rpc:async()=>({data:null,error:null}),
+ auth:{getUser:async()=>({data:{user:{id:'u'}}})},
+ storage:{from:()=>({})},
+ from:()=>{let filters={};const f={select:()=>f,eq:(k,v)=>(filters[k]=v,f),order:()=>f,limit:()=>f,then:(resolve)=>{selectCalls.push(filters.category);return resolve({data:[news,job].filter(x=>x.category===filters.category)});},maybeSingle:async()=>({data:[news,job].find(x=>x.id===filters.id)})};return f;}
+};
+try{
+ mountNewspaper($('#target'),db,{canSubmit:true});await tick();ck($('.pelak-paper-grid').textContent.includes('تیتر روزنامه')&&selectCalls[0]==='newspaper');
+ const jobs=[...document.querySelectorAll('nav button')].find(x=>x.textContent==='فرصت‌های شغلی');jobs.click();await tick();
+ ck(jobs.getAttribute('aria-pressed')==='true'&&$('.pelak-paper-grid').textContent.includes('طراح سایت')&&!$('.pelak-paper-grid').textContent.includes('تیتر روزنامه'));
+ ck(!$('.pelak-paper-job-filters').hidden&&selectCalls.includes('jobs'));
+ const mode=$('[aria-label="شیوهٔ کار"]');mode.value='حضوری';mode.dispatchEvent(new Event('change'));ck(!$('.pelak-paper-card'));
+ mode.value='دورکاری';mode.dispatchEvent(new Event('change'));$('.pelak-paper-card-link').click();await tick();
+ ck($('.pelak-paper-detail').textContent.includes('موقعیت آزمایشی طراحی سایت')&&$('.pelak-paper-detail a').getAttribute('href')==='tel:+989000000001');
+ [...document.querySelectorAll('button')].find(b=>b.textContent==='ثبت فرصت شغلی').click();await tick();ck([...document.querySelectorAll('form label')].some(l=>l.textContent.includes('نام کارفرما')));
+ ck(!document.querySelector('input[accept*="pdf"]')&&document.documentElement.scrollWidth<=innerWidth);
+ document.body.dataset.result='pass:'+n;
+}catch(error){document.body.dataset.result='fail:'+error.message;}
+</script>

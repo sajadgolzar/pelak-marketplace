@@ -17,9 +17,9 @@ INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 
 CREATE TABLE public.pelak_category_public_listings (
  id uuid PRIMARY KEY REFERENCES public.pelak_category_listing_drafts(id) ON DELETE CASCADE,
- category text NOT NULL CHECK(category IN ('motor','parts','newspaper')),
+ category text NOT NULL CHECK(category IN ('motor','parts','newspaper','jobs')),
  title text NOT NULL, city text NOT NULL, details text NOT NULL,
- photo_paths text[] NOT NULL CHECK(cardinality(photo_paths) BETWEEN 1 AND 8),
+ photo_paths text[] NOT NULL CHECK(cardinality(photo_paths) BETWEEN 0 AND 8 AND (category='jobs' OR cardinality(photo_paths)>=1)),
  contact_phone text NOT NULL CHECK(contact_phone ~ '^\+98[0-9]{10}$'),
  published_at timestamptz NOT NULL DEFAULT now(),
  expires_at timestamptz NOT NULL DEFAULT (now()+interval '60 days'));
@@ -63,6 +63,25 @@ CREATE FUNCTION pelak_category_private.assert_photos(p_id uuid,p_paths text[]) R
  END $$;
 REVOKE ALL ON FUNCTION pelak_category_private.assert_photos(uuid,text[]) FROM PUBLIC,anon,authenticated;
 
+CREATE FUNCTION pelak_category_private.assert_job_details(p_details text) RETURNS void
+ LANGUAGE plpgsql SET search_path='' AS $$
+ DECLARE v jsonb;
+ BEGIN
+  IF NOT pg_input_is_valid(p_details,'jsonb') THEN RAISE exception 'A valid job profile is required' USING errcode='22023'; END IF;
+  v:=p_details::jsonb;
+  IF jsonb_typeof(v) IS DISTINCT FROM 'object'
+    OR jsonb_typeof(v->'نام کارفرما') IS DISTINCT FROM 'string'
+    OR char_length(btrim(v->>'نام کارفرما')) NOT BETWEEN 2 AND 100
+    OR coalesce(v->>'نوع همکاری','') NOT IN('تمام‌وقت','پاره‌وقت','پروژه‌ای','کارآموزی')
+    OR coalesce(v->>'شیوهٔ کار','') NOT IN('حضوری','دورکاری','ترکیبی')
+    OR jsonb_typeof(v->'شرح موقعیت') IS DISTINCT FROM 'string'
+    OR char_length(btrim(v->>'شرح موقعیت')) NOT BETWEEN 10 AND 1100
+    OR NOT EXISTS(SELECT 1 FROM pelak_category_private.trade_catalog t WHERE t.trade_key=v->>'رستهٔ شغلی')
+   THEN RAISE exception 'A valid job profile is required' USING errcode='22023';
+  END IF;
+ END $$;
+REVOKE ALL ON FUNCTION pelak_category_private.assert_job_details(text) FROM PUBLIC,anon,authenticated;
+
 CREATE FUNCTION pelak_category_private.submit(p_id uuid) RETURNS void
  LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
  DECLARE d public.pelak_category_listing_drafts;
@@ -71,7 +90,8 @@ CREATE FUNCTION pelak_category_private.submit(p_id uuid) RETURNS void
   SELECT * INTO d FROM public.pelak_category_listing_drafts
    WHERE id=p_id AND owner_id=auth.uid() AND status IN('draft','returned') FOR UPDATE;
   IF NOT FOUND THEN RAISE exception 'Draft is unavailable' USING errcode='22023'; END IF;
-  PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths);
+  IF d.category<>'jobs' OR cardinality(d.photo_paths)>0 THEN PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths); END IF;
+  IF d.category='jobs' THEN PERFORM pelak_category_private.assert_job_details(d.details); END IF;
   IF d.category='newspaper' THEN
    IF NOT pg_input_is_valid(d.details,'jsonb') THEN RAISE exception 'A valid body is required' USING errcode='22023'; END IF;
    IF jsonb_typeof(d.details::jsonb) IS DISTINCT FROM 'object'
@@ -80,7 +100,7 @@ CREATE FUNCTION pelak_category_private.submit(p_id uuid) RETURNS void
     RAISE exception 'A valid body is required' USING errcode='22023';
    END IF;
   END IF;
-  IF d.category IN('motor','parts','newspaper') AND NOT d.share_verified_phone THEN
+  IF d.category IN('motor','parts','newspaper','jobs') AND NOT d.share_verified_phone THEN
    RAISE exception 'Contact consent is required' USING errcode='22023';
   END IF;
   UPDATE public.pelak_category_listing_drafts SET status='pending' WHERE id=p_id;
@@ -95,10 +115,11 @@ CREATE FUNCTION pelak_category_private.approve(p_id uuid) RETURNS void
   IF auth.uid() IS NULL OR public.pelak_my_admin_role()::text IS DISTINCT FROM 'super_admin'
   THEN RAISE insufficient_privilege; END IF;
   SELECT * INTO d FROM public.pelak_category_listing_drafts WHERE id=p_id AND status='pending' FOR UPDATE;
-  IF NOT FOUND OR d.category NOT IN('motor','parts','newspaper') THEN
+  IF NOT FOUND OR d.category NOT IN('motor','parts','newspaper','jobs') THEN
    RAISE exception 'This category is not enabled for public listing' USING errcode='22023';
   END IF;
-  PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths);
+  IF d.category<>'jobs' OR cardinality(d.photo_paths)>0 THEN PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths); END IF;
+  IF d.category='jobs' THEN PERFORM pelak_category_private.assert_job_details(d.details); END IF;
   IF d.category='newspaper' THEN
    IF NOT pg_input_is_valid(d.details,'jsonb') THEN RAISE exception 'A valid body is required' USING errcode='22023'; END IF;
    IF jsonb_typeof(d.details::jsonb) IS DISTINCT FROM 'object'

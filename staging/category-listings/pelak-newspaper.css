@@ -9,3 +9,8 @@
 .pelak-paper-copy span{font-weight:700;color:#254574}.pelak-paper-section :is(button,a):focus-visible{outline:2px solid #244c7d;outline-offset:-2px}
 .pelak-paper-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:8px}.pelak-paper-gallery .pelak-paper-photo img{object-fit:contain}
 .pelak-paper-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}
+
+.pelak-paper-subtabs,.pelak-paper-job-filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.pelak-paper-job-filters[hidden]{display:none!important}.pelak-paper-job-filters>*{flex:1 1 11rem;min-width:0;max-width:100%;font:inherit;min-height:44px}
+.pelak-paper-subtabs button{border:1px solid #d5dbe3;border-radius:10px;background:#eef0f3;color:#243449;min-height:44px;padding:7px 10px;font:inherit;cursor:pointer}
+.pelak-paper-subtabs button[aria-pressed=true]{color:white;background:#236846;border-color:#236846}
