@@ -1,0 +1,64 @@
+name: PELAK stage 1 isolated category Storage QA
+on:
+  pull_request:
+    paths:
+      - 'staging/category-listings/pelak-category-reservation-v2-STAGING.sql'
+      - 'tests/category-reservation-local-stack.*'
+      - '.github/workflows/pelak-stage1-category-local-stack-qa.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-category:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - name: Start isolated local Supabase (never link a hosted project)
+        run: |
+          scratch="$(mktemp -d)"
+          cd "$scratch"
+          supabase init
+          # Local synthetic users only; password sign-in uses admin-confirmed test phones, never sends SMS.
+          supabase config convert --to toml
+          sed -Ei '/^\[auth\.sms\]/,/^\[/ s/^(enabled|enable_signup)[[:space:]]*=.*/enabled = true/' supabase/config.toml
+          python3 - <<'PY'
+          import pathlib,re,tomllib
+          p=pathlib.Path("supabase/config.toml")
+          s=p.read_text()
+          def section(name,body):
+              global s
+              pattern=r"(?m)^\["+re.escape(name)+r"\][^\n]*\n(?:(?!^\[).*(?:\n|$))*"
+              block="["+name+"]\n"+body+"\n\n"
+              s,n=re.subn(pattern,lambda _:block,s,count=1)
+              if not n:s+="\n"+block
+          section("auth.sms.twilio",'enabled = true\naccount_sid = "placeholder"\nmessage_service_sid = "placeholder"\nauth_token = "placeholder"')
+          section("auth.sms.test_otp",'14155552671 = "123456"\n989120000011 = "123456"\n989120000012 = "123456"\n989120000013 = "123456"')
+          p.write_text(s)
+          cfg=tomllib.loads(s)["auth"]["sms"]
+          assert cfg["enabled"] and cfg["twilio"]["enabled"] and cfg["test_otp"]["14155552671"]=="123456"
+          PY
+          supabase start -x studio,logflare,vector,realtime,imgproxy,inbucket,edge-runtime,supavisor >"$RUNNER_TEMP/supabase-stage1-start.log" 2>&1 || { tail -n 25 "$RUNNER_TEMP/supabase-stage1-start.log" | sed -E 's/(eyJ|sb_)[A-Za-z0-9._-]+/[redacted]/g'; exit 1; }
+          supabase status -o json > "$RUNNER_TEMP/supabase-stage1-local.json"
+          # Fixed local-only OTP verifies actual phone Auth without contacting an SMS provider.
+          anon="$(jq -er .ANON_KEY "$RUNNER_TEMP/supabase-stage1-local.json")"
+          curl -fsS -o /dev/null -X POST http://127.0.0.1:54321/auth/v1/otp -H "apikey: $anon" -H "Content-Type: application/json" -d '{"phone":"+14155552671"}'
+          curl -fsS -o "$scratch/local-otp.json" -X POST http://127.0.0.1:54321/auth/v1/verify -H "apikey: $anon" -H "Content-Type: application/json" -d '{"phone":"+14155552671","token":"123456","type":"sms"}'
+          jq -e '(.access_token | length > 20) and (.user.phone_confirmed_at != null)' "$scratch/local-otp.json" >/dev/null
+          echo "Local synthetic phone OTP sign-in verified; no real messages sent."
+      - name: Apply only the isolated schema fixture and test real Auth, REST and Storage
+        run: |
+          qa_db="$(jq -er .DB_URL "$RUNNER_TEMP/supabase-stage1-local.json")"
+          [[ "$qa_db" == postgresql://*@127.0.0.1:54322/postgres ]]
+          psql "$qa_db" -v ON_ERROR_STOP=1 -f tests/category-reservation-local-stack.sql -f staging/category-listings/pelak-category-foundation.sql -f staging/category-listings/pelak-category-safety-release.sql -f staging/category-listings/pelak-property-market-release.sql -f staging/category-listings/pelak-category-reservation-v2-STAGING.sql -c "NOTIFY pgrst, 'reload schema';"
+          if ! command -v ffmpeg >/dev/null; then
+            sudo apt-get update -qq
+            sudo apt-get install -y --no-install-recommends ffmpeg
+          fi
+          mkdir "$RUNNER_TEMP/pelak-stage1-qa-jpeg"
+          ffmpeg -y -loglevel error -f lavfi -i 'color=c=white:size=128x96' -frames:v 1 -threads 1 "$RUNNER_TEMP/pelak-stage1-qa-jpeg/raw.jpg"
+          QA_LOCAL_STATUS="$RUNNER_TEMP/supabase-stage1-local.json" QA_MEDIA="$RUNNER_TEMP/pelak-stage1-qa-jpeg" node tests/category-reservation-local-stack.mjs

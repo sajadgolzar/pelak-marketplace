@@ -58,6 +58,19 @@ function install(){
  }
  window.pelakRefreshSavedPhotos=()=>{previews.clear();savedPhotos();paint();};
  window.pelakGalleryFiles=()=>files.slice();
+ window.pelakRestoreGalleryFiles=(restored,replacePaths=[])=>{
+  if(!owner()||window.pelakSavingListing||!Array.isArray(restored)||files.length)return;
+  const paths=savedPaths(),used=new Set();
+  for(let i=0;i<restored.length;i++){
+   const f=restored[i],path=Array.isArray(replacePaths)?replacePaths[i]:null;
+   if(!(f instanceof File)||!f.size||f.size>10485760||!validFile(f)||files.some(x=>signature(x)===signature(f)))continue;
+   if(path&&paths.includes(path)&&!used.has(path)){replacements.set(f,path);used.add(path);}
+   else if(path)continue;
+   else if(files.length+paths.length-replacements.size+smartShots.length>=8)continue;
+   files.push(f);
+  }
+  sync();
+ };
  const skip=document.getElementById('pelakGallerySkipRejected');
  window.pelakGallerySelectionWarning=()=>selectionError;
  if(skip)skip.addEventListener('click',()=>{selectionError='';if(!files.length)input.value='';paint();});
@@ -66,7 +79,7 @@ function install(){
  function paint(){
   const t=lang(),active=files.map(f=>entries.get(f)).filter(Boolean);
   const progress=files.length?t[11]+': '+active.filter(e=>e.state==='uploaded').length+' / '+files.length+' — '+(files.length+previous()-replacements.size+smartShots.length)+' / 8':(previous()+smartShots.length)+' / 8';
-  status.textContent=progress+(selectionError?' — '+selectionError:'');
+  status.textContent=progress+(selectionError?' — '+selectionError:'')+(navigator.onLine===false?' — اینترنت قطع است؛ عکس‌ها برای ادامه در صف می‌مانند.':'');
   if(skip)skip.hidden=!selectionError||!!files.length;
   for(const e of active){
    if(e.label)e.label.textContent=t[{queued:6,preparing:7,uploading:8,uploaded:9,failed:10}[e.state]||6];
@@ -110,7 +123,7 @@ function install(){
    });
    actions.append(remove,replace,e.retry);box.append(im,e.label,actions,picker,fallback);grid.append(box);
   }
-  savedPhotos();paint();pump();
+  savedPhotos();paint();pump();window.pelakVehicleDraftPhotoChanged?.();
  }
  function pump(){
   if(revisionPaths()){paint();return;}

@@ -23,7 +23,7 @@ permissions:
 jobs:
   visual-ui:
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -39,6 +39,9 @@ jobs:
           sleep 2
           node tests/visual-polish.e2e.mjs
           node tests/registration-location.e2e.mjs
+          node tests/listing-heic.e2e.mjs
+          QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
+          QA_NETWORK=1 QA_EDGE=1 QA_INVALID=1 QA_CASE=none QA_WIDTHS=390 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
       - name: Upload mobile and desktop previews
         if: always()
         uses: actions/upload-artifact@v4
