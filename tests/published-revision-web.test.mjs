@@ -46,7 +46,7 @@ test('published edits appear in the pending listings queue only with the edited 
  const admin=readFileSync('pelak-admin-sections.js','utf8');
  assert.match(admin,/const sections=\['listings','stats'/);
  assert.doesNotMatch(admin,/revisions:/);
- assert.match(admin,/panes\.listings\.append\(listingTabs,stats,pendingEdits,filter,listing\)/);
+ assert.match(admin,/panes\.listings\.append\(listingTabs,draftArea,stats,pendingEdits,filter,listing\)/);
  assert.match(staff,/getElementById\('pelakAdminPendingRevisions'\)/);
  assert.match(staff,/section==='listings'&&document\.getElementById\('adminStatusFilter'\)\?\.value==='pending'/);
  assert.match(staff,/el\('span','ویرایش‌شده'\)/);

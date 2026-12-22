@@ -4620,13 +4620,18 @@ body.pelak-quick-edit-open{overflow:hidden}
   return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':pnum(days)+' روز پیش');
  }
  function imageUrl(r,idx,publicCard,force=false,preview=publicCard){const path=imgPaths(r)[idx];if(!path)return Promise.resolve(null);
-  const key=String(r.id)+'|'+path+(preview?'|thumb640':'|original');
+  // The card is a small preview, not the original in the detail gallery.
+  // Use fewer bytes on narrow screens or explicitly constrained connections.
+  const connection=typeof navigator==='undefined'?null:navigator.connection;
+  const compact=publicCard&&preview&&(connection?.saveData===true||['slow-2g','2g','3g'].includes(connection?.effectiveType)||(typeof matchMedia==='function'&&matchMedia('(max-width: 480px)').matches));
+  const transform=preview?{width:compact?480:640,quality:compact?58:68,resize:'contain'}:null;
+  const key=String(r.id)+'|'+path+(transform?'|thumb'+transform.width+'q'+transform.quality:'|original');
   const cacheable=publicCard&&r.listing_status==='published';
   const entry=cacheable?imgCache.get(key):null;
   if(!force&&entry&&entry.expires>Date.now()){imgCache.delete(key);imgCache.set(key,entry);return entry.task;}
   if(cacheable)prunePhotoCache();
   // Private owner images never enter the shared gallery cache.
-  const task=db.storage.from('car-images').createSignedUrl(path,600,preview?{transform:{width:640,quality:68,resize:'contain'}}:undefined).then(({data,error})=>{if(error||!data?.signedUrl)throw error||Error('پیوند عکس دریافت نشد');return data.signedUrl;}).catch(e=>{if(cacheable&&imgCache.get(key)?.task===task)imgCache.delete(key);throw e;});
+  const task=db.storage.from('car-images').createSignedUrl(path,600,transform?{transform}:undefined).then(({data,error})=>{if(error||!data?.signedUrl)throw error||Error('پیوند عکس دریافت نشد');return data.signedUrl;}).catch(e=>{if(cacheable&&imgCache.get(key)?.task===task)imgCache.delete(key);throw e;});
   if(cacheable)imgCache.set(key,{task,expires:Date.now()+500000});return task;
  }
  function makeGallery(card,row){const photo=card.querySelector('.car-photo');if(!photo)return;const paths=imgPaths(row),count=paths.length;
