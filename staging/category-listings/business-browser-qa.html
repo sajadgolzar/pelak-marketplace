@@ -1,0 +1,24 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><div id="target"></div><script type=module>
+import {mountStorefrontDirectory,mountStorefrontReview} from './pelak-storefronts.mjs';
+import {findTrades,tradeGroups,tradeById} from './pelak-trade-taxonomy.mjs';
+let n=0;const ck=v=>{if(!v)throw Error('check '+n);n++};const $=s=>document.querySelector(s),tick=()=>new Promise(r=>setTimeout(r,25));
+const a={id:'a',name:'تأسیسات نمونه',city:'رشت',trade_key:'plumber',description:'تعمیر لوله',contact_phone:'+989000000001'};
+const b={id:'b',name:'سوپرمارکت نمونه',city:'فومن',trade_key:'grocery',description:'فروش مواد غذایی',contact_phone:'+989000000002'};
+const db={
+ auth:{getUser:async()=>({data:{user:{id:'u'}}})},
+ from:(name)=>{const f={select:()=>f,eq:()=>f,order:()=>f,limit:()=>f,then:(resolve)=>resolve({data:[a,b]}),maybeSingle:async()=>({data:null})};return f;}
+};
+try{
+ ck(tradeGroups.length===14&&Object.keys(tradeById).length===88);
+ ck(findTrades('لوله کش')[0].id==='plumber'&&findTrades('وکیل')[0].id==='legal');
+ const root=$('#target');mountStorefrontDirectory(root,db,{category:'business'});await tick();
+ ck(root.textContent.includes(a.name)&&root.textContent.includes(b.name));
+ const search=root.querySelector('input[type=search]');search.value='لوله کش';search.dispatchEvent(new Event('input'));
+ ck(root.textContent.includes(a.name)&&!root.textContent.includes(b.name));
+ [...root.querySelectorAll('button')].find(x=>x.textContent.includes(a.name)).click();ck(root.querySelector('a').getAttribute('href')==='tel:+989000000001');
+ [...root.querySelectorAll('button')].find(x=>x.textContent==='ثبت کسب‌وکار').click();await tick();
+ const fields=root.querySelector('form');ck(fields.elements.tradeKey.options.length===89);
+ const f=fields.querySelector('input[type=search]');f.value='لوله کش';f.dispatchEvent(new Event('input'));ck(fields.elements.tradeKey.options.length===2);
+ document.body.dataset.result='pass:'+n;
+}catch(error){document.body.dataset.result='fail:'+error.message;}
+</script>

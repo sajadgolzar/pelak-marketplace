@@ -1,0 +1,26 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href=pelak-category-ticker.css><div id="target"></div><script type=module>
+import {mountCategoryHeader} from './pelak-category-ticker.mjs';
+let n=0,animations=0,opened=null;
+const $=s=>document.querySelector(s),tick=(ms=25)=>new Promise(r=>setTimeout(r,ms)),ck=v=>{if(!v)throw Error('check '+n);n++};
+const slow={};slow.promise=new Promise(r=>{slow.resolve=r;});
+const realAnimate=Element.prototype.animate;Element.prototype.animate=function(...args){animations++;return realAnimate.apply(this,args);};
+const item=(id,category,name,approved=true)=>({id,category,name,city:'رشت',approved});
+try{
+ const c=mountCategoryHeader($('#target'),{intervalMs:350,onOpen:(k,id)=>opened=[k,id],loaders:{auto:async()=>[item('A','auto','نمایشگاه خودرو')],motor:async()=>[item('M','motor','فروشگاه موتور اول'),item('N','motor','فروشگاه موتور دوم'),item('BAD','motor','تأییدنشده',false),item('WRONG','parts','قطعات دیگر')],parts:()=>slow.promise,property:async()=>[],stay:async()=>[]}});
+ await tick();
+ ck($('[data-category=auto]').getAttribute('aria-pressed')==='true');
+ ck(getComputedStyle($('[data-category=auto]')).backgroundColor==='rgb(35, 104, 70)');
+ ck(getComputedStyle($('[data-category=property]')).backgroundColor==='rgb(238, 240, 243)');
+ ck($('.pelak-category-ticker-face').textContent==='نمایشگاه خودرو'&&!$('.pelak-category-ticker').hidden);
+ await tick(440);ck(animations>=1&&$('.pelak-category-ticker-face').textContent==='نمایشگاه خودرو');
+ await c.select('motor');const target=$('.pelak-category-ticker-spot');ck($('.pelak-category-ticker-face').textContent==='فروشگاه موتور اول');
+ target.dispatchEvent(new PointerEvent('pointerdown',{pointerId:1,clientX:50,clientY:20}));window.dispatchEvent(new PointerEvent('pointerup',{pointerId:1,clientX:135,clientY:21}));
+ ck($('.pelak-category-ticker-face').textContent==='فروشگاه موتور دوم');
+ target.click();ck(opened===null);
+ target.dispatchEvent(new KeyboardEvent('keydown',{key:'ArrowRight',bubbles:true}));ck($('.pelak-category-ticker-face').textContent==='فروشگاه موتور اول');
+ const old=c.select('parts');await c.select('property');slow.resolve([item('P','parts','قطعات')]);await old;
+ ck($('.pelak-category-ticker').hidden&&$('[data-category=property]').getAttribute('aria-pressed')==='true'&&$('.pelak-category-subtabs').hidden);
+ ck(document.documentElement.scrollWidth<=innerWidth);c.destroy();ck(!$('#target').children.length);
+ document.body.dataset.result='pass:'+n;
+}catch(error){document.body.dataset.result='fail:'+error.message;}
+</script>

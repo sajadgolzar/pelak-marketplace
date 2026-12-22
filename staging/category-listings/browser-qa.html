@@ -1,0 +1,29 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><div id="market"></div><div id="stores"></div><div id="admin"></div><body><script type=module>
+import {makeListingJpeg,mountCategoryPublic} from './pelak-category-media.mjs';
+import {mountStorefrontDirectory,mountStorefrontReview} from './pelak-storefronts.mjs';
+let n=0;function ck(v){if(!v)throw Error('check '+n);n++}
+const tick=()=>new Promise(r=>setTimeout(r,15));const $=s=>document.querySelector(s);
+const id='aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee', ph=id+'/'+id+'.jpg';
+const office={id,name:'دفتر نمونه',city:'رشت',description:'دفتر آزمون',category:'property',status:'pending'};
+const published={id,name:'فروشگاه موتور',city:'فومن',neighborhood:'مرکز',description:'نمونه',contact_phone:'+989000000001'};
+const listing={id,category:'motor',title:'موتور نمونه',city:'رشت',details:'{"مدل":"شهری"}',photo_paths:[ph],contact_phone:'+989000000001'};
+const db={
+ auth:{getUser:async()=>({data:{user:{id}},error:null})},
+ storage:{from:()=>({createSignedUrl:async()=>({data:{signedUrl:'data:image/gif;base64,R0lGODlhAQABAAAAACw='},error:null})})},
+ rpc:async(name)=>({data:name==='pelak_storefront_review_count'?[{category:'property',pending_count:1},{category:'motor',pending_count:0},{category:'parts',pending_count:0}]:null,error:null}),
+ from:(table)=>{
+ const row=table==='pelak_category_public_listings'?listing:table==='pelak_public_category_storefronts'?published:office;
+ const f={select:()=>f,eq:()=>f,order:()=>f,limit:()=>f,then:(resolve)=>resolve({data:[row],error:null}),maybeSingle:async()=>({data:row,error:null})};return f;}
+};
+try{
+ const c=document.createElement('canvas');c.width=1800;c.height=1000;c.getContext('2d').fillRect(0,0,1800,1000);
+ const png=await new Promise(r=>c.toBlob(r));const jpeg=await makeListingJpeg(new File([png],'test.png',{type:'image/png'}));const bm=await createImageBitmap(jpeg);
+ ck(jpeg.type==='image/jpeg'&&bm.width===1440&&bm.height===800);bm.close();
+ mountCategoryPublic($('#market'),db,{category:'motor'});mountStorefrontDirectory($('#stores'),db,{category:'motor'});mountStorefrontReview($('#admin'),db);
+ await tick();ck($('#market').textContent.includes('موتور نمونه')&&$('#stores').textContent.includes('فروشگاه موتور'));
+ $('#market button').click();await tick();ck($('#market a').getAttribute('href')==='tel:+989000000001'&&$('#market img'));
+ [...$('#stores').querySelectorAll('button')].find(x=>x.textContent.includes('فروشگاه موتور')).click();ck($('#stores a').getAttribute('href')==='tel:+989000000001');
+ ck($('#admin').textContent.includes('دفتر نمونه')&&!$('#admin').textContent.includes('تأیید و نمایش عمومی'));
+ document.body.dataset.result='pass:'+n;
+}catch(error){document.body.dataset.result='fail:'+error.message;}
+</script>

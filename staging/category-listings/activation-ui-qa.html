@@ -1,0 +1,21 @@
+<!doctype html><meta charset=utf-8><html lang=fa dir=rtl><main id=root></main><script type=module>
+import {mountLiveCategoryEntry,categoryAtPath} from './pelak-category-live-entry.mjs';
+import {mountCategorySeller} from './pelak-category-drafts.mjs';
+import {buildAllCategoryQueries,mountAllCategorySearch} from './pelak-all-category-search.mjs';
+import {publicCatalogQuery} from './pelak-category-catalog.mjs';
+import {tradeGroups,findTrades} from './pelak-trade-taxonomy.mjs';
+const root=document.querySelector('#root'),ck=v=>{if(!v)throw Error('assert')},tick=()=>new Promise(r=>setTimeout(r,40));let calls=[],saved=null,uid='u';
+function builder(table){let q={select(){return q},eq(k,v){calls.push([table,k,v]);return q},ilike(k,v){calls.push([table,k,v]);return q},order(k,o){calls.push(['order',k,o]);return q},or(v){calls.push(['or',table,v]);return q},in(k,v){calls.push(['in',table,k,v]);return q},range(){return Promise.resolve({data:[],error:null})},limit(){return Promise.resolve({data:[],error:null})},insert(v){saved=v;return q},single(){return Promise.resolve({data:{...saved,id:'draft-id',photo_paths:[]},error:null})}};return q}
+const db={auth:{getUser:async()=>({data:{user:uid?{id:uid}:null}})},from:builder,rpc:(name)=>builder(name),storage:{from:()=>({})}};
+try{
+ck(!categoryAtPath('/property/'));ck(categoryAtPath('/motorcycles/')==='motor');ck(tradeGroups.length===16);ck(findTrades('صنایع دستی').some(t=>t.id==='handicrafts'));
+const off=mountLiveCategoryEntry(root,db,{path:'/motorcycles/'});await tick();ck(calls.length===0);off();
+const cancel=mountLiveCategoryEntry(root,db,{path:'/motorcycles/',capabilities:{public:['motor'],owner:true},onOpenOwner:()=>{}});await tick();ck(root.textContent.includes('هنوز آگهی منتشرشده'));ck(calls.some(x=>x[1]==='category'&&x[2]==='motor'));root.querySelector('[data-intent="wanted"]').click();await tick();ck(calls.some(x=>x[1]==='intent'&&x[2]==='wanted'));cancel();
+const form=mountCategorySeller(root,db,{category:'motor',initialIntent:'wanted',mediaEnabled:true});await tick();const mode=root.querySelector('select');ck(mode.value==='wanted');ck(root.textContent.includes('بودجه'));ck(root.textContent.includes('عکس اختیاری'));
+const inputs=root.querySelectorAll('input');const title=[...inputs].find(x=>x.maxLength===100),city=[...inputs].find(x=>x.maxLength===80),amount=[...inputs].find(x=>x.inputMode==='numeric');title.value='خرید موتور';city.value='رشت';amount.value='۲۰۰٬۰۰۰٬۰۰۰';root.querySelector('input[type=checkbox]').checked=true;
+root.querySelector('form').dispatchEvent(new Event('submit',{bubbles:true,cancelable:true}));await tick();ck(saved.intent==='wanted'&&saved.amount_toman===200000000);form();
+const all=mountAllCategorySearch(root,db,{capabilities:{public:['motor','parts','services','newspaper','business']}});await tick();ck(root.textContent.includes('آگهی مطابق جستجو'));ck(calls.some(x=>x[0]==='in'&&x[1]==='pelak_category_public_listings'&&x[3].includes('services')&&x[3].includes('jobs')));root.querySelector('input').value='برقکار';root.querySelector('input').dispatchEvent(new Event('input',{bubbles:true}));await new Promise(r=>setTimeout(r,370));ck(calls.some(x=>x[0]==='or'&&x[1]==='pelak_category_public_listings'&&x[2].includes('electrician')));all();
+const service=mountCategorySeller(root,db,{category:'services',initialIntent:'wanted',mediaEnabled:true});await tick();ck(root.textContent.includes('درخواست خدمات دارم'));ck(root.textContent.includes('رستهٔ شغلی'));ck(root.textContent.includes('عکس اختیاری'));service();
+document.body.dataset.result='pass';
+}catch(e){console.error(e);document.body.dataset.result='fail:'+e.message;}
+</script>
