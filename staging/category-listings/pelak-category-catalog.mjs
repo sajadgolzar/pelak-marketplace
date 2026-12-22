@@ -1,4 +1,4 @@
-import {createCategoryCard} from './pelak-category-card.mjs';
+import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
 import {applySearchLocation} from './pelak-all-category-search.mjs';
 const table='pelak_category_public_listings',fields='id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at,expires_at,storefront_id';
@@ -37,10 +37,10 @@ export function mountCategoryCatalog(root,db,{category,onRegister,storefrontId=n
  function paint(){for(const b of choices.children)b.setAttribute('aria-pressed',String(b.dataset.intent===intent));}
  function clearCards(){cards.splice(0).forEach(c=>c.dispose());seen.clear();grid.replaceChildren();}
  function invalidate(){clearTimeout(timer);++epoch;pager.reset(false);}
- function refresh(){invalidate();offset=0;clearCards();paint();pager.reset();void pager.start();}
+ function refresh(){closeCategoryDetail();invalidate();offset=0;clearCards();paint();pager.reset();void pager.start();}
  function debounce(){invalidate();timer=setTimeout(refresh,280);}
  for(const input of [search,city,min,max])input.addEventListener('input',debounce);sortBox.addEventListener('change',refresh);
- function draw(row,open=false){const details=el('details');details.append(el('summary','جزئیات آگهی'));let props;try{props=JSON.parse(row.details)}catch{}if(props&&typeof props==='object'&&!Array.isArray(props))for(const [k,v] of Object.entries(props).slice(0,12))if(typeof v==='string'&&v.trim())details.append(el('p',k+': '+v));const card=createCategoryCard(row,{db,onOpen:()=>{details.open=!details.open;if(details.open)details.scrollIntoView({block:'nearest'});}});details.open=open;card.node.append(details);grid.append(card.node);cards.push(card);}
+ function draw(row,open=false){const card=createCategoryCard(row,{db,onOpen:()=>openCategoryDetail(row,{db})});grid.append(card.node);cards.push(card);if(open)openCategoryDetail(row,{db});}
  async function load(){const current=epoch,oldOffset=offset;status.textContent='در حال دریافت آگهی‌ها…';
   try{const response=await publicCatalogQuery(db,{category,intent,query:search.value,city:city.value,location,sort:sortBox.value,offset:oldOffset,storefrontId,minPrice:min.value,maxPrice:max.value,propertyDeal:deal.value,propertyType:propertyType.value});if(closed||current!==epoch)return false;
    if(response.error)throw Error('دریافت آگهی‌ها انجام نشد.');const incoming=response.data??[];if(!Array.isArray(incoming)||incoming.some(r=>r.category!==category||r.intent!==intent||!uuid.test(String(r.id))))throw Error('پاسخ دسته معتبر نیست.');
@@ -51,5 +51,5 @@ export function mountCategoryCatalog(root,db,{category,onRegister,storefrontId=n
   const current=++epoch;status.textContent='در حال دریافت آگهی…';let q=db.from(table).select(fields).eq('category',category).eq('id',initialId);if(storefrontId&&uuid.test(storefrontId))q=q.eq('storefront_id',storefrontId);
   void q.maybeSingle().then(res=>{if(closed||epoch!==current)return;if(res.error||!res.data||res.data.category!==category){status.textContent='آگهی در دسترس نیست.';return;}status.textContent='';draw(res.data,true);}).catch(()=>{if(!closed&&epoch===current)status.textContent='آگهی در دسترس نیست.';});
  }else refresh();
- return ()=>{closed=true;invalidate();pager.close();clearCards();root.replaceChildren();};
+ return ()=>{closeCategoryDetail();closed=true;invalidate();pager.close();clearCards();root.replaceChildren();};
 }

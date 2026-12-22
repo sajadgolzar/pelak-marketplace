@@ -14,6 +14,8 @@ export function installCategoryFormStyle(doc){
 .pelak-owner-shell__tabs button[aria-pressed=true]{background:#e5f4ec!important;color:#145634!important;box-shadow:inset 0 0 0 1px #b4d7c3}
 .pelak-owner-shell__category{display:grid!important;grid-template-columns:auto minmax(0,1fr);align-items:center;gap:8px;margin:0!important;font-size:13px;font-weight:750}
 .pelak-ad-editor form{display:grid;grid-template-columns:minmax(0,1fr);gap:9px;margin:0}
+.pelak-ad-editor__progress{margin:0;padding:9px 12px;border-radius:10px;background:#edf2f7;font-weight:800;font-size:13px;color:#173451}
+.pelak-ad-editor__wizard-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}.pelak-ad-editor__wizard-actions button{width:100%}.pelak-ad-editor__wizard-actions .pelak-ad-editor__primary{background:#16836b!important;border-color:#16836b!important}
 .pelak-ad-editor__section{padding:10px;border:1px solid var(--p-line);border-radius:13px;background:#fff}
 .pelak-ad-editor__heading{margin:0 0 8px;display:flex;align-items:center;gap:6px;font-size:14px;line-height:1.5;font-weight:800}
 .pelak-ad-editor__num{display:inline-grid;width:24px;height:24px;place-items:center;flex:none;border-radius:8px;background:#e8f4ed;color:#17603b;font-size:12px}
@@ -43,7 +45,7 @@ export function installCategoryFormStyle(doc){
 .pelak-ad-editor__message:empty,.pelak-owner-shell__status:empty{display:none}
 .pelak-ad-editor__preview{padding:11px;border:1px solid #b7d4c2;border-radius:12px;background:#f5fbf7;margin-top:8px}
 .pelak-ad-editor__preview h3,.pelak-ad-editor__list-title{margin:0 0 7px;font-size:15px}
-.pelak-ad-editor__preview p{margin:4px 0;white-space:pre-wrap}
+.pelak-ad-editor__preview-gallery{display:flex;gap:6px;overflow:auto;max-width:100%;margin:8px 0}.pelak-ad-editor__preview-gallery img{width:88px;height:68px;object-fit:cover;border-radius:8px;flex:none}.pelak-ad-editor__preview p{margin:4px 0;white-space:pre-wrap}
 .pelak-ad-editor__preview .pelak-ad-editor__actions{margin-top:8px}
 .pelak-ad-editor__list{display:grid;gap:6px;margin-top:12px}
 .pelak-ad-editor__list:empty{display:none}

@@ -1,4 +1,4 @@
-import {createCategoryCard} from './pelak-category-card.mjs';
+import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
 import {findTrades} from './pelak-trade-taxonomy.mjs';
 import {categoryLabels} from './pelak-category-drafts.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
@@ -36,9 +36,7 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
   const mark=(store?'store:':key+':')+row.id;if(seen.has(mark))return;seen.add(mark);
   const group=store?'store':key;let grid=boxes.get(group);
   if(!grid){const section=el('section'),head=el('div');section.className='pelak-all-category-group';head.className='pelak-category-catalog-controls';head.append(el('h3',store?'فروشگاه‌ها و کسب‌وکارها':groups[key]??key));if(onOpenCategory&&key!=='auto'&&!store)head.append(btn('مشاهدهٔ این دسته',()=>onOpenCategory(key)));grid=el('div');grid.className='pelak-category-catalog-grid';section.append(head,grid);boxes.set(group,grid);results.append(section);}
-  let detail;
-  const card=createCategoryCard({...row,category:store?row.category:key},{db,category:store?row.category:key,store,onOpen:store?(onOpenStore?()=>onOpenStore(row.category,row.id):undefined):key==='auto'?undefined:()=>{if(detail){detail.open=!detail.open;if(detail.open)detail.scrollIntoView({block:'nearest'});}else onOpenCategory?.(key);}});
-  if(!store&&key!=='auto'){detail=el('details');detail.append(el('summary','جزئیات'));let obj;try{obj=JSON.parse(row.details)}catch{}if(obj&&typeof obj==='object'&&!Array.isArray(obj))for(const [k,v] of Object.entries(obj).slice(0,12))if(typeof v==='string'&&v.trim())detail.append(el('p',k+': '+v));card.node.append(detail);}
+  const card=createCategoryCard({...row,category:store?row.category:key},{db,category:store?row.category:key,store,onOpen:store?(onOpenStore?()=>onOpenStore(row.category,row.id):undefined):key==='auto'?undefined:()=>openCategoryDetail(row,{db})});
   cards.push(card);grid.append(card.node);
  }
  async function load(){
@@ -60,5 +58,5 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
  function invalidate(){generation++;pager.reset(false);clearTimeout(timer);}
  function reset(){invalidate();pages={};retries=null;seen.clear();boxes.clear();cards.splice(0).forEach(c=>c.dispose());results.replaceChildren();pager.reset();void pager.start();}
  search.addEventListener('input',()=>{invalidate();timer=setTimeout(reset,300);});
- reset();return ()=>{dead=true;invalidate();pager.close();cards.splice(0).forEach(c=>c.dispose());root.replaceChildren();};
+ reset();return ()=>{closeCategoryDetail();dead=true;invalidate();pager.close();cards.splice(0).forEach(c=>c.dispose());root.replaceChildren();};
 }
