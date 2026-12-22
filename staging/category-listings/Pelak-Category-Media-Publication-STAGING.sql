@@ -17,9 +17,9 @@ INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 
 CREATE TABLE public.pelak_category_public_listings (
  id uuid PRIMARY KEY REFERENCES public.pelak_category_listing_drafts(id) ON DELETE CASCADE,
- category text NOT NULL CHECK(category IN ('motor','parts','newspaper','jobs')),
+ category text NOT NULL CHECK(category IN ('motor','parts','newspaper','jobs','lost_items','lost_documents','roommates')),
  title text NOT NULL, city text NOT NULL, details text NOT NULL,
- photo_paths text[] NOT NULL CHECK(cardinality(photo_paths) BETWEEN 0 AND 8 AND (category='jobs' OR cardinality(photo_paths)>=1)),
+ photo_paths text[] NOT NULL CHECK(cardinality(photo_paths) BETWEEN 0 AND 8 AND (category IN('jobs','lost_items','lost_documents','roommates') OR cardinality(photo_paths)>=1) AND (category<>'lost_documents' OR cardinality(photo_paths)=0)),
  contact_phone text NOT NULL CHECK(contact_phone ~ '^\+98[0-9]{10}$'),
  published_at timestamptz NOT NULL DEFAULT now(),
  expires_at timestamptz NOT NULL DEFAULT (now()+interval '60 days'));
@@ -34,7 +34,7 @@ CREATE INDEX pelak_category_public_photos ON public.pelak_category_public_listin
 CREATE POLICY pelak_category_photo_insert ON storage.objects FOR INSERT TO authenticated
  WITH CHECK(bucket_id='pelak-category-photos' AND EXISTS(
  SELECT 1 FROM public.pelak_category_listing_drafts d
- WHERE d.owner_id=(SELECT auth.uid()) AND d.status IN('draft','returned')
+ WHERE d.owner_id=(SELECT auth.uid()) AND d.status IN('draft','returned') AND d.category<>'lost_documents'
  AND name ~ ('^'||d.id::text||'/[a-f0-9-]{36}\.jpg$')));
 CREATE POLICY pelak_category_photo_owner_read ON storage.objects FOR SELECT TO authenticated
  USING(bucket_id='pelak-category-photos' AND EXISTS(
@@ -82,6 +82,30 @@ CREATE FUNCTION pelak_category_private.assert_job_details(p_details text) RETURN
  END $$;
 REVOKE ALL ON FUNCTION pelak_category_private.assert_job_details(text) FROM PUBLIC,anon,authenticated;
 
+CREATE FUNCTION pelak_category_private.assert_community_notice(p_kind text,p_title text,p_details text,p_photos text[]) RETURNS void
+ LANGUAGE plpgsql SET search_path='' AS $$
+ DECLARE v jsonb; body text; digits text;
+ BEGIN
+  IF NOT pg_input_is_valid(p_details,'jsonb') THEN RAISE exception 'A valid notice is required' USING errcode='22023'; END IF;
+  v:=p_details::jsonb;
+  IF jsonb_typeof(v) IS DISTINCT FROM 'object' THEN RAISE exception 'A valid notice is required' USING errcode='22023'; END IF;
+  IF jsonb_typeof(v->'توضیحات') IS DISTINCT FROM 'string' THEN RAISE exception 'Notice text required' USING errcode='22023'; END IF;
+  body:=btrim(v->>'توضیحات');IF char_length(body) NOT BETWEEN 8 AND 950 THEN RAISE exception 'Notice text is invalid' USING errcode='22023'; END IF;
+  IF p_kind='lost_items' AND (coalesce(v->>'وضعیت','') NOT IN('گمشده','پیداشده') OR coalesce(char_length(btrim(v->>'نوع وسیله')),0) NOT BETWEEN 2 AND 80) THEN RAISE exception 'Item details required' USING errcode='22023'; END IF;
+  IF p_kind='lost_documents' THEN
+   IF cardinality(p_photos)<>0 OR coalesce(v->>'نوع مدرک','') NOT IN('مدرک هویتی','مدرک خودرو','مدرک تحصیلی','سایر مدارک') 
+    OR EXISTS(SELECT 1 FROM jsonb_object_keys(v) a WHERE a NOT IN('نوع مدرک','محدودهٔ تقریبی','توضیحات')) THEN
+    RAISE exception 'Do not attach photos or identifiers to document notices' USING errcode='22023';
+   END IF;
+   digits:=translate(p_title||' '||p_details,'۰۱۲۳۴۵۶۷۸۹٠١٢٣٤٥٦٧٨٩','01234567890123456789');
+   IF digits ~ '([0-9][[:space:][:punct:]‌]*){5}' OR digits ~* '[a-z0-9._%+-]+@[a-z0-9.-]+' THEN
+    RAISE exception 'Document identification is not allowed' USING errcode='22023';
+   END IF;
+  END IF;
+  IF p_kind='roommates' AND (coalesce(v->>'نوع درخواست','') NOT IN('دنبال هم‌خانه‌ام','دنبال اتاق در خانهٔ مشترک هستم') OR coalesce(char_length(btrim(v->>'محلهٔ تقریبی')),0) NOT BETWEEN 2 AND 80) THEN RAISE exception 'Roommate details required' USING errcode='22023'; END IF;
+ END $$;
+REVOKE ALL ON FUNCTION pelak_category_private.assert_community_notice(text,text,text,text[]) FROM PUBLIC,anon,authenticated;
+
 CREATE FUNCTION pelak_category_private.submit(p_id uuid) RETURNS void
  LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
  DECLARE d public.pelak_category_listing_drafts;
@@ -90,7 +114,10 @@ CREATE FUNCTION pelak_category_private.submit(p_id uuid) RETURNS void
   SELECT * INTO d FROM public.pelak_category_listing_drafts
    WHERE id=p_id AND owner_id=auth.uid() AND status IN('draft','returned') FOR UPDATE;
   IF NOT FOUND THEN RAISE exception 'Draft is unavailable' USING errcode='22023'; END IF;
-  IF d.category<>'jobs' OR cardinality(d.photo_paths)>0 THEN PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths); END IF;
+  IF d.category NOT IN('jobs','lost_items','lost_documents','roommates') OR cardinality(d.photo_paths)>0 THEN PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths); END IF;
+  IF d.category IN('lost_items','lost_documents','roommates') THEN
+   PERFORM pelak_category_private.assert_community_notice(d.category,d.title,d.details,d.photo_paths);
+  END IF;
   IF d.category='jobs' THEN PERFORM pelak_category_private.assert_job_details(d.details); END IF;
   IF d.category='newspaper' THEN
    IF NOT pg_input_is_valid(d.details,'jsonb') THEN RAISE exception 'A valid body is required' USING errcode='22023'; END IF;
@@ -100,7 +127,7 @@ CREATE FUNCTION pelak_category_private.submit(p_id uuid) RETURNS void
     RAISE exception 'A valid body is required' USING errcode='22023';
    END IF;
   END IF;
-  IF d.category IN('motor','parts','newspaper','jobs') AND NOT d.share_verified_phone THEN
+  IF d.category IN('motor','parts','newspaper','jobs','lost_items','lost_documents','roommates') AND NOT d.share_verified_phone THEN
    RAISE exception 'Contact consent is required' USING errcode='22023';
   END IF;
   UPDATE public.pelak_category_listing_drafts SET status='pending' WHERE id=p_id;
@@ -115,10 +142,13 @@ CREATE FUNCTION pelak_category_private.approve(p_id uuid) RETURNS void
   IF auth.uid() IS NULL OR public.pelak_my_admin_role()::text IS DISTINCT FROM 'super_admin'
   THEN RAISE insufficient_privilege; END IF;
   SELECT * INTO d FROM public.pelak_category_listing_drafts WHERE id=p_id AND status='pending' FOR UPDATE;
-  IF NOT FOUND OR d.category NOT IN('motor','parts','newspaper','jobs') THEN
+  IF NOT FOUND OR d.category NOT IN('motor','parts','newspaper','jobs','lost_items','lost_documents','roommates') THEN
    RAISE exception 'This category is not enabled for public listing' USING errcode='22023';
   END IF;
-  IF d.category<>'jobs' OR cardinality(d.photo_paths)>0 THEN PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths); END IF;
+  IF d.category NOT IN('jobs','lost_items','lost_documents','roommates') OR cardinality(d.photo_paths)>0 THEN PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths); END IF;
+  IF d.category IN('lost_items','lost_documents','roommates') THEN
+   PERFORM pelak_category_private.assert_community_notice(d.category,d.title,d.details,d.photo_paths);
+  END IF;
   IF d.category='jobs' THEN PERFORM pelak_category_private.assert_job_details(d.details); END IF;
   IF d.category='newspaper' THEN
    IF NOT pg_input_is_valid(d.details,'jsonb') THEN RAISE exception 'A valid body is required' USING errcode='22023'; END IF;

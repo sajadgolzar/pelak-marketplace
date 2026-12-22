@@ -29,11 +29,11 @@ assert.equal((await q('UPDATE '+table+" SET title='no' WHERE id=$1",[property]))
 await deny(()=>q('SELECT public.pelak_category_draft_submit($1)',[property]),'22023');
 await as('authenticated',M);
 const counts=async()=>Object.fromEntries((await q('SELECT * FROM public.pelak_category_review_counts()')).rows.map(x=>[x.category,Number(x.pending_count)]));
-assert.deepEqual(await counts(),{motor:1,parts:1,property:0,stay:0,newspaper:0,jobs:0});
-await q('SELECT public.pelak_category_draft_return($1)',[motor]);assert.deepEqual(await counts(),{motor:0,parts:1,property:0,stay:0,newspaper:0,jobs:0});
+assert.deepEqual(await counts(),{motor:1,parts:1,property:0,stay:0,newspaper:0,jobs:0,lost_items:0,lost_documents:0,roommates:0});
+await q('SELECT public.pelak_category_draft_return($1)',[motor]);assert.deepEqual(await counts(),{motor:0,parts:1,property:0,stay:0,newspaper:0,jobs:0,lost_items:0,lost_documents:0,roommates:0});
 await as('authenticated',A);assert.equal((await q('UPDATE '+table+" SET title='اصلاح' WHERE id=$1",[motor])).affectedRows,1);
 await q('SELECT public.pelak_category_draft_submit($1)',[motor]); await as('authenticated',M);
-assert.deepEqual(await counts(),{motor:1,parts:1,property:0,stay:0,newspaper:0,jobs:0});
+assert.deepEqual(await counts(),{motor:1,parts:1,property:0,stay:0,newspaper:0,jobs:0,lost_items:0,lost_documents:0,roommates:0});
 await db.exec('RESET ROLE');await deny(()=>q("UPDATE "+table+" SET status='published'"),'23514');
-console.log('PASS: role isolation, immutable ownership/category/state, submission constraints, exact four queues, return/resubmit, no publication state.');
+console.log('PASS: role isolation, immutable ownership/category/state, submission constraints, exact category queues, return/resubmit, no publication state.');
 await db.close();

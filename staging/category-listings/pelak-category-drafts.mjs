@@ -2,14 +2,17 @@ import {tradeGroups} from './pelak-trade-taxonomy.mjs';
 import { createCategoryMediaAPI } from './pelak-category-media.mjs';
 // Staging adapter, using the existing authenticated Supabase client.
 // Deliberately never provisions a client or writes to production by itself.
-export const categoryLabels = Object.freeze({motor:'موتورسیکلت',parts:'لوازم یدکی',property:'املاک',stay:'اقامت',newspaper:'آگهی روزنامه‌ای',jobs:'فرصت‌های شغلی'});
+export const categoryLabels = Object.freeze({motor:'موتورسیکلت',parts:'لوازم یدکی',property:'املاک',stay:'اقامت',newspaper:'آگهی روزنامه‌ای',jobs:'فرصت‌های شغلی',lost_items:'گمشده و پیداشده',lost_documents:'مدارک مفقودی',roommates:'هم‌خانه'});
 export const categoryFields = Object.freeze({
  motor:['مدل','سال ساخت','کارکرد (کیلومتر)','قیمت (تومان)'],
  parts:['نام قطعه','سازگار با چه خودرویی؟','وضعیت قطعه','قیمت (تومان)'],
  property:['فروش یا رهن‌واجاره','محله','متراژ','قیمت یا ودیعه و اجاره'],
  stay:['نوع اقامتگاه','ظرفیت','تعداد اتاق','قیمت هر شب'],
  newspaper:['متن آگهی'],
- jobs:['نام کارفرما','رستهٔ شغلی','نوع همکاری','شیوهٔ کار','شرح موقعیت']
+ jobs:['نام کارفرما','رستهٔ شغلی','نوع همکاری','شیوهٔ کار','شرح موقعیت'],
+ lost_items:['وضعیت','نوع وسیله','محدودهٔ تقریبی','توضیحات'],
+ lost_documents:['نوع مدرک','محدودهٔ تقریبی','توضیحات'],
+ roommates:['نوع درخواست','محلهٔ تقریبی','سهم ماهانه (تومان)','توضیحات']
 });
 const table='pelak_category_listing_drafts';
 function exactCategory(key){if(!Object.hasOwn(categoryLabels,key))throw new Error('دستهٔ آگهی معتبر نیست.');return key;}
@@ -48,19 +51,21 @@ const node=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)
 const button=(text,action)=>{const a=node('button',text);a.type='button';a.addEventListener('click',action);return a;};
 export function mountCategorySeller(root,db,{category,mediaEnabled=false}){
  const k=exactCategory(category),api=createCategoryDraftAPI(db,{mediaEnabled}),media=mediaEnabled?createCategoryMediaAPI(db):null;
+ const community=['lost_items','lost_documents','roommates'].includes(k);
+ const mediaFields=media&&k!=='lost_documents';
  const draftField=s=>{
-  const choices={'نوع همکاری':['تمام‌وقت','پاره‌وقت','پروژه‌ای','کارآموزی'],'شیوهٔ کار':['حضوری','دورکاری','ترکیبی']};
+  const choices={'نوع همکاری':['تمام‌وقت','پاره‌وقت','پروژه‌ای','کارآموزی'],'شیوهٔ کار':['حضوری','دورکاری','ترکیبی'],'وضعیت':['گمشده','پیداشده'],'نوع مدرک':['مدرک هویتی','مدرک خودرو','مدرک تحصیلی','سایر مدارک'],'نوع درخواست':['دنبال هم‌خانه‌ام','دنبال اتاق در خانهٔ مشترک هستم']};
   const add=(parent,value,label=value)=>{const a=node('option',label);a.value=value;parent.append(a);};
-  if(k==='jobs'&&(choices[s]||s==='رستهٔ شغلی')){
+  if((k==='jobs'||community)&&(choices[s]||s==='رستهٔ شغلی')){
    const select=node('select');select.required=true;add(select,'','انتخاب کن');
    if(choices[s])choices[s].forEach(x=>add(select,x));
    else tradeGroups.forEach(g=>{const group=node('optgroup');group.label=g.label;g.trades.forEach(t=>add(group,t.id,t.label));select.append(group);});
    return select;
   }
-  const input=node(k==='newspaper'||s==='شرح موقعیت'?'textarea':'input');
-  if(k==='newspaper'||k==='jobs')input.required=true;
-  input.maxLength=k==='newspaper'?1300:s==='شرح موقعیت'?1100:k==='jobs'?100:180;
-  if(k==='newspaper'||s==='شرح موقعیت'){input.minLength=10;input.rows=6;}
+  const input=node(k==='newspaper'||s==='شرح موقعیت'||s==='توضیحات'?'textarea':'input');
+  if(k==='newspaper'||k==='jobs'||(community&&!['محدودهٔ تقریبی','سهم ماهانه (تومان)'].includes(s)))input.required=true;
+  input.maxLength=k==='newspaper'?1300:s==='شرح موقعیت'?1100:s==='توضیحات'?950:(k==='jobs'||community)?80:180;
+  if(k==='newspaper'||s==='شرح موقعیت'||s==='توضیحات'){input.minLength=8;input.rows=6;}
   return input;
  };
  const form=node('form'),list=node('div'),status=node('p'),title=node('input'),city=node('input'),details=Object.fromEntries(categoryFields[k].map(s=>[s,draftField(s)]));
@@ -75,17 +80,19 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false}){
  const save=node('button','ذخیرهٔ پیش‌نویس');save.type='submit';
  const reset=button('فرم جدید',()=>{edit=null;photos=[];form.reset();paintPhotos();});
  form.append(field(k==='newspaper'?'تیتر آگهی':k==='jobs'?'عنوان موقعیت شغلی':'عنوان',title),field('شهر',city),...Object.entries(details).map(([s,a])=>field(s,a)));
- if(media && ['motor','parts','newspaper','jobs'].includes(k))form.append(field('اجازه می‌دهم شمارهٔ تأییدشدهٔ حسابم بعد از تأیید آگهی به خریدار نمایش داده شود.',consent));
- form.append(save,reset);if(media)form.append(photoPanel);
+ if(media && ['motor','parts','newspaper','jobs','lost_items','lost_documents','roommates'].includes(k))form.append(field('اجازه می‌دهم شمارهٔ تأییدشدهٔ حسابم بعد از تأیید آگهی به خریدار نمایش داده شود.',consent));
+ if(k==='lost_documents')form.append(node('p','عکس مدرک، شمارهٔ شناسایی و نشانی دقیق را وارد نکن. این آگهی جایگزین اعلام رسمی نیست.'));
+ if(k==='roommates')form.append(node('p','برای یافتن هم‌خانه؛ آگهی اجارهٔ مستقل در بخش املاک ثبت می‌شود.'));
+ form.append(save,reset);if(mediaFields)form.append(photoPanel);
  function paintPhotos(){
-  if(!media)return;
+  if(!mediaFields)return;
   photoPanel.replaceChildren(node('p',edit?'عکس‌های پیوست: '+photos.length:'برای افزودن عکس اول پیش‌نویس را ذخیره کن.'));
   if(!edit)return;
   photoPanel.append(field('افزودن عکس',picture),...photos.map((path,i)=>{const a=button('حذف عکس '+(i+1),async()=>{
    if(busy)return;busy=true;try{photos=await media.remove(edit,path);paintPhotos();await sync();}catch(e){status.textContent=e.message;}finally{busy=false;}
   });return a;}));
  }
- picture.addEventListener('change',async()=>{if(!media||!edit||busy||!picture.files?.[0])return;busy=true;picture.disabled=true;
+ picture.addEventListener('change',async()=>{if(!mediaFields||!edit||busy||!picture.files?.[0])return;busy=true;picture.disabled=true;
   try{photos=await media.upload(edit,picture.files[0]);paintPhotos();status.textContent='عکس اضافه شد.';await sync();}catch(e){status.textContent=e.message;}finally{picture.value='';picture.disabled=false;busy=false;}
  });
  paintPhotos();
@@ -125,7 +132,7 @@ export function mountCategoryReview(root,db,{mediaEnabled=false}={}){
     if(media){
      const preview=node('div');row.append(preview);
      for(const path of (x.photo_paths??[]).slice(0,8))media.preview(path,x.id).then(url=>{if(v!==epoch)return;const img=node('img');img.src=url;img.alt='عکس پیوست';img.width=120;img.loading='lazy';preview.append(img);}).catch(()=>{});
-     if(['motor','parts','newspaper','jobs'].includes(x.category)){const publish=button('تأیید و انتشار',async()=>{publish.disabled=true;try{await media.approve(x.id);await sync();}catch(error){status.textContent=error.message;publish.disabled=false;}});row.append(publish);}
+     if(['motor','parts','newspaper','jobs','lost_items','lost_documents','roommates'].includes(x.category)){const publish=button('تأیید و انتشار',async()=>{publish.disabled=true;try{await media.approve(x.id);await sync();}catch(error){status.textContent=error.message;publish.disabled=false;}});row.append(publish);}
     }
     return row;}));
   }catch(e){if(v===epoch){for(const [a,b] of Object.entries(buttons))b.textContent=categoryLabels[a];status.textContent=e.message;}}

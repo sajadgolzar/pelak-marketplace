@@ -63,7 +63,7 @@ export function createCategoryMediaAPI(db){
   },
   async preview(path,id){return unwrap(await bucket.createSignedUrl(checkedPath(path,id),120),'عکس در دسترس نیست.').signedUrl;},
   async list(category){
-   if(!['motor','parts','newspaper','jobs'].includes(category))return [];
+   if(!['motor','parts','newspaper','jobs','lost_items','lost_documents','roommates'].includes(category))return [];
    return unwrap(await db.from(publicTable).select(publicCols).eq('category',category).order('published_at',{ascending:false}).limit(30))??[];
   },
   async detail(id){

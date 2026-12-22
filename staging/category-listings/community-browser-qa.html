@@ -1,0 +1,20 @@
+<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href=pelak-newspaper.css><div id="target"></div><script type=module>
+import {mountNewspaper} from './pelak-newspaper.mjs';
+let n=0;const ck=v=>{if(!v)throw Error('check '+n);n++};const $=s=>document.querySelector(s),tick=()=>new Promise(r=>setTimeout(r,25));
+const row={id:'aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee',category:'lost_documents',title:'اطلاعیهٔ مدارک مفقودی',details:JSON.stringify({'نوع مدرک':'مدرک تحصیلی','توضیحات':'توضیح نمونه بدون شناسهٔ شخصی'}),city:'رشت',photo_paths:[]};
+const db={auth:{getUser:async()=>({data:{user:{id:'u'}}})},storage:{from:()=>({})},rpc:async()=>({data:null,error:null}),
+ from:(table)=>{let filters={};const f={select:()=>f,eq:(k,v)=>(filters[k]=v,f),order:()=>f,limit:()=>f,then:(resolve)=>resolve({data:[row].filter(x=>x.category===filters.category)}),maybeSingle:async()=>({data:table==='pelak_category_listing_drafts'?null:row})};return f;}
+};
+try{
+ mountNewspaper($('#target'),db,{canSubmit:true});await tick();ck(document.querySelectorAll('nav button svg').length===5);
+ const pick=label=>[...document.querySelectorAll('nav button')].find(x=>x.textContent===label).click();
+ const form=label=>[...document.querySelectorAll('button')].find(x=>x.textContent===label).click();
+ pick('مدارک مفقودی');await tick();ck($('.pelak-paper-card').textContent.includes('اطلاعیهٔ مدارک مفقودی'));
+ ck(!$('.pelak-paper-card img')&&$('.pelak-paper-section>p').textContent.includes('جایگزین اعلام رسمی نیست'));
+ form('ثبت اطلاعیهٔ مفقودی');await tick();ck(!$('form input[type=file]')&&$('form').textContent.includes('عکس مدرک'));
+ pick('هم‌خانه');await tick();form('ثبت آگهی هم‌خانه');await tick();
+ ck($('form').textContent.includes('دنبال هم‌خانه‌ام')&&$('form').textContent.includes('اجارهٔ مستقل'));
+ ck(document.documentElement.scrollWidth<=innerWidth);
+ document.body.dataset.result='pass:'+n;
+}catch(error){document.body.dataset.result='fail:'+error.message;}
+</script>

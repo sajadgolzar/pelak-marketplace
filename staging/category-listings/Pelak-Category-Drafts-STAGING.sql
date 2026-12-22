@@ -3,7 +3,7 @@ BEGIN;
 CREATE TABLE public.pelak_category_listing_drafts (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  owner_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
- category text NOT NULL CHECK(category IN ('motor','parts','property','stay','newspaper','jobs')),
+ category text NOT NULL CHECK(category IN ('motor','parts','property','stay','newspaper','jobs','lost_items','lost_documents','roommates')),
  title text NOT NULL CHECK(char_length(btrim(title)) BETWEEN 1 AND 100),
  city text NOT NULL CHECK(char_length(btrim(city)) BETWEEN 1 AND 80),
  details text NOT NULL DEFAULT '' CHECK(char_length(details)<=1500),
@@ -43,7 +43,7 @@ CREATE FUNCTION public.pelak_category_review_counts() RETURNS TABLE(category tex
  BEGIN
   IF public.pelak_my_admin_role()::text IS DISTINCT FROM 'super_admin' THEN RAISE insufficient_privilege; END IF;
   RETURN QUERY SELECT k.name,count(d.id)
-   FROM (VALUES ('motor'::text),('parts'),('property'),('stay'),('newspaper'),('jobs')) k(name)
+   FROM (VALUES ('motor'::text),('parts'),('property'),('stay'),('newspaper'),('jobs'),('lost_items'),('lost_documents'),('roommates')) k(name)
    LEFT JOIN public.pelak_category_listing_drafts d ON d.category=k.name AND d.status='pending' GROUP BY k.name;
  END $$;
 REVOKE ALL ON FUNCTION public.pelak_category_draft_submit(uuid),public.pelak_category_draft_return(uuid),public.pelak_category_review_counts() FROM PUBLIC,anon,authenticated;
