@@ -18,7 +18,9 @@ test('one crawlable cover is in the first HTML; share metadata uses the same siz
  assert.equal(calls,1);
  const page=await out.text();
  assert.equal(out.status,200);
- assert.equal((page.match(/<img\b/g)||[]).length,1);
+ assert.equal((page.match(/<img\b/g)||[]).length,2);
+ assert.ok(page.includes('cover?photo=2'));
+ assert.ok(page.includes('loading="lazy"'));
  assert.ok(page.includes('src="/ads/'+id+'/cover"'));
  assert.ok(page.includes('alt="عکس تویوتا پرادو &lt;script&gt;'));
  assert.ok(page.includes('property="og:image" content="https://pelakauto.ir/ads/'+id+'/cover"'));
@@ -54,7 +56,7 @@ test('cover rejects unpublished, expired, wrong or unverified listings and unsaf
  }
  assert.equal(calls,6);
  assert.equal((await listingCover('../image',()=>{throw Error('must not fetch')},now)).status,404);
- for(const signedURL of ['https://unrelated.example/path','/object/sign/car-images/photos/front.jpg?token=fixture','/render/image/sign/car-images/photos/other.jpg?token=fixture','/render/image/sign/car-images/photos/front.jpg?width=640']){
+ for(const signedURL of ['https://unrelated.example/path','/render/image/sign/car-images/photos/other.jpg?token=fixture','/render/image/sign/car-images/photos/front.jpg?width=640']){
   const out=await listingCover(id,async(url)=>new URL(url).pathname.startsWith('/rest/')?Response.json([row]):Response.json({signedURL}),now);
   assert.equal(out.status,503);assert.equal(out.headers.get('Location'),null);
  }
@@ -96,6 +98,9 @@ test('GitHub Pages fallback sends only precise .com listing paths to the .ir equ
  };
  assert.deepEqual(test('pelakauto.com','/ads/'+id),['https://pelakauto.ir/ads/'+id+'/']);
  assert.deepEqual(test('www.pelakauto.com','/ads/'+id.toUpperCase()+'/'),['https://pelakauto.ir/ads/'+id+'/']);
+ const code=Buffer.from(id.replaceAll('-',''),'hex').toString('base64url');
+ assert.deepEqual(test('pelakauto.com','/a/'+code),['https://pelakauto.ir/a/'+code]);
+ assert.deepEqual(test('pelakauto.com','/a/'+code.slice(0,-1)+'B'),[]);
  for(const [host,path] of [['pelakauto.ir','/ads/'+id],['test.pelakauto.com','/ads/'+id],['pelakauto.com','/ads/'+id+'/cover'],['pelakauto.com','/ads/'],['pelakauto.com','/random']])assert.deepEqual(test(host,path),[]);
 });
 
@@ -149,4 +154,21 @@ test('directory compares real mileage and suppresses detailed locations on cards
  assert.doesNotMatch(html,/کوچه خصوصی/);
  assert.equal((html.match(/کیلومتر/g)||[]).length,2);
  assert.match(html,/<a class="button secondary" href="\/sell-car\/">ثبت رایگان آگهی فروش خودرو/);
+});
+
+test('numbered gallery reads only a published listing image, falls back to original with short TTL, rejects invalid slots',async()=>{
+ const row={...r,image_paths:['photos/front.jpg','photos/other.jpg']},calls=[];
+ const f=async(url,opts)=>{
+  const u=new URL(url); calls.push(u.pathname);
+  if(u.pathname.startsWith('/rest/'))return Response.json([row]);
+  assert.match(u.pathname,/photos\/other.jpg$/);
+  const payload=JSON.parse(opts.body);
+  if(payload.transform)return new Response('',{status:400});
+  assert.equal(payload.expiresIn,120);
+  return Response.json({signedURL:'/object/sign/car-images/photos/other.jpg?token=fixture'});
+ };
+ const out=await listingCover(id,f,now,1);
+ assert.equal(out.status,307);assert.match(out.headers.get('Location'),/photos\/other.jpg\?token=fixture$/);assert.equal(calls.length,3);
+ assert.equal((await listingCover(id,()=>{throw Error('must not fetch')},now,8)).status,404);
+ assert.equal((await listingCover(id,stub([row]),now,2)).status,404);
 });

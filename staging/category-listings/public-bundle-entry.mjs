@@ -1,3 +1,4 @@
+import {mountStandaloneCategoryShell} from './pelak-category-shell.mjs';
 import {mountCategoryReports} from './pelak-category-reports.mjs';
 import * as adminQueue from './pelak-category-admin-queue.mjs';
 import {attachPelakCategoryHome} from './pelak-category-live-host.mjs';
@@ -14,7 +15,7 @@ async function backendReady(db){
 }
 export async function activateHome(db){if(!db?.auth?.getUser)return null;checkSafety(db);hookReportQueue(db);try{const [ready,capabilities]=await Promise.all([backendReady(db),propertyCapabilities(db)]);if(!ready)return null;return attachPelakCategoryHome({db,capabilities});}catch{return null;}}
 export async function activateStandalone(root,db,path){
- if(!root||!db?.auth?.getUser)return;checkSafety(db);
+ if(!root||!db?.auth?.getUser)return;mountStandaloneCategoryShell(root.ownerDocument,path);checkSafety(db);
  const status=root.querySelector('[data-loading]'),params=new URLSearchParams(location.search);let stop=null,owner=false,capabilities=baseCapabilities;
  const openLogin=()=>location.assign('/?pelakView=auth');
  const showOwner=(category,intent='offer',panel='listing')=>{

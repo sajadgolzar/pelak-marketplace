@@ -28,6 +28,16 @@
         location.replace(marketUrl);
         return;
       }
+      const short = /^\/a\/([A-Za-z0-9_-]{21}[AQgw])\/?$/.exec(location.pathname);
+      if (short) {
+        const shareUrl = 'https://pelakauto.ir/a/' + short[1];
+        const shareLink = document.getElementById('pelak-missing-link');
+        shareLink.href = shareUrl;
+        shareLink.textContent = 'باز کردن همین آگهی در پلاک';
+        document.getElementById('pelak-missing-note').textContent = 'آگهی روی دامنهٔ اصلی پلاک باز می‌شه.';
+        location.replace(shareUrl);
+        return;
+      }
       const match = /^\/ads\/([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})\/?$/i.exec(location.pathname);
       if (!match) return;
       const url = 'https://pelakauto.ir/ads/' + match[1].toLowerCase() + '/';

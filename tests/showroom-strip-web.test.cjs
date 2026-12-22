@@ -32,6 +32,7 @@ function setup(result, reduced = false, animate = false, saveData = false) {
       hidden: true, isConnected: true, events: {}, attributes: {}, children: [], classList: { add() {} }, clientWidth: 200, scrollWidth: 500, scrollLeft: 0,
       addEventListener(type, listener) { this.events[type] = listener; },
       setAttribute(key, value) { this.attributes[key] = value; },
+      removeAttribute(key) { delete this.attributes[key]; },
       matches: () => false, querySelector: () => null,
       append(child) { this.children.push(child); },
       replaceChildren(fragment) { this.children = fragment.children; },
@@ -42,6 +43,7 @@ function setup(result, reduced = false, animate = false, saveData = false) {
     pelakShowroomStrip: node(),
     pelakShowroomTrack: node()
   };
+  ids.pelakShowroomStrip.setAttribute('data-pelak-strip-pending','');
   const timers = [], ticks = [], rpcCalls = [], opened = [], frames = [];
   if (animate) ids.pelakShowroomTrack.animate = keyframes => { frames.push(keyframes); return { finished: Promise.resolve(), cancel() {} }; };
   const windowEvents = {}, observers = [], fetched = [], docEvents = {}, activeTicks = new Set();
@@ -78,6 +80,7 @@ test('Homepage entry point loads the existing directory once and opens the exist
   await timers[0]();
   assert.deepEqual(rpcCalls, ['pelak_public_showroom_directory']);
   assert.equal(ids.pelakShowroomStrip.hidden, false);
+  assert.equal('data-pelak-strip-pending' in ids.pelakShowroomStrip.attributes,false);
   const track = ids.pelakShowroomTrack;
   const link = track.children[0];
   assert.equal(link.href, '/?showroom=some-verified');
@@ -112,11 +115,11 @@ test('Empty or failed results stay hidden and reduced motion leaves hand scrolli
   ids.pelakShowroomTrack.events.keydown({ target: ids.pelakShowroomTrack, key: 'End', preventDefault() {} });
   assert.equal(ids.pelakShowroomTrack.scrollLeft, -300);
 });
-test('Shared web/PWA homepage mounts the initially hidden RTL strip immediately after the main header', () => {
+test('Shared web/PWA homepage mounts the reserved RTL strip after the header and public categories', () => {
   const index = readFileSync(require.resolve('../index.html'), 'utf8');
-  assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
+  assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<div id="pelakInitialLocationBar"[^]*?<nav id="pelakInitialCategoryTabs"[^]*?<\/nav>\s*<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
   assert.doesNotMatch(index, /id="pelakShowroom(?:Motion|StripTitle)"/);
-  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=5" defer>/);
+  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=6" defer>/);
   assert.doesNotMatch(index, /id="pelakShowroomPlayback"/);
 });
 

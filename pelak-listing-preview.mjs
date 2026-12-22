@@ -14,7 +14,7 @@ export function listingShareCover(id, paths) {
     ? "https://pelakauto.ir/ads/" + id.toLowerCase() + "/cover" : null;
 }
 
-export async function publicListingPreview(paths, fetcher, {thumbnail=false}={}) {
+export async function publicListingPreview(paths, fetcher, {thumbnail=false,originalExpiresIn=86400}={}) {
   const path = firstPath(paths);
   if (!path) return null;
   try {
@@ -24,13 +24,19 @@ export async function publicListingPreview(paths, fetcher, {thumbnail=false}={})
       headers: {apikey: publicKey, "Content-Type": "application/json"},
       body: JSON.stringify(thumbnail
         ? {expiresIn: 120, transform: {width: 640, quality: 68, resize: "contain"}}
-        : {expiresIn: 86400}),
+        : {expiresIn: originalExpiresIn}),
       signal: AbortSignal.timeout(2500),
     });
     if (!response.ok) return null;
     const {signedURL} = await response.json();
     if (typeof signedURL !== "string") return null;
-    if (!thumbnail) return signedURL.startsWith(imageRoute) ? origin + "/storage/v1" + signedURL : null;
+    if (!thumbnail) {
+      const prefix = imageRoute + object;
+      if (!signedURL.startsWith(prefix + "?")) return null;
+      const result = new URL(origin + "/storage/v1" + signedURL);
+      return result.origin === origin && result.pathname === "/storage/v1" + prefix &&
+        result.searchParams.get("token") ? result.href : null;
+    }
     const prefix = renderedRoute + object;
     if (!signedURL.startsWith(prefix + "?")) return null;
     const result = new URL(origin + "/storage/v1" + signedURL);

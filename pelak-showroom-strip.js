@@ -133,6 +133,7 @@
     takeOverScroll();
     track.scrollTo({ left: offsets[event.key], behavior: 'instant' });
   });
+  function clearPending() { strip.removeAttribute?.('data-pelak-strip-pending'); }
   let mainReady = typeof pelakPublicLoadState !== 'undefined' && pelakPublicLoadState === 'ready';
   let thumbnailObserver = null;
   const pendingThumbnails = new Map();
@@ -232,6 +233,7 @@
       multiple = rows.length > 1;
       syncMotion();
     } catch { /* Optional strip: do not surface network failures in the main UI. */ }
+    finally { clearPending(); }
   }
   function schedule() {
     if (queued || typeof db === 'undefined' || !db) return;
@@ -240,5 +242,6 @@
   }
   window.addEventListener('pelak:db-ready', schedule, { once: true });
   schedule();
+  if (!queued) window.addEventListener('pelak:startup-settled', () => { if (!queued) clearPending(); }, { once: true });
 })();
 

@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import fs from 'node:fs/promises';
 import vm from 'node:vm';
-import {marketDetail,marketSitemap,pagesRef} from '../pelak-market-public.mjs';
+import {marketDetail,marketSitemap,categoryLanding,pagesRef} from '../pelak-market-public.mjs';
 const now=Date.parse('2026-12-22T02:12:34Z');
 const id=n=>n.toString(16).padStart(8,'0')+'-0000-4000-8000-0123456789ab';
 const old='2026-12-21T02:12:34Z',future='2026-12-23T02:12:34Z';
@@ -21,7 +21,8 @@ const fixture=({ads=[],shops=[],forceCode=null,ignoreOrder=false}={})=>{
   assert.ok(!u.searchParams.get('select').includes('owner_id'));
   if(forceCode)return new Response('unavailable',{status:forceCode});
   const f=u.searchParams.get('id');const pick=u.pathname.endsWith('listings')?ads:shops;
-  const rows=f?.startsWith('eq.')?pick.filter(x=>x.id===f.slice(3)):f?.startsWith('gt.')?pick.filter(x=>x.id>f.slice(3)):pick;
+  let rows=f?.startsWith('eq.')?pick.filter(x=>x.id===f.slice(3)):f?.startsWith('gt.')?pick.filter(x=>x.id>f.slice(3)):f?.startsWith('in.(')?pick.filter(x=>f.slice(4,-1).split(',').includes(x.id)):pick;
+  const cat=u.searchParams.get('category');if(cat?.startsWith('in.('))rows=rows.filter(x=>cat.slice(4,-1).split(',').includes(x.category));
   return Response.json((ignoreOrder?rows:[...rows].sort((a,b)=>a.id.localeCompare(b.id))).slice(0,Number(u.searchParams.get('limit'))));
  };
  return {fetch,calls};
@@ -75,7 +76,7 @@ test('sitemap lists real approved eligible rows only, handling lifetime and sens
  const {fetch}=fixture({ads,shops});
  const out=await marketSitemap(fetch,now);assert.equal(out.status,200);const xml=await out.text();
  const loc=[...xml.matchAll(/<loc>(.*?)<\/loc>/g)].map(m=>m[1]);
- assert.deepEqual(loc,[['ad',1],['ad',3],['ad',7],['ad',8],['shop',20],['shop',21]].map(([k,n])=>'https://pelakauto.ir/market/'+k+'/'+id(n)+'/'));
+ assert.deepEqual(loc,[...['/all/','/businesses/','/motorcycles/','/property/','/services/'].map(p=>'https://pelakauto.ir'+p),... [['ad',1],['ad',3],['ad',7],['ad',8],['shop',20],['shop',21]].map(([k,n])=>'https://pelakauto.ir/market/'+k+'/'+id(n)+'/')].sort());
  const sensitive=await marketDetail(req('ad',id(9)),'ad',id(9),fetch,now);
  assert.equal(sensitive.status,200);assert.equal(sensitive.headers.get('X-Robots-Tag'),'noindex, follow');
  assert.match(await sensitive.text(),/section=lost_documents/);
@@ -85,7 +86,7 @@ test('sitemap pagination does not silently truncate or cache stale inventory',as
  const ads=Array.from({length:1001},(_,i)=>makeAd(i+1));
  const {fetch,calls}=fixture({ads});let out=await marketSitemap(fetch,now);
  assert.equal(out.status,200);assert.equal(out.headers.get('Cache-Control'),'no-store');
- assert.equal((await out.text()).match(/<loc>/g).length,1001);assert.equal(calls.length,3);
+ assert.equal((await out.text()).match(/<loc>/g).length,1003);assert.equal(calls.length,3);
  out=await marketSitemap(fixture({ads:[makeAd(2),makeAd(1)],ignoreOrder:true}).fetch,now);assert.equal(out.status,503);
  out=await marketSitemap(fixture({forceCode:500}).fetch,now);assert.equal(out.status,503);
 });
@@ -99,4 +100,25 @@ test('GitHub Pages canonical fallback handles only exact known paths and preserv
  for(const kind of ['ad','shop'])assert.equal(run('pelakauto.com','/market/'+kind+'/'+id(1)),'https://pelakauto.ir/market/'+kind+'/'+id(1)+'/');
  assert.equal(run('pelakauto.com','/ads/'+id(1)),'https://pelakauto.ir/ads/'+id(1)+'/');
  assert.equal(run('pelakauto.ir','/market/ad/'+id(1)),null);assert.equal(run('bad.example','/market/ad/'+id(1)),null);assert.equal(run('pelakauto.com','/market/ad/'+id(1)+'/extra'),null);
+});
+
+const landingRequest=(path)=>new Request('https://pelakauto.ir'+path);
+const staticLanding=(path)=>async()=>new Response('<!doctype html><meta name="robots" content="noindex,follow"><link rel="canonical" href="https://pelakauto.ir'+path+'"><main><h1>دسته</h1><div id="category-content"><p data-loading role="status">در حال دریافت آگهی‌ها…</p></div></main>',{headers:{'Content-Type':'text/html','ETag':'old'}});
+test('category only indexes when approved non-sensitive inventory is crawlable and canonical',async()=>{
+ const {fetch}=fixture({ads:[makeAd(1,{category:'property',title:'ملک <script>bad</script> $&'})]});
+ let out=await categoryLanding(landingRequest('/property/'),staticLanding('/property/'),fetch,now);
+ assert.equal(out.status,200);assert.equal(out.headers.get('Cache-Control'),'no-store');assert.equal(out.headers.get('ETag'),null);
+ let page=await out.text();assert.doesNotMatch(page,/noindex|<script>/);assert.match(page,/ملک &lt;script&gt;bad/);assert.match(page,/\$&amp;/);assert.doesNotMatch(page,/data-loading/);assert.match(page,/href="\/market\/ad\//);
+ out=await categoryLanding(landingRequest('/property/?ad='+id(1)),staticLanding('/property/'),fetch,now);assert.match(await out.text(),/noindex,follow/);
+ out=await categoryLanding(landingRequest('/newspaper/'),staticLanding('/newspaper/'),fixture({ads:[makeAd(3,{category:'lost_documents'})]}).fetch,now);assert.match(await out.text(),/noindex,follow/);
+});
+test('empty, expired, future, unpublished lifetime and failed category reads keep the static noindex shell',async()=>{
+ for(const data of [{},{ads:[makeAd(1,{category:'property',expires_at:old})]},{ads:[makeAd(1,{category:'property',published_at:future})]},{ads:[makeAd(1,{category:'property',expires_at:null,storefront_id:id(90)})]},{forceCode:503}]){
+  const res=await categoryLanding(landingRequest('/property/'),staticLanding('/property/'),fixture(data).fetch,now);assert.match(await res.text(),/noindex,follow/);
+ }
+});
+test('valid lifetime offer can use an approved storefront while category sitemap includes its route',async()=>{
+ const {fetch}=fixture({ads:[makeAd(1,{category:'services',expires_at:null,storefront_id:id(20)})],shops:[makeShop(20,{category:'business'})]});
+ const res=await categoryLanding(landingRequest('/services/'),staticLanding('/services/'),fetch,now);assert.doesNotMatch(await res.text(),/noindex/);
+ const xml=await (await marketSitemap(fetch,now)).text();assert.match(xml,/https:\/\/pelakauto.ir\/services\//);assert.match(xml,/https:\/\/pelakauto.ir\/all\//);
 });
