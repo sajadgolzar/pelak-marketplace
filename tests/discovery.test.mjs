@@ -30,7 +30,8 @@ test('refreshed 207 and Dena price pages keep one live price table, the source, 
  const sitemap=await read('sitemap.xml');
  for(const [slug,trim] of [['peugeot-207','TU3 یا TU5P'],['dena-plus','توربو اتوماتیک آپشنال']]){
   const html=await read('prices/'+slug+'/index.html');
-  assert.match(html,/<title>قیمت روز.*صفر و کارکرده/);
+  if(slug==='peugeot-207')assert.match(html,/<title>قیمت روز.*صفر و کارکرده/);
+  else assert.match(html,/<title>قیمت دنا پلاس؛ توربو اتوماتیک آپشنال و شش‌دنده \| پلاک<\/title>/);
   const canonical='https://pelakauto.ir/prices/'+slug+'/';
   assert.ok(html.includes('rel="canonical" href="'+canonical+'"'));
   assert.ok(html.includes(trim));

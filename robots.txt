@@ -3,3 +3,4 @@ Allow: /
 Disallow: /api/
 Sitemap: https://pelakauto.ir/sitemap.xml
 Sitemap: https://pelakauto.ir/sitemap-listings.xml
+Sitemap: https://pelakauto.ir/sitemap-categories.xml

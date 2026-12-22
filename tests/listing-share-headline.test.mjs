@@ -63,7 +63,7 @@ test('frontend share and clipboard contain one clean link, with the headline abo
  await context.nativeShare(row); await context.pelakCopyLink(row);
  assert.equal(calls[0].text,row.title);assert.equal(calls[0].url,origin+'/a/'+Buffer.from(id.replaceAll('-',''),'hex').toString('base64url'));
  const code=new URL(calls[0].url).pathname.split('/').at(-1);
- assert.equal(followShortLink({params:{code}}).headers.get('Location'),origin+'/?listing='+id+'&src=share');
+ assert.equal(followShortLink({params:{code}}).headers.get('Location'),origin+'/ads/'+id+'/');
  assert.ok(calls[0].url.length<(origin+'/?listing='+id+'&src=share').length);
  assert.equal(writes[0],row.title+'\n'+calls[0].url);
  await context.nativeShare({...row,listing_status:'draft'});
@@ -112,4 +112,13 @@ test('direct, edge and favorites public listing queries carry status and expiry'
  assert.match(source,/let common='[^']*listing_status[^']*expires_at/);
  assert.match(source,/published_at,listing_status,expires_at'\)\.in\('id',batch\)/);
  assert.match(edge,/const FIELDS[\s\S]*?listing_status[\s\S]*?expires_at/);
+});
+
+test('external legacy share URL redirects to canonical detail, internal listing CTA stays available',async()=>{
+ const request=new Request(origin+'/?listing='+id+'&src=share');
+ const out=await onRequestGet({request,next:()=>{throw Error('must not fetch homepage')}});
+ assert.equal(out.status,302);
+ assert.equal(out.headers.get('Location'),origin+'/ads/'+id+'/');
+ const response=await detail(new Request(out.headers.get('Location')),id,upstream(row,[]));
+ assert.ok((await response.text()).includes('href="/?listing='+id+'"'));
 });

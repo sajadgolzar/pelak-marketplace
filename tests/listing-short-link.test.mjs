@@ -20,7 +20,7 @@ test('short path redirects GET and HEAD once to the exact existing listing, with
  for(const route of [onRequestGet,onRequestHead]){
   const res=route({request:incoming,params:{code}});
   assert.equal(res.status,302);
-  assert.equal(res.headers.get('Location'),origin+'/?listing='+id+'&src=share');
+  assert.equal(res.headers.get('Location'),origin+'/ads/'+id+'/');
   assert.equal(res.headers.get('Cache-Control'),'no-store');
  }
  assert.ok(JSON.parse(readFileSync(new URL('../_routes.json',import.meta.url))).include.includes('/a/*'));

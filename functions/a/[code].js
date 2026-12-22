@@ -19,9 +19,9 @@ function redirect({params}) {
   const id = listingIdFromShareCode(params.code);
   const headers = {'Cache-Control':'no-store'};
   if (!id) return new Response(null, {status:404, headers:{...headers,'X-Robots-Tag':'noindex'}});
-  // No existence oracle here; the existing public listing view controls access
+  // No existence oracle here; the canonical server-rendered listing controls access
   // and supplies its usual unavailable message. Never forward query parameters.
-  headers.Location = SITE + '/?listing=' + id + '&src=share';
+  headers.Location = SITE + '/ads/' + id + '/';
   return new Response(null, {status:302, headers});
 }
 

@@ -32,6 +32,7 @@ const utcTime=ms=>new Date(ms).toISOString();
 const pathFor=(kind,id)=>'/market/'+kind+'/'+id.toLowerCase()+'/';
 const validId=id=>typeof id==='string'&&UUID.test(id);
 const validShop=(r,now)=>r&&validId(r.id)&&SHOP_CATEGORIES.has(r.category)&&published(r,now);
+const searchableShop=(r,now)=>validShop(r,now)&&clean(r.name)&&clean(r.city);
 function validAd(r,now,shop){
  if(!r||!validId(r.id)||!AD_CATEGORIES.has(r.category)||!published(r,now)||!['offer','wanted'].includes(r.intent))return false;
  if(r.expires_at!==null)return Number.isFinite(Date.parse(r.expires_at))&&Date.parse(r.expires_at)>now;
@@ -112,6 +113,65 @@ export async function marketDetail(request,kind,rawId,fetcher=defaultFetch,now=D
   return shell({title:title+' | '+category+' پلاک',description:desc,canonical:SITE+path,body,index:!NOINDEX.has(row.category)});
  }catch{return failed(503);}
 }
+const LANDINGS=Object.freeze({
+ '/all/':'آگهی‌ها و فروشگاه‌های دسته‌های فعال پلاک',
+ '/property/':'آگهی‌های فروش، اجاره و درخواست ملک و مشاوران املاک',
+ '/motorcycles/':'آگهی‌های خرید و فروش و فروشگاه‌های موتورسیکلت',
+ '/parts/':'آگهی‌های خرید و فروش قطعات و فروشگاه‌های لوازم یدکی',
+ '/services/':'آگهی‌های ارائه و درخواست خدمات',
+ '/businesses/':'معرفی فروشگاه‌ها و کسب‌وکارهای پلاک',
+ '/newspaper/':'آگهی‌های روزنامه‌ای و فرصت‌های شغلی',
+ '/wanted-cars/':'درخواست‌های خرید خودرو'
+});
+const LANDING_LIMIT=24;
+const categoryOf=(kind,p)=>[...(kind==='ad'?AD_CATEGORIES:SHOP_CATEGORIES)].filter(c=>(kind!=='ad'||!NOINDEX.has(c))&&(p==='/all/'||META[c][1]===p));
+const searchableAd=(r,now,shop)=>r&&!NOINDEX.has(r.category)&&validAd(r,now,shop)&&clean(r.title)&&clean(r.city);
+// Only a bounded, meaningful first page, ordered identically to the sitemap's page sample.
+function landingRows(path,ads,shops,now,active){
+ const eligible=(kind,rows)=>rows.filter(r=>categoryOf(kind,path).includes(r.category)).slice(0,LANDING_LIMIT);
+ return [...eligible('ad',ads).filter(r=>searchableAd(r,now,active.get(String(r.storefront_id).toLowerCase()))).map(r=>({kind:'ad',row:r})),...eligible('shop',shops).filter(r=>searchableShop(r,now)).map(r=>({kind:'shop',row:r}))];
+}
+async function landingSample(kind,path,fetcher,abort,now){
+ const categories=categoryOf(kind,path);
+ if(!categories.length)return [];
+ const select=META_FIELDS[kind]+(kind==='ad'?',title,city':',name,city');
+ const rows=await query(kind,{select,category:'in.('+categories.join(',')+')',published_at:'lte.'+utcTime(now),order:'id.asc',limit:String(LANDING_LIMIT),...(kind==='ad'?{or:'(expires_at.is.null,expires_at.gt.'+utcTime(now)+')'}:{})},fetcher,abort);
+ return rows.filter(r=>categories.includes(r.category)).slice(0,LANDING_LIMIT);
+}
+export async function categoryLanding(request,next,fetcher=defaultFetch,now=Date.now()){
+ const {pathname,search}=new URL(request.url);
+ // No search or deep-linked app states are indexing targets.
+ if(!Object.hasOwn(LANDINGS,pathname)||search||request.method!=='GET')return next();
+ const page=await next();
+ if(!page.ok||!page.headers.get('Content-Type')?.includes('text/html'))return page;
+ try{
+  // Fail back promptly to the usable static page rather than delay interactive loading.
+  const abort=AbortSignal.timeout(1800);
+  const [ads,shops]=await Promise.all([landingSample('ad',pathname,fetcher,abort,now),landingSample('shop',pathname,fetcher,abort,now)]);
+  const active=new Map(shops.filter(r=>searchableShop(r,now)).map(r=>[r.id.toLowerCase(),r]));
+  const missing=[...new Set(ads.filter(r=>r.expires_at===null&&validId(r.storefront_id)).map(r=>r.storefront_id.toLowerCase()))].filter(id=>!active.has(id));
+  // An offer without expiry is public only through a currently approved storefront.
+  if(missing.length){
+   const rows=await query('shop',{select:META_FIELDS.shop+',name,city',id:'in.('+missing.join(',')+')',limit:String(missing.length)},fetcher,abort);
+   for(const r of rows)if(searchableShop(r,now)&&missing.includes(r.id.toLowerCase()))active.set(r.id.toLowerCase(),r);
+  }
+  const rows=landingRows(pathname,ads,shops,now,active);
+  if(!rows.length)return page;
+  // Preserve the actual application shell and progressively replace this server-rendered list.
+  // Read a clone so the static noindex body remains available on any failure.
+  let html=await page.clone().text();
+  const robot=/<meta name="robots" content="noindex,follow">/;
+  const loading=/<p data-loading role="status">[^<]*<\/p>/;
+  if(!robot.test(html)||!loading.test(html)||!html.includes('rel="canonical" href="'+SITE+pathname+'"'))return page;
+  const links=rows.map(({kind,row})=>'<li><a href="'+pathFor(kind,row.id)+'">'+escape(clean(kind==='shop'?row.name:row.title,120))+'</a> · '+escape(clean(row.city,80))+' · '+escape(META[row.category][0])+'</li>').join('');
+  const content='<section aria-label="آگهی‌های منتشرشده"><h2>'+escape(LANDINGS[pathname])+'</h2><p>برای مشاهدهٔ جزئیات و شرایط هر آگهی یا فروشگاه، پیوند آن را باز کنید.</p><ul>'+links+'</ul></section>';
+  html=html.replace(robot,'').replace(loading,()=>content);
+  const headers=new Headers(page.headers);
+  for(const name of ['Content-Length','Content-Encoding','ETag','Last-Modified','X-Robots-Tag'])headers.delete(name);
+  headers.set('Cache-Control','no-store');
+  return new Response(html,{status:200,headers});
+ }catch{return page;}
+}
 async function scan(kind,fetcher,abort,now){
  const found=[];let cursor='';
  const categories=[...(kind==='ad'?AD_CATEGORIES:SHOP_CATEGORIES)];
@@ -131,11 +191,12 @@ export async function marketSitemap(fetcher=defaultFetch,now=Date.now()){
  try{
   const abort=signal();
   const [ads,shops]=await Promise.all([scan('ad',fetcher,abort,now),scan('shop',fetcher,abort,now)]);
-  const active=new Map(shops.filter(row=>validShop(row,now)&&clean(row.name)&&clean(row.city)).map(row=>[row.id.toLowerCase(),row]));
+  const active=new Map(shops.filter(row=>searchableShop(row,now)).map(row=>[row.id.toLowerCase(),row]));
   const urls=[...active.values()].map(row=>pathFor('shop',row.id));
-  for(const row of ads)if(!NOINDEX.has(row.category)&&validAd(row,now,active.get(String(row.storefront_id).toLowerCase()))&&clean(row.title)&&clean(row.city))urls.push(pathFor('ad',row.id));
+  for(const row of ads)if(searchableAd(row,now,active.get(String(row.storefront_id).toLowerCase())))urls.push(pathFor('ad',row.id));
+  for(const path of Object.keys(LANDINGS))if(landingRows(path,ads,shops,now,active).length)urls.push(path);
   const xml='<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'+urls.sort().map(path=>'  <url><loc>'+SITE+path+'</loc></url>\n').join('')+'</urlset>\n';
-  // The XML endpoint is deliberately undisclosed while there is no inventory.
+  // An empty sitemap is truthful; the same endpoint gains published URLs automatically.
   return new Response(xml,{headers});
  }catch{return new Response('Marketplace sitemap temporarily unavailable',{status:503,headers:{'Content-Type':'text/plain; charset=utf-8','Cache-Control':'no-store','Retry-After':'60','X-Robots-Tag':'noindex'}});}
 }
