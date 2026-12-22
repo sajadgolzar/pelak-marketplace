@@ -5,10 +5,14 @@
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const p=new URLSearchParams(location.search);
 const approved=p.get('classic')!=='1'&&p.get('simple')!=='1'&&p.get('pelakView')!=='sell';
-if(approved){document.documentElement.classList.add('pelak-initial-layout');if(matchMedia('(max-width: 760px)').matches)document.documentElement.classList.add('pelak-initial-mobile');}
 const root=document.documentElement;
-if(standalone&&(location.pathname==='/'||location.pathname==='/index.html')&&!['listing','pelakView','showroom','notification','q','classic','simple'].some(k=>p.has(k))&&!location.hash)root.classList.add('pelak-startup-pending');
-else if(approved)root.classList.add('pelak-site-layout-pending');
+const installedLaunch=standalone&&approved&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&(location.pathname==='/'||location.pathname==='/index.html')&&!['listing','pelakView','showroom','notification','q','classic','simple'].some(k=>p.has(k))&&!location.hash;
+if(installedLaunch){root.classList.add('pelak-startup-pending','pelak-initial-layout');if(matchMedia('(max-width: 760px)').matches)root.classList.add('pelak-initial-mobile');}
+else if(approved){
+ // The website uses the actual public shell from the first paint. No launch overlay.
+ root.classList.add('pelak-site-fallback');
+ window.addEventListener('pelak:ui-ready',()=>root.classList.remove('pelak-site-fallback'),{once:true});
+}
 // Release a pending strip reservation even if its optional script cannot load.
 document.addEventListener('DOMContentLoaded',()=>setTimeout(()=>document.getElementById('pelakShowroomStrip')?.removeAttribute('data-pelak-strip-pending'),10000),{once:true});
 })();</script>
@@ -19,13 +23,6 @@ html.pelak-initial-layout .pelak-control-row,
 html.pelak-initial-layout .pelak-next-search:not(.pelak-recent-visible){display:none!important}
 html.pelak-initial-layout.pelak-initial-mobile footer.foot{visibility:hidden!important}
 @media(min-width:761px){html.pelak-initial-layout .pelak-shortcuts{display:none!important}}
-html.pelak-site-layout-pending,html.pelak-site-layout-pending body{background:#f4f6f9!important}
-html.pelak-site-layout-pending body> :not(#pelak-site-startup){opacity:0!important;pointer-events:none!important}
-html.pelak-site-layout-pending body{overflow:hidden!important}
-#pelak-site-startup{position:fixed;inset:0;z-index:2147483645;display:grid;place-content:center;text-align:center;gap:12px;background:#f4f6f9;color:#10233f;font:600 14px/1.7 Tahoma,Arial,sans-serif}
-#pelak-site-startup strong{font:800 30px/1.3 Arial,sans-serif;letter-spacing:2px}
-#pelak-site-startup strong span{color:#f52231}
-#pelak-site-startup button{margin:auto;padding:10px 18px;min-height:44px;background:#10233f;color:white;border:0;border-radius:10px;cursor:pointer}
 html.pelak-startup-pending,html.pelak-startup-pending body{background:#10233f!important}html.pelak-startup-pending body> :not(#pelak-startup-intro){opacity:0!important;pointer-events:none!important}html.pelak-startup-pending body{overflow:hidden!important}</style>
 <script id="pelak-first-paint-guard">
 (function(){
@@ -1123,7 +1120,46 @@ html:not(.pelak-real-category-active) #pelakShowroomStrip[hidden][data-pelak-str
 #pelakPaymentServices a{justify-content:center;flex-wrap:wrap}
 #pelakPaymentServices .pelak-payment-icon{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 </style>
-<link rel="stylesheet" href="/pelak-newspaper.css?v=1"><style id="pelak-global-search-unified">.pelak-all-search-controls{display:grid!important;grid-template-columns:minmax(0,1fr) max-content;gap:6px}.pelak-all-search-controls input{font-size:16px!important}.pelak-all-search-controls button{font-size:12px!important;font-weight:700;color:#173451;padding-inline:12px!important}.pelak-all-category-group>div:first-child{margin:8px 0!important;align-items:center}.pelak-all-category-group>div:first-child h3{border:0!important;background:transparent!important;padding:0!important;margin:0!important;font-size:15px!important;font-weight:800}.pelak-global-car-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pelak-global-car-grid .car-card{min-width:0}@media(max-width:760px){.pelak-global-car-grid{grid-template-columns:minmax(0,1fr)}}</style></head><body><script id="pelak-early-startup-intro">
+<link rel="stylesheet" href="/pelak-newspaper.css?v=1"><style id="pelak-global-search-unified">.pelak-all-search-controls{display:grid!important;grid-template-columns:minmax(0,1fr) max-content;gap:6px}.pelak-all-search-controls input{font-size:16px!important}.pelak-all-search-controls button{font-size:12px!important;font-weight:700;color:#173451;padding-inline:12px!important}.pelak-all-category-group>div:first-child{margin:8px 0!important;align-items:center}.pelak-all-category-group>div:first-child h3{border:0!important;background:transparent!important;padding:0!important;margin:0!important;font-size:15px!important;font-weight:800}.pelak-global-car-grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.pelak-global-car-grid .car-card{min-width:0}@media(max-width:760px){.pelak-global-car-grid{grid-template-columns:minmax(0,1fr)}}</style><style id="pelak-fallback-shell-geometry">
+/* Keep the already visible mobile fallback aligned with the final shell. */
+html.pelak-site-fallback header.nav.pelak-premium-header{position:sticky!important;top:0!important;width:100%!important;max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;background:#10233f!important;box-shadow:none!important;overflow:visible!important}
+html.pelak-site-fallback header.nav.pelak-premium-header .navin{position:relative!important;display:flex!important;justify-content:center!important;align-items:center!important;min-height:65px!important;padding:8px 16px!important;max-width:1120px!important;margin:auto!important}
+html.pelak-site-fallback header.nav.pelak-premium-header .pelak-header-brand-stack{display:flex!important;align-items:center!important;justify-content:center!important;width:auto!important;flex:0 1 auto!important;gap:0!important}
+html.pelak-site-fallback header.nav.pelak-premium-header .pelak-big-wordmark{display:flex!important;flex:0 0 auto!important;justify-content:center!important}
+html.pelak-site-fallback header.nav.pelak-premium-header .pelak-big-wordmark img{display:block!important;width:145px!important;max-width:100%!important;height:auto!important;max-height:34px!important;filter:none!important}
+html.pelak-site-fallback header.nav.pelak-premium-header #pelakMenuTrigger,html.pelak-site-fallback .pelak-header-account{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;display:grid!important;place-items:center!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;background:transparent!important;color:#fff!important;border:0!important;border-radius:10px!important;box-shadow:none!important;padding:0!important;margin:0!important;font-size:0!important}
+html.pelak-site-fallback header.nav.pelak-premium-header #pelakMenuTrigger{inset-inline-start:12px!important;inset-inline-end:auto!important}
+html.pelak-site-fallback header.nav.pelak-premium-header #pelakMenuTrigger::before{content:none!important}
+html.pelak-site-fallback .pelak-header-account{inset-inline-end:12px!important;inset-inline-start:auto!important}
+html.pelak-site-fallback .pelak-ui-icon{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
+html.pelak-site-fallback .pelak-header-account:focus-visible,html.pelak-site-fallback #pelakMenuTrigger:focus-visible{outline:2px solid white;outline-offset:2px}
+html.pelak-site-fallback .pelak-new-intro{padding:16px 16px 0!important;max-width:1120px!important;margin-inline:auto!important}
+html.pelak-site-fallback .pelak-quick-search{max-width:720px!important;margin:0 auto!important;min-height:56px!important;padding:6px 9px!important;border-radius:15px!important;border:1px solid #e1e7ee!important;background:white!important;box-shadow:none!important}
+html.pelak-site-fallback .pelak-quick-search input{font-size:16px!important}
+html.pelak-site-fallback #pelakApprovedTools{margin:18px auto 12px;padding:0 16px;max-width:1120px}
+html.pelak-site-fallback #pelakApprovedTools h2{margin:0 0 10px;color:#172a43;font-size:17px;font-weight:800}
+html.pelak-site-fallback .pelak-tool-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:720px;margin:auto}
+html.pelak-site-fallback #pelakApprovedTools h2{max-width:720px;margin-inline:auto}
+html.pelak-site-fallback .pelak-tool-grid a{min-width:0;min-height:86px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:1px solid #e1e7ee;border-radius:14px;background:white;color:#172a43;font-size:11px;font-weight:700;text-decoration:none;text-align:center;padding:9px 3px}
+html.pelak-site-fallback .pelak-tool-grid a:first-child{background:#10233f;color:#fff;border-color:#10233f}
+html.pelak-site-fallback .pelak-tool-grid a:first-child svg{color:#f9b9b9}
+html.pelak-site-fallback main#home .pelak-new-intro h1{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;padding:0!important;margin:0!important}
+html.pelak-site-fallback main#home .pelak-filter-chips{display:none!important}
+html.pelak-site-fallback #pelakApprovedTools{margin-block:10px 8px!important}
+html.pelak-site-fallback #pelakApprovedTools h2{margin-bottom:5px!important;font-size:15px!important}
+html.pelak-site-fallback #pelakApprovedTools .pelak-tool-grid>:is(a,button){min-height:56px!important;padding:4px 3px!important;gap:3px!important}
+html.pelak-site-fallback #pelakApprovedTools .pelak-tool-grid svg{width:21px!important;height:21px!important}
+@media(max-width:760px){
+ html.pelak-site-fallback #pelakApprovedTools{margin-block:6px 4px!important}
+ html.pelak-site-fallback #pelakApprovedTools h2{margin-bottom:4px!important;font-size:14px!important}
+ html.pelak-site-fallback #pelakApprovedTools .pelak-tool-grid>:is(a,button){min-height:46px!important;padding:3px!important;gap:2px!important}
+ html.pelak-site-fallback #pelakApprovedTools .pelak-tool-grid svg{width:18px!important;height:18px!important}
+}
+html.pelak-site-fallback #pelakShowroomTrack a{min-height:44px!important;padding-block:2px!important}
+html.pelak-site-fallback #pelakShowroomStrip .pelak-showroom-strip-inner{padding-block:0!important}
+@media(max-width:760px){html.pelak-site-fallback header.nav.pelak-premium-header .navin{min-height:52px!important;padding-block:3px!important}html.pelak-site-fallback .pelak-big-wordmark img{max-height:43px!important}}
+</style>
+</head><body><script id="pelak-early-startup-intro">
 /* PELAK: a short installed-only intro that never waits for the listing service. */
 (()=>{'use strict';
 const root=document.documentElement;
@@ -1151,24 +1187,6 @@ window.addEventListener('pelak:ui-ready',onUi);
 document.body.append(overlay);
 animationTimer=setTimeout(()=>{animationReady=true;if(uiReady)close()},1150);
 watchdog=setTimeout(close,1650);
-})();
-</script><script id="pelak-site-startup-controller">
-(()=>{'use strict';
-const root=document.documentElement;if(!root.classList.contains('pelak-site-layout-pending'))return;
-const cover=document.createElement('div');cover.id='pelak-site-startup';cover.setAttribute('role','status');
-const brand=document.createElement('strong');brand.dir='ltr';brand.append('PEL');const a=document.createElement('span');a.textContent='A';brand.append(a,'K');
-const message=document.createElement('div');message.textContent='در حال آماده‌سازی پلاک…';cover.append(brand,message);
-document.body.append(cover);
-let uiReady=window.pelakStartupUiReady===true,domReady=document.readyState!=='loading',finished=false,timer;
-function reveal(fallback=false){if(finished||!domReady||(!uiReady&&!fallback))return;finished=true;clearTimeout(timer);if(fallback&&!uiReady)root.classList.add('pelak-site-fallback');requestAnimationFrame(()=>requestAnimationFrame(()=>{root.classList.remove('pelak-site-layout-pending','pelak-initial-layout','pelak-initial-mobile');cover.remove()}))}
-window.addEventListener('pelak:ui-ready',()=>{uiReady=true;root.classList.remove('pelak-site-fallback');reveal()},{once:true});
-if(!domReady)document.addEventListener('DOMContentLoaded',()=>{domReady=true;reveal()},{once:true});
-timer=setTimeout(()=>{if(finished)return;if(document.getElementById('home')&&document.getElementById('pelakMenuTrigger')){domReady=true;reveal(true)}else{message.textContent='آماده‌سازی پلاک طول کشید. اتصال اینترنت را بررسی کنید.';const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش مجدد';retry.onclick=()=>location.reload();cover.append(retry)}},8000);
-// Reveal the already parsed fallback header/menu if a deferred asset stalls.
-if(matchMedia('(max-width:760px)').matches)setTimeout(()=>{
- if(!finished&&document.getElementById('pelakMenuTrigger')&&document.getElementById('carsGrid')&&document.getElementById('pelakMenuFallback')){domReady=true;reveal(true);}
-},1500);
-reveal();
 })();
 </script><a class="skip" href="#cars">رفتن به آگهی‌ها</a><header class="nav pelak-premium-header"><div class="wrap navin"><div class="pelak-header-brand-stack"><div class="pelak-big-wordmark" aria-label="PELAK"><img src="/pelak-wordmark-original-20261208.png" alt="PELAK" width="340" height="77"></div></div><button aria-controls="pelakDrawer" aria-expanded="false" aria-label="باز کردن منوی اصلی" class="pelak-menu-button" id="pelakMenuTrigger" type="button" onclick="window.pelakSetMenuOpen(true)"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button type="button" class="pelak-header-account" aria-label="ورود / ثبت‌نام"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></button></div></header>
 <div id="pelakInitialLocationBar" class="pelak-location-bar" aria-hidden="true"><button class="pelak-location-trigger" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM12 12a3 3 0 1 0 0-6 3 3 0 1 0 0 6z"/></svg><span>انتخاب استان و شهر</span></button></div><nav id="pelakInitialCategoryTabs" class="pelak-real-category-tabs" aria-label="دسته‌های پلاک"><a href="/all/" aria-label="همه"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>همه</span></a><a href="/" aria-label="خودرو" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-4l2-5h14l2 5v4M3 12h18M5 16v3m14-3v3"/></svg><span>خودرو</span></a><a href="/property/" aria-label="املاک"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/></svg><span>املاک</span></a><a href="/motorcycles/" aria-label="موتورسیکلت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0m15 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M4 16l6-7h4l5 7"/></svg><span>موتورسیکلت</span></a><a href="/parts/" aria-label="لوازم یدکی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.2 2.2m8.4 8.4 2.2 2.2m0-12.8-2.2 2.2m-8.4 8.4-2.2 2.2M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg><span>لوازم یدکی</span></a><a href="/services/" aria-label="خدمات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6 18 2a6 6 0 0 1-7 9l-7 7a2 2 0 0 0 3 3l7-7a6 6 0 0 0 8-8l-4 4z"/></svg><span>خدمات</span></a><a href="/businesses/" aria-label="کسب‌وکار"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l2-5h12l2 5v3h-2v7H6v-7H4Zm2 3h12m-8 7v-4h4v4"/></svg><span>کسب‌وکار</span></a><a href="/newspaper/" aria-label="روزنامه"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8v4H8zM8 15h8m-8 3h5"/></svg><span>روزنامه</span></a><a href="/#pelakPaymentServices" aria-label="خدمات پرداخت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18m-14 5h4"/></svg><span>خدمات پرداخت</span></a></nav>
@@ -6793,32 +6811,7 @@ if(document.getElementById('listingForm'))install();
 else document.addEventListener('DOMContentLoaded',install,{once:true});
 })();
 </script>
-<style id="pelak-fallback-shell-geometry">
-/* Keep the already visible mobile fallback aligned with the final shell. */
-@media(max-width:760px){
-html.pelak-site-fallback header.nav.pelak-premium-header{position:sticky!important;top:0!important;width:100%!important;max-width:none!important;margin:0!important;border:0!important;border-radius:0!important;background:#10233f!important;box-shadow:none!important;overflow:visible!important}
-html.pelak-site-fallback header.nav.pelak-premium-header .navin{position:relative!important;display:flex!important;justify-content:center!important;align-items:center!important;min-height:65px!important;padding:8px 16px!important;max-width:1120px!important;margin:auto!important}
-html.pelak-site-fallback header.nav.pelak-premium-header .pelak-header-brand-stack{display:flex!important;align-items:center!important;justify-content:center!important;width:auto!important;flex:0 1 auto!important;gap:0!important}
-html.pelak-site-fallback header.nav.pelak-premium-header .pelak-big-wordmark{display:flex!important;flex:0 0 auto!important;justify-content:center!important}
-html.pelak-site-fallback header.nav.pelak-premium-header .pelak-big-wordmark img{display:block!important;width:145px!important;max-width:100%!important;height:auto!important;max-height:34px!important;filter:none!important}
-html.pelak-site-fallback header.nav.pelak-premium-header #pelakMenuTrigger,html.pelak-site-fallback .pelak-header-account{position:absolute!important;top:50%!important;transform:translateY(-50%)!important;display:grid!important;place-items:center!important;width:44px!important;height:44px!important;min-width:44px!important;min-height:44px!important;background:transparent!important;color:#fff!important;border:0!important;border-radius:10px!important;box-shadow:none!important;padding:0!important;margin:0!important;font-size:0!important}
-html.pelak-site-fallback header.nav.pelak-premium-header #pelakMenuTrigger{inset-inline-start:12px!important;inset-inline-end:auto!important}
-html.pelak-site-fallback header.nav.pelak-premium-header #pelakMenuTrigger::before{content:none!important}
-html.pelak-site-fallback .pelak-header-account{inset-inline-end:12px!important;inset-inline-start:auto!important}
-html.pelak-site-fallback .pelak-ui-icon{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round;flex:none}
-html.pelak-site-fallback .pelak-header-account:focus-visible,html.pelak-site-fallback #pelakMenuTrigger:focus-visible{outline:2px solid white;outline-offset:2px}
-html.pelak-site-fallback .pelak-new-intro{padding:16px 16px 0!important;max-width:1120px!important;margin-inline:auto!important}
-html.pelak-site-fallback .pelak-quick-search{max-width:720px!important;margin:0 auto!important;min-height:56px!important;padding:6px 9px!important;border-radius:15px!important;border:1px solid #e1e7ee!important;background:white!important;box-shadow:none!important}
-html.pelak-site-fallback .pelak-quick-search input{font-size:16px!important}
-html.pelak-site-fallback #pelakApprovedTools{margin:18px auto 12px;padding:0 16px;max-width:1120px}
-html.pelak-site-fallback #pelakApprovedTools h2{margin:0 0 10px;color:#172a43;font-size:17px;font-weight:800}
-html.pelak-site-fallback .pelak-tool-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:8px;max-width:720px;margin:auto}
-html.pelak-site-fallback #pelakApprovedTools h2{max-width:720px;margin-inline:auto}
-html.pelak-site-fallback .pelak-tool-grid a{min-width:0;min-height:86px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:8px;border:1px solid #e1e7ee;border-radius:14px;background:white;color:#172a43;font-size:11px;font-weight:700;text-decoration:none;text-align:center;padding:9px 3px}
-html.pelak-site-fallback .pelak-tool-grid a:first-child{background:#10233f;color:#fff;border-color:#10233f}
-html.pelak-site-fallback .pelak-tool-grid a:first-child svg{color:#f9b9b9}
-}
-</style>
+
 <style id="pelak-compact-home-v1">
 html.pelak-approved-ui main#home .pelak-new-intro h1,html.pelak-site-fallback.pelak-browser-mobile main#home .pelak-new-intro h1{position:absolute!important;width:1px!important;height:1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;padding:0!important;margin:0!important}
 html.pelak-approved-ui main#home .pelak-filter-chips,html.pelak-site-fallback.pelak-browser-mobile main#home .pelak-filter-chips{display:none!important}
