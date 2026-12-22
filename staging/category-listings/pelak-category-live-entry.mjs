@@ -6,7 +6,7 @@ import {mountCategoryOwnerRoute} from './pelak-category-owner-route.mjs';
 import {mountCategoryHeader} from './pelak-category-ticker.mjs';
 import {categoryDirectoryLoaders} from './pelak-category-directory-loaders.mjs';
 
-export const publicRoutes=Object.freeze({'/motorcycles/':'motor','/parts/':'parts','/wanted-cars/':'car_wanted','/newspaper/':'newspaper','/businesses/':'business'});
+export const publicRoutes=Object.freeze({'/services/':'services','/motorcycles/':'motor','/parts/':'parts','/wanted-cars/':'car_wanted','/newspaper/':'newspaper','/businesses/':'business'});
 export function categoryAtPath(path){return typeof path==='string'&&Object.hasOwn(publicRoutes,path)?publicRoutes[path]:null;}
 export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',openLogin,onOpenOwner}={}){
  if(!root?.ownerDocument||!db?.auth?.getUser||!db?.from||!db?.rpc)throw TypeError('Existing PELAK client and host required');

@@ -4,11 +4,11 @@ BEGIN;
 CREATE TABLE public.pelak_category_listing_drafts (
  id uuid PRIMARY KEY DEFAULT gen_random_uuid(),
  owner_id uuid NOT NULL DEFAULT auth.uid() REFERENCES auth.users(id) ON DELETE CASCADE,
- category text NOT NULL CHECK(category IN ('car_wanted','motor','parts','property','stay','newspaper','jobs','lost_items','lost_documents','roommates')),
+ category text NOT NULL CHECK(category IN ('services','car_wanted','motor','parts','property','stay','newspaper','jobs','lost_items','lost_documents','roommates')),
  title text NOT NULL CHECK(char_length(btrim(title)) BETWEEN 1 AND 100),
  city text NOT NULL CHECK(char_length(btrim(city)) BETWEEN 1 AND 80),
  details text NOT NULL DEFAULT '' CHECK(char_length(details)<=1500),
- intent text NOT NULL DEFAULT 'offer' CHECK(intent IN ('offer','wanted') AND (intent='offer' OR category IN('car_wanted','motor','parts','property','stay')) AND (category<>'car_wanted' OR intent='wanted')),
+ intent text NOT NULL DEFAULT 'offer' CHECK(intent IN ('offer','wanted') AND (intent='offer' OR category IN('services','car_wanted','motor','parts','property','stay')) AND (category<>'car_wanted' OR intent='wanted')),
  amount_toman numeric CHECK(amount_toman BETWEEN 0 AND 10000000000000000),
  status text NOT NULL DEFAULT 'draft' CHECK(status IN ('draft','pending','returned')),
  created_at timestamptz NOT NULL DEFAULT now());
@@ -46,7 +46,7 @@ CREATE FUNCTION public.pelak_category_review_counts() RETURNS TABLE(category tex
  BEGIN
   IF public.pelak_my_admin_role()::text IS DISTINCT FROM 'super_admin' THEN RAISE insufficient_privilege; END IF;
   RETURN QUERY SELECT k.name,count(d.id)
-   FROM (VALUES ('car_wanted'::text),('motor'),('parts'),('property'),('stay'),('newspaper'),('jobs'),('lost_items'),('lost_documents'),('roommates')) k(name)
+   FROM (VALUES ('services'::text),('car_wanted'),('motor'),('parts'),('property'),('stay'),('newspaper'),('jobs'),('lost_items'),('lost_documents'),('roommates')) k(name)
    LEFT JOIN public.pelak_category_listing_drafts d ON d.category=k.name AND d.status='pending' GROUP BY k.name;
  END $$;
 REVOKE ALL ON FUNCTION public.pelak_category_draft_submit(uuid),public.pelak_category_draft_return(uuid),public.pelak_category_review_counts() FROM PUBLIC,anon,authenticated;
@@ -71,11 +71,11 @@ INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types)
 
 CREATE TABLE public.pelak_category_public_listings (
  id uuid PRIMARY KEY REFERENCES public.pelak_category_listing_drafts(id) ON DELETE CASCADE,
- category text NOT NULL CHECK(category IN ('car_wanted','motor','parts','newspaper','jobs','lost_items','lost_documents','roommates')),
+ category text NOT NULL CHECK(category IN ('services','car_wanted','motor','parts','newspaper','jobs','lost_items','lost_documents','roommates')),
  title text NOT NULL, city text NOT NULL, details text NOT NULL,
- intent text NOT NULL DEFAULT 'offer' CHECK(intent IN ('offer','wanted') AND (intent='offer' OR category IN('car_wanted','motor','parts')) AND (category<>'car_wanted' OR intent='wanted')),
+ intent text NOT NULL DEFAULT 'offer' CHECK(intent IN ('offer','wanted') AND (intent='offer' OR category IN('services','car_wanted','motor','parts')) AND (category<>'car_wanted' OR intent='wanted')),
  amount_toman numeric CHECK(amount_toman BETWEEN 0 AND 10000000000000000),
- photo_paths text[] NOT NULL CHECK(cardinality(photo_paths) BETWEEN 0 AND 8 AND (intent='wanted' OR category IN('jobs','lost_items','lost_documents','roommates') OR cardinality(photo_paths)>=1) AND (category<>'lost_documents' OR cardinality(photo_paths)=0)),
+ photo_paths text[] NOT NULL CHECK(cardinality(photo_paths) BETWEEN 0 AND 8 AND (intent='wanted' OR category IN('services','jobs','lost_items','lost_documents','roommates') OR cardinality(photo_paths)>=1) AND (category<>'lost_documents' OR cardinality(photo_paths)=0)),
  contact_phone text NOT NULL CHECK(contact_phone ~ '^\+98[0-9]{10}$'),
  published_at timestamptz NOT NULL DEFAULT now(),
  expires_at timestamptz NOT NULL DEFAULT (now()+interval '60 days'));
@@ -162,6 +162,17 @@ CREATE FUNCTION pelak_category_private.assert_community_notice(p_kind text,p_tit
  END $$;
 REVOKE ALL ON FUNCTION pelak_category_private.assert_community_notice(text,text,text,text[]) FROM PUBLIC,anon,authenticated;
 
+CREATE FUNCTION pelak_category_private.assert_service_details(p_details text,p_intent text) RETURNS void
+ LANGUAGE plpgsql SET search_path='' AS $service$
+ DECLARE v jsonb;requires_review boolean;
+ BEGIN
+ IF NOT pg_input_is_valid(p_details,'jsonb') THEN RAISE exception 'A valid service profile is required' USING errcode='22023'; END IF;
+ v:=p_details::jsonb;
+ IF jsonb_typeof(v) IS DISTINCT FROM 'object' OR jsonb_typeof(v->'شرح خدمات') IS DISTINCT FROM 'string' OR char_length(btrim(v->>'شرح خدمات')) NOT BETWEEN 8 AND 1100 THEN RAISE exception 'Service details required' USING errcode='22023'; END IF;
+ SELECT t.manual_verification_required INTO requires_review FROM pelak_category_private.trade_catalog t WHERE t.trade_key=v->>'رستهٔ شغلی';
+ IF NOT FOUND THEN RAISE exception 'Choose a valid trade' USING errcode='22023'; END IF;
+ END $service$;
+REVOKE ALL ON FUNCTION pelak_category_private.assert_service_details(text,text) FROM PUBLIC,anon,authenticated;
 CREATE FUNCTION pelak_category_private.submit(p_id uuid) RETURNS void
  LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
  DECLARE d public.pelak_category_listing_drafts;
@@ -170,11 +181,11 @@ CREATE FUNCTION pelak_category_private.submit(p_id uuid) RETURNS void
   SELECT * INTO d FROM public.pelak_category_listing_drafts
    WHERE id=p_id AND owner_id=auth.uid() AND status IN('draft','returned') FOR UPDATE;
   IF NOT FOUND THEN RAISE exception 'Draft is unavailable' USING errcode='22023'; END IF;
-  IF (d.intent='offer' AND d.category NOT IN('jobs','lost_items','lost_documents','roommates')) OR cardinality(d.photo_paths)>0 THEN PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths); END IF;
+  IF (d.intent='offer' AND d.category NOT IN('services','jobs','lost_items','lost_documents','roommates')) OR cardinality(d.photo_paths)>0 THEN PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths); END IF;
   IF d.category IN('lost_items','lost_documents','roommates') THEN
    PERFORM pelak_category_private.assert_community_notice(d.category,d.title,d.details,d.photo_paths);
   END IF;
-  IF d.category='jobs' THEN PERFORM pelak_category_private.assert_job_details(d.details); END IF;
+  IF d.category='jobs' THEN PERFORM pelak_category_private.assert_job_details(d.details); END IF; IF d.category='services' THEN PERFORM pelak_category_private.assert_service_details(d.details,d.intent); END IF;
   IF d.category='newspaper' THEN
    IF NOT pg_input_is_valid(d.details,'jsonb') THEN RAISE exception 'A valid body is required' USING errcode='22023'; END IF;
    IF jsonb_typeof(d.details::jsonb) IS DISTINCT FROM 'object'
@@ -183,7 +194,7 @@ CREATE FUNCTION pelak_category_private.submit(p_id uuid) RETURNS void
     RAISE exception 'A valid body is required' USING errcode='22023';
    END IF;
   END IF;
-  IF d.category IN('car_wanted','motor','parts','newspaper','jobs','lost_items','lost_documents','roommates') AND NOT d.share_verified_phone THEN
+  IF d.category IN('services','car_wanted','motor','parts','newspaper','jobs','lost_items','lost_documents','roommates') AND NOT d.share_verified_phone THEN
    RAISE exception 'Contact consent is required' USING errcode='22023';
   END IF;
   UPDATE public.pelak_category_listing_drafts SET status='pending' WHERE id=p_id;
@@ -198,14 +209,14 @@ CREATE FUNCTION pelak_category_private.approve(p_id uuid) RETURNS void
   IF auth.uid() IS NULL OR public.pelak_my_admin_role()::text IS DISTINCT FROM 'super_admin'
   THEN RAISE insufficient_privilege; END IF;
   SELECT * INTO d FROM public.pelak_category_listing_drafts WHERE id=p_id AND status='pending' FOR UPDATE;
-  IF NOT FOUND OR d.category NOT IN('car_wanted','motor','parts','newspaper','jobs','lost_items','lost_documents','roommates') THEN
+  IF NOT FOUND OR d.category NOT IN('services','car_wanted','motor','parts','newspaper','jobs','lost_items','lost_documents','roommates') THEN
    RAISE exception 'This category is not enabled for public listing' USING errcode='22023';
   END IF;
-  IF (d.intent='offer' AND d.category NOT IN('jobs','lost_items','lost_documents','roommates')) OR cardinality(d.photo_paths)>0 THEN PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths); END IF;
+  IF (d.intent='offer' AND d.category NOT IN('services','jobs','lost_items','lost_documents','roommates')) OR cardinality(d.photo_paths)>0 THEN PERFORM pelak_category_private.assert_photos(d.id,d.photo_paths); END IF;
   IF d.category IN('lost_items','lost_documents','roommates') THEN
    PERFORM pelak_category_private.assert_community_notice(d.category,d.title,d.details,d.photo_paths);
   END IF;
-  IF d.category='jobs' THEN PERFORM pelak_category_private.assert_job_details(d.details); END IF;
+  IF d.category='jobs' THEN PERFORM pelak_category_private.assert_job_details(d.details); END IF; IF d.category='services' THEN PERFORM pelak_category_private.assert_service_details(d.details,d.intent); END IF;
   IF d.category='newspaper' THEN
    IF NOT pg_input_is_valid(d.details,'jsonb') THEN RAISE exception 'A valid body is required' USING errcode='22023'; END IF;
    IF jsonb_typeof(d.details::jsonb) IS DISTINCT FROM 'object'
@@ -214,7 +225,7 @@ CREATE FUNCTION pelak_category_private.approve(p_id uuid) RETURNS void
     RAISE exception 'A valid body is required' USING errcode='22023';
    END IF;
   END IF;
-  IF d.share_verified_phone THEN SELECT '+'||ltrim(phone,'+') INTO seller_phone
+  IF d.category='services' AND d.intent='offer' AND EXISTS(SELECT 1 FROM pelak_category_private.trade_catalog t WHERE t.trade_key=d.details::jsonb->>'رستهٔ شغلی' AND t.manual_verification_required) THEN RAISE exception 'Regulated service needs separate verification' USING errcode='22023'; END IF; IF d.share_verified_phone THEN SELECT '+'||ltrim(phone,'+') INTO seller_phone
    FROM auth.users WHERE id=d.owner_id AND phone_confirmed_at IS NOT NULL; END IF;
   IF seller_phone IS NULL OR seller_phone !~ '^\+98[0-9]{10}$' THEN
    RAISE exception 'Verified seller phone is required' USING errcode='22023';
@@ -514,7 +525,7 @@ CREATE FUNCTION pelak_category_private.link_storefront_on_publish() RETURNS trig
  LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 BEGIN
  SELECT p.id INTO NEW.storefront_id FROM public.pelak_category_listing_drafts d
- JOIN public.pelak_storefront_drafts s ON s.owner_id=d.owner_id AND s.category=d.category
+ JOIN public.pelak_storefront_drafts s ON s.owner_id=d.owner_id AND (s.category=d.category OR (d.category='services' AND s.category='business' AND s.trade_key=CASE WHEN d.category='services' AND pg_input_is_valid(d.details,'jsonb') THEN d.details::jsonb->>'رستهٔ شغلی' ELSE NULL END))
  JOIN public.pelak_public_category_storefronts p ON p.id=s.id
  WHERE d.id=NEW.id AND d.category=NEW.category AND NEW.intent='offer';
  IF NEW.storefront_id IS NOT NULL THEN NEW.expires_at:=NULL; END IF;
@@ -531,7 +542,7 @@ BEGIN
  END IF;
  UPDATE public.pelak_category_public_listings p SET storefront_id=NEW.id,expires_at=NULL
  FROM public.pelak_category_listing_drafts d,public.pelak_storefront_drafts s
- WHERE p.id=d.id AND s.id=NEW.id AND d.owner_id=s.owner_id AND p.category=NEW.category
+ WHERE p.id=d.id AND s.id=NEW.id AND d.owner_id=s.owner_id AND (p.category=NEW.category OR (p.category='services' AND NEW.category='business' AND s.trade_key=CASE WHEN d.category='services' AND pg_input_is_valid(d.details,'jsonb') THEN d.details::jsonb->>'رستهٔ شغلی' ELSE NULL END))
  AND p.intent='offer' AND p.storefront_id IS NULL AND p.expires_at>now();
  RETURN NEW;
 END $$;
