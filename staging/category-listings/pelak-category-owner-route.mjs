@@ -20,9 +20,10 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
  installCategoryFormStyle(root.ownerDocument);
  const shell=node('div'),head=node('div');
  shell.className='pelak-owner-shell';head.className='pelak-owner-shell__head';
- const title=node('h1','ثبت و مدیریت آگهی'),status=node('p','در حال بررسی ورود…'),menu=node('nav'),view=node('section');
+ const registrationOnly=params.get('mode')==='register';
+ const title=node('h1',registrationOnly?'ثبت آگهی':'ثبت و مدیریت آگهی'),status=node('p','در حال بررسی ورود…'),menu=node('nav'),view=node('section');
  status.className='pelak-owner-shell__status';status.setAttribute('role','status');menu.setAttribute('aria-label','دسته‌های قابل مدیریت');menu.className='pelak-owner-shell__nav';
- head.append(title,menu,status);shell.append(head,view);root.replaceChildren(shell);
+ head.append(title);if(!registrationOnly)head.append(menu);head.append(status);shell.append(head,view);root.replaceChildren(shell);
  let selected=readOwnerCategory(params)??{category:'motor',panel:'listing'},child=null,epoch=0,closed=false,actor=null;
  function reset(){child?.();child=null;view.replaceChildren();menu.replaceChildren();}
  function writeInProgress(){return !!view.querySelector('form[aria-busy=true]');}
@@ -38,13 +39,13 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
   const label=node('label');label.className='pelak-owner-shell__category';label.append(node('span','دسته‌بندی'),filter);menu.replaceChildren(tabs,label);
  }
  async function reload(){
-  const seq=++epoch;reset();status.textContent='در حال بررسی ورود…';
+  const seq=++epoch;reset();head.hidden=false;status.textContent='در حال بررسی ورود…';
   let res;try{res=await db.auth.getUser();}catch{res=null;}
   if(closed||seq!==epoch)return;
   actor=res&&!res.error?res.data?.user?.id??null:null;
-  if(!actor){status.textContent='برای مدیریت آگهی و فروشگاه وارد پلاک شو.';if(onSignIn){const b=node('button','ورود به پلاک');b.type='button';b.className='pelak-owner-shell__signin';b.onclick=onSignIn;view.append(b);}return;}
+  if(!actor){status.textContent=registrationOnly?'برای ثبت آگهی وارد پلاک شو.':'برای مدیریت آگهی و فروشگاه وارد پلاک شو.';if(onSignIn){const b=node('button','ورود به پلاک');b.type='button';b.className='pelak-owner-shell__signin';b.onclick=onSignIn;view.append(b);}return;}
   const mount=selected.panel==='store'?mountStore:mountSeller;
-  const childRoot=node('div');view.replaceChildren(childRoot);status.textContent='';build();try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent});}catch{status.textContent='این بخش در دسترس نیست.';}
+  const childRoot=node('div');view.replaceChildren(childRoot);status.textContent='';head.hidden=registrationOnly;if(!registrationOnly)build();try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
  }
  const listener=db.auth.onAuthStateChange?.((event,session)=>{
   const uid=session?.user?.id??null;

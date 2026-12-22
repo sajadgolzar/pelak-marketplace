@@ -20,7 +20,7 @@ export async function activateStandalone(root,db,path){
  const openLogin=()=>location.assign('/?pelakView=auth');
  const showOwner=(category,intent='offer',panel='listing')=>{
   owner=true;stop?.();root.replaceChildren();const back=document.createElement('a');back.href=path;back.textContent='بازگشت به آگهی‌ها';const pane=document.createElement('section');root.append(back,pane);
-  stop=mountLiveCategoryEntry(pane,db,{view:'owner',capabilities,params:new URLSearchParams({category,panel}),initialIntent:intent,openLogin});
+  stop=mountLiveCategoryEntry(pane,db,{view:'owner',capabilities,params:new URLSearchParams({category,panel,mode:'register'}),initialIntent:intent,openLogin});
  };
  const browse=()=>{if(owner)return;stop?.();const geography=window.PelakLocation?.get();
   if(path==='/all/'){stop=mountAllCategorySearch(root,db,{capabilities,location:geography,onOpenCategory:k=>{const dest={auto:'/',motor:'/motorcycles/',parts:'/parts/',property:'/property/',services:'/services/',car_wanted:'/wanted-cars/',business:'/businesses/',newspaper:'/newspaper/',jobs:'/newspaper/?section=jobs',lost_items:'/newspaper/?section=lost_items',lost_documents:'/newspaper/?section=lost_documents',roommates:'/newspaper/?section=roommates'}[k];if(dest)location.assign(dest)},onOpenStore:(k,id)=>location.assign((k==='business'?'/businesses/':k==='motor'?'/motorcycles/':k==='property'?'/property/':'/parts/')+'?store='+encodeURIComponent(id))});return;}

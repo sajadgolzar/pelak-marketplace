@@ -10,10 +10,10 @@ const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://localhost');
  if(u.pathname==='/fixture'){
   res.setHeader('content-type','text/html; charset=utf-8');
-  res.end(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<link rel="stylesheet" href="/pelak-location.css"><body><header class="nav pelak-premium-header"></header><main id="home"><section id="cars"></section></main><form id="listingForm" style="display:none"><select id="country"><option selected>ایران</option><option>امارات</option></select><label for="city">شهر</label><input id="city"></form><script src="/pelak-location.js"></script><script src="/pelak-category-live.js"></script><script type="module">
+  res.end(`<!doctype html><html lang="fa" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<link rel="stylesheet" href="/pelak-location.css"><body><header class="nav pelak-premium-header"></header><main id="home"><section id="cars"></section><section id="pelakMineSection"></section></main><form id="listingForm" style="display:none"><select id="country"><option selected>ایران</option><option>امارات</option></select><label for="city">شهر</label><input id="city"></form><script src="/pelak-location.js"></script><script src="/pelak-category-live.js"></script><script type="module">
 
  import {mountCategorySeller} from '/staging/category-listings/pelak-category-drafts.mjs';
- const db={auth:{getUser:async()=>({data:{user:{id:'fixture-owner'}}})},from:table=>query(table),rpc:async(name,params)=>{if(name==='pelak_storefront_review'){window.sent++;window.row.status='pending';}return {data:name==='pelak_property_market_ready_v1'?true:[],error:null}}};
+ const db={storage:{from:()=>({})},auth:{getUser:async()=>({data:{user:{id:'fixture-owner'}}})},from:table=>query(table),rpc:async(name,params)=>{if(name==='pelak_storefront_review'){window.sent++;window.row.status='pending';}return {data:name==='pelak_property_market_ready_v1'?true:[],error:null}}};
  window.row=null;window.writes=[];window.sent=0;
  function query(table){let payload,mode='read';let q=new Proxy({then:r=>r({data:table==='pelak_storefront_drafts'?window.row:[],error:null}),maybeSingle:async()=>({data:mode==='read'?window.row:persist(),error:null}),single:async()=>({data:persist(),error:null})},{get(t,k){if(k in t)return t[k];return (...args)=>{if(k==='insert'||k==='update'){mode=k;payload=args[0];}return q;}}});function persist(){window.writes.push(payload);window.row={...window.row,...payload,id:'fixture-id',status:'draft'};return window.row;}return q;}
  window.pelakNavigate=()=>{};window.cleanup=await window.PelakCategories.activateHome(db);window.runListing=()=>{window.cleanup();const root=document.querySelector('#home');root.replaceChildren();mountCategorySeller(root,db,{category:'property',mediaEnabled:false});};window.ready=true;
@@ -39,6 +39,26 @@ try{for(const width of [320,390,1365]){
  if(width===390)await form.screenshot({path:'/tmp/pelak-store-form-after.png'});
  if(width===390){await form.getByRole('button',{name:'ذخیرهٔ پیش‌نویس'}).click();await p.waitForFunction(()=>window.writes.length===1);assert.equal(await p.evaluate(()=>window.writes[0].city),'فومن');}
  await form.getByRole('button',{name:'ارسال برای بررسی',exact:true}).click();await p.waitForFunction(()=>window.sent===1);assert.equal(await p.evaluate(()=>window.writes.length),width===390?2:1);assert.equal(await p.evaluate(()=>window.writes.at(-1).city),'فومن');assert.equal(errors.length,0,errors.join(';'));
+
+ // New listing uses its selected category and has no owner-management navigation or inventory.
+ await p.locator('#pelakRealCategoryTabs button[data-category=parts]').click();
+ await p.getByRole('button',{name:'＋ ثبت آگهی'}).click();
+ const reg=p.locator('dialog.pelak-real-category-dialog--register');await reg.getByRole('form',{name:'فرم ثبت آگهی'}).waitFor();
+ assert.equal(await reg.getByText('آگهی‌های من',{exact:true}).count(),0);
+ assert.equal(await reg.getByText('فروشگاه من',{exact:true}).count(),0);
+ assert.equal(await reg.getByLabel('انتخاب دسته',{exact:true}).count(),0);
+ assert.equal(await reg.locator('.pelak-ad-editor__list').count(),0);
+ assert.equal(await reg.getByRole('heading',{name:'ثبت آگهی لوازم یدکی'}).count(),1);
+ assert.equal(await reg.getByRole('button',{name:'مرحلهٔ بعد'}).isVisible(),true);
+ if(width<=390){const box=await reg.boundingBox();assert(box.width>=width*.9 && box.width<=width);}
+ await reg.getByRole('button',{name:'بستن',exact:true}).click();
+ // Management remains accessible under Pelak Man, including both tabs.
+ await p.locator('#pelakMineSection').getByRole('button',{name:'مدیریت آگهی و فروشگاه'}).click();
+ const management=p.locator('dialog.pelak-real-category-dialog');await management.getByRole('button',{name:'آگهی‌های من',exact:true}).waitFor();
+ assert(await management.getByRole('button',{name:'فروشگاه من',exact:true}).isVisible());
+ assert(await management.getByLabel('انتخاب دسته',{exact:true}).isVisible());
+ await management.getByRole('button',{name:'بستن',exact:true}).click();
+
  // The original car data contract is preserved; domestic controls never accept a typed city.
  await p.evaluate(()=>{const form=document.querySelector('#listingForm');form.style.display='';window.PelakLocation.syncLegacy('city');});
  const cp=p.locator('#cityProvince'),cc=p.locator('#citySelection');await cp.selectOption('گیلان');await cc.selectOption('رشت');assert.equal(await p.locator('#city').inputValue(),'رشت');assert.equal(await p.evaluate(()=>window.PelakLocation.legacyInvalid('city')),null);await cp.selectOption('تهران');assert.equal(await p.locator('#city').inputValue(),'');assert.equal(await p.evaluate(()=>window.PelakLocation.legacyInvalid('city').id),'citySelection');await p.locator('#country').selectOption('امارات');assert(await p.locator('#city').isVisible());assert.equal(await cp.isVisible(),false);await p.locator('#city').fill('دبی');assert.equal(await p.evaluate(()=>window.PelakLocation.legacyInvalid('city')),null);
