@@ -23,6 +23,9 @@ jobs:
           scratch="$(mktemp -d)"
           cd "$scratch"
           supabase init
+          # Local synthetic users only; password sign-in uses admin-confirmed test phones, never sends SMS.
+          sed -i '/^\[auth\.sms\]/,/^\[/ s/^enable_signup = false/enable_signup = true/' supabase/config.toml
+          python3 -c 'import tomllib; assert tomllib.load(open("supabase/config.toml","rb"))["auth"]["sms"]["enable_signup"] is True'
           supabase start -x studio,logflare,vector,realtime,imgproxy,inbucket,edge-runtime,supavisor >"$RUNNER_TEMP/supabase-stage1-start.log" 2>&1 || { tail -n 25 "$RUNNER_TEMP/supabase-stage1-start.log" | sed -E 's/(eyJ|sb_)[A-Za-z0-9._-]+/[redacted]/g'; exit 1; }
           supabase status -o json > "$RUNNER_TEMP/supabase-stage1-local.json"
       - name: Apply only the isolated schema fixture and test real Auth, REST and Storage
