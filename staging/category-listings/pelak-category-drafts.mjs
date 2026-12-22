@@ -76,7 +76,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
   if(k==='newspaper'||s==='شرح موقعیت'||s==='شرح خدمات'||s==='توضیحات'||s==='توضیحات ملک'){input.minLength=8;input.rows=6;}
   return input;
  };
- const form=node('form'),list=node('div'),status=node('p'),title=node('input'),city=node('input'),detailBox=node('div'),intent=node('select'),amount=node('input');
+ const form=node('form'),list=node('div'),status=node('p'),title=node('input'),province=node('select'),city=node('select'),detailBox=node('div'),intent=node('select'),amount=node('input');
  const isPriced=canWant;
  const buyerFields={services:categoryFields.services,car_wanted:categoryFields.car_wanted,motor:['مدل موردنظر','حدود سال ساخت','توضیحات'],parts:['نام قطعه','سازگار با چه خودرویی؟','وضعیت موردنظر','توضیحات'],property:['نوع درخواست خرید یا اجاره','نوع ملک','محله','متراژ موردنظر','تعداد اتاق','حداکثر ودیعه (تومان)','حداکثر اجاره ماهانه (تومان)','توضیحات'],stay:['نوع اقامتگاه','ظرفیت','تاریخ مدنظر','توضیحات']};
  const offerFields=categoryFields[k].filter(name=>k==='property'||!(isPriced&&/قیمت|ودیعه/.test(name)));
@@ -104,13 +104,15 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  const consent=node('input');consent.type='checkbox';
  const picture=node('input');picture.type='file';picture.multiple=true;picture.accept='image/jpeg,image/png,image/webp';
  const photoPanel=node('div');
- title.required=city.required=true;title.maxLength=100;city.maxLength=80;
+ province.setAttribute('aria-label','استان محل آگهی *');city.setAttribute('aria-label','شهر محل آگهی *');title.required=province.required=city.required=true;title.maxLength=100;
+ const location=window.PelakLocation?.bindRegistrationSelect(province,city);
+ if(!location){province.append(node('option','فهرست استان‌ها در دسترس نیست'));province.firstChild.value='';city.disabled=true;}
  status.setAttribute('role','status');status.className='pelak-ad-editor__message';
  form.setAttribute('aria-label','فرم ثبت آگهی');detailBox.className='pelak-ad-editor__fields';list.className='pelak-ad-editor__list';
  amountLabel.className='pelak-ad-editor__field';
  title.placeholder=({property:'مثلاً آپارتمان ۹۰ متری در رشت',motor:'مثلاً هوندا ۱۲۵ کم‌کار',parts:'مثلاً چراغ جلو پژو ۲۰۷',car_wanted:'مثلاً خریدار پژو ۲۰۷ دستی',services:'مثلاً تعمیر کولر در محل',jobs:'مثلاً استخدام فروشنده'})[k]||'عنوان کوتاه و روشن';
- city.placeholder='نام شهر';
- function field(c,a){const l=node('label');l.className='pelak-ad-editor__field'+(a===city||a.tagName==='TEXTAREA'?' pelak-ad-editor__field--wide':'');l.append(node('span',c),a);return l;}
+
+ function field(c,a){const l=node('label');l.className='pelak-ad-editor__field'+(a.tagName==='TEXTAREA'?' pelak-ad-editor__field--wide':'');l.append(node('span',c),a);return l;}
  function section(n,label){const box=node('section'),h=node('h3'),i=node('span',String(n).toLocaleString('fa-IR'));i.className='pelak-ad-editor__num';i.setAttribute('aria-hidden','true');h.className='pelak-ad-editor__heading';h.append(i,node('span',label));box.className='pelak-ad-editor__section';box.append(h);return box;}
  function hint(text){const p=node('p',text);p.className='pelak-ad-editor__hint';return p;}
  function actions(...nodes){const bar=node('div');bar.className='pelak-ad-editor__actions';bar.append(...nodes);return bar;}
@@ -123,7 +125,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  const previewButton=button('پیش‌نمایش و ارسال',showPreview);previewButton.className='pelak-ad-editor__primary';
  function closePreview(){preview.hidden=true;preview.replaceChildren();}
  function resetForm(){
-  edit=null;photos=[];flushQueue();form.reset();intent.value=k==='car_wanted'||initialIntent==='wanted'?'wanted':'offer';
+  edit=null;photos=[];flushQueue();form.reset();location?.reset();intent.value=k==='car_wanted'||initialIntent==='wanted'?'wanted':'offer';
   closePreview();paintFields();paintPhotos();showStep(0);
  }
  const reset=button('فرم جدید',()=>{if(!busy)resetForm();});
@@ -171,7 +173,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  if(mediaFields){const sectionPhotos=section(++step,'عکس‌های آگهی');sectionPhotos.append(photoPanel);form.append(sectionPhotos);}
  const basics=section(++step,'مشخصات اصلی'),basicsGrid=node('div');basicsGrid.className='pelak-ad-editor__grid';
  if(canWant&&k!=='car_wanted')basicsGrid.append(field('نوع آگهی',intent));
- basicsGrid.append(field(k==='newspaper'?'تیتر آگهی':k==='jobs'?'عنوان موقعیت شغلی':'عنوان آگهی',title),field('شهر محل آگهی',city));
+ basicsGrid.append(field(k==='newspaper'?'تیتر آگهی':k==='jobs'?'عنوان موقعیت شغلی':'عنوان آگهی',title),field('استان محل آگهی *',province),field('شهر محل آگهی *',city));
  basics.append(basicsGrid);form.append(basics);
  const specs=section(++step,'جزئیات آگهی');specs.append(detailBox,amountLabel);form.append(specs);
  intent.addEventListener('change',()=>{const values=Object.fromEntries(Object.entries(details).map(([field,input])=>[field,input.value]));paintFields(values);paintPhotos();});paintFields();
@@ -234,7 +236,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
   try {const rows=await api.mine(k);if(v!==epoch)return;
    list.replaceChildren(...(rows.length?[listHeading]:[]),...rows.map(x=>{const row=node('article');row.append(node('p',x.title+' · '+(x.intent==='wanted'?'خریدار · ':'')+({draft:'پیش‌نویس',pending:'منتظر بررسی',returned:'برگشت برای اصلاح',approved:'منتشرشده',sold:'فروخته‌شده / تکمیل‌شده'}[x.status]??'')));if(x.status==='approved'&&media){row.append(button(x.intent==='wanted'||k==='services'?'درخواست تکمیل شد':'فروخته شد',async()=>{if(busy)return;busy=true;try{await dataOrThrow(await db.rpc('pelak_category_mark_sold',{p_id:x.id}));status.textContent='آگهی از نمایش عمومی خارج شد.';await sync();}catch(e){status.textContent=e.message;}finally{busy=false;}}),button('برداشتن آگهی از نمایش عمومی',async()=>{if(busy)return;busy=true;try{await media.withdraw(x.id);status.textContent='نمایش عمومی متوقف شد.';await sync();}catch(e){status.textContent=e.message;}finally{busy=false;}}));}
    if(['draft','returned'].includes(x.status)){
-    row.append(button('ویرایش و ادامه',()=>{if(busy)return;closePreview();flushQueue();edit=x.id;photos=x.photo_paths??[];consent.checked=x.share_verified_phone===true;intent.value=x.intent??'offer';amount.value=x.amount_toman??'';title.value=x.title;city.value=x.city;let p={};try{p=JSON.parse(x.details)}catch{}paintFields(p);paintPhotos();city.dispatchEvent(new Event('blur'));showStep(0);if(!mediaFields)title.focus();}));
+    row.append(button('ویرایش و ادامه',()=>{if(busy)return;closePreview();flushQueue();edit=x.id;photos=x.photo_paths??[];consent.checked=x.share_verified_phone===true;intent.value=x.intent??'offer';amount.value=x.amount_toman??'';title.value=x.title;location?.setCity(x.city);let p={};try{p=JSON.parse(x.details)}catch{}paintFields(p);paintPhotos();showStep(0);if(!mediaFields)title.focus();}));
    }return row;}));
   }catch(e){if(v===epoch){list.replaceChildren();status.textContent=e.message;}}
  }
@@ -243,7 +245,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
   catch(e){if(!closed)status.textContent=e.message;}finally{setBusy(false);save.disabled=false;}
  });
  const titleHeading=node('h2',categoryLabels[k]),listHeading=node('h3','آگهی‌های همین دسته');listHeading.className='pelak-ad-editor__list-title';
- editor.append(titleHeading,form,preview,status,list);root.replaceChildren(editor);window.PelakLocation?.bindCityInput(city);void sync();
+ editor.append(titleHeading,form,preview,status,list);root.replaceChildren(editor);void sync();
  return ()=>{closed=true;++epoch;flushQueue();root.replaceChildren();};
 }
 export function mountCategoryReview(root,db,{mediaEnabled=false}={}){

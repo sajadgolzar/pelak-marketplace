@@ -1029,7 +1029,7 @@ html body main#home .pelak-new-intro .pelak-home-search-row>.pelak-quick-search{
 }
 html.pelak-pwa-mode main#home .pelak-home-search-row{margin:3px 0 0}
 </style>
-<link rel="stylesheet" href="/pelak-location.css?v=2">
+<link rel="stylesheet" href="/pelak-location.css?v=3">
 <style id="pelak-category-first-paint">
 #pelakInitialCategoryTabs,.pelak-real-category-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px auto;padding:0 10px;max-width:1120px}
 #pelakInitialCategoryTabs a,.pelak-real-category-tabs button{box-sizing:border-box;min-height:44px;background:#eef0f3;border:1px solid #d5dbe3;color:#42546a;border-radius:10px;font:inherit;font-weight:700;font-size:12px;padding:4px 2px;display:grid;justify-items:center;gap:2px;text-decoration:none}
@@ -1286,7 +1286,7 @@ watchdog=setTimeout(close,1650);
   <div class="field"><label for="price">قیمت پیشنهادی فروش *</label><small class="pelak-field-guide" id="guide-price">قیمت متناسب با شرایط خودرو را وارد کنید.</small><input autocomplete="off" id="price" inputmode="decimal" placeholder="مثلاً ۱٬۲۵۰٬۰۰۰٬۰۰۰" required="" type="text" aria-describedby="guide-price"/><label class="pelak-negotiable-toggle" for="priceNegotiable"><input id="priceNegotiable" type="checkbox"/> <span>قیمت توافقی است</span></label><small class="hint" id="pelakPriceHint">مبلغ را وارد کن؛ جداکننده هزارگان خودکار نمایش داده می‌شود.</small></div>
   <div class="field"><label for="currency">واحد قیمت * (پیش‌فرض: تومان)</label><small class="pelak-field-guide" id="guide-currency">واحد پول موردنظر برای فروش را انتخاب کنید.</small><select id="currency" aria-describedby="guide-currency"><option value="USD">دلار آمریکا (USD)</option><option value="AED">درهم (AED)</option><option value="GEL">لاری (GEL)</option><option value="OMR">ریال عمان (OMR)</option><option selected="" value="IRR">تومان</option></select></div>
   <div class="field"><label for="country">کشور مبدأ *</label><small class="pelak-field-guide" id="guide-country">کشور محل فعلی خودرو را مشخص کنید.</small><select id="country" aria-describedby="guide-country"><option>امارات</option><option>گرجستان</option><option>عمان</option><option selected="">ایران</option></select></div>
-  <div class="field"><label for="city">شهر</label><small class="pelak-field-guide" id="guide-city">شهر محل فعلی خودرو را وارد کنید.</small><input id="city" maxlength="100" aria-describedby="guide-city"/></div>
+  <div class="field"><label for="city">شهر *</label><small class="pelak-field-guide" id="guide-city">شهر محل فعلی خودرو را وارد کنید.</small><input id="city" maxlength="100" aria-describedby="guide-city"/></div>
   <div class="field"><label for="vehicleStatus">وضعیت خودرو *</label><small class="pelak-field-guide" id="guide-vehicleStatus">وضعیت فعلی خودرو برای تحویل را مشخص کنید.</small><select id="vehicleStatus" aria-describedby="guide-vehicleStatus"><option value="abroad">خارج از کشور</option><option value="in_transit">در مسیر</option><option value="customs">گمرک / پشت فنس</option><option value="ready" selected="">آماده تحویل</option></select></div>
 </section>
 <section class="pelak-listing-step" data-pelak-step="3" aria-label="مرحله چهارم: تماس و توضیحات" hidden>
@@ -1988,7 +1988,7 @@ function editListing(id){
  const r=myRows.find(x=>x.id===id);if(!r||r.user_id!==user?.id||r.listing_status!=='draft')return;
  pelakRevisionOpenSeq++;pelakPublishedRevision=null;pelakPopulateSellerEditor(r);
 }
-function pelakPopulateSellerEditor(r){window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();const mapping={title:'title',make:'make',model:'model',trim:'trim',year:'year',mileage_km:'mileage',price:'price',currency:'currency',country:'country',city:'city',vehicle_status:'vehicleStatus',description:'description'};for(const [key,input] of Object.entries(mapping))$(input).value=r[key]??'';if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){const unit=$('priceEntryUnit');if(unit)unit.value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}$('editingId').value=r.id;window.pelakRefreshSavedPhotos?.();$('photos').value='';$('pelakPhotoStatus').textContent=`${Array.isArray(r.image_paths)?r.image_paths.length:0} عکس قبلاً ذخیره شده است. عکس‌های جدید را می‌توانی اضافه کنی.`;$('saveBtn').textContent='ذخیرهٔ تغییرات';if(window.pelakNavigate)window.pelakNavigate('sell');window.pelakShowListingStep?.(1);$('sell').scrollIntoView({behavior:'smooth'});}
+function pelakPopulateSellerEditor(r){window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();const mapping={title:'title',make:'make',model:'model',trim:'trim',year:'year',mileage_km:'mileage',price:'price',currency:'currency',country:'country',city:'city',vehicle_status:'vehicleStatus',description:'description'};for(const [key,input] of Object.entries(mapping))$(input).value=r[key]??'';window.PelakLocation?.syncLegacy?.('city');if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){const unit=$('priceEntryUnit');if(unit)unit.value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}$('editingId').value=r.id;window.pelakRefreshSavedPhotos?.();$('photos').value='';$('pelakPhotoStatus').textContent=`${Array.isArray(r.image_paths)?r.image_paths.length:0} عکس قبلاً ذخیره شده است. عکس‌های جدید را می‌توانی اضافه کنی.`;$('saveBtn').textContent='ذخیرهٔ تغییرات';if(window.pelakNavigate)window.pelakNavigate('sell');window.pelakShowListingStep?.(1);$('sell').scrollIntoView({behavior:'smooth'});}
 
 function pelakRevisionRouteUnavailable(error){
  const code=String(error?.code||''),message=String(error?.message||'');
@@ -2437,6 +2437,7 @@ if(!revision&&submitReview&&!selectedPhotoCount&&(!activeDraftId||(activeDraft?.
  $('photos').focus?.();
  return;
 }
+if(window.PelakLocation?.legacyInvalid?.('city')||(!window.PelakLocation&&$('country').value==='ایران')){window.pelakShowListingStep?.(2);msg('sellerMessage','ابتدا استان و سپس شهر را از فهرست انتخاب کنید.','error');return;}
 const reviewBtn=$('pelakSubmitReview');
 const btn=$('saveBtn');window.pelakSavingListing=true;btn.disabled=true;reviewBtn.disabled=true;btn.textContent='در حال ذخیره، لطفاً صبر کنید…';msg('sellerMessage','ثبت آگهی و عکس‌ها در حال انجام است؛ لطفاً صبر کن.');const id=$('editingId').value;const old=myRows.find(x=>x.id===id);const payload={title:$('title').value.trim(),make:$('make').value.trim(),model:$('model').value.trim(),trim:$('trim').value.trim()||null,year:Number($('year').value),mileage_km:$('mileage').value===''?null:Number($('mileage').value),price:$('priceNegotiable').checked?null:(window.pelakPriceForStorage?window.pelakPriceForStorage():pelakPriceNumber($('price').value)),price_negotiable:$('priceNegotiable').checked,currency:$('currency').value,country:$('country').value,city:$('city').value.trim()||null,vehicle_status:$('vehicleStatus').value,description:$('description').value.trim()||null};const engineCC=window.pelakEngineCC?.()??null,engineHP=window.pelakEngineHP?.()??null;if((engineCC!==null||engineHP!==null)&&!window.pelakEngineFieldsReady){msg('sellerMessage','برای ثبت مشخصات موتور ابتدا فایل SQL نسخه 5.16 را در Supabase اجرا کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}if(window.pelakEngineFieldsReady){payload.engine_cc=engineCC;payload.engine_power_hp=engineHP;}for(const key of ['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'])payload[key]=$('pelak_'+key).value||null;if(!payload.title||!payload.make||!payload.model||!Number.isInteger(payload.year)||(!payload.price_negotiable&&(!Number.isFinite(payload.price)||payload.price<=0))){msg('sellerMessage','اطلاعات اجباری آگهی را درست وارد کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}let savedId=id,photoTotal=old?.image_paths?.length||0;
 try{
@@ -4415,6 +4416,7 @@ window.pelakOpenVipAssistant=pelakOpenVipLazily;
    if(!Number.isFinite(n)||n<=0)return[$('price'),'قیمت را به‌درستی وارد کنید یا «قیمت توافقی» را انتخاب کنید.'];}
    if(!$('currency').value)return[$('currency'),'واحد قیمت را انتخاب کنید.'];
    if(!$('country').value)return[$('country'),'کشور مبدأ را انتخاب کنید.'];
+   const locationInvalid=window.PelakLocation?.legacyInvalid?.('city');if(locationInvalid||(!window.PelakLocation&&$('country').value==='ایران'))return[locationInvalid||$('city'),'ابتدا استان و سپس شهر را از فهرست انتخاب کنید.'];
    if(!$('vehicleStatus').value)return[$('vehicleStatus'),'وضعیت خودرو را مشخص کنید.'];
   }
   return null;
@@ -4835,7 +4837,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  <h3 class="pelak-showroom-form-title">مشخصات نمایشگاه</h3>
  <form id="pelakProfileForm" class="pelak-profile-editor">
  <label>نام نمایشگاه<input id="pelakProfileName" required maxlength="100" placeholder="مثلاً گالری خودروی من"></label>
- <label>شهر فعالیت<input id="pelakProfileCity" required minlength="2" maxlength="80" placeholder="مثلاً رشت"></label>
+ <div class="pelak-profile-location-field"><label for="pelakProfileCity">شهر فعالیت *</label><input id="pelakProfileCity" required minlength="2" maxlength="80" placeholder="مثلاً رشت"></div>
  <label>شماره کاری (اختیاری، عمومی)<input id="pelakProfilePhone" maxlength="22" inputmode="tel" placeholder="شماره تماس نمایشگاه"></label>
  <label class="wide">درباره نمایشگاه<textarea id="pelakProfileBio" maxlength="700" placeholder="معرفی کوتاه (اختیاری)"></textarea></label>
  <label class="pelak-showroom-upload">لوگو یا عکس پروفایل<span class="pelak-showroom-upload-box"><input id="pelakProfileAvatarFile" type="file" accept="image/*"><span class="pelak-showroom-upload-action" aria-hidden="true">انتخاب عکس</span><span id="pelakProfileAvatarFileName" class="pelak-showroom-file-name" aria-hidden="true"></span></span></label>
@@ -4877,7 +4879,7 @@ body.pelak-quick-edit-open{overflow:hidden}
   $('pelakProfilePreviewName').textContent=r.business_name||'نمایشگاه مجازی من';
   $('pelakProfilePreviewCity').textContent=r.city||'نمایشگاه مجازی';
   $('pelakProfileName').value=r.business_name||'';
-  $('pelakProfileCity').value=r.city||'';
+  $('pelakProfileCity').value=r.city||'';window.PelakLocation?.syncLegacy?.('pelakProfileCity');
   $('pelakProfileBio').value=r.bio||'';
   $('pelakProfilePhone').value=r.public_phone||r.contact_phone||'';
   const avatar=r.free_avatar_path?db.storage.from('pelak-showrooms').getPublicUrl(r.free_avatar_path).data.publicUrl:r.logo_url;
@@ -4929,6 +4931,7 @@ body.pelak-quick-edit-open{overflow:hidden}
 
  async function saveProfile(e){
   e.preventDefault();const owner=user?.id;if(!owner){profNotice('اول وارد حساب شو.');return;}
+  const invalid=window.PelakLocation?.legacyInvalid?.('pelakProfileCity');if(invalid||!window.PelakLocation){profNotice('ابتدا استان و سپس شهر را از فهرست انتخاب کنید.');invalid?.focus();return;}
   const submit=$('pelakProfileSave');submit.disabled=true;
   profNotice('در حال ذخیره…');
   let mainSaved=false;
@@ -6862,8 +6865,8 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 })();
 </script>
 
-<script src="/pelak-location.js?v=2" defer></script>
-<script src="/pelak-category-live.js?v=6" defer></script>
+<script src="/pelak-location.js?v=3" defer></script>
+<script src="/pelak-category-live.js?v=7" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

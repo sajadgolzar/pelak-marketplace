@@ -1,10 +1,35 @@
-import {createLocationRegistry,createLocationStore,normalizeLocation,applyLocationQuery} from './pelak-location-core.mjs';
+import {createLocationRegistry,createLocationStore,normalizeLocation,applyLocationQuery,bindRegistrationLocation} from './pelak-location-core.mjs';
 import provinces from './iran-provinces-cities.json';
 const registry=createLocationRegistry(provinces);let storage;try{storage=window.localStorage;}catch{}
-const store=createLocationStore(registry,storage);let seq=0;const attached=new WeakSet();
-function bindCityInput(input){if(!input||attached.has(input)||!input.parentNode)return;attached.add(input);const doc=input.ownerDocument,wrap=doc.createElement('div'),select=doc.createElement('select'),list=doc.createElement('datalist');list.id='pelakLocationCities-'+(++seq);select.setAttribute('aria-label','استان محل آگهی');wrap.className='pelak-city-picker';const opt=(k,label)=>{const a=doc.createElement('option');a.value=k;a.textContent=label||k;select.append(a);};opt('','انتخاب استان (اختیاری)');for(const p of registry.provinces)opt(p);const match=registry.provinces.filter(p=>registry.cities(p).includes(normalizeLocation(input.value)));select.value=match.length===1?match[0]:'';function fill(){list.replaceChildren();if(!select.value){input.removeAttribute('list');return;}for(const c of registry.cities(select.value)){const a=doc.createElement('option');a.value=c;list.append(a);}input.setAttribute('list',list.id);}select.addEventListener('change',fill);input.addEventListener('blur',()=>{const name=normalizeLocation(input.value),provinces=registry.provinces.filter(p=>registry.cities(p).includes(name));if(provinces.length===1&&select.value!==provinces[0]){select.value=provinces[0];fill();}});wrap.append(select,list);input.before(wrap);fill();}
-window.PelakLocation=Object.freeze({...store,applyQuery:applyLocationQuery,bindCityInput});document.addEventListener('focusin',e=>{if(e.target?.id==='city')bindCityInput(e.target);});
+const store=createLocationStore(registry,storage);const legacy=new WeakMap();
+function bindCityInput(input){
+ if(!input?.parentNode)return null;if(legacy.has(input))return legacy.get(input);
+ const doc=input.ownerDocument,wrap=doc.createElement('div'),province=doc.createElement('select'),city=doc.createElement('select'),country=input.id==='city'?doc.getElementById('country'):null;
+ wrap.className='pelak-registration-location';province.id=input.id+'Province';city.id=input.id+'Selection';
+ const field=(title,a)=>{const label=doc.createElement('label');label.htmlFor=a.id;label.append(title,a);return label;};
+ wrap.append(field('استان *',province),field('شهر *',city));input.after(wrap);
+ const picker=bindRegistrationLocation(registry,province,city);let domestic=null;
+ const title=doc.querySelector('label[for="'+input.id+'"]');
+ function sync(){
+  const iran=!country||country.value==='ایران';
+  if(domestic!==iran){domestic=iran;wrap.hidden=!iran;input.hidden=iran;province.required=city.required=iran;input.required=!iran;province.disabled=!iran;city.disabled=!iran||!province.value;if(title)title.hidden=iran;const guide=doc.getElementById('guide-city');if(country&&guide)guide.textContent=iran?'استان و شهر محل فعلی خودرو را از فهرست انتخاب کنید.':'شهر محل فعلی خودرو را وارد کنید.';}
+  if(iran&&(input.value!==city.value||(!province.value&&input.value)))picker.setCity(input.value,province.value);
+ }
+ function write(){input.value=city.value;input.dispatchEvent(new Event('input',{bubbles:true}));}
+ province.addEventListener('change',write);city.addEventListener('change',write);
+ input.addEventListener('change',sync);
+ country?.addEventListener('change',()=>{input.value='';picker.reset();sync();});
+ input.form?.addEventListener('reset',()=>queueMicrotask(()=>{picker.reset();sync();}));
+ function invalid(){sync();if(domestic&&!picker.valid())return !province.value?province:city;if(!domestic&&!input.value.trim())return input;return null;}
+ const control={sync,invalid};legacy.set(input,control);sync();return control;
+}
+function legacyInvalid(id){const input=document.getElementById(id);return input?bindCityInput(input)?.invalid()??null:null;}
+function syncLegacy(id){const input=document.getElementById(id);if(input)bindCityInput(input)?.sync();}
+window.PelakLocation=Object.freeze({...store,applyQuery:applyLocationQuery,bindCityInput,bindRegistrationSelect:(province,city)=>bindRegistrationLocation(registry,province,city),legacyInvalid,syncLegacy});
+document.addEventListener('focusin',e=>{if(['city','pelakProfileCity'].includes(e.target?.id))syncLegacy(e.target.id);});
+function mountRegistrationFields(){for(const id of ['city','pelakProfileCity'])syncLegacy(id);}
 function mount(){
+ mountRegistrationFields();
  if(document.getElementById('pelakLocationBar'))return;
  const header=document.querySelector('header.nav.pelak-premium-header')||document.querySelector('header');if(!header)return;
  const el=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
