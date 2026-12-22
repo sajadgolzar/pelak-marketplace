@@ -16,8 +16,10 @@
  const mb=n=>typeof n==='number'&&Number.isFinite(n)?(n/1000000).toLocaleString('fa-IR',{maximumFractionDigits:2})+' MB':'نامشخص';
  const current=()=>typeof user!=='undefined'?user?.id:null;
  function clear(){generation++;output.replaceChildren();warnings.replaceChildren();historyRows.replaceChildren();history.open=false;status.textContent='';refresh.disabled=false;}
- function updateRole(event){const id=current();allowed=event.detail?.role==='super_admin'&&!!id;ownerId=allowed?id:null;clear();}
- window.addEventListener('pelak:admin-role',updateRole);
+ function updateRole(role){const id=current();allowed=role==='super_admin'&&!!id;ownerId=allowed?id:null;clear();section.hidden=!allowed;}
+ window.pelakSyncOwnerHealth=updateRole;
+ // Keep cached older shells compatible during rollout.
+ if(window.pelakLazyOwnerHealthV2!==true)window.addEventListener('pelak:admin-role',e=>updateRole(e.detail?.role));
  function node(parent,label,value){const p=document.createElement('p');p.className='badge';p.textContent=label+': '+value;parent.append(p);}
  function paint(data){
   const latest=data?.latest,m=latest?.metrics;if(!m)throw Error('نمونه سلامت در دسترس نیست.');
@@ -50,5 +52,4 @@
   finally{if(request===generation)refresh.disabled=false;}
  };
  section.hidden=true;
- window.addEventListener('pelak:admin-role',()=>{section.hidden=!allowed;});
 })();

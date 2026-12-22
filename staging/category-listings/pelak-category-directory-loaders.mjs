@@ -1,7 +1,7 @@
 import {storefrontAPI} from './pelak-storefronts.mjs';
 // Keep the existing verified car directory, use approved public snapshots for motor/parts.
 export function categoryDirectoryLoaders(db){
- const stores=storefrontAPI(db),shop=k=>async()=> (await stores.directory(k)).map(r=>({category:k,approved:true,id:r.id,name:r.name,city:r.city}));
+ const stores=storefrontAPI(db),shop=k=>async(location)=> (await stores.directory(k,location)).map(r=>({category:k,approved:true,id:r.id,name:r.name,city:r.city}));
  return {
   auto:async()=>{
    const r=await db.rpc('pelak_public_showroom_directory');
