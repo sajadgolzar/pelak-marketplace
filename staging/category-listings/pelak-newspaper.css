@@ -1,0 +1,26 @@
+.pelak-paper-section{--paper-text:#132541;--paper-soft:#f2f5fa;--paper-line:#dfe6f0;color:var(--paper-text);direction:rtl}
+.pelak-paper-section [hidden]{display:none!important}.pelak-paper-section h1{font-size:clamp(23px,4vw,36px);margin:0}.pelak-paper-section h2{margin:.5rem 0;font-size:1.15rem;overflow-wrap:anywhere}
+.pelak-paper-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr));gap:14px}
+.pelak-paper-card{min-width:0;border:1px solid var(--paper-line);border-radius:16px;overflow:hidden;background:#fff}
+.pelak-paper-card-link{display:block;width:100%;padding:0;text-align:start;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer}
+.pelak-paper-photo{display:grid;aspect-ratio:8/5;place-items:center;overflow:hidden;background:var(--paper-soft);color:#445a77}
+.pelak-paper-photo img{width:100%;height:100%;object-fit:cover;display:block}
+.pelak-paper-copy{padding:10px 14px 14px}.pelak-paper-copy small{color:#4d617b}.pelak-paper-copy p{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;line-height:1.65}
+.pelak-paper-copy span{font-weight:700;color:#254574}.pelak-paper-section :is(button,a):focus-visible{outline:2px solid #244c7d;outline-offset:-2px}
+.pelak-paper-gallery{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:8px}.pelak-paper-gallery .pelak-paper-photo img{object-fit:contain}
+.pelak-paper-body{white-space:pre-wrap;overflow-wrap:anywhere;line-height:1.9}
+
+.pelak-paper-subtabs,.pelak-paper-job-filters{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
+.pelak-paper-job-filters[hidden]{display:none!important}.pelak-paper-job-filters>*{flex:1 1 11rem;min-width:0;max-width:100%;font:inherit;min-height:44px}
+.pelak-paper-subtabs button{border:1px solid #d5dbe3;border-radius:10px;background:#eef0f3;color:#243449;min-height:44px;padding:7px 10px;font:inherit;cursor:pointer}
+.pelak-paper-subtabs button[aria-pressed=true]{color:white;background:#236846;border-color:#236846}
+
+.pelak-paper-section{font-family:var(--pelak-persian-font,"Vazirmatn",system-ui,sans-serif);max-width:1120px;margin-inline:auto;box-sizing:border-box}
+.pelak-paper-section h2{line-height:1.55}.pelak-paper-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,17rem),1fr))}
+.pelak-paper-card{box-shadow:0 2px 6px #10233f0a}.pelak-paper-card-link{height:100%}.pelak-paper-copy{padding:14px 16px}.pelak-paper-copy p{margin-block:8px 10px}
+.pelak-paper-copy .pelak-paper-badge{display:inline-block;border-radius:20px;padding:2px 8px;background:#edf3fa;color:#26476d;font-size:.75rem}.pelak-paper-card-more{font-size:.875rem}
+.pelak-paper-subtabs{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,9.25rem),1fr));gap:7px;align-items:stretch}
+.pelak-paper-subtabs button{padding:6px;display:inline-flex;align-items:center;justify-content:center;gap:6px;line-height:1.4}
+.pelak-paper-subtabs svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.pelak-paper-detail{padding:0 14px}.pelak-paper-detail:not(:empty){border:1px solid var(--paper-line);border-radius:16px;background:#fff;padding:14px}
+@media(max-width:550px){.pelak-paper-subtabs{grid-template-columns:repeat(2,minmax(0,1fr))}.pelak-paper-subtabs button:last-child:nth-child(odd){grid-column:span 2}.pelak-paper-copy{padding:12px 14px}}

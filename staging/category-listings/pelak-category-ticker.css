@@ -1,0 +1,12 @@
+.pelak-category-tabs,.pelak-category-subtabs{display:flex;flex-wrap:wrap;gap:7px;margin:9px 0}
+.pelak-category-tabs button,.pelak-category-subtabs button{flex:1 1 7rem;min-height:44px;color:#243449;background:#eef0f3;border:1px solid #d5dbe3;border-radius:10px;font:inherit;font-weight:700;cursor:pointer;padding:7px 10px}
+.pelak-category-tabs button[aria-pressed=true],.pelak-category-subtabs button[aria-pressed=true]{color:white;background:#236846;border-color:#236846}
+.pelak-category-ticker{display:flex;align-items:center;gap:7px;min-height:49px;box-sizing:border-box;padding:3px 6px;margin:9px 0;border:1px solid #d6e5df;border-radius:11px;background:#eff7f3}
+.pelak-category-ticker[hidden],.pelak-category-ticker [hidden],.pelak-category-subtabs[hidden]{display:none!important}
+.pelak-category-ticker-spot{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;justify-content:center;gap:9px;background:transparent;border:0;color:#153a2a;cursor:pointer;font:inherit;font-weight:800;touch-action:pan-y}
+.pelak-category-ticker-face,.pelak-category-ticker-location{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pelak-category-ticker-location{font-weight:500;max-width:38%;color:#385648}
+.pelak-category-ticker-pause{border:0;background:transparent;color:#345749;min-width:44px;min-height:44px;cursor:pointer;font:inherit}
+:is(.pelak-category-ticker,.pelak-category-tabs,.pelak-category-subtabs) button:focus-visible{outline:2px solid #246347;outline-offset:2px}
+
+.pelak-category-tabs button,.pelak-category-subtabs button{display:inline-flex;align-items:center;justify-content:center;gap:6px}.pelak-category-tabs svg,.pelak-category-subtabs svg{width:18px;height:18px;flex:none;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
