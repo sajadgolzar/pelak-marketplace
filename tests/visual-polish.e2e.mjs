@@ -187,6 +187,37 @@ async function testSlowSdk() {
   } finally { await context.close(); }
 }
 
+async function testDelayedShellGeometry() {
+  const context=await browser.newContext({viewport:{width:390,height:844},isMobile:true,hasTouch:true,locale:'fa-IR',serviceWorkers:'block'});
+  const page=await context.newPage();
+  try {
+    await page.route('**/*',async route=>{
+      const url=new URL(route.request().url());
+      if(url.hostname!=='127.0.0.1')return route.abort();
+      if(url.pathname==='/pelak-approved-ui.js')await new Promise(r=>setTimeout(r,3400));
+      if(url.pathname==='/api/public-feed')return route.fulfill({contentType:'application/json',body:JSON.stringify({v:1,snapshot:new Date().toISOString(),rows:[],hasMore:false})});
+      return route.continue();
+    });
+    await page.goto('http://127.0.0.1:8765/',{waitUntil:'commit'});
+    await page.locator('html.pelak-site-fallback').waitFor({state:'attached',timeout:12000});
+    await page.locator('#pelak-site-startup').waitFor({state:'hidden',timeout:5000});
+    const geometry=()=>page.evaluate(()=>{
+      const header=document.querySelector('header.nav.pelak-premium-header .navin').getBoundingClientRect();
+      const tools=document.querySelector('#pelakApprovedTools').getBoundingClientRect();
+      return {header:header.height,tools:tools.height,overflow:document.documentElement.scrollWidth-innerWidth};
+    });
+    const early=await geometry();
+    assert.ok(early.tools>40,'fallback tools remain visible');
+    assert.equal(early.overflow,0,'fallback fits narrow viewport');
+    await page.locator('html.pelak-approved-ui').waitFor({state:'attached',timeout:12000});
+    const final=await geometry();
+    assert.ok(Math.abs(early.header-final.header)<=5,'header keeps height through delayed UI');
+    assert.ok(Math.abs(early.tools-final.tools)<=8,'tool grid keeps height through delayed UI');
+    assert.equal(final.overflow,0,'final fits narrow viewport');
+    console.log('Delayed shell geometry:',JSON.stringify({early,final}));
+  }finally{await context.close();}
+}
+
 async function testMissingUiAssets() {
   const context = await browser.newContext({viewport:{width:360,height:740},isMobile:true,hasTouch:true,locale:'fa-IR',serviceWorkers:'block'});
   const page = await context.newPage();
@@ -288,6 +319,7 @@ try {
   await testFirefoxMobile(false);
   await testFirefoxMobile(true);
   await testMissingUiAssets();
+  await testDelayedShellGeometry();
   await testSlowSdk();
   await testViewport(390, 844, 'mobile');
   await testViewport(1365, 900, 'desktop');
