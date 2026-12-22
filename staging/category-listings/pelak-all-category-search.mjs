@@ -21,7 +21,7 @@ export function buildAllCategoryQueries(db,{capabilities={},term='',location={},
  const tradeIds=q?findTrades(q).slice(0,8).map(t=>t.id).filter(k=>/^[a-z0-9-]+$/.test(k)):[];
  const window=(source,b,time)=>{const from=pages[source]?.offset??0;if(!Number.isSafeInteger(from)||from<0)throw new Error('صفحه نامعتبر');return applySearchLocation(b,location).order(time,{ascending:false}).order('id',{ascending:false}).range(from,from+size[source]);};
  let car=null,catalog=null,shops=null;
- if(!pages.car?.done)car=window('car',db.rpc('pelak_search_public_v1',{p_filters:{...(q?{q}:{}),...(location.province?{country:'ایران'}:{})}}).select('id,title,city,price,currency,price_negotiable,published_at,created_at,expires_at,image_paths').or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()),'created_at');
+ if(!pages.car?.done)car=window('car',db.rpc('pelak_search_public_v1',{p_filters:{...(q?{q}:{}),...(location.province?{country:'ایران'}:{})}}).select(globalThis.pelakPublicFetchColumns||'id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,seller_phone,seller_whatsapp,seller_contact_consent').or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()),'created_at');
  if(categories.size&&!pages.catalog?.done){let b=db.from('pelak_category_public_listings').select('id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at').in('category',[...categories]);if(q)b=b.or(['title','city','details'].map(k=>k+'.ilike.%'+q+'%').concat(tradeIds.map(k=>'details.ilike.%'+k+'%')).join(','));catalog=window('catalog',b,'published_at');}
  if(storeCategories.length&&!pages.shops?.done){let b=db.from('pelak_public_category_storefronts').select('id,category,name,city,description,contact_phone,published_at').in('category',storeCategories);if(q)b=b.or(['name','city','description'].map(k=>k+'.ilike.%'+q+'%').concat(tradeIds.map(k=>'trade_key.eq.'+k)).join(','));shops=window('shops',b,'published_at');}
  return {car,catalog,shops,categories,storeCategories};
@@ -29,13 +29,16 @@ export function buildAllCategoryQueries(db,{capabilities={},term='',location={},
 export function mountAllCategorySearch(root,db,{capabilities={},location={},onOpenCategory,onOpenStore,observe=globalThis.IntersectionObserver}={}){
  let generation=0,dead=false,timer=null,pages={},retries=null,cards=[],seen=new Set();const boxes=new Map();
  const search=el('input');search.type='search';search.placeholder='جستجو در همه آگهی‌ها و فروشگاه‌ها';search.setAttribute('aria-label','جستجوی کلی پلاک');search.className='pelak-all-search-input';
- const clear=btn('پاک کردن',()=>{search.value='';reset();}),top=el('div'),status=el('p'),results=el('div'),more=btn('آگهی‌های بیشتر');top.className='pelak-category-catalog-controls';top.append(search,clear);status.setAttribute('role','status');root.replaceChildren(top,status,results,more);
+ const clear=btn('پاک کردن',()=>{search.value='';reset();}),top=el('div'),status=el('p'),results=el('div'),more=btn('آگهی‌های بیشتر');top.className='pelak-category-catalog-controls pelak-all-search-controls';top.append(search,clear);status.setAttribute('role','status');root.replaceChildren(top,status,results,more);
  const pager=bindNearEnd(more,load,{observe});
  function add(key,row,store=false){
   if(!uuid.test(String(row.id)))return;
   const mark=(store?'store:':key+':')+row.id;if(seen.has(mark))return;seen.add(mark);
   const group=store?'store':key;let grid=boxes.get(group);
-  if(!grid){const section=el('section'),head=el('div');section.className='pelak-all-category-group';head.className='pelak-category-catalog-controls';head.append(el('h3',store?'فروشگاه‌ها و کسب‌وکارها':groups[key]??key));if(onOpenCategory&&key!=='auto'&&!store)head.append(btn('مشاهدهٔ این دسته',()=>onOpenCategory(key)));grid=el('div');grid.className='pelak-category-catalog-grid';section.append(head,grid);boxes.set(group,grid);results.append(section);}
+  if(!grid){const section=el('section'),head=el('div');section.className='pelak-all-category-group';head.className='pelak-category-catalog-controls';head.append(el('h3',store?'فروشگاه‌ها و کسب‌وکارها':groups[key]??key));if(onOpenCategory&&key!=='auto'&&!store)head.append(btn('مشاهدهٔ این دسته',()=>onOpenCategory(key)));grid=el('div');grid.className='pelak-category-catalog-grid'+(key==='auto'&&!store?' pelak-global-car-grid':'');section.append(head,grid);boxes.set(group,grid);results.append(section);}
+  if(key==='auto'&&!store&&typeof window.pelakRenderMarketplaceCarCard==='function'){
+   const same=window.pelakRenderMarketplaceCarCard(row);if(same){cards.push(same);grid.append(same.node);same.activate();return;}
+  }
   const card=createCategoryCard({...row,category:store?row.category:key},{db,category:store?row.category:key,store,onOpen:store?(onOpenStore?()=>onOpenStore(row.category,row.id):undefined):key==='auto'?undefined:()=>openCategoryDetail(row,{db})});
   cards.push(card);grid.append(card.node);
  }
