@@ -38,6 +38,7 @@ jobs:
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/pelak-visual-server.log 2>&1 &
           sleep 2
           node tests/visual-polish.e2e.mjs
+          node tests/registration-location.e2e.mjs
       - name: Upload mobile and desktop previews
         if: always()
         uses: actions/upload-artifact@v4

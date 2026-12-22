@@ -1,3 +1,4 @@
+import {installCategoryFormStyle} from './pelak-category-form-style.mjs';
 import {applySearchLocation} from './pelak-all-category-search.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
 import {createCategoryCard} from './pelak-category-card.mjs';
@@ -68,40 +69,60 @@ export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,l
  function reset(){inventoryCleanup?.();inventoryCleanup=null;clearTimeout(timer);++epoch;offset=0;clearCards();detail.replaceChildren();grid.hidden=false;pager.reset();paintSuggestions();void pager.start();}
  function debounce(){clearTimeout(timer);epoch++;pager.reset(false);paintSuggestions();timer=setTimeout(reset,260);}
  search.addEventListener('input',debounce);city.addEventListener('input',debounce);sector.addEventListener('change',reset);
- root.replaceChildren(el('h2',labels[k]),btn(k==='property'?'ثبت دفتر مشاور املاک':k==='stay'?'ثبت اقامتگاه':k==='business'?'ثبت کسب‌وکار':'ثبت فروشگاه',()=>{cleanup?.();cleanup=mountStorefrontOwner(registration,db,{category:k});}),search,suggestions,...(!location?[city]:[]),...(k==='business'?[sector]:[]),message,grid,more,detail,registration);
+ installCategoryFormStyle(root.ownerDocument);
+ const directoryHead=el('div');directoryHead.className='pelak-storefront-directory-head';
+ const register=btn(k==='property'?'ثبت دفتر مشاور املاک':k==='stay'?'ثبت اقامتگاه':k==='business'?'ثبت کسب‌وکار':'ثبت فروشگاه',()=>{if(cleanup){registration.scrollIntoView({block:'start'});return;}registration.hidden=false;cleanup=mountStorefrontOwner(registration,db,{category:k,onClose:()=>{cleanup?.();cleanup=null;registration.hidden=true;register.focus();}});registration.scrollIntoView({block:'start'});});register.className='pelak-storefront-register';
+ const filters=el('div');filters.className='pelak-storefront-directory-filters';filters.append(search,...(!location?[city]:[]),...(k==='business'?[sector]:[]));
+ directoryHead.append(el('h2',labels[k]),register,filters);registration.hidden=true;registration.className='pelak-storefront-registration';
+ root.replaceChildren(directoryHead,registration,suggestions,message,grid,more,detail);
  if(k==='stay')message.textContent='فهرست عمومی این بخش هنوز فعال نیست.';
  else if(initialStoreId&&/^[a-f0-9-]{36}$/i.test(initialStoreId)){const v=++epoch;message.textContent='در حال دریافت فروشگاه…';void db.from(pub).select('id,category,name,city,neighborhood,description,contact_phone,trade_key').eq('id',initialStoreId).eq('category',k).maybeSingle().then(r=>{if(!active||epoch!==v)return;if(r.error||!r.data){message.textContent='فروشگاه در دسترس نیست.';return;}message.textContent='';openStore(r.data,null);}).catch(()=>{if(active)message.textContent='فروشگاه در دسترس نیست.';});}else reset();
  return ()=>{active=false;epoch++;clearTimeout(timer);pager.close();clearCards();inventoryCleanup?.();cleanup?.();root.replaceChildren();};
 }
-export function mountStorefrontOwner(root,db,{category}){
- const k=key(category),api=storefrontAPI(db),form=el('form'),status=el('p'),controls=el('div');let row,active=true,busy=false;
- const fields={tradeKey:el('select'),name:el('input'),city:el('input'),neighborhood:el('input'),description:el('textarea'),consent:el('input')};
- fields.consent.type='checkbox';fields.name.required=fields.city.required=true;fields.name.minLength=fields.city.minLength=2;
- fields.name.maxLength=100;fields.city.maxLength=80;fields.neighborhood.maxLength=100;fields.description.maxLength=700;
- status.setAttribute('role','status');
- function label(text,a){const l=el('label',text);l.append(a);return l;}
+export function mountStorefrontOwner(root,db,{category,onClose}){
+ const k=key(category),api=storefrontAPI(db),form=el('form'),status=el('p'),controls=el('div'),editor=el('div'),section=el('section'),grid=el('div');let row,active=true,busy=false;
+ installCategoryFormStyle(root.ownerDocument);editor.className='pelak-ad-editor pelak-storefront-editor';
+ section.className='pelak-ad-editor__section';grid.className='pelak-ad-editor__grid';controls.className='pelak-ad-editor__actions';
+ status.setAttribute('role','status');status.className='pelak-ad-editor__message';
+ form.setAttribute('aria-label','فرم ثبت دفتر یا فروشگاه');form.hidden=true;
+ const fields={tradeKey:el('select'),name:el('input'),province:el('select'),city:el('select'),neighborhood:el('input'),description:el('textarea'),consent:el('input')};
+ fields.province.setAttribute('aria-label','استان *');fields.city.setAttribute('aria-label','شهر *');fields.consent.type='checkbox';fields.name.required=fields.province.required=fields.city.required=true;fields.name.minLength=2;
+ fields.name.maxLength=100;fields.name.placeholder=k==='property'?'نام دفتر مشاور املاک':'نام کسب‌وکار یا فروشگاه';
+ fields.neighborhood.maxLength=100;fields.neighborhood.placeholder='مثلاً گلسار';fields.description.maxLength=700;fields.description.rows=4;fields.description.placeholder='معرفی کوتاه فعالیت و خدمات';
+ const location=window.PelakLocation?.bindRegistrationSelect(fields.province,fields.city);
+ if(!location){fields.province.append(el('option','فهرست استان‌ها در دسترس نیست'));fields.province.firstChild.value='';fields.city.disabled=true;}
+ function label(text,a,wide=false){const l=el('label');l.className='pelak-ad-editor__field'+(wide?' pelak-ad-editor__field--wide':'');l.append(el('span',text),a);return l;}
  if(k==='business'){
   const tradeSearch=el('input');tradeSearch.type='search';tradeSearch.placeholder='مثلاً لوله‌کش';
   fields.tradeKey.name='tradeKey';fields.tradeKey.required=true;fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن');
   tradeSearch.oninput=()=>fillTradeSelect(fields.tradeKey,tradeSearch.value,'رسته را انتخاب کن',fields.tradeKey.value);
-  form.append(label('جست‌وجوی رسته',tradeSearch),label('رستهٔ شغلی',fields.tradeKey));
+  grid.append(label('جست‌وجوی رسته',tradeSearch,true),label('رستهٔ شغلی *',fields.tradeKey,true));
  }
- for(const [a,text] of [['name','نام دفتر یا فروشگاه'],['city','شهر'],['neighborhood','محله'],['description','معرفی کوتاه']])form.append(label(text,fields[a]));
- if(k!=='stay')form.append(label('اجازه می‌دهم بعد از تأیید، شمارهٔ تأییدشدهٔ حسابم نمایش داده شود.',fields.consent));
- const save=el('button','ذخیرهٔ پیش‌نویس');save.type='submit';form.append(save);
- async function doAction(f){if(busy)return;busy=true;try{await f();await refresh();}catch(e){if(active)status.textContent=e.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'?'پیش‌نویس ذخیره شد؛ برای ارسال، شمارهٔ همراه ایران را در پلاک من تأیید کن.':e.message;}finally{busy=false;}}
+ grid.append(label(k==='property'?'نام دفتر مشاور املاک *':'نام فروشگاه یا کسب‌وکار *',fields.name,true),label('استان *',fields.province),label('شهر *',fields.city),label('محله (اختیاری)',fields.neighborhood,true),label('معرفی کوتاه (اختیاری)',fields.description,true));
+ section.append(grid);
+ if(k!=='stay'){const consent=el('label');consent.className='pelak-ad-editor__consent pelak-storefront-consent';consent.append(fields.consent,el('span','اجازه می‌دهم بعد از تأیید، شمارهٔ تأییدشدهٔ حسابم نمایش داده شود.'));section.append(consent);}
+ const save=el('button','ذخیرهٔ پیش‌نویس');save.type='submit';
+ const actions=el('div');actions.className='pelak-ad-editor__actions pelak-storefront-actions';
+ if(k!=='stay'){const send=btn('ارسال برای بررسی',()=>{if(!validate())return;void doAction(async()=>{row=await api.save(k,payload(),row?.id);await api.send(row.id);});});send.className='pelak-ad-editor__primary';actions.append(send);}
+ else save.className='pelak-ad-editor__primary';actions.append(save);
+
+ form.append(section,actions);
+ function payload(){return Object.fromEntries(Object.entries(fields).map(([a,i])=>[a,a==='consent'?i.checked:i.value]));}
+ function validate(){if(!location?.valid()){status.textContent='ابتدا استان و سپس شهر را از فهرست انتخاب کنید.';(!fields.province.value?fields.province:fields.city).focus();return false;}return form.reportValidity();}
+ async function doAction(f){if(busy)return;busy=true;form.inert=true;form.setAttribute('aria-busy','true');for(const b of controls.querySelectorAll('button'))b.disabled=true;try{await f();await refresh();}catch(e){if(active)status.textContent=e.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'?'پیش‌نویس ذخیره شد؛ برای ارسال، شمارهٔ همراه ایران را در پلاک من تأیید کن.':e.message;}finally{busy=false;form.inert=false;form.setAttribute('aria-busy','false');for(const b of controls.querySelectorAll('button'))b.disabled=false;}}
  async function refresh(){
   row=await api.mine(k);if(!active)return;
-  for(const a of ['name','city','neighborhood','description'])fields[a].value=row?.[a]??'';
+  for(const a of ['name','neighborhood','description'])fields[a].value=row?.[a]??'';
+  location?.setCity(row?.city??'',fields.province.value);
   fields.consent.checked=row?.share_verified_phone===true;if(k==='business'){fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن',row?.trade_key??'');}
   form.hidden=!!row&&!['draft','returned'].includes(row.status);
   status.textContent=row?({draft:'پیش‌نویس',pending:'منتظر بررسی',returned:'برگشت برای اصلاح',approved:'نمایش عمومی فعال است'}[row.status]??''):'';
   controls.replaceChildren();
-  if(row&&['draft','returned'].includes(row.status)&&k!=='stay')controls.append(btn('ارسال برای بررسی',()=>void doAction(()=>api.send(row.id))));
   if(row?.status==='approved')controls.append(btn('توقف نمایش عمومی',()=>void doAction(()=>api.publish(row.id,false))));
  }
- form.onsubmit=e=>{e.preventDefault();void doAction(()=>api.save(k,Object.fromEntries(Object.entries(fields).map(([a,i])=>[a,a==='consent'?i.checked:i.value])),row?.id));};
- root.replaceChildren(el('h3','درخواست ثبت'),form,controls,status);window.PelakLocation?.bindCityInput(fields.city);void refresh().catch(error=>{if(active)status.textContent=error.message;});
+ form.onsubmit=e=>{e.preventDefault();if(!validate())return;void doAction(async()=>{row=await api.save(k,payload(),row?.id);});};
+ const heading=el('h2',k==='property'?'ثبت دفتر مشاور املاک':k==='business'?'ثبت کسب‌وکار':k==='stay'?'ثبت اقامتگاه':'ثبت فروشگاه');
+ const head=el('div');head.className='pelak-storefront-editor-head';head.append(heading);if(onClose)head.append(btn('بستن فرم',()=>{if(!busy)onClose();}));editor.append(head,form,controls,status);root.replaceChildren(editor);void refresh().catch(error=>{if(active){status.textContent=error.message;if(error.message==='اول وارد حساب پلاک شو.'){const signIn=btn('ورود به پلاک',()=>{if(window.pelakNavigate)window.pelakNavigate('auth');else window.location.assign('/?pelakView=auth');});signIn.className='pelak-ad-editor__primary';controls.replaceChildren(signIn);}}});
  return ()=>{active=false;root.replaceChildren();};
 }
 export function mountStorefrontReview(root,db){
