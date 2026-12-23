@@ -31,14 +31,15 @@ async function testViewport(width, height, label) {
   await page.locator('html.pelak-approved-ui').waitFor({ state: 'attached', timeout: 15000 });
   await page.locator('#pelakApprovedTools').waitFor({ state: 'visible', timeout: 15000 });
   const tools = page.locator('#pelakApprovedTools .pelak-tool-grid');
-  assert.equal(await tools.locator(':scope > :is(a,button)').count(), 6, label + ': six equal-priority homepage tools');
+  assert.equal(await tools.locator(':scope > :is(a,button):visible').count(), 5, label + ': five visible homepage tools; advanced search moved to shared filters');
   assert.equal(await page.locator('main [data-pelak-explore-preview], main #pelak-price-shortcut').count(), 0, label + ': no duplicate homepage shortcuts');
   for(const href of ['/radar.html','/prices/','/car-price','/comparisons/','/showrooms/']){
     assert.ok(await tools.locator('a[href="'+href+'"]').isVisible(), label + ': visible '+href);
   }
-  assert.ok(await tools.locator('button[data-pelak-view="search"]').isVisible());
+  assert.equal(await tools.locator('button[data-pelak-view="search"]').isVisible(),false,label+': no duplicate search control in tools');
+  assert.ok(await page.locator('#pelakCompactFilterToggle').isVisible(),label+': shared compact filters visible');
   assert.equal(await page.locator('.pelak-sort-row button').count(),3);
-  assert.ok(await page.locator('.pelak-sort-row [data-sort="newest"]').isVisible());
+  assert.equal(await page.locator('.pelak-sort-row [data-sort="newest"]').isVisible(),false,label+': sort is collapsed in shared filters');
   assert.ok(await page.locator('#pelakHomeFreeListing').isVisible(), label + ': free listing stays by search');
   assert.ok(await page.locator('.pelak-header-account').isVisible(), label + ': account access');
   assert.ok(await page.locator('#pelakQuickQuery').isVisible(), label + ': search access');
@@ -78,7 +79,9 @@ async function testViewport(width, height, label) {
     label + ': menu groups can expand');
   await page.locator('#pelakCloseMenu').click();
 
-  await tools.locator('button[data-pelak-view="search"]').click();
+  await page.locator('#pelakCompactFilterToggle').click();
+  const filterDialog=page.locator('#pelakVehicleFilterDialog');await filterDialog.waitFor({state:'visible'});
+  assert.ok(await filterDialog.locator('.pelak-sort-row [data-sort="newest"]').isVisible(),label+': real sort control remains accessible');
   const showMore = page.locator('.pv-search-expand-button');
   assert.ok(await showMore.isVisible(), label + ': specialist filters control exists');
   assert.equal(await page.locator('#engineMinFilter').isVisible(), false,
@@ -89,6 +92,8 @@ async function testViewport(width, height, label) {
   await showMore.click();
   assert.equal(await page.locator('#engineMinFilter').isVisible(), false,
     label + ': specialist filters can be collapsed again');
+  await filterDialog.getByRole('button',{name:'بستن',exact:true}).click();
+  await filterDialog.waitFor({state:'detached'});
 
   const footer = page.locator('footer.foot .pv-footer-compact');
   assert.equal(await footer.count(),1,label+': compact footer');

@@ -56,7 +56,7 @@ function bindListingGallery(media,step){
  const control=e=>e.target.closest?.('button,a,input,select,textarea,summary');
  let start=null,suppress=false;
  media.addEventListener('dragstart',e=>{if(e.target.tagName==='IMG')e.preventDefault();});
- media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};});
+ media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.pointerType==='mouse'){e.preventDefault();media.focus({preventScroll:true});try{media.setPointerCapture(e.pointerId);}catch(_){}}});
  media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx)){start=null;return;}if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.25&&e.pointerType!=='touch'){try{media.setPointerCapture(e.pointerId);}catch(_){}}});
  media.addEventListener('pointerup',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.25){suppress=true;step(dx<0?1:-1);}});
  media.addEventListener('pointercancel',()=>{start=null;});
@@ -161,7 +161,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
 @media(max-width:350px){.pelak-category-card.pelak-category-card--listing,html.pelak-approved-ui.pelak-pwa-mode .pelak-category-card.pelak-category-card--listing{grid-template-columns:minmax(0,40%) minmax(0,1fr)}.pelak-category-card--listing .pelak-category-card-media,.pelak-category-card.pelak-category-card--listing.pelak-category-card--no-media .pelak-category-card-media,html.pelak-approved-ui.pelak-pwa-mode .pelak-category-card--listing .pelak-category-card-media,html.pelak-approved-ui.pelak-pwa-mode .pelak-category-card.pelak-category-card--listing.pelak-category-card--no-media .pelak-category-card-media{width:100%;height:126px}}
 `;document.head.append(style);}
  const card=el('article');card.className='pelak-category-card'+(category==='auto'?' pelak-category-card--auto':'')+(full?' pelak-category-card--full':'');
- const media=el('div');media.className='pelak-category-card-media';const makeImage=()=>{const img=el('img');img.alt='عکس آگهی '+(row.title??row.name??'');img.loading='eager';img.decoding='async';img.fetchPriority=full||prime?'high':'auto';img.hidden=true;return img;};let image=makeImage();const scheduling=!full&&!prime&&!store&&category!=='auto'?categoryCoverPriority(media):null;
+ const media=el('div');media.className='pelak-category-card-media';const makeImage=()=>{const img=el('img');img.alt='عکس آگهی '+(row.title??row.name??'');img.loading='eager';img.decoding='async';img.fetchPriority=full||prime?'high':'auto';img.hidden=true;img.draggable=false;return img;};let image=makeImage();const scheduling=!full&&!prime&&!store&&category!=='auto'?categoryCoverPriority(media):null;
  const fallback=el('div');fallback.className='pelak-category-card-fallback';fallback.append(symbol(category),el('span',categoryName??'پلاک'));media.append(fallback,image);
  const source=(store?[row.avatar_path]:category==='lost_documents'?[]:category==='auto'?row.image_paths??[]:row.photo_paths??[]).filter(path=>typeof path==='string'&&!path.includes('..')&&(category==='auto'&&!store||path.startsWith(row.id+'/'))).slice(0,8);
  if(store)card.classList.add('pelak-category-card--store');
