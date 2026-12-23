@@ -1,5 +1,6 @@
 import {mountStandaloneCategoryShell} from './pelak-category-shell.mjs';
 import {mountCategoryReports} from './pelak-category-reports.mjs';
+import {validAvatar,inspectAvatarJpeg} from './pelak-storefront-avatar.mjs';
 import * as adminQueue from './pelak-category-admin-queue.mjs';
 import {attachPelakCategoryHome} from './pelak-category-live-host.mjs';
 import {mountLiveCategoryEntry,categoryAtPath} from './pelak-category-live-entry.mjs';
@@ -27,8 +28,8 @@ export async function activateStandalone(root,db,path){
   if(!categoryAtPath(path))throw Error('این دسته در دسترس نیست.');
   stop=mountLiveCategoryEntry(root,db,{path,capabilities,params,openLogin,onOpenOwner:showOwner,onOpenStore:c=>showOwner(c,'offer','store'),geography,onSectionChange:section=>{params.set('section',section);params.delete('ad');},onModeChange:mode=>{params.set('mode',mode);params.delete('store');params.delete('stores');params.delete('ad');}});
  };
- try{if(!await backendReady(db))throw Error('این بخش هنوز در دسترس نیست.');capabilities=await propertyCapabilities(db);browse();window.addEventListener('pelak:location-change',browse);}
+ try{const [ready,caps]=await Promise.all([backendReady(db),propertyCapabilities(db)]);if(!ready)throw Error('این بخش هنوز در دسترس نیست.');capabilities=caps;browse();window.addEventListener('pelak:location-change',browse);}
  catch(e){if(status)status.textContent=e.message;else root.textContent=e.message;}
 }
-window.PelakCategories=Object.freeze({activateHome,activateStandalone,adminQueue});
+window.PelakCategories=Object.freeze({activateHome,activateStandalone,adminQueue,avatarReview:Object.freeze({validAvatar,inspectAvatarJpeg})});
 window.dispatchEvent(new Event('pelak:category-admin-ready'));

@@ -14,7 +14,19 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
+    # Official image includes the exact three browser engines and all OS dependencies.
+    # Pin its verified immutable manifest and keep the existing hosted runner and time budget.
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
+      options: --ipc=host
+    # GitHub mounts /github/home for a different UID; Firefox refuses to start as root there.
+    # Use the existing root-owned home only inside this isolated QA container.
+    env:
+      HOME: /root
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,19 +34,59 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      # Checkout's temporary HOME has its own safe.directory setting. Repeat the
+      # exact checked-out workspace trust for this disposable root-owned HOME.
+      - name: Verify the checked-out QA workspace
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse --verify HEAD
       - name: Node regressions
         run: node --test tests/*.test.mjs tests/*.test.cjs
-      - name: Install supported browser engines
+      - name: Verify the preinstalled browser engines
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
-          npx playwright install --with-deps chromium firefox webkit
+          node -e "const {chromium,firefox,webkit}=require('playwright'); (async()=>{for(const engine of [chromium,firefox,webkit]){const browser=await engine.launch({headless:true}); console.log(engine.name(),browser.version()); await browser.close();}})().catch(e=>{console.error(e);process.exit(1);})"
+          python3 --version
       - name: Business, painting, gallery, avatar review across browser engines
         run: |
           PELAK_ENGINE=chromium node tests/pr260-browser.e2e.mjs
           PELAK_ENGINE=firefox node tests/pr260-browser.e2e.mjs
           PELAK_ENGINE=webkit node tests/pr260-browser.e2e.mjs
-      - name: Admin pending counts across mobile and desktop
-        run: node tests/admin-pending-counts.e2e.mjs
+          PELAK_ENGINE=chromium node tests/category-card-matrix.e2e.mjs
+          PELAK_ENGINE=firefox node tests/category-card-matrix.e2e.mjs
+          PELAK_ENGINE=webkit node tests/category-card-matrix.e2e.mjs
+      - name: Admin pending counts and safer storefront moderation across mobile and desktop
+        run: |
+          node tests/admin-pending-counts.e2e.mjs
+          node tests/admin-storefront-review.e2e.mjs
+      - name: Form registration across mobile and desktop
+        run: |
+          for width in 320 390 1365; do QA_WIDTHS=$width node tests/category-registration-matrix.e2e.mjs; done
+      - name: Compare integrated homepage and photo priority to active PR260
+        env:
+          PELAK_BASELINE_DIR: /tmp/pelak-phase23-base
+          PELAK_BASELINE_HTML: /tmp/pelak-phase23-base/index.html
+          PELAK_EXPECT_GUEST_ROLE_ZERO: 1
+          PELAK_SPEED_REPEAT: 2
+        run: |
+          git fetch --no-tags --depth=1 origin 5ac61366587dfc666adacce1636a334dc844783a
+          mkdir -p "$PELAK_BASELINE_DIR"
+          git archive FETCH_HEAD index.html pelak-approved-ui.css pelak-visual-polish.js pelak-admin-sections.js pelak-category-live.js pelak-listing-image.mjs pelak-local-draft-recovery.mjs staging/category-listings | tar -x -C "$PELAK_BASELINE_DIR"
+          PELAK_ENGINE=chromium node scripts/qa-stage2-startup.cjs | tee /tmp/pelak-phase23-startup.log
+          python3 - <<'PYCODE'
+          import json, statistics
+          rows=[json.loads(line) for line in open('/tmp/pelak-phase23-startup.log') if line.startswith('{')]
+          for label in ('chromium-mobile','chromium-desktop'):
+              found=[x for x in rows if x['label']==label and x['variant']=='candidate']
+              assert len(found)==2, label
+              lcp=statistics.median(x['lcp'] for x in found); cls=statistics.median(x['cls'] for x in found)
+              print(label,'candidate median LCP',lcp,'CLS',cls)
+              assert lcp<=2500 and cls<=0.1, 'candidate misses controlled speed/layout readiness target'
+          PYCODE
+          node scripts/qa-stage2-category-cover.cjs
       - name: Controlled before-and-after browser comparison
         env:
           PELAK_BASELINE_HTML: /tmp/pelak-stage2-base/index.html

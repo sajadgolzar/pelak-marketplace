@@ -69,6 +69,9 @@ test('admin avatar inspection rejects spoofed MIME and oversized files',async()=
  const fetchBytes=bytes=>async()=>({ok:true,blob:async()=>new Blob([bytes],{type:'image/jpeg'})});
  await assert.rejects(inspectAvatarJpeg('fixture',fetchBytes(new Uint8Array([9,8,7,6]))),/invalid JPEG/);
  await assert.rejects(inspectAvatarJpeg('fixture',fetchBytes(new Uint8Array(1024*1024+1))),/photo size/);
- const jpeg=await inspectAvatarJpeg('fixture',fetchBytes(new Uint8Array([255,216,255,1,255,217])));
+ const frame=(width,height)=>new Uint8Array([255,216,255,192,0,11,8,height>>8,height&255,width>>8,width&255,1,1,17,0,255,217]);
+ await assert.rejects(inspectAvatarJpeg('fixture',fetchBytes(frame(65535,65535))),/dimensions/);
+ await assert.rejects(inspectAvatarJpeg('fixture',fetchBytes(new Uint8Array([255,216,255,1,255,217]))),/invalid JPEG/);
+ const jpeg=await inspectAvatarJpeg('fixture',fetchBytes(frame(64,64)));
  assert.equal(jpeg.type,'image/jpeg');
 });

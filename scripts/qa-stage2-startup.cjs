@@ -33,7 +33,8 @@ async function run(){
    page.on('pageerror',e=>errors.push(String(e.message)));
    await page.addInitScript(standalone=>{
     if(standalone)Object.defineProperty(navigator,'standalone',{value:true});
-    window.qa={lcp:0,cls:0,feed:0};window.addEventListener('pelak:public-loaded',()=>window.qa.feed=performance.now());
+    window.qa={lcp:0,cls:0,feed:0,legacyFrames:0,frames:0};
+    const sample=()=>{qa.frames++;const footer=document.querySelector("footer.foot > .wrap");const cards=[...document.querySelectorAll("#carsGrid .car-card")];if((footer&&footer.getClientRects().length&&!footer.classList.contains("pv-footer-compact"))||cards.some(c=>c.getClientRects().length&&(!c.classList.contains("pelak-compact-public-card")||!c.querySelector(".pelak-card-bottom")||!c.querySelector(".pelak-feed-social"))))qa.legacyFrames++;requestAnimationFrame(sample);};requestAnimationFrame(sample);window.addEventListener('pelak:public-loaded',()=>window.qa.feed=performance.now());
     try{new PerformanceObserver(l=>l.getEntries().forEach(e=>qa.lcp=e.startTime)).observe({type:'largest-contentful-paint',buffered:true})}catch{}
     try{new PerformanceObserver(l=>l.getEntries().forEach(e=>{if(!e.hadRecentInput)qa.cls+=e.value})).observe({type:'layout-shift',buffered:true})}catch{}
    },!!standalone);
@@ -61,6 +62,7 @@ async function run(){
    // Only the guest role probes should disappear; analytics remains mounted.
    const roleRequests=requests.filter(x=>x===roleRpc).length;
    if(variant==='candidate'&&process.env.PELAK_EXPECT_GUEST_ROLE_ZERO)assert.equal(roleRequests,0,'guest admin role calls');
+   if(variant==='candidate'){assert.ok(stats.frames>10,'sampled actual rendering frames');assert.equal(stats.legacyFrames,0,'old footer and card layout must never be rendered');}
    if(await page.locator('#pelakMenuTrigger').isVisible()){await page.locator('#pelakMenuTrigger').click();assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'),'false');await page.keyboard.press('Escape');assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'),'true');}const metrics={label,variant,...stats,roleRequests,requests:requests.length,errors};results.push(metrics);console.log(JSON.stringify(metrics));
    await context.close();
   }}finally{await browser.close()}

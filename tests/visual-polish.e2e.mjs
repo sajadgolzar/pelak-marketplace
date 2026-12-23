@@ -209,6 +209,8 @@ async function testDelayedShellGeometry() {
       return {header:header.height,tools:tools.height,overflow:document.documentElement.scrollWidth-innerWidth};
     });
     const early=await geometry();
+    assert.equal(await page.locator('footer.foot > .pv-footer-compact').count(),1,'final footer is already in server HTML');
+    assert.equal(await page.locator('footer.foot > .wrap:not(.pv-footer-compact)').count(),0,'no old footer shell');
     assert.ok(early.tools>40,'fallback tools remain visible');
     assert.equal(early.overflow,0,'fallback fits narrow viewport');
     await page.locator('html.pelak-approved-ui').waitFor({state:'attached',timeout:12000});
@@ -290,6 +292,7 @@ async function testNews(width) {
     await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
     await page.goto('http://127.0.0.1:8765/', { waitUntil: 'domcontentloaded' });
     const news = page.locator('.pelak-news-banner');
+    await news.waitFor({state:'visible', timeout:12000});
     assert.ok(await news.isVisible());
     assert.ok((await news.boundingBox()).width <= width);
     assert.ok(await news.locator('li a').count());
