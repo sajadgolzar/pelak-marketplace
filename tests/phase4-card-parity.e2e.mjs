@@ -81,8 +81,14 @@ try{
   assert.equal(await cat.locator('.pelak-category-share').count(),1);assert.equal(await cat.locator('.pelak-bookmark,.ps-bar').count(),0,'no fake car social controls for non-car IDs');
   await cat.locator('.pelak-category-share').click();assert.equal(await p.evaluate(()=>qaShared.at(-1)?.url),'https://pelakauto.ir/market/ad/'+art.id+'/');
   assert.equal(await cat.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);await cat.locator('.pelak-category-card-media').press('ArrowLeft');await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۲'}).waitFor();
-  const media=cat.locator('.pelak-category-card-media');await media.scrollIntoViewIfNeeded();
-  const box=await media.boundingBox();await p.mouse.move(box.x+box.width*.25,box.y+box.height*.45);await p.mouse.down();await p.mouse.move(box.x+box.width*.85,box.y+box.height*.45,{steps:5});await p.mouse.up();await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۲'}).waitFor();
+  const media=cat.locator('.pelak-category-card-media');
+  // A sticky mobile header can cover a merely viewport-visible gallery in Firefox.
+  // Center the real card and verify the actual hit target before dragging.
+  await media.evaluate(el=>el.scrollIntoView({block:'center',inline:'center',behavior:'instant'}));
+  await p.waitForFunction(()=>{const el=document.querySelector('.pelak-unified-ad-feed .pelak-category-card--listing .pelak-category-card-media');if(!el)return false;const b=el.getBoundingClientRect();return [.25,.85].every(x=>{const target=document.elementFromPoint(b.x+b.width*x,b.y+b.height*.45);return target&&el.contains(target)&&!target.closest('button,a,input,select,textarea,summary');});});
+  await media.evaluate(el=>{window.qaGalleryPointers=[];for(const type of ['pointerdown','pointerup','pointercancel','dragstart'])el.addEventListener(type,e=>window.qaGalleryPointers.push([type,e.pointerType,e.clientX,e.clientY,e.target.tagName]),true);});
+  const box=await media.boundingBox();await p.mouse.move(box.x+box.width*.25,box.y+box.height*.45);await p.mouse.down();await p.mouse.move(box.x+box.width*.85,box.y+box.height*.45,{steps:6});await p.mouse.up();
+  try{await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۲'}).waitFor();}catch(e){console.error('Gallery mouse gesture',engine,width,await p.evaluate(()=>qaGalleryPointers));throw e;}
   if(width<760){await media.evaluate(el=>{const b=el.getBoundingClientRect(),base={bubbles:true,pointerType:'touch',pointerId:41,isPrimary:true,button:0,clientY:b.y+40};el.dispatchEvent(new PointerEvent('pointerdown',{...base,clientX:b.x+b.width*.9}));el.dispatchEvent(new PointerEvent('pointerup',{...base,clientX:b.x+b.width*.15}));});await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۲'}).waitFor();}
   if(process.env.PELAK_PREVIEW_DIR)await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/post5-cards-'+engine+'-'+width+(pwa?'-pwa':'')+'.png'});
   await cat.getByRole('button',{name:/مشاهده آگهی کامل/}).click();const cd=p.locator('dialog.pelak-category-dialog');await cd.waitFor();await cd.locator('.pelak-category-contact summary').click();assert.equal(await cd.locator('a[href^="tel:"]').getAttribute('href'),'tel:'+art.contact_phone);assert.equal(await cd.locator('a[href^="sms:"]').getAttribute('href'),'sms:'+art.contact_phone);

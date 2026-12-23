@@ -161,8 +161,14 @@ async function open(p,c){
   await p.locator('button[data-newspaper-category='+sub+']').click();await p.getByRole('button',{name:paper[c.k],exact:true}).click();
   if(['lost_items','lost_documents'].includes(c.k))await p.getByLabel('نوع مورد گمشده یا پیداشده',{exact:true}).selectOption(c.k);
  }else{
-  await p.locator('#pelakRealCategoryTabs button[data-category='+c.k+']').click();
-  await p.getByRole('button',{name:views[c.k],exact:true}).click();
+  if(['services','parts'].includes(c.k)){
+   await p.locator('#pelakRealCategoryTabs button[data-category=services]').click();
+   await p.locator('#pelakRealCategoryHost [data-market-subgroup='+c.k+']').click();
+   if(c.k==='parts')await p.getByRole('button',{name:views.parts,exact:true}).click();
+  }else{
+   await p.locator('#pelakRealCategoryTabs button[data-category='+c.k+']').click();
+   await p.getByRole('button',{name:views[c.k],exact:true}).click();
+  }
   const intent=p.locator('#pelakRealCategoryHost button[data-intent='+c.intent+']');if(await intent.count())await intent.click();
  }
  if(!Object.hasOwn(paper,c.k))await p.getByRole('button',{name:'＋ ثبت آگهی'}).click();
