@@ -3014,7 +3014,7 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
    get('adminDraft').textContent=carCounts?'پیش‌نویس خودرو: '+Number(carCounts.draft||0).toLocaleString('fa-IR'):'';
    get('adminPublished').textContent=carCounts?'خودروی منتشرشده: '+Number(carCounts.published||0).toLocaleString('fa-IR'):'';
    for(const id of ['adminTotal','adminDraft','adminPublished'])get(id).hidden=!carCounts;
-   renderAdmin();reviewControls();
+   renderAdmin();reviewControls();window.pelakRefreshAdminPendingCounts?.();
   }catch(e){if(active()){reviewMatching=0;reviewControls();notice('خطا در دریافت فهرست مدیریت: '+e.message,true);}}
  }
  function adminPhotoOnDemand(el,item,request,uid){
@@ -3250,7 +3250,7 @@ function prepareAdminPanel(){
  const ready=document.readyState==='loading'?new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true})):Promise.resolve();
  adminPanelTask=ready.then(()=>{
   if(!adminAllowed||viewNow!=='admin')return null;
-  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=8');
+  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=9');
  }).then(result=>{
   if(result===null||!adminAllowed||viewNow!=='admin')return;
   if(window.pelakMountAdminSections?.()!==true)throw new Error('admin sections unavailable');

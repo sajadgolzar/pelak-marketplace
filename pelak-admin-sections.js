@@ -54,6 +54,7 @@
     select.dispatchEvent(new Event('change',{bubbles:true}));
     for(const item of statusButtons)item.setAttribute('aria-pressed',String(item===button));
     syncDraftArea();
+    paintListingCounts();
     window.dispatchEvent(new CustomEvent('pelak:admin-listing-status',{detail:{status:value}}));
    });
    statusButtons.push(button);listingTabs.append(button);
@@ -78,6 +79,127 @@
   showroomBadge.setAttribute('role','status');
   showroomBadge.hidden=true;
   tabs.showrooms.append(showroomTabLabel,showroomBadge);
+  // The listing count is the actual pending moderation queue, not all drafts.
+  const listingTabLabel=document.createElement('span'),listingBadge=document.createElement('span');
+  const pendingButton=statusButtons.find(b=>b.dataset.status==='pending');
+  const pendingBadge=document.createElement('span');
+  for(const badge of [listingBadge,pendingBadge]){
+   badge.className='pelak-admin-pending-count';badge.hidden=true;
+  }
+  listingBadge.setAttribute('role','status');
+  tabs.listings.append(listingTabLabel,listingBadge);pendingButton.append(pendingBadge);
+  const categoryTabs=document.createElement('nav');categoryTabs.id='pelakAdminPendingCategoryTabs';categoryTabs.hidden=true;
+  categoryTabs.setAttribute('aria-label','دسته‌های آگهی‌های منتظر بررسی');
+  filter.prepend(categoryTabs);
+  let countActor=null,countEpoch=0,countBusy=false,countAgain=false,countChecked=0,countState=null;
+  const countNumber=value=>typeof value==='number'&&Number.isSafeInteger(value)&&value>=0?value:null;
+  function paintCount(badge,value,visible){
+   const current=visible?(value===null?'—':value.toLocaleString('fa-IR')):'';
+   if(badge.textContent!==current)badge.textContent=current;
+   badge.hidden=!visible;
+   badge.dataset.state=value===0?'clear':'attention';
+   badge.title=value===null?'شمارش در دسترس نیست':'منتظر بررسی: '+current;
+   badge.setAttribute('aria-label',badge.title);
+  }
+  function countVisible(){return !!adminUser()&&!root.hidden&&!root.classList.contains('hidden')&&!document.hidden;}
+  function clearListingCounts(){
+   ++countEpoch;countActor=null;countBusy=false;countAgain=false;countChecked=0;countState=null;
+   paintCount(listingBadge,null,false);paintCount(pendingBadge,null,false);
+   categoryTabs.hidden=true;categoryTabs.replaceChildren();
+   filter.querySelector('select[aria-label="فیلتر دستهٔ آگهی‌های مدیریت"]')?.parentElement.classList.remove('pelak-counted-category-select');
+  }
+  function paintListingCounts(){
+   const visible=countVisible()&&countActor===adminUser()&&countState!==null;
+   paintCount(listingBadge,countState?.total??null,visible);
+   paintCount(pendingBadge,countState?.total??null,visible);
+   const select=filter.querySelector('select[aria-label="فیلتر دستهٔ آگهی‌های مدیریت"]');
+   const showCategories=visible&&countState.role==='super_admin'&&active==='listings'&&
+    document.getElementById('adminStatusFilter').value==='pending'&&select&&!select.parentElement.hidden;
+   categoryTabs.hidden=!showCategories;
+   select?.parentElement.classList.toggle('pelak-counted-category-select',!!showCategories);
+   if(!showCategories)return;
+   const options=[...select.options];
+   if(categoryTabs.children.length!==options.length||options.some((o,i)=>categoryTabs.children[i]?.dataset.category!==o.value)){
+    categoryTabs.replaceChildren(...options.map(option=>{
+     const b=document.createElement('button');b.type='button';b.className='btn outline mini';b.dataset.category=option.value;
+     const caption=document.createElement('span');caption.textContent=option.textContent;
+     const badge=document.createElement('span');badge.className='pelak-admin-pending-count';b.append(caption,badge);
+     b.onclick=()=>{if(!countVisible()||countActor!==adminUser()||countState?.role!=='super_admin')return;select.value=option.value;select.dispatchEvent(new Event('change',{bubbles:true}));paintListingCounts();};
+     return b;
+    }));
+   }
+   for(const b of categoryTabs.children){
+    const value=b.dataset.category==='all'?countState.total:countState.byCategory[b.dataset.category]??null;
+    b.setAttribute('aria-pressed',String(select.value===b.dataset.category));
+    paintCount(b.lastElementChild,value,true);
+   }
+  }
+  async function loadListingCounts(force=false){
+   if(!countVisible())return;
+   const actor=adminUser();
+   if(countActor!==actor){clearListingCounts();countActor=actor;}
+   if(countBusy){if(force)countAgain=true;return;}
+   if(!force&&countChecked&&Date.now()-countChecked<45000)return;
+   const epoch=++countEpoch;
+   const current=()=>epoch===countEpoch&&actor===adminUser()&&countVisible();
+   countBusy=true;countChecked=Date.now();
+   try{
+    const roleResult=await db.rpc('pelak_my_admin_role');
+    if(!current())return;
+    if(roleResult.error||!['super_admin','owner','admin','moderator'].includes(roleResult.data)){clearListingCounts();return;}
+    const verifiedRole=roleResult.data;
+    const queue=window.PelakCategories?.adminQueue;
+    const [car,category]=await Promise.allSettled([
+     db.rpc('pelak_admin_review_page_v1',{p_status:'pending',p_risk:'all',p_offset:0,p_limit:1}),
+     verifiedRole==='super_admin'?db.rpc('pelak_category_review_counts'):Promise.resolve(null)
+    ]);
+    if(!current())return;
+    const result=car.status==='fulfilled'&&!car.value?.error?car.value?.data:null;
+    const carCount=countNumber(result?.matching);
+    const byCategory={car:carCount};
+    let categoryTotal=verifiedRole==='super_admin'?null:0;
+    if(verifiedRole==='super_admin'&&queue){
+     const records=category.status==='fulfilled'&&!category.value?.error&&Array.isArray(category.value?.data)?category.value.data:[];
+     const keys=Object.keys(queue.queueLabels);
+     for(const key of keys){
+      const matches=records.filter(row=>row.category===key);
+      byCategory[key]=matches.length===1?countNumber(matches[0].pending_count):null;
+     }
+     // Older servers can lack the grouped RPC. Use the existing exact, RLS-
+     // protected queue counter in bounded batches; never infer zero on error.
+     const missing=keys.filter(key=>byCategory[key]===null);
+     if(typeof queue.categoryReviewCount==='function'){
+      for(let i=0;i<missing.length;i+=4){
+       if(!current())return;
+       await Promise.all(missing.slice(i,i+4).map(async key=>{
+        try{byCategory[key]=countNumber(await queue.categoryReviewCount(db,{status:'pending',category:key}));}catch{}
+       }));
+      }
+     }
+     if(!current())return;
+     if(keys.every(key=>byCategory[key]!==null)){
+      categoryTotal=countNumber(keys.reduce((n,key)=>n+byCategory[key],0));
+     }
+    }
+    const total=carCount===null||categoryTotal===null?null:countNumber(carCount+categoryTotal);
+    countState={total,byCategory,role:verifiedRole};
+    paintListingCounts();
+   }catch{
+    if(current()){countState={total:null,byCategory:{},role:null};paintListingCounts();}
+   }finally{
+    if(epoch===countEpoch){countBusy=false;if(countAgain){countAgain=false;void loadListingCounts(true);}}
+   }
+  }
+  // Existing list refresh runs after moderation and is also used after a filter change.
+  window.pelakRefreshAdminPendingCounts=()=>{paintListingCounts();void loadListingCounts(true);};
+  const countStyle=document.createElement('style');countStyle.textContent=
+   '.pelak-admin-pending-count:not([hidden]){display:inline-block;margin-inline-start:.35em;border-radius:20px;padding:2px 7px;background:#ffe5a8;color:#654009;font-size:.81em;font-weight:800}'+
+   '.pelak-admin-pending-count[data-state="clear"]{background:#e5f3ed;color:#225a44}'+
+   '#pelakAdminPendingCategoryTabs:not([hidden]){display:flex;gap:6px;overflow-x:auto;padding:3px 1px 9px;margin:6px 0;max-width:100%}'+
+   '#pelakAdminPendingCategoryTabs[hidden],.pelak-counted-category-select{display:none!important}'+
+   '#pelakAdminPendingCategoryTabs button{flex:none;white-space:nowrap;min-height:44px}#pelakAdminPendingCategoryTabs button[aria-pressed="true"]{background:#10233f;color:#fff;border-color:#10233f}';
+  document.head.append(countStyle);
+
   const reviewNames={
    fa:['در انتظار تأیید','شمارش در دسترس نیست','حداقل'],
    en:['Awaiting approval','Count unavailable','At least'],
@@ -407,7 +529,7 @@
    const closeLabel=({fa:'بستن بخش',en:'Close section',ar:'إغلاق القسم',ka:'სექციის დახურვა'})[document.documentElement.lang]||'بستن بخش';
    for(const id in tabs){
     const title=lang()[id];
-    const caption=id==='showrooms'?showroomTabLabel:tabs[id];
+    const caption=id==='showrooms'?showroomTabLabel:id==='listings'?listingTabLabel:tabs[id];
     if(caption.textContent!==title)caption.textContent=title;
     if(headings[id].textContent!==title)headings[id].textContent=title;
     const label=closeLabel+': '+title;
@@ -441,6 +563,7 @@
     maybeLoadShowrooms();
    }
    window.dispatchEvent(new CustomEvent('pelak:admin-section',{detail:{section:id==='followup'?'listing-followup':id}}));
+   paintListingCounts();
   }
   function closeActive(restoreFocus=false){
    const previous=active;
@@ -458,10 +581,15 @@
    }
   });
   new MutationObserver(()=>{
-   if(root.classList.contains('hidden')||root.hidden){closeActive();clearShowroomState();}
-   else maybeLoadShowrooms();
+   if(root.classList.contains('hidden')||root.hidden){closeActive();clearShowroomState();clearListingCounts();}
+   else {maybeLoadShowrooms();void loadListingCounts();}
   }).observe(root,{attributes:true,attributeFilter:['class','hidden']});
   window.addEventListener('focus',maybeLoadShowrooms);
+  window.addEventListener('focus',()=>void loadListingCounts());
+  window.addEventListener('online',()=>void loadListingCounts(true));
+  window.addEventListener('pelak:category-admin-ready',()=>void loadListingCounts(true));
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden){paintListingCounts();void loadListingCounts();}});
+  setInterval(()=>{if(countVisible())void loadListingCounts();},45000);
   document.addEventListener('visibilitychange',()=>{if(!document.hidden)maybeLoadShowrooms();});
   function relocate(){
    const support=document.getElementById('s47AdminBox');
@@ -501,9 +629,10 @@
   observer.observe(root,{childList:true,subtree:true});
   const ownerObserver=new MutationObserver(relocate);
   ownerObserver.observe(owner,{attributes:true,attributeFilter:['class']});
-  window.addEventListener('pelak:admin-role',()=>setTimeout(relocate,0));
+  window.addEventListener('pelak:admin-role',e=>{clearListingCounts();if(e.detail?.role)setTimeout(()=>void loadListingCounts(),0);setTimeout(relocate,0);});
   window.addEventListener('pelak:language-changed',translate);
   relocate();
+  void loadListingCounts();
   return true;
  }
  window.pelakMountAdminSections=init;
