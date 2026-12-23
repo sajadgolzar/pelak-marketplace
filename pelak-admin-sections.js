@@ -117,11 +117,11 @@
    paintCount(listingBadge,state?.total??null,visible);
    for(const [key,badge] of Object.entries(statusBadges))paintCount(badge,key==='pending'?state?.total??null:state?.statusTotals?.[key]??null,visible);
    const status=document.getElementById('adminStatusFilter').value;
-   scopeNote.hidden=!(status==='archived'&&active==='listings'&&state?.role==='super_admin');
+   scopeNote.hidden=!(status==='archived'&&active==='listings'&&state?.role==='super_admin'&&!state.inventory);
    scopeNote.textContent=scopeNote.hidden?'':'فعلاً منقضی و غیرفعالِ خودرو در این بخش قابل مدیریت است؛ شمارش کامل سایر دسته‌ها پس از تکمیل مسیر مدیریت سرور اضافه می‌شود.';
    const select=filter.querySelector('select[aria-label="فیلتر دستهٔ آگهی‌های مدیریت"]');
    const showCategories=visible&&state?.role==='super_admin'&&active==='listings'&&
-    document.getElementById('adminStatusFilter').value==='pending'&&select&&!select.parentElement.hidden;
+    (status==='pending'||!!state.inventory)&&select&&!select.parentElement.hidden;
    categoryTabs.hidden=!showCategories;
    select?.parentElement.classList.toggle('pelak-counted-category-select',!!showCategories);
    if(!showCategories)return;
@@ -136,7 +136,8 @@
     }));
    }
    for(const b of categoryTabs.children){
-    const value=b.dataset.category==='all'?countState.total:countState.byCategory[b.dataset.category]??null;
+    const value=status==='pending'?(b.dataset.category==='all'?state.total:state.byCategory[b.dataset.category]??null):
+      b.dataset.category==='all'?state.statusTotals?.[status]??null:b.dataset.category==='car'?state.carStatuses?.[status]??null:state.inventory?.[status]?.[b.dataset.category]??null;
     b.setAttribute('aria-pressed',String(select.value===b.dataset.category));
     paintCount(b.lastElementChild,value,true);
    }
@@ -156,13 +157,15 @@
     if(roleResult.error||!['super_admin','owner','admin','moderator'].includes(roleResult.data)){clearListingCounts();return;}
     const verifiedRole=roleResult.data;
     const queue=window.PelakCategories?.adminQueue;
-    const [car,category]=await Promise.allSettled([
+    const [car,category,inventoryResult]=await Promise.allSettled([
      db.rpc('pelak_admin_review_page_v1',{p_status:'pending',p_risk:'all',p_offset:0,p_limit:1}),
-     verifiedRole==='super_admin'?db.rpc('pelak_category_review_counts'):Promise.resolve(null)
+     verifiedRole==='super_admin'?db.rpc('pelak_category_review_counts'):Promise.resolve(null),
+     verifiedRole==='super_admin'&&queue?.categoryInventoryCounts?queue.categoryInventoryCounts(db):Promise.resolve(null)
     ]);
     if(!current())return;
     const result=car.status==='fulfilled'&&!car.value?.error?car.value?.data:null;
     const carCount=countNumber(result?.matching);
+    const inventory=inventoryResult.status==='fulfilled'?inventoryResult.value:null;
     const byCategory={car:carCount};
     let categoryTotal=verifiedRole==='super_admin'?null:0;
     if(verifiedRole==='super_admin'&&queue){
@@ -170,7 +173,7 @@
      const keys=Object.keys(queue.queueLabels);
      for(const key of keys){
       const matches=records.filter(row=>row.category===key);
-      byCategory[key]=matches.length===1?countNumber(matches[0].pending_count):null;
+      byCategory[key]=inventory?countNumber(inventory.pending[key]):matches.length===1?countNumber(matches[0].pending_count):null;
      }
      // Older servers can lack the grouped RPC. Use the existing exact, RLS-
      // protected queue counter in bounded batches; never infer zero on error.
@@ -191,14 +194,16 @@
     const total=carCount===null||categoryTotal===null?null:countNumber(carCount+categoryTotal);
     // Additional status counters reflect the same listing-query scopes. The non-car archived list lacks a complete privileged endpoint, so never claim a complete total.
     const statusTotals={draft:null,published:null,archived:null};
-    countState={total,byCategory,role:verifiedRole,statusTotals};paintListingCounts();
+    const carStatuses={};
+    countState={total,byCategory,role:verifiedRole,statusTotals,inventory,carStatuses};paintListingCounts();
     for(const status of ['draft','published','archived']){
      if(!current())return;
-     if(status==='archived'&&verifiedRole==='super_admin')continue;
-     const results=await Promise.allSettled([db.rpc('pelak_admin_review_page_v1',{p_status:status,p_risk:'all',p_offset:0,p_limit:1}),verifiedRole==='super_admin'?(queue?queue.categoryReviewCount(db,{status,category:'all'}):Promise.reject(Error('category unavailable'))):Promise.resolve(0)]);
+     if(status==='archived'&&verifiedRole==='super_admin'&&!inventory)continue;
+     const results=await Promise.allSettled([db.rpc('pelak_admin_review_page_v1',{p_status:status,p_risk:'all',p_offset:0,p_limit:1}),verifiedRole==='super_admin'?(inventory?Promise.resolve(queue.inventoryCount(inventory,status)):queue?queue.categoryReviewCount(db,{status,category:'all'}):Promise.reject(Error('category unavailable'))):Promise.resolve(0)]);
      if(!current())return;
      const carResult=results[0].status==='fulfilled'&&!results[0].value?.error?countNumber(results[0].value?.data?.matching):null;
      const other=results[1].status==='fulfilled'?countNumber(results[1].value):null;
+     carStatuses[status]=carResult;
      statusTotals[status]=carResult===null||other===null?null:countNumber(carResult+other);paintListingCounts();
     }
    }catch{
