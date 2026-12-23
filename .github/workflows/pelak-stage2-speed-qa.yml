@@ -14,7 +14,7 @@ permissions:
 jobs:
   browser:
     runs-on: ubuntu-24.04
-    timeout-minutes: 18
+    timeout-minutes: 25
     steps:
       - uses: actions/checkout@v4
         with:
@@ -33,8 +33,38 @@ jobs:
           PELAK_ENGINE=chromium node tests/pr260-browser.e2e.mjs
           PELAK_ENGINE=firefox node tests/pr260-browser.e2e.mjs
           PELAK_ENGINE=webkit node tests/pr260-browser.e2e.mjs
-      - name: Admin pending counts across mobile and desktop
-        run: node tests/admin-pending-counts.e2e.mjs
+          PELAK_ENGINE=chromium node tests/category-card-matrix.e2e.mjs
+          PELAK_ENGINE=firefox node tests/category-card-matrix.e2e.mjs
+          PELAK_ENGINE=webkit node tests/category-card-matrix.e2e.mjs
+      - name: Admin pending counts and safer storefront moderation across mobile and desktop
+        run: |
+          node tests/admin-pending-counts.e2e.mjs
+          node tests/admin-storefront-review.e2e.mjs
+      - name: Form registration across mobile and desktop
+        run: |
+          for width in 320 390 1365; do QA_WIDTHS=$width node tests/category-registration-matrix.e2e.mjs; done
+      - name: Compare integrated homepage and photo priority to active PR260
+        env:
+          PELAK_BASELINE_DIR: /tmp/pelak-phase23-base
+          PELAK_BASELINE_HTML: /tmp/pelak-phase23-base/index.html
+          PELAK_EXPECT_GUEST_ROLE_ZERO: 1
+          PELAK_SPEED_REPEAT: 2
+        run: |
+          git fetch --no-tags --depth=1 origin 5ac61366587dfc666adacce1636a334dc844783a
+          mkdir -p "$PELAK_BASELINE_DIR"
+          git archive FETCH_HEAD index.html pelak-approved-ui.css pelak-admin-sections.js pelak-category-live.js pelak-listing-image.mjs pelak-local-draft-recovery.mjs staging/category-listings | tar -x -C "$PELAK_BASELINE_DIR"
+          PELAK_ENGINE=chromium node scripts/qa-stage2-startup.cjs | tee /tmp/pelak-phase23-startup.log
+          python3 - <<'PYCODE'
+          import json, statistics
+          rows=[json.loads(line) for line in open('/tmp/pelak-phase23-startup.log') if line.startswith('{')]
+          for label in ('chromium-mobile','chromium-desktop'):
+              found=[x for x in rows if x['label']==label and x['variant']=='candidate']
+              assert len(found)==2, label
+              lcp=statistics.median(x['lcp'] for x in found); cls=statistics.median(x['cls'] for x in found)
+              print(label,'candidate median LCP',lcp,'CLS',cls)
+              assert lcp<=2500 and cls<=0.1, 'candidate misses controlled speed/layout readiness target'
+          PYCODE
+          node scripts/qa-stage2-category-cover.cjs
       - name: Controlled before-and-after browser comparison
         env:
           PELAK_BASELINE_HTML: /tmp/pelak-stage2-base/index.html
