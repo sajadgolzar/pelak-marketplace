@@ -111,5 +111,24 @@ test('both failed sources retain the original direct error and never hang',async
 test('early edge grace is based on actual request age, not SDK readiness',()=>{
  assert.match(html,/window\.pelakPublicFeedStartedAt=Date\.now\(\);\s*window\.pelakStartedPublicFeed=fetch/);
  assert.match(html,/const grace=Math\.max\(0,625-elapsed\)/);
- assert.match(html,/pelakRaceFirstFeed\(first,\(\)=>generation===pelakPublicGeneration\?fetchCols\(common\+eng\+contact\):null,grace\)/);
+ assert.match(html,/pelakRaceFirstFeed\(first,\(\)=>generation===pelakPublicGeneration\?fetchCols\(common\+eng\+contact,directController\?\.signal\):null,grace,\{edge:cancelEdge,direct:/);
+});
+
+test('first valid source cancels a still-pending losing request, not the winner or failed alternative',async()=>{
+ const code=html.slice(html.indexOf('function pelakRaceFirstFeed('),html.indexOf('async function loadPublic()'));
+ const c=vm.createContext({setTimeout,clearTimeout});vm.runInContext(code,c);
+ for(const winner of ['edge','direct']){
+  let cancelEdge=0,cancelDirect=0,resolveEdge,resolveDirect;
+  const edge=new Promise(r=>resolveEdge=r),direct=new Promise(r=>resolveDirect=r);
+  const task=c.pelakRaceFirstFeed(edge,()=>direct,0,{edge:()=>{cancelEdge++;resolveEdge(null)},direct:()=>{cancelDirect++;resolveDirect({error:Error('cancelled')})}});
+  await new Promise(r=>setTimeout(r,10));
+  if(winner==='edge')resolveEdge({rows});else resolveDirect({data:rows,error:null});
+  const result=await task;assert.equal(!!result.edge,winner==='edge');
+  assert.equal(cancelEdge,winner==='direct'?1:0);assert.equal(cancelDirect,winner==='edge'?1:0);
+ }
+ let cancelled=0,resolveEdge;
+ const delayed=new Promise(r=>resolveEdge=r);
+ const wait=c.pelakRaceFirstFeed(delayed,()=>({error:Error('unavailable')}),0,{edge:()=>cancelled++,direct:()=>cancelled++});
+ await new Promise(r=>setTimeout(r,10));assert.equal(cancelled,0);resolveEdge({rows});
+ assert.ok((await wait).edge);assert.equal(cancelled,0);
 });

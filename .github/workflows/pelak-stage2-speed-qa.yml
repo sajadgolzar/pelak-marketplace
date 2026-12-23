@@ -47,6 +47,20 @@ jobs:
           node scripts/qa-stage2-photo.cjs
           node scripts/qa-stage2-auth-race.cjs
           node tests/service-worker-cache.e2e.mjs
+      - name: Stage 2 continuation — feed, first photo and lazy support
+        env:
+          PELAK_BASELINE_HTML: /tmp/pelak-stage2-v40/index.html
+          PELAK_BASELINE_DIR: /tmp/pelak-stage2-v40
+          PELAK_EXPECT_GUEST_ROLE_ZERO: 1
+        run: |
+          git fetch --no-tags --depth=1 origin b8c645a4ba62b0c3a1a58132dd853183dac20b03
+          mkdir -p /tmp/pelak-stage2-v40
+          git show FETCH_HEAD:index.html > "$PELAK_BASELINE_HTML"
+          git show FETCH_HEAD:pelak-platform-downloads.js > "$PELAK_BASELINE_DIR/pelak-platform-downloads.js"
+          node scripts/qa-stage2-startup.cjs
+          node scripts/qa-stage2-feed-race.cjs
+          node scripts/qa-stage2-first-photo.cjs
+          node scripts/qa-stage2-support.cjs
       - name: Cross-browser menu and weak-connection startup
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/pelak-stage2-http.log 2>&1 &

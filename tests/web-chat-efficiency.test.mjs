@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import vm from 'node:vm';
 const html=readFileSync('index.html','utf8');
+const support=readFileSync('pelak-support-chat.js','utf8');
 const simple=readFileSync('pelak-simple.js','utf8');
 const sw=readFileSync('pelak-sw.js','utf8');
 test('the public and lightweight pages do not mount, load or send private listing chat', () => {
@@ -13,7 +14,10 @@ test('the public and lightweight pages do not mount, load or send private listin
  assert.match(html,/sms:/);
  assert.match(html,/pelak-listing-social\.js/);
  assert.match(html,/pelak-v547-support-chat/);
- assert.match(html,/pelak_support_messages/);
+ assert.match(html,/pelakLoadScreenScript\('\/pelak-support-chat\.js\?v=1'\)/);
+ assert.doesNotMatch(html,/pelak_support_messages/);
+ assert.match(support,/pelak_support_messages/);
+ assert.doesNotThrow(()=>new vm.Script(support));
 });
 test('service worker drops retired chat pushes, keeps support notifications and redirects old clicks', async () => {
  const listeners={}; const notifications=[];const opened=[];
