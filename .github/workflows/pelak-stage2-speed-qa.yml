@@ -37,6 +37,12 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      # Checkout's temporary HOME has its own safe.directory setting. Repeat the
+      # exact checked-out workspace trust for this disposable root-owned HOME.
+      - name: Verify the checked-out QA workspace
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git rev-parse --verify HEAD
       - name: Node regressions
         run: node --test tests/*.test.mjs tests/*.test.cjs
       - name: Verify the preinstalled browser engines
