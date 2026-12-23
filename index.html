@@ -1,6 +1,30 @@
 <!DOCTYPE html>
 
 <html dir="rtl" lang="fa"><head><meta charset="utf-8"/><meta content="width=device-width,initial-scale=1" name="viewport"/><meta content="#10233f" name="theme-color"/>
+<style id="pelak-shared-entry-style">
+#pelakSharedEntry{display:none}
+html.pelak-share-entry{background:#f2f5f8!important}
+html.pelak-share-entry body{background:#f2f5f8!important;overflow:hidden!important}
+html.pelak-share-entry body>:not(#pelakSharedEntry){visibility:hidden!important;opacity:0!important;pointer-events:none!important}
+html.pelak-share-entry #pelakSharedEntry{display:flex!important;position:fixed;inset:0;z-index:2147483647;align-items:center;justify-content:center;padding:24px;box-sizing:border-box;background:#f2f5f8;color:#10233f;font-family:inherit;text-align:center;visibility:visible}
+#pelakSharedEntry section{width:min(100%,360px);padding:24px;box-sizing:border-box;border:1px solid #d5dfeb;border-radius:20px;background:#fff;box-shadow:0 12px 36px #10233f12}
+#pelakSharedEntry strong{font-size:20px;display:block;margin-bottom:12px}
+#pelakSharedEntry p{line-height:1.8}
+#pelakSharedEntry a{display:block;color:#10233f;margin-top:12px;text-decoration:underline}
+#pelakSharedEntry [hidden]{display:none!important}
+</style>
+<script id="pelak-shared-entry-gate">(()=>{
+ const root=document.documentElement,p=new URLSearchParams(location.search);
+ const valid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+ const canonical=window.pelakCanonicalListingId;
+ const directCanonical=typeof canonical==='string'&&valid.test(canonical)&&['/ads/'+canonical,'/ads/'+canonical+'/'].includes(location.pathname.toLowerCase());
+ const directShort=['/','/index.html'].includes(location.pathname)&&p.getAll('src').length===1&&p.get('src')==='share'&&p.getAll('listing').length===1&&valid.test(p.get('listing'));
+ if(!directCanonical&&!directShort)return;
+ root.classList.add('pelak-share-entry');
+ const error=message=>{const show=()=>{const n=document.getElementById('pelakSharedEntryMessage'),a=document.getElementById('pelakSharedEntryActions');if(n)n.textContent=message;if(a)a.hidden=false;};if(document.getElementById('pelakSharedEntry'))show();else document.addEventListener('DOMContentLoaded',show,{once:true});};
+ const timeout=setTimeout(()=>error('دریافت آگهی طول کشیده است. دوباره تلاش کنید.'),15000);
+ window.pelakSharedEntry={finish(){clearTimeout(timeout);root.classList.remove('pelak-share-entry');},fail(message){clearTimeout(timeout);error(message);}};
+})();</script>
 <script id="pelak-pwa-startup-gate">(()=>{'use strict';
 const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 const p=new URLSearchParams(location.search);
@@ -1424,7 +1448,7 @@ html.pelak-pwa-mode :is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom{pad
 :is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social button:focus-visible{outline:2px solid #173451;outline-offset:-2px}
 :is(#carsGrid,.pelak-global-car-grid) .car-card:has(.pelak-feed-social) .pelak-card-bottom{grid-template-columns:1fr!important}
 </style>
-</head><body><script id="pelak-early-startup-intro">
+</head><body><aside id="pelakSharedEntry" dir="rtl" aria-label="باز کردن آگهی"><section><strong>پلاک</strong><p id="pelakSharedEntryMessage" role="status" aria-live="polite">در حال باز کردن آگهی…</p><div id="pelakSharedEntryActions" hidden><button type="button" class="btn" onclick="location.reload()">تلاش دوباره</button><a href="/">مشاهدهٔ آگهی‌های فعال</a></div></section></aside><script id="pelak-early-startup-intro">
 /* PELAK: a short installed-only intro that never waits for the listing service. */
 (()=>{'use strict';
 const root=document.documentElement;
@@ -5195,11 +5219,12 @@ body.pelak-quick-edit-open{overflow:hidden}
    alert('آگهی و تصاویر متصل حذف شدند.');if(typeof loadPublic==='function')await loadPublic();
   }catch(e){alert('حذف نهایی انجام نشد: '+(e.message||e)+'\nاگر تابع‌های حذف در دیتابیس نصب نشده‌اند، SQL حذف نسخه ۵.۲۳ لازم است. ممکن است آگهی موقتاً بایگانی شده باشد.');}
  }
- async function checkDeepLink(){const id=new URLSearchParams(location.search).get('listing');if(!isUUID(id)||checkDeepLink.done)return;
+ async function checkDeepLink(){const id=window.pelakCanonicalListingId||new URLSearchParams(location.search).get('listing');if(!isUUID(id)||checkDeepLink.done)return;
   if(!db)return;checkDeepLink.done=true;
   try{let row=publicRows.find(r=>String(r.id).toLowerCase()===id.toLowerCase()&&shareableListing(r));
    if(!row){const {data,error}=await db.from('listings').select('*').eq('id',id).eq('listing_status','published').or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).maybeSingle();if(error)throw error;row=shareableListing(data)&&String(data.id).toLowerCase()===id.toLowerCase()?data:null;}
    if(!row){
+    if(window.pelakSharedEntry){window.pelakSharedEntry.fail('این آگهی دیگر در دسترس نیست.');return;}
     window.pelakNavigate?.('listings');
     const model=(new URLSearchParams(location.search).get('model')||'').trim().slice(0,80);
     const url=new URL('/',location.origin);
@@ -5217,8 +5242,10 @@ body.pelak-quick-edit-open{overflow:hidden}
     document.getElementById('carsGrid')?.before(notice);notice.scrollIntoView({block:'nearest'});return;
    }
    if(typeof window.pelakNavigate==='function')window.pelakNavigate('listings',{scroll:false});
-   if(typeof window.pelakOpenDetails==='function')window.pelakOpenDetails(row,{admin:false});
-  }catch(e){console.warn('اشتراک‌گذاری آگهی:',e.message);alert('باز کردن لینک آگهی ناموفق بود. اینترنت را بررسی کن.');}
+   if(typeof window.pelakOpenDetails!=='function')throw Error('Listing detail unavailable');
+   await window.pelakOpenDetails(row,{admin:false});
+   window.pelakSharedEntry?.finish();
+  }catch(e){console.warn('اشتراک‌گذاری آگهی:',e.message);if(window.pelakSharedEntry)window.pelakSharedEntry.fail('باز کردن لینک آگهی ناموفق بود. اینترنت را بررسی کنید.');else alert('باز کردن لینک آگهی ناموفق بود. اینترنت را بررسی کن.');}
  }
  // Shared links are not dependent on the home feed or its cache being available.
  if(db)queueMicrotask(checkDeepLink);
@@ -7104,7 +7131,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=4" defer></script>
-<script src="/pelak-category-live.js?v=17" defer></script>
+<script src="/pelak-category-live.js?v=18" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

@@ -63,7 +63,7 @@ test('frontend share and clipboard contain one clean link, with the headline abo
  await context.nativeShare(row); await context.pelakCopyLink(row);
  assert.equal(calls[0].text,row.title);assert.equal(calls[0].url,origin+'/a/'+Buffer.from(id.replaceAll('-',''),'hex').toString('base64url'));
  const code=new URL(calls[0].url).pathname.split('/').at(-1);
- assert.equal(followShortLink({params:{code}}).headers.get('Location'),origin+'/ads/'+id+'/');
+ assert.equal(followShortLink({params:{code}}).headers.get('Location'),origin+'/?listing='+id+'&src=share');
  assert.ok(calls[0].url.length<(origin+'/?listing='+id+'&src=share').length);
  assert.equal(writes[0],row.title+'\n'+calls[0].url);
  await context.nativeShare({...row,listing_status:'draft'});
@@ -114,11 +114,38 @@ test('direct, edge and favorites public listing queries carry status and expiry'
  assert.match(edge,/const FIELDS[\s\S]*?listing_status[\s\S]*?expires_at/);
 });
 
-test('external legacy share URL redirects to canonical detail, internal listing CTA stays available',async()=>{
- const request=new Request(origin+'/?listing='+id+'&src=share');
- const out=await onRequestGet({request,next:()=>{throw Error('must not fetch homepage')}});
- assert.equal(out.status,302);
- assert.equal(out.headers.get('Location'),origin+'/ads/'+id+'/');
- const response=await detail(new Request(out.headers.get('Location')),id,upstream(row,[]));
- assert.ok((await response.text()).includes('href="/?listing='+id+'"'));
+test('legacy and short share links resolve directly to real app without bypassing canonical detail',async()=>{
+ const originalFetch=globalThis.fetch, savedRewriter=globalThis.HTMLRewriter, calls=[];
+ let meta='', canonical='';
+ class TestRewriter {
+  constructor(){this.handlers={}}
+  on(name,handler){this.handlers[name]=handler;return this}
+  transform(page){this.handlers.head.element({prepend:value=>meta=value});
+   this.handlers['link[rel=canonical]'].element({setAttribute:(prop,value)=>canonical=value});return page;}
+ }
+ try{
+  globalThis.fetch=upstream(row,calls);globalThis.HTMLRewriter=TestRewriter;
+  const response=await onRequestGet({request:new Request(origin+'/?listing='+id+'&src=share'),next:()=>new Response('interactive app',{headers:{'Content-Type':'text/html'}})});
+  assert.equal(response.status,200);assert.equal(await response.text(),'interactive app');
+  assert.match(meta,/og:title/);assert.ok(meta.includes(escaped));assert.ok(meta.includes(origin+'/ads/'+id+'/cover'));
+  assert.equal(canonical,origin+'/ads/'+id+'/');
+  const canonicalResponse=await detail(new Request(canonical),id,upstream(row,[]));
+  assert.equal(canonicalResponse.status,200);assert.ok((await canonicalResponse.text()).includes('href="/?listing='+id+'"'));
+ }finally{globalThis.fetch=originalFetch;globalThis.HTMLRewriter=savedRewriter}
+});
+test('shared entry waits for the real detail and shows useful failure instead of homepage',async()=>{
+ const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const gate=source.match(/<script id="pelak-shared-entry-gate">([\s\S]*?)<\/script>/)[1];
+ let root=new Set(),messages={textContent:''},actions={hidden:true},timer,done=false;
+ const context={URLSearchParams,location:{pathname:'/',search:'?listing='+id+'&src=share'},document:{documentElement:{classList:{add:x=>root.add(x),remove:x=>root.delete(x)}},getElementById:x=>x==='pelakSharedEntryActions'?actions:messages},window:{},setTimeout:f=>timer=f,clearTimeout(){}};
+ runInNewContext(gate,context);assert.ok(root.has('pelak-share-entry'));
+ timer();assert.equal(actions.hidden,false);assert.match(messages.textContent,/طول/);
+ context.window.pelakSharedEntry.fail('این آگهی دیگر در دسترس نیست.');assert.match(messages.textContent,/در دسترس نیست/);
+ assert.ok(root.has('pelak-share-entry'));
+ context.window.pelakSharedEntry.finish();assert.ok(!root.has('pelak-share-entry'));
+ const flow=source.match(/async function checkDeepLink\(\)[\s\S]*?(?= \/\/ Shared links)/)[0];
+ assert.match(flow,/await window\.pelakOpenDetails\(row,\{admin:false\}\);\s*window\.pelakSharedEntry\?\.finish\(\)/);
+ assert.match(flow,/\.eq\('listing_status','published'\)/);
+ assert.match(flow,/shareableListing\(data\)/);
+ assert.match(source,/html\.pelak-share-entry body>:not\(#pelakSharedEntry\)/);
 });
