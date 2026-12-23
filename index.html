@@ -10,14 +10,7 @@ const root=document.documentElement;
 if(approved){root.classList.add('pelak-news-await-feed');setTimeout(()=>root.classList.remove('pelak-news-await-feed'),4500);}
 // Permanent homepage strip geometry. Empty/failing directory keeps its non-interactive slot.
 const homeEntry=approved&&(location.pathname==='/'||location.pathname==='/index.html')&&!['listing','pelakView','showroom','notification','q'].some(k=>p.has(k))&&!location.hash;
-if(homeEntry){
- root.classList.add('pelak-keep-strip-slot','pelak-footer-await-layout');let feed=false,ui=false;
- const finish=()=>{if(feed&&ui)root.classList.remove('pelak-footer-await-layout');};
- window.addEventListener('pelak:public-loaded',()=>{feed=true;finish();},{once:true});
- window.addEventListener('pelak:ui-ready',()=>{ui=true;finish();},{once:true});
- // A failed/empty feed must not make the pre-rendered usable footer unavailable.
- setTimeout(()=>root.classList.remove('pelak-footer-await-layout'),4500);
-}
+if(homeEntry)root.classList.add('pelak-keep-strip-slot');
 const installedLaunch=standalone&&approved&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&(location.pathname==='/'||location.pathname==='/index.html')&&!['listing','pelakView','showroom','notification','q','classic','simple'].some(k=>p.has(k))&&!location.hash;
 if(installedLaunch){root.classList.add('pelak-startup-pending','pelak-initial-layout');if(matchMedia('(max-width: 760px)').matches)root.classList.add('pelak-initial-mobile');}
 else if(approved){
@@ -1375,7 +1368,6 @@ html:is(.pelak-site-fallback,.pelak-initial-layout) body header.nav.pelak-premiu
 #carsGrid>.loading:only-child{min-height:340px;display:grid;align-content:start;padding-top:16px;justify-items:center;grid-column:1/-1}@media(max-width:760px){#carsGrid>.loading:only-child{min-height:220px}}
 /* News belongs after the first real cards; do not flash its temporary loading position. */
 html.pelak-news-await-feed #cars .pelak-news-banner{display:none!important}
-html.pelak-footer-await-layout.pelak-footer-await-layout.pelak-footer-await-layout body > footer.foot{display:none!important}
 html.pelak-keep-strip-slot:not(.pelak-real-category-active):has(main#home:not(.hidden):not([hidden])) #pelakShowroomStrip{box-sizing:border-box;height:49px;min-height:49px;max-height:49px;overflow:hidden}
 html.pelak-keep-strip-slot:not(.pelak-real-category-active):has(main#home:not(.hidden):not([hidden])) #pelakShowroomStrip[hidden]{display:block!important;visibility:hidden;pointer-events:none}
 /* Even a slow or empty first feed cannot bring the footer into the first viewport. */
