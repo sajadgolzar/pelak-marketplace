@@ -1,3 +1,5 @@
+import {restoreBrowseField} from './pelak-browse-filters.mjs';
+import {geographicMatch,annotateGeography} from '../../pelak-geography-core.mjs';
 import {applySearchLocation} from './pelak-all-category-search.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
 import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
@@ -17,7 +19,7 @@ function noticeFacts(kind,data){
  return (keys[kind]??[]).map(k=>data[k]).filter(v=>typeof v==='string'&&v.trim());
 }
 function jobFacts(data){return [tradeById[data['رستهٔ شغلی']]?.label,data['نام کارفرما'],data['نوع همکاری'],data['شیوهٔ کار']].filter(v=>typeof v==='string'&&v.trim());}
-export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null,initialSection=null,location,onSectionChange}={}){
+export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null,initialSection=null,location,onSectionChange,initialFilters={}}={}){
  const api=createCategoryMediaAPI(db),grid=e('div'),detail=e('section'),message=e('p'),controls=e('div'),editor=e('section');
  const wrapper=e('section');wrapper.className='pelak-paper-section';grid.className='pelak-paper-grid';detail.className='pelak-paper-detail';
  root.replaceChildren(wrapper);message.setAttribute('role','status');
@@ -33,14 +35,14 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
  opt(trade,'','همهٔ رسته‌ها');for(const group of tradeGroups){const og=e('optgroup');og.label=group.label;for(const t of group.trades)opt(og,t.id,t.label);trade.append(og);}
  filters.append(jobSearch,...(!location?[jobCity]:[]),work,trade);
  const more=button('آگهی‌های بیشتر',()=>{});more.onclick=null;wrapper.append(h,intro,sections,filters,controls,message,grid,more,detail,editor);const pager=bindNearEnd(more,fetchPage);
- let alive=true,active=0,unmountEditor=null,kind='newspaper',displayedRows=[],cards=[],offset=0,hasMore=false;const seen=new Set();
+ let firstChoose=true,alive=true,active=0,unmountEditor=null,kind='newspaper',displayedRows=[],cards=[],offset=0,hasMore=false;const seen=new Set();
  const modes=Object.fromEntries(Object.entries(names).map(([key,label])=>{const b=button(label,()=>choose(key));b.dataset.newspaperCategory=key;b.prepend(sectionIcon(key));return [key,b];}));
  sections.append(...Object.values(modes));
  function choose(key){
   if(!Object.hasOwn(modes,key))return;
   kind=key;unmountEditor?.();unmountEditor=null;
   for(const [id,b] of Object.entries(modes))b.setAttribute('aria-pressed',String(id===kind));
-  filters.hidden=kind!=='jobs';jobSearch.value='';work.value='';trade.value='';
+  filters.hidden=kind!=='jobs';jobSearch.value='';work.value='';trade.value='';if(firstChoose&&kind==='jobs')for(const field of [jobSearch,jobCity,work,trade])restoreBrowseField(field,initialFilters);firstChoose=false;
   intro.textContent=intros[kind];
   if(register)register.textContent=registerLabels[kind];if(!initialId)void load();onSectionChange?.(kind);
  }
@@ -75,8 +77,8 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   }catch(error){if(alive&&turn===active)message.textContent=error.message;}
  }
  function draw(rows){
-  for(const row of rows){if(seen.has(row.id))continue;seen.add(row.id);const card=createCategoryCard(row,{db,category:row.category,onOpen:sourceCard=>void view(row.id,sourceCard)});cards.push(card);grid.append(card.node);}
-  message.textContent=seen.size?'':kind==='jobs'?'فرصت شغلی با این فیلترها پیدا نشد.':'هنوز در این بخش آگهی منتشر نشده.';
+  for(const row of rows){if(seen.has(row.id)||geographicMatch(row,location)==='outside')continue;seen.add(row.id);const card=createCategoryCard(row,{db,category:row.category,onOpen:sourceCard=>void view(row.id,sourceCard)});annotateGeography(card.node,row,location);cards.push(card);grid.append(card.node);}
+  message.textContent=seen.size?'':hasMore?'در حال بررسی آگهی‌های بیشتر…':kind==='jobs'?'فرصت شغلی با این فیلترها پیدا نشد.':'هنوز در این بخش آگهی منتشر نشده.';
  }
  async function fetchPage(){const turn=active,old=offset,k=kind;message.textContent='در حال دریافت آگهی‌ها…';
   try{let q=db.from('pelak_category_public_listings').select('id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at,expires_at,storefront_id');q=k==='lost_items'?q.in('category',['lost_items','lost_documents']):q.eq('category',k);

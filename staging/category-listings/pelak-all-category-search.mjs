@@ -1,3 +1,4 @@
+import {geographicMatch,annotateGeography} from '../../pelak-geography-core.mjs';
 import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
 import {findTrades} from './pelak-trade-taxonomy.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
@@ -36,7 +37,7 @@ export function buildAllCategoryQueries(db,{capabilities={},term='',location={},
  let car=null,catalog=null,shops=null;
  if(!pages.car?.done)car=window('car',db.rpc('pelak_search_public_v1',{p_filters:{...(q?{q}:{}),...(location.province?{country:'ایران'}:{})}}).select(globalThis.pelakPublicFetchColumns||'id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,seller_phone,seller_whatsapp,seller_contact_consent').or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()));
  if(categories.size&&!pages.catalog?.done){let b=db.from('pelak_category_public_listings').select('id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at,expires_at,storefront_id').in('category',[...categories]);if(q)b=b.or(['title','city','details'].map(k=>k+'.ilike.%'+q+'%').concat(tradeIds.map(k=>'details.ilike.%'+k+'%')).join(','));catalog=window('catalog',b.or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()));}
- if(storeCategories.length&&!pages.shops?.done){let b=db.from('pelak_public_category_storefronts').select('id,category,name,city,description,contact_phone,published_at').in('category',storeCategories);if(q)b=b.or(['name','city','description'].map(k=>k+'.ilike.%'+q+'%').concat(tradeIds.map(k=>'trade_key.eq.'+k)).join(','));shops=window('shops',b);}
+ if(storeCategories.length&&!pages.shops?.done){let b=db.from('pelak_public_category_storefronts').select('id,category,name,city,neighborhood,description,contact_phone,published_at').in('category',storeCategories);if(q)b=b.or(['name','city','description'].map(k=>k+'.ilike.%'+q+'%').concat(tradeIds.map(k=>'trade_key.eq.'+k)).join(','));shops=window('shops',b);}
  return {car,catalog,shops,categories,storeCategories};
 }
 // Two descending streams, one chronological feed. Never drain a stream beyond
@@ -69,14 +70,14 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
  shopMore.setAttribute('aria-label','فروشگاه‌های بیشتر');shopsSection.className='pelak-all-category-group';shopsSection.hidden=true;shopStatus.setAttribute('role','status');shopsGrid.className='pelak-category-catalog-grid';shopsSection.append(shopTitle,shopStatus,shopsGrid,shopMore);root.replaceChildren(top,status,grid,more,shopsSection);
  const pager=bindNearEnd(more,load,{observe}),shopPager=bindNearEnd(shopMore,loadShops,{observe});
  function add(key,row,store=false){
-  if(!uuid.test(String(row.id)))return;
+  if(!uuid.test(String(row.id))||geographicMatch(row,location)==='outside')return;
   const mark=(store?'store:':key==='auto'?'car:':'catalog:')+row.id,list=store?shopSeen:seen;
   if(list.has(mark))return;list.add(mark);
   const target=store?shopsGrid:grid,items=store?shopCards:cards;
   // Keep the original non-car card styling: the home vehicle grid has
   // direct-child vehicle styling rules. A display-contents wrapper retains
   // its position in the very same CSS grid without inheriting those rules.
-  const append=node=>{node.dataset.pelakAllId=mark;if(store||key==='auto')target.append(node);else{const slot=el('div');slot.style.display='contents';slot.append(node);target.append(slot);}};
+  const append=node=>{annotateGeography(node,row,location);node.dataset.pelakAllId=mark;if(store||key==='auto')target.append(node);else{const slot=el('div');slot.style.display='contents';slot.append(node);target.append(slot);}};
   if(key==='auto'&&!store&&typeof window.pelakRenderMarketplaceCarCard==='function'){
    const same=window.pelakRenderMarketplaceCarCard(row);if(same){items.push(same);append(same.node);same.activate();return;}
   }
@@ -114,7 +115,7 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
    if(raw.some(row=>!uuid.test(String(row?.id))||(row.published_at!=null&&!validTime(row.published_at))))throw Error('invalid shop cursor');
    const enriched=await enrichStorefrontAvatars(db,slice);if(dead||token!==generation)return false;
    pages.shops={cursor:last?{id:last.id,published_at:last.published_at??null}:pages.shops?.cursor,done:incoming.length<=size.shops};
-   for(const row of enriched)add('business',row,true);shopsSection.hidden=!shopSeen.size;shopStatus.textContent='';return !pages.shops.done;
+   for(const row of enriched)add('business',row,true);shopsSection.hidden=!shopSeen.size&&pages.shops.done;shopStatus.textContent=!shopSeen.size&&!pages.shops.done?'در حال بررسی فروشگاه‌های بیشتر…':'';return !pages.shops.done;
   }catch(e){if(!dead&&token===generation){shopsSection.hidden=false;shopStatus.textContent='دریافت فروشگاه‌ها انجام نشد؛ دوباره تلاش کن.';}throw e;}
  }
  function invalidate(){generation++;pager.reset(false);shopPager.reset(false);clearTimeout(timer);}

@@ -8,3 +8,14 @@
 .pelak-registration-location{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;min-width:0;width:100%;direction:rtl}.pelak-registration-location[hidden],#city[hidden],#pelakProfileCity[hidden],label[for="city"][hidden],label[for="pelakProfileCity"][hidden]{display:none!important}.pelak-registration-location label{display:grid!important;gap:4px;font-size:13px;font-weight:700;margin:0!important}.pelak-registration-location select{width:100%;min-width:0;min-height:44px;font:inherit;font-size:16px;border:1px solid #d5e0eb;border-radius:10px;padding:8px 10px;background:#fff;color:#10233f}.pelak-registration-location select:disabled{background:#edf2f7;color:#52647a}.pelak-registration-location select:focus-visible{outline:2px solid #27794e;outline-offset:2px}
 
 .pelak-required-star{color:#c62828!important;font-weight:800;display:inline;margin-inline-start:3px}
+/* Stage 5: only expanded geographic dialog loads the local reference map. */
+.pelak-location-dialog{width:min(94vw,560px);max-height:90dvh;overflow:auto;overscroll-behavior:contain}
+.pelak-location-trigger{min-width:0;max-width:75%;text-align:right}.pelak-location-trigger span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
+.pelak-map-launch{width:100%;margin-top:5px;color:#14633a;background:#e8f5ec;font-weight:800}
+.pelak-geo-panel{margin-top:10px;padding:8px;border:1px solid #d5e0dc;border-radius:12px;background:#f8fbf9;min-width:0}
+.pelak-geo-map-controls{display:flex;gap:6px;align-items:center;margin-bottom:6px}.pelak-geo-map-controls button:first-child{flex:1;background:#e2f5e9;color:#14633a;font-weight:800}
+.pelak-geo-map{display:block;width:100%;height:auto;max-height:43vh;overflow:hidden;border:1px solid #ccdcd5;border-radius:12px;touch-action:pan-y;background:#e8f4f4;box-sizing:border-box}
+.pelak-geo-map [role=button]:focus-visible{outline:2px solid #167345;outline-offset:2px}
+.pelak-geo-caption,.pelak-geo-attribution{font-size:11px;line-height:1.55;margin:5px 0;color:#52666b}
+.pelak-geo-attribution a{color:#145c42}
+.pelak-geography-badge{display:block;max-width:100%;font-size:11px;font-weight:700;color:#57746a;background:#edf6f1;border-radius:6px;padding:3px 5px;margin:4px 0;white-space:normal;overflow-wrap:anywhere}
