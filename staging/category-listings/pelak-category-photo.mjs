@@ -14,7 +14,7 @@ export function categoryPhotoOptions({full=false,narrow=false,connection}={}){
  return {transform:{width:small?480:640,quality:68,resize:'contain'}};
 }
 export function createCategoryPhotoSigner(db,row,{category,store=false,now=Date.now}={}){
- const bucketName=category==='auto'?'car-images':'pelak-category-photos';
+ const bucketName=store?'pelak-storefront-avatars':category==='auto'?'car-images':'pelak-category-photos';
  const issued=new Map();let authVersion=currentAuthVersion(db);
  const published=Date.parse(row.published_at),expires=row.expires_at==null?Infinity:Date.parse(row.expires_at);
  const eligible=!store&&category!=='lost_documents'&&Number.isFinite(published)&&(!row.listing_status||row.listing_status==='published');
@@ -32,3 +32,4 @@ export function createCategoryPhotoSigner(db,row,{category,store=false,now=Date.
  function invalidate(path,options,task){const key=path+'|'+(options?.transform?.width??'original');if(issued.get(key)?.task===task)issued.delete(key);}
  return {sign,invalidate,clear,scope:()=>valid()?authVersion:null};
 }
+
