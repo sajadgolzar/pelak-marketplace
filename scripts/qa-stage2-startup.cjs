@@ -8,7 +8,7 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
 const repeat=Math.max(1,Math.min(3,Number(process.env.PELAK_SPEED_REPEAT)||1));const variants=baseline?Array.from({length:repeat},(_,i)=>i%2?['candidate','base']:['base','candidate']).flat():['candidate'];
 const data=Array.from({length:10},(_,i)=>({id:'c1111111-2222-4333-8444-55555555555'+i,listing_status:'published',expires_at:null,created_at:'2026-12-10T00:00:00Z',image_paths:[],title:'آگهی نمونه '+i,make:'BMW',model:'320',year:2022,price:200000000,currency:'IRR',city:'رشت',country:'ایران'}));
 const roleRpc='pelak_my_admin_role';
-const profiles=[['chromium-mobile',chromium,devices['Pixel 7']],['chromium-desktop',chromium,{viewport:{width:1365,height:900}}],['firefox-mobile',firefox,{viewport:{width:390,height:844},hasTouch:true}],['webkit-mobile-pwa',webkit,devices['iPhone 13'],true]];
+const profiles=[['chromium-mobile',chromium,devices['Pixel 7']],['chromium-desktop',chromium,{viewport:{width:1365,height:900}}],['firefox-mobile',firefox,{viewport:{width:390,height:844},hasTouch:true}],['webkit-mobile-pwa',webkit,devices['iPhone 13'],true],['webkit-mobile-browser',webkit,devices['iPhone 13']]];
 async function run(){
  const server=http.createServer(async(req,res)=>{
   const u=new URL(req.url,'http://127.0.0.1'); const name=u.pathname==='/'?'index.html':decodeURIComponent(u.pathname.slice(1)); const disk=path.join(root,name);
@@ -29,6 +29,7 @@ async function run(){
   if(process.env.PELAK_ENGINE&&engine.name()!==process.env.PELAK_ENGINE)continue;
   const browser=await engine.launch({headless:true,...(engine.name()==='chromium'&&process.env.PELAK_CHROMIUM_PATH?{executablePath:process.env.PELAK_CHROMIUM_PATH,args:['--no-sandbox']}:{})});
   try{for(variant of variants){
+   if(label==='webkit-mobile-browser'&&variant==='base')continue; // verify actual Safari browser footer on candidate
    const context=await browser.newContext({...options,serviceWorkers:'block'}),page=await context.newPage(), requests=[], errors=[];
    page.on('pageerror',e=>errors.push(String(e.message)));
    await page.addInitScript(standalone=>{
@@ -74,8 +75,14 @@ async function run(){
     assert.equal(await services.locator(':scope > .pelak-close').count(),0);
     assert.deepEqual(await services.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),['https://ghabzino.com/trafficfines','https://ghabzino.com/bills','https://ghabzino.com/topup']);
     const layout=await page.evaluate(()=>{const f=document.querySelector('footer.foot').getBoundingClientRect(),d=document.querySelector('#pelakPaymentServices').getBoundingClientRect();return {left:f.left,width:f.width,viewport:innerWidth,gap:f.top-d.bottom,overflow:document.documentElement.scrollWidth>innerWidth};});
-    assert.ok(Math.abs(layout.left)<=2&&Math.abs(layout.width-layout.viewport)<=2,'payment footer has full width '+JSON.stringify(layout));
-    assert.ok(layout.gap>=0&&layout.gap<=90,'no obsolete listing gap '+JSON.stringify(layout));
+    if(standalone){
+     // The existing installed web-app intentionally omits the website footer.
+     // Preserve that behavior; validate full width in actual Safari browser mode.
+     assert.equal(await page.locator('footer.foot').isVisible(),false,'installed PWA footer stays hidden');
+    }else{
+     assert.ok(Math.abs(layout.left)<=2&&Math.abs(layout.width-layout.viewport)<=2,'payment footer has full width '+JSON.stringify(layout));
+     assert.ok(layout.gap>=0&&layout.gap<=90,'no obsolete listing gap '+JSON.stringify(layout));
+    }
     assert.equal(layout.overflow,false);
     await services.locator('summary').click();assert.equal(await services.getAttribute('open'),null);
     await services.locator('summary').click();assert.equal(await services.getAttribute('open'),'');
