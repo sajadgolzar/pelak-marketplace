@@ -1,3 +1,5 @@
+import {isMarketCategory} from './pelak-market-groups.mjs';
+import {mountMarketEntry} from './pelak-market-entry.mjs';
 import {mountCategoryCatalog} from './pelak-category-catalog.mjs';
 import {mountNewspaper} from './pelak-newspaper.mjs';
 import {mountStorefrontDirectory,mountStorefrontReview} from './pelak-storefronts.mjs';
@@ -15,7 +17,7 @@ export const categoryViews=Object.freeze({
  business:{ads:'آگهی‌های کسب‌وکار',stores:'کسب‌وکارها',adCategory:'services',store:'business'}
 });
 export function categoryAtPath(path){return typeof path==='string'&&Object.hasOwn(publicRoutes,path)?publicRoutes[path]:null;}
-export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',initialFilters={},openLogin,onOpenOwner,geography,onOpenStore,onModeChange,onSectionChange}={}){
+export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',initialFilters={},openLogin,onOpenOwner,geography,onOpenStore,onModeChange,onSectionChange,onMarketSectionChange}={}){
  if(!root?.ownerDocument||!db?.auth?.getUser||!db?.from||!db?.rpc)throw TypeError('Existing PELAK client and host required');
  const d=root.ownerDocument,status=d.createElement('p'),content=d.createElement('section');status.setAttribute('role','status');root.replaceChildren(status,content);
  let stop=null,listener=null,generation=0,closed=false;
@@ -27,6 +29,7 @@ export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities=
    const title=d.createElement('h2');title.textContent='املاک';const text=d.createElement('p');text.textContent='در حال حاضر آگهی منتشرشده‌ای وجود ندارد. می‌توانی مشخصات ملک یا دفتر مشاور املاک را به صورت پیش‌نویس خصوصی ذخیره کنی.';const controls=d.createElement('div');controls.className='pelak-category-registration-options';const btn=(label,fn)=>{const a=d.createElement('button');a.type='button';a.textContent=label;a.onclick=fn;controls.append(a);};btn('ثبت فروش یا اجاره ملک',()=>onOpenOwner?.('property','offer'));btn('درخواست خرید یا اجاره ملک',()=>onOpenOwner?.('property','wanted'));btn('ثبت دفتر مشاور املاک',()=>onOpenStore?.('property'));content.append(title,text,controls);
   }else if(!category||!Array.isArray(capabilities.public)||!capabilities.public.includes(category))unavailable();
   else if(category==='newspaper')stop=mountNewspaper(content,db,{initialId:params?.get?.('ad')??null,initialSection:params?.get?.('section')??null,canSubmit:capabilities.owner===true,openLogin,location:geography,onSectionChange,initialFilters});
+  else if(isMarketCategory(category))stop=mountMarketEntry(content,db,{category,params,capabilities,initialFilters,geography,onOpenOwner,onMarketSectionChange});
   else if(Object.hasOwn(categoryViews,category)){
    const config=categoryViews[category],nav=d.createElement('nav'),pane=d.createElement('section');nav.className='pelak-category-switch';nav.setAttribute('aria-label','نوع نمایش '+config.ads);content.append(nav,pane);
    let current=null,activeMode=null,initial=true;

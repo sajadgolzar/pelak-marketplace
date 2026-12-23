@@ -21,12 +21,12 @@
 .pelak-standalone-header details>div{position:absolute;top:100%;right:0;width:min(244px,84vw);background:white;box-shadow:0 6px 18px #10233f33;border:1px solid #d5dbe3;border-radius:10px;overflow:hidden;padding:4px}
 .pelak-standalone-header details>div>a{display:block;color:#10233f;text-decoration:none;padding:10px;border-bottom:1px solid #eef0f3;font-size:13px;font-weight:700}
 .pelak-standalone-header svg,.pelak-standalone-dock svg,.pelak-standalone-shell>.tabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.pelak-standalone-shell>.tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px auto;padding:0 10px}
+.pelak-standalone-shell>.tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:6px auto;padding:0 10px}
 .pelak-standalone-shell>.tabs a{min-height:44px;font:inherit;font-size:12px;font-weight:700;padding:4px 2px;gap:2px}
 .pelak-standalone-shell>main{padding:8px 10px}
 .pelak-standalone-shell>main>h1{font-size:clamp(17px,4vw,20px)}
 .pelak-standalone-dock{display:none}
-@media(min-width:761px){.pelak-standalone-shell>.tabs{grid-template-columns:repeat(9,minmax(0,1fr))}}
+@media(min-width:761px){.pelak-standalone-shell>.tabs{grid-template-columns:repeat(7,minmax(0,1fr))}}
 @media(max-width:760px){
  :is(#pelakRealCategoryHost,#category-content) .pelak-category-catalog-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  :is(#pelakRealCategoryHost,#category-content) .pelak-category-catalog-controls>select{width:100%;min-width:0;font-size:13px}

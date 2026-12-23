@@ -1,3 +1,4 @@
+import {marketGroupForRow,matchesPartsCompatibility} from './pelak-market-groups.mjs';
 import {restoreBrowseField} from './pelak-browse-filters.mjs';
 import {geographicMatch,annotateGeography} from '../../pelak-geography-core.mjs';
 import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
@@ -11,7 +12,7 @@ const el=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.
 const btn=(label,fn)=>{const x=el('button',label);x.type='button';if(fn)x.onclick=fn;return x;};
 const searchText=s=>String(s??'').normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100);
 export function parseCatalogAmount(s){const v=String(s??'').trim().replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>='۰'?0x6f0:0x660))).replace(/[٬,\s]/g,'');if(!v)return null;if(!/^\d{1,17}$/.test(v)||BigInt(v)>10000000000000000n)throw Error('مبلغ را به تومان وارد کن.');return String(BigInt(v));}
-export function publicCatalogQuery(db,{category,intent='offer',query='',city='',location,sort='newest',offset=0,storefrontId=null,storefrontOnly=false,minPrice,maxPrice,propertyDeal='',propertyType=''}={}){
+export function publicCatalogQuery(db,{category,intent='offer',query='',city='',location,sort='newest',offset=0,storefrontId=null,storefrontOnly=false,minPrice,maxPrice,propertyDeal='',propertyType='',pageSize=9}={}){
  if(!allowed.has(category))throw Error('این دسته برای انتشار فعال نیست.');if(category==='car_wanted')intent='wanted';
  if(!['offer','wanted'].includes(intent)||(!priced.has(category)&&intent!=='offer')||!['newest','cheap','expensive'].includes(sort)||!Number.isSafeInteger(offset)||offset<0)throw Error('درخواست جست‌وجو معتبر نیست.');
  let q=db.from(table).select(fields).eq('category',category).eq('intent',intent);
@@ -21,21 +22,22 @@ export function publicCatalogQuery(db,{category,intent='offer',query='',city='',
  if(category==='property'){const deals=intent==='wanted'?['خرید','رهن و اجاره']:['فروش','رهن و اجاره'];if(deals.includes(propertyDeal))q=q.ilike('details','%\"'+(intent==='wanted'?'نوع درخواست خرید یا اجاره':'نوع معامله')+'\":\"'+propertyDeal+'\"%');if(['آپارتمان','خانه و ویلا','زمین','مغازه و تجاری','اداری','سایر'].includes(propertyType))q=q.ilike('details','%\"نوع ملک\":\"'+propertyType+'\"%');}
  if(location)q=applySearchLocation(q,location);else if(searchText(city))q=q.ilike('city','%'+searchText(city)+'%');
  if(priced.has(category)&&(category!=='property'||['فروش','خرید'].includes(propertyDeal))){const lo=parseCatalogAmount(minPrice),hi=parseCatalogAmount(maxPrice);if(lo!==null&&hi!==null&&BigInt(lo)>BigInt(hi))throw Error('حداقل قیمت از حداکثر بیشتر است.');if(lo!==null)q=q.gte('amount_toman',lo);if(hi!==null)q=q.lte('amount_toman',hi);if(sort!=='newest')q=q.order('amount_toman',{ascending:sort==='cheap',nullsFirst:false});}
- return q.order('published_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+9);
+ return q.order('published_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+(pageSize===24?24:9));
 }
-export function mountCategoryCatalog(root,db,{category,onRegister,storefrontId=null,storefrontOnly=false,initialId=null,location,initialFilters={},observe=globalThis.IntersectionObserver}={}){
+export function mountCategoryCatalog(root,db,{category,onRegister,storefrontId=null,storefrontOnly=false,initialId=null,location,initialFilters={},marketGroup='',observe=globalThis.IntersectionObserver}={}){
  if(!allowed.has(category))throw Error('دستهٔ عمومی معتبر نیست.');
  let intent=category==='car_wanted'||initialFilters.intent==='wanted'&&['services','motor','parts','property'].includes(category)?'wanted':'offer',offset=0,epoch=0,closed=false,timer=null,cards=[];const seen=new Set();
+ const brand=el('input'),model=el('input');for(const [input,text] of [[brand,'برند خودرو'],[model,'مدل خودرو']]){input.type='search';input.placeholder=text;input.setAttribute('aria-label',text);}
  const status=el('p'),controls=el('div'),choices=el('div'),search=el('input'),city=el('input'),sortBox=el('select'),grid=el('div'),more=btn('آگهی‌های بیشتر'),min=el('input'),max=el('input'),deal=el('select'),propertyType=el('select');
  status.setAttribute('role','status');controls.className='pelak-category-catalog-controls';grid.className='pelak-category-catalog-grid';choices.className='pelak-category-subtabs';
  search.type='search';search.placeholder='جستجو در همین دسته';search.setAttribute('aria-label','جستجو در دسته انتخاب‌شده');city.type='search';city.placeholder='شهر';city.setAttribute('aria-label','شهر');
  for(const [v,t] of [['newest','جدیدترین'],['cheap','ارزان‌ترین'],['expensive','گران‌ترین']]){const o=el('option',t);o.value=v;sortBox.append(o);}sortBox.setAttribute('aria-label','مرتب‌سازی');
  for(const [input,text] of [[min,'حداقل قیمت (تومان)'],[max,'حداکثر قیمت (تومان)']]){input.inputMode='numeric';input.maxLength=28;input.placeholder=text;input.setAttribute('aria-label',text);}
- if(!storefrontId&&!storefrontOnly&&['services','motor','parts','property'].includes(category))for(const [v,t] of (category==='services'?[['offer','ارائه خدمات'],['wanted','درخواست خدمات']]:[['offer',category==='property'?'فروش و اجاره':'فروش'],['wanted',category==='property'?'درخواست خرید یا اجاره':'درخواست خرید']])){const b=btn(t,()=>{intent=v;sortBox.value='newest';if(category==='property')fillDeal();refresh();});b.dataset.intent=v;choices.append(b);}
+ if(!storefrontId&&!storefrontOnly&&['services','motor','parts','property'].includes(category))for(const [v,t] of (category==='services'?(marketGroup==='goods'?[['offer','فروش کالا'],['wanted','درخواست خرید کالا']]:[['offer','ارائه خدمات'],['wanted','درخواست خدمات']]):[['offer',category==='property'?'فروش و اجاره':'فروش'],['wanted',category==='property'?'درخواست خرید یا اجاره':'درخواست خرید']])){const b=btn(t,()=>{intent=v;sortBox.value='newest';if(category==='property')fillDeal();refresh();});b.dataset.intent=v;choices.append(b);}
  function fillDeal(){deal.replaceChildren();for(const t of ['همه نوع معاملات',intent==='wanted'?'خرید':'فروش','رهن و اجاره']){const o=el('option',t);o.value=t==='همه نوع معاملات'?'':t;deal.append(o);}priceVisibility();}
  function priceVisibility(){if(category!=='property')return;const show=['فروش','خرید'].includes(deal.value);min.hidden=max.hidden=sortBox.hidden=!show;if(!show){min.value=max.value='';sortBox.value='newest';}}
- controls.append(search);if(!location)controls.append(city);if(category==='property'){deal.setAttribute('aria-label','نوع معامله');propertyType.setAttribute('aria-label','نوع ملک');for(const t of ['همه نوع ملک','آپارتمان','خانه و ویلا','زمین','مغازه و تجاری','اداری','سایر']){const o=el('option',t);o.value=t==='همه نوع ملک'?'':t;propertyType.append(o);}fillDeal();deal.onchange=()=>{priceVisibility();refresh();};propertyType.onchange=refresh;controls.append(deal,propertyType);}if(priced.has(category))controls.append(min,max,sortBox);if(onRegister){const register=btn('＋ ثبت آگهی',()=>onRegister(category,intent));register.dataset.categoryRegister='';controls.append(register);}
- if(category==='property'){restoreBrowseField(deal,initialFilters);restoreBrowseField(propertyType,initialFilters);priceVisibility();}for(const field of [search,city,sortBox,min,max])restoreBrowseField(field,initialFilters);
+ controls.append(search);if(!location)controls.append(city);if(category==='property'){deal.setAttribute('aria-label','نوع معامله');propertyType.setAttribute('aria-label','نوع ملک');for(const t of ['همه نوع ملک','آپارتمان','خانه و ویلا','زمین','مغازه و تجاری','اداری','سایر']){const o=el('option',t);o.value=t==='همه نوع ملک'?'':t;propertyType.append(o);}fillDeal();deal.onchange=()=>{priceVisibility();refresh();};propertyType.onchange=refresh;controls.append(deal,propertyType);}if(category==='parts')controls.append(brand,model);if(priced.has(category))controls.append(min,max,sortBox);if(onRegister){const register=btn('＋ ثبت آگهی',()=>onRegister(category,intent,marketGroup));register.dataset.categoryRegister='';controls.append(register);}
+ if(category==='property'){restoreBrowseField(deal,initialFilters);restoreBrowseField(propertyType,initialFilters);priceVisibility();}for(const field of [search,city,sortBox,min,max,brand,model])restoreBrowseField(field,initialFilters);
  root.replaceChildren(choices,controls,status,grid,more);
  const pager=bindNearEnd(more,load,{observe});
  function paint(){for(const b of choices.children)b.setAttribute('aria-pressed',String(b.dataset.intent===intent));}
@@ -43,12 +45,12 @@ export function mountCategoryCatalog(root,db,{category,onRegister,storefrontId=n
  function invalidate(){clearTimeout(timer);++epoch;pager.reset(false);}
  function refresh(){closeCategoryDetail();invalidate();offset=0;clearCards();paint();pager.reset();void pager.start();}
  function debounce(){invalidate();timer=setTimeout(refresh,280);}
- for(const input of [search,city,min,max])input.addEventListener('input',debounce);sortBox.addEventListener('change',refresh);
+ for(const input of [search,city,min,max,brand,model])input.addEventListener('input',debounce);sortBox.addEventListener('change',refresh);
  function draw(row,open=false){const card=createCategoryCard(row,{db,onOpen:sourceCard=>openCategoryDetail(row,{db,sourceCard})});annotateGeography(card.node,row,location);grid.append(card.node);cards.push(card);if(open)openCategoryDetail(row,{db});}
- async function load(){const current=epoch,oldOffset=offset;status.textContent='در حال دریافت آگهی‌ها…';
-  try{const response=await publicCatalogQuery(db,{category,intent,query:search.value,city:city.value,location,sort:sortBox.value,offset:oldOffset,storefrontId,storefrontOnly,minPrice:min.value,maxPrice:max.value,propertyDeal:deal.value,propertyType:propertyType.value});if(closed||current!==epoch)return false;
+ async function load(){const current=epoch,oldOffset=offset,pageSize=marketGroup||brand.value||model.value?24:9;status.textContent='در حال دریافت آگهی‌ها…';
+  try{const response=await publicCatalogQuery(db,{category,intent,query:search.value,city:city.value,location,sort:sortBox.value,offset:oldOffset,storefrontId,storefrontOnly,minPrice:min.value,maxPrice:max.value,propertyDeal:deal.value,propertyType:propertyType.value,pageSize});if(closed||current!==epoch)return false;
    if(response.error)throw Error('دریافت آگهی‌ها انجام نشد.');const incoming=response.data??[];if(!Array.isArray(incoming)||incoming.some(r=>r.category!==category||r.intent!==intent||!uuid.test(String(r.id))))throw Error('پاسخ دسته معتبر نیست.');
-   const slice=incoming.slice(0,9);for(const row of slice)if(!seen.has(row.id)&&geographicMatch(row,location)!=='outside'){seen.add(row.id);draw(row);}offset=oldOffset+slice.length;status.textContent=seen.size?'':incoming.length>9?'در حال بررسی آگهی‌های بیشتر…':'هنوز آگهی منتشرشده‌ای مطابق جستجو وجود ندارد.';return incoming.length>9;
+   const slice=incoming.slice(0,pageSize);for(const row of slice)if(!seen.has(row.id)&&(!marketGroup||marketGroupForRow(row)===marketGroup)&&(category!=='parts'||matchesPartsCompatibility(row,brand.value,model.value))&&geographicMatch(row,location)!=='outside'){seen.add(row.id);draw(row);}offset=oldOffset+slice.length;status.textContent=seen.size?'':incoming.length>pageSize?'در حال بررسی آگهی‌های بیشتر…':'هنوز آگهی منتشرشده‌ای مطابق جستجو وجود ندارد.';return incoming.length>pageSize;
   }catch(e){if(!closed&&current===epoch)status.textContent=e.message;throw e;}
  }
  paint();if(initialId&&uuid.test(initialId)){

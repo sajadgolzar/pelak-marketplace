@@ -52,12 +52,12 @@ try{
   await car.scrollIntoViewIfNeeded();
   const geometry=async(card,selector)=>card.evaluate((el,sel)=>{const a=el.getBoundingClientRect(),m=el.querySelector(sel).getBoundingClientRect();return {width:a.width,radius:getComputedStyle(el).borderRadius,mediaWidth:m.width,mediaHeight:m.height,overflow:el.scrollWidth>el.clientWidth+1};},selector);
   const a=await geometry(car,'.car-photo');assert.equal(a.overflow,false);
-  if(width<760){assert.equal(Math.round(a.mediaWidth),width<=350?105:126);assert.equal(Math.round(a.mediaHeight),width<=350?126:133);}
+  if(width<760){assert.ok(Math.abs(a.mediaWidth/(a.width-18)-.4)<.02);assert.equal(Math.round(a.mediaHeight),width<=350?126:133);}
   const ccount=car.locator('.pelak-photo-count');await ccount.waitFor({state:'visible'});assert.match(await ccount.textContent(),/۱ از ۲/);
-  const next=car.getByRole('button',{name:'عکس بعدی',exact:true});assert(await next.isVisible());assert.ok((await next.boundingBox()).width>=43);await next.click();
+  assert.equal(await car.locator('.pelak-gallery-controls button').count(),0);await car.locator('.car-photo').press('ArrowLeft');
   await p.waitForFunction(()=>document.querySelector('#carsGrid .car-card .pelak-photo-count')?.textContent.includes('۲ از ۲'));
   await p.waitForFunction(()=>document.querySelector('#carsGrid .car-card .car-photo img')?.dataset.pelakLoadedPhoto?.endsWith('/two.jpg'));
-  await second.locator('.pelak-photo-count').waitFor({state:'visible'});assert.match(await second.locator('.pelak-photo-count').textContent(),/۱ از ۱/);assert.equal(await second.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);
+  assert.equal(await second.locator('.pelak-photo-count').count(),0);assert.equal(await second.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);
   // Real vehicle public card opens the existing detail. Phone disclosure honors consent.
   await car.locator('.pelak-card-open').click();const detail=p.locator('.pelak-detail-backdrop:not([hidden])');await detail.waitFor();
   await detail.locator('.pelak-detail-contact-group summary').click();assert.equal(await detail.locator('a[href^="tel:"]').getAttribute('href'),'tel:+989999999999');assert.equal(await detail.locator('a[href^="sms:"]').first().getAttribute('href'),'sms:+989999999999');
@@ -80,10 +80,14 @@ try{
   if(width<760){assert.equal(Math.round(b.mediaWidth),Math.round(v.mediaWidth));assert.equal(Math.round(b.mediaHeight),Math.round(v.mediaHeight));}
   assert.equal(await cat.locator('.pelak-category-share').count(),1);assert.equal(await cat.locator('.pelak-bookmark,.ps-bar').count(),0,'no fake car social controls for non-car IDs');
   await cat.locator('.pelak-category-share').click();assert.equal(await p.evaluate(()=>qaShared.at(-1)?.url),'https://pelakauto.ir/market/ad/'+art.id+'/');
-  await cat.getByRole('button',{name:'عکس بعدی',exact:true}).click();await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۲'}).waitFor();
-  await cat.getByRole('button',{name:/مشاهدهٔ آگهی کامل/}).click();const cd=p.locator('dialog.pelak-category-dialog');await cd.waitFor();await cd.locator('.pelak-category-contact summary').click();assert.equal(await cd.locator('a[href^="tel:"]').getAttribute('href'),'tel:'+art.contact_phone);assert.equal(await cd.locator('a[href^="sms:"]').getAttribute('href'),'sms:'+art.contact_phone);
+  assert.equal(await cat.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);await cat.locator('.pelak-category-card-media').press('ArrowLeft');await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۲'}).waitFor();
+  const media=cat.locator('.pelak-category-card-media');await media.scrollIntoViewIfNeeded();
+  const box=await media.boundingBox();await p.mouse.move(box.x+box.width*.25,box.y+box.height*.45);await p.mouse.down();await p.mouse.move(box.x+box.width*.85,box.y+box.height*.45,{steps:5});await p.mouse.up();await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۲'}).waitFor();
+  if(width<760){await media.evaluate(el=>{const b=el.getBoundingClientRect(),base={bubbles:true,pointerType:'touch',pointerId:41,isPrimary:true,button:0,clientY:b.y+40};el.dispatchEvent(new PointerEvent('pointerdown',{...base,clientX:b.x+b.width*.9}));el.dispatchEvent(new PointerEvent('pointerup',{...base,clientX:b.x+b.width*.15}));});await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۲'}).waitFor();}
+  if(process.env.PELAK_PREVIEW_DIR)await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/post5-cards-'+engine+'-'+width+(pwa?'-pwa':'')+'.png'});
+  await cat.getByRole('button',{name:/مشاهده آگهی کامل/}).click();const cd=p.locator('dialog.pelak-category-dialog');await cd.waitFor();await cd.locator('.pelak-category-contact summary').click();assert.equal(await cd.locator('a[href^="tel:"]').getAttribute('href'),'tel:'+art.contact_phone);assert.equal(await cd.locator('a[href^="sms:"]').getAttribute('href'),'sms:'+art.contact_phone);
   await cd.locator('.pelak-category-detail-close').click();
-  await p.locator('#pelakRealCategoryTabs [data-category=services]').click();const single=p.locator('#pelakRealCategoryHost .pelak-category-card--listing').first();await single.waitFor();
+  await p.locator('#pelakRealCategoryTabs [data-category=services]').click();if(await p.locator('[data-market-subgroup=goods]').count()){if(!(await p.locator('[data-market-subgroup=goods]').isVisible()))await p.locator('#pelakCompactFilterToggle').click();await p.locator('[data-market-subgroup=goods]').click();if(await p.locator('#pelakCompactFilterToggle').getAttribute('aria-expanded')==='true')await p.locator('#pelakCompactFilterToggle').click();}const single=p.locator('#pelakRealCategoryHost .pelak-category-card--listing').first();await single.waitFor();
   const s=await geometry(single,'.pelak-category-card-media');assert.equal(s.overflow,false);if(width<760){assert.equal(Math.round(s.mediaWidth),Math.round(b.mediaWidth));assert.equal(Math.round(s.mediaHeight),Math.round(b.mediaHeight));}
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
   console.log(JSON.stringify({engine,width,pwa,car:a,allCategory:b,allCar:v,category:s,gallery:true,consent:true,favorite:true,share:true,errors:0}));

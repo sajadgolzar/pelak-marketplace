@@ -1,3 +1,4 @@
+import {marketGroupForRow} from './staging/category-listings/pelak-market-groups.mjs';
 /* Anonymous read-only SSR and sitemap for approved marketplace projections. */
 import {detailBreadcrumbs} from "./pelak-detail-seo.mjs";
 import {publicListingPreview} from "./pelak-listing-preview.mjs";
@@ -82,16 +83,16 @@ function price(row){
  return Number.isSafeInteger(n)&&n>=0?[row.intent==='wanted'?'بودجه پیشنهادی':row.category==='services'?'دستمزد تقریبی':'قیمت اعلامی',digits.format(n)+' تومان']:[];
 }
 // A row-bound path from an exact, public, indexable listing may be signed.
-function categoryCoverPath(row){
- const path=Array.isArray(row.photo_paths)?row.photo_paths[0]:null;
+function categoryCoverPath(row,index=0){
+ const path=Array.isArray(row.photo_paths)?row.photo_paths[index]:null;
  if(typeof path!=='string')return null;
  const parts=path.split('/');
  return parts.length===2&&parts[0]===row.id&&parts[1].endsWith('.jpg')&&validId(parts[1].slice(0,-4))?path:null;
 }
-export async function marketCover(rawId,fetcher=defaultFetch,now=Date.now()){
+export async function marketCover(rawId,fetcher=defaultFetch,now=Date.now(),photoIndex=0){
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
  const reply=status=>new Response(null,{status,headers});
- if(!validId(rawId))return reply(404);
+ if(!validId(rawId)||!Number.isInteger(photoIndex)||photoIndex<0||photoIndex>=8)return reply(404);
  try{
   const id=rawId.toLowerCase(),abort=signal();
   const rows=await query('ad',{select:META_FIELDS.ad+',title,city,photo_paths',id:'eq.'+id,limit:'1'},fetcher,abort);
@@ -99,7 +100,7 @@ export async function marketCover(rawId,fetcher=defaultFetch,now=Date.now()){
   let shop=null;
   if(row?.expires_at===null&&validId(row.storefront_id))shop=await exact('shop',row.storefront_id.toLowerCase(),fetcher,abort);
   if(!validAd(row,now,shop)||NOINDEX.has(row.category)||!clean(row.title)||!clean(row.city))return reply(404);
-  const path=categoryCoverPath(row);
+  const path=categoryCoverPath(row,photoIndex);
   if(!path)return reply(404);
   const photo=await publicListingPreview([path],fetcher,{bucket:'pelak-category-photos',thumbnail:true})||await publicListingPreview([path],fetcher,{bucket:'pelak-category-photos',originalExpiresIn:120});
   if(!photo)return reply(503);
@@ -120,8 +121,8 @@ export async function marketDetail(request,kind,rawId,fetcher=defaultFetch,now=D
   const incoming=new URL(request.url);
   // Only redirect after proving this ID still has a public object.
   if(incoming.pathname!==path)return new Response(null,{status:308,headers:{Location:SITE+path,'Cache-Control':'no-store'}});
-  const [category,categoryPath]=META[row.category];
-  const facts=[['دسته',category],['شهر',city]];if(kind==='ad'&&row.category==='property')facts.push(['وضعیت مالکیت','مالکیت ملک توسط پلاک استعلام نشده است.']);
+  const [category,categoryPath]=META[row.category];const displayCategory=kind==='ad'&&row.category==='services'&&marketGroupForRow(row)==='goods'?'کالا و محصولات':category;
+  const facts=[['دسته',displayCategory],['شهر',city]];if(kind==='ad'&&row.category==='property')facts.push(['وضعیت مالکیت','مالکیت ملک توسط پلاک استعلام نشده است.']);
   if(kind==='shop'){
    const area=clean(row.neighborhood,80),details=clean(row.description,900);
    if(area)facts.push(['محله',area]);
@@ -133,13 +134,16 @@ export async function marketDetail(request,kind,rawId,fetcher=defaultFetch,now=D
   }
   // Verified phone numbers remain in the interactive contact flow; not in search metadata or HTML.
   const button=kind==='shop'?'مشاهده فروشگاه و آگهی‌های آن':'مشاهدهٔ کامل و راه ارتباط';
-  const desc=[title,category,city].join(' · ');
+  const desc=[title,displayCategory,city].join(' · ');
   const info=facts.map(([k,v])=>'<dt>'+escape(k)+'</dt><dd>'+escape(v)+'</dd>').join('');
   const storeLink=shop?'<p><a href="'+pathFor('shop',shop.id)+'">نمایش فروشگاه منتشرکننده</a></p>':'';
   const index=!NOINDEX.has(row.category),canonical=SITE+path;
   const image=kind==='ad'&&index&&categoryCoverPath(row)?canonical+'cover':null;
-  const cover=image?'<figure style="margin:12px auto;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2"><img src="'+escape(image)+'" alt="'+escape('عکس '+title)+'" width="640" height="480" loading="eager" fetchpriority="high" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain"></figure>':'';
-  const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="'+categoryPath+'">'+category+'</a></nav><h1>'+escape(title)+'</h1><p class="lead">'+escape(desc)+'</p>'+cover+'<section class="panel"><h2>مشخصات '+(kind==='shop'?'فروشگاه':'آگهی')+'</h2><dl>'+info+'</dl><div class="actions"><a class="button" href="'+escape(browseURL(kind,row))+'">'+button+'</a></div>'+storeLink+'</section>';
+  // The cover is the only eager image. Additional slots remain simple links until selected.
+  const photos=image?row.photo_paths.slice(0,8).flatMap((_,i)=>categoryCoverPath(row,i)?[canonical+'cover'+(i?'?photo='+(i+1):'')]:[]):[];
+  const cover=image?'<figure '+(photos.length>1?'data-pelak-public-gallery ':'')+'style="margin:12px auto;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2;position:relative;touch-action:pan-y pinch-zoom"><img src="'+escape(image)+'" alt="'+escape('عکس '+title)+'" width="640" height="480" loading="eager" fetchpriority="high" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain">'+(photos.length>1?'<span hidden data-pelak-public-count aria-live="polite" style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#10233fe6;color:white;font-size:11px;padding:3px 7px;border-radius:12px">۱ از '+digits.format(photos.length)+'</span>':'')+'</figure>':'';
+  const gallery=photos.length>1?'<details><summary>مشاهدهٔ '+digits.format(photos.length-1)+' عکس دیگر</summary>'+photos.slice(1).map((src,i)=>'<a data-pelak-gallery-alternative class="button secondary" href="'+escape(src)+'">عکس '+digits.format(i+2)+'</a>').join(' ')+'</details><script>/** Horizontal gestures preserve normal page scroll and suppress only the drag\'s click. */\nfunction bindListingGallery(media,step){\n media.tabIndex=0;media.setAttribute(\'role\',\'group\');media.setAttribute(\'aria-label\',\'عکس‌های آگهی؛ با کشیدن تصویر یا کلیدهای جهت‌دار ورق بزنید\');media.classList.add(\'pelak-gallery-gesture\');\n const control=e=>e.target.closest?.(\'button,a,input,select,textarea,summary\');\n let start=null,suppress=false;\n media.addEventListener(\'dragstart\',e=>{if(e.target.tagName===\'IMG\')e.preventDefault();});\n media.addEventListener(\'pointerdown\',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};});\n media.addEventListener(\'pointermove\',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx)){start=null;return;}if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.25&&e.pointerType!==\'touch\'){try{media.setPointerCapture(e.pointerId);}catch(_){}}});\n media.addEventListener(\'pointerup\',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.25){suppress=true;step(dx<0?1:-1);}});\n media.addEventListener(\'pointercancel\',()=>{start=null;});\n media.addEventListener(\'click\',e=>{if(suppress&&!control(e)){suppress=false;e.preventDefault();e.stopImmediatePropagation();}},true);\n media.addEventListener(\'keydown\',e=>{if(e.target!==media||![\'ArrowLeft\',\'ArrowRight\'].includes(e.key))return;e.preventDefault();e.stopPropagation();step(e.key===\'ArrowLeft\'?1:-1);});\n}\n\nconst media=document.querySelector(\'[data-pelak-public-gallery]\');\nconst imgs=[media.querySelector(\'img\').getAttribute(\'src\'),...document.querySelectorAll(\'[data-pelak-gallery-alternative]\')].map(x=>typeof x===\'string\'?x:x.getAttribute(\'href\'));\nconst img=media.querySelector(\'img\'),count=media.querySelector(\'[data-pelak-public-count]\');let current=0;count.hidden=false;\nbindListingGallery(media,delta=>{current=(current+delta+imgs.length)%imgs.length;img.src=imgs[current];count.textContent=(current+1).toLocaleString(\'fa-IR\')+\' از \'+imgs.length.toLocaleString(\'fa-IR\');});\n</script>':'';
+  const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="'+categoryPath+'">'+category+'</a></nav><h1>'+escape(title)+'</h1><p class="lead">'+escape(desc)+'</p>'+cover+gallery+'<section class="panel"><h2>مشخصات '+(kind==='shop'?'فروشگاه':'آگهی')+'</h2><dl>'+info+'</dl><div class="actions"><a class="button" href="'+escape(browseURL(kind,row))+'">'+button+'</a></div>'+storeLink+'</section>';
   return shell({title:title+' | '+category+' پلاک',description:desc,canonical,body,index,...(image?{image}:{}),structured:kind==='ad'&&index?detailBreadcrumbs(category,categoryPath,title,canonical):''});
  }catch{return failed(503);}
 }

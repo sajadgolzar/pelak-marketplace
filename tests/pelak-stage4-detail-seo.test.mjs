@@ -23,3 +23,17 @@ test('vehicle detail retains image priority and canonical breadcrumb',async()=>{
  let car={id:ID,listing_status:'published',expires_at,title:'فروش',make:'سایپا',model:'پراید',year:2020,currency:'IRR',price:10000000,image_paths:['test.jpg'],city:'رشت'};
  let cr=await detail(new Request('https://pelakauto.ir/ads/'+ID+'/'),ID,async()=>Response.json([car]),now);assert.equal(cr.status,200);let ch=await cr.text();assert.match(ch,/id="pelak-detail-breadcrumbs"/);assert.match(ch,/\/ads\/.*\/cover/);assert.match(ch,/fetchpriority="high"/);
 });
+test('category secondary slots remain row-bound, noindex-protected and request-free until selected',async()=>{
+ const second=ID+'/71234567-0000-4000-8000-0123456789ab.jpg',other=OTHER+'/71234567-0000-4000-8000-0123456789ab.jpg';
+ let row={...ad,photo_paths:[path,second,other]},requests=[];
+ const fetcher=async(input,opts)=>{
+  const u=new URL(input);if(u.pathname.startsWith('/rest/'))return Response.json([row]);
+  requests.push(u.pathname);assert.equal(u.pathname,'/storage/v1/object/sign/pelak-category-photos/'+second);
+  assert.equal(JSON.parse(opts.body).expiresIn,120);return Response.json({signedURL:'/render/image/sign/pelak-category-photos/'+second+'?token=synthetic'});
+ };
+ const html=await (await marketDetail(req,'ad',ID,fetcher,now)).text();
+ assert.equal(requests.length,0);assert.match(html,/data-pelak-public-gallery/);assert.match(html,/data-pelak-public-count/);assert.match(html,/data-pelak-gallery-alternative[^>]+cover\?photo=2/);assert.doesNotMatch(html,/cover\?photo=3|<img[^>]+photo=2/);
+ assert.equal((await marketCover(ID,fetcher,now,1)).status,307);assert.equal((await marketCover(ID,fetcher,now,2)).status,404);assert.equal((await marketCover(ID,fetcher,now,8)).status,404);assert.equal(requests.length,1);
+ row={...row,category:'lost_documents'};assert.equal((await marketCover(ID,fetcher,now,1)).status,404);
+ row={...ad,photo_paths:[path]};let single=await (await marketDetail(req,'ad',ID,fetcher,now)).text();assert.doesNotMatch(single,/data-pelak-public-count|data-pelak-public-gallery/);
+});

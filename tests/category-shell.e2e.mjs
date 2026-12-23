@@ -26,7 +26,7 @@ try{for(const width of [320,390,1365])for(const type of ['inline','standalone'])
  const overflow=await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth);assert.equal(overflow,false);
  await p.getByRole('button',{name:'درخواست خرید یا اجاره',exact:true}).click();assert.equal(await p.getByRole('button',{name:'درخواست خرید یا اجاره',exact:true}).getAttribute('aria-pressed'),'true');
  await p.getByRole('button',{name:'＋ ثبت آگهی'}).click();assert.equal(await p.evaluate(()=>window.didRegister),true);
- if(type==='standalone'){assert.equal(await p.locator('.tabs > a').count(),9);assert.equal(await p.locator('.tabs svg').count(),9);assert.equal(await p.locator('.tabs').getByText('درخواست خرید خودرو').count(),0);assert.equal(await p.locator('.pelak-standalone-dock a').count(),5);assert.equal(await p.locator('.pelak-standalone-dock').isVisible(),width<=760);}
+ if(type==='standalone'){assert.equal(await p.locator('.tabs > a').count(),7);assert.equal(await p.locator('.tabs svg').count(),7);assert.equal(await p.locator('.tabs').getByText('درخواست خرید خودرو').count(),0);assert.equal(await p.locator('.pelak-standalone-dock a').count(),5);assert.equal(await p.locator('.pelak-standalone-dock').isVisible(),width<=760);}
  runCount++;await p.close();
 }}finally{await b.close();server.close();}
 console.log(`category shell: ${runCount} responsive cases passed`);
