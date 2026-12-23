@@ -1,0 +1,27 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+const read=p=>readFileSync(p,'utf8');
+const specs=[
+ ['analytics',read('pelak-analytics.js').match(/void \(async\(\)=>\{const c=await client\(\);if\(!c\)return;try\{const session=await c\.auth\.getSession\(\);[^\n]+?\}\)\(\);/g)?.at(-1),'setRole'],
+ ['reports',read('pelak-listing-reports.js').match(/void \(async\(\)=>\{try\{const c=await getDb\(\);const session=await c\.auth\.getSession\(\);[^\n]+?\}\)\(\);/g)?.at(-1),'roleChange'],
+];
+for(const [kind,source,receiver] of specs){
+ test(kind+' only initializes admin role for a currently signed-in account',async()=>{
+  assert.ok(source,'initial role task must be present');
+  const code=source.replace(/^void /,'').replace(/;$/,'');
+  for(const [initial,after,want] of [[null,null,[]],['a','a',['super_admin']],['a','b',[]],['a',null,[]]]){
+   let uid=initial,requests=0;const roles=[];
+   const c={auth:{getSession:async()=>({data:{session:uid?{user:{id:uid}}:null},error:null})},rpc:async()=>{requests++;uid=after;return {data:'super_admin',error:null};}};
+   const ctx={client:async()=>c,getDb:async()=>c,call:async()=>{const r=await c.rpc();return r.data;},[receiver]:r=>roles.push(r)};
+   await vm.runInNewContext(code,ctx);
+   assert.equal(requests,initial?1:0);assert.deepEqual(roles,want);
+  }
+  assert.match(read(kind==='analytics'?'pelak-analytics.js':'pelak-listing-reports.js'),/addEventListener\('pelak:admin-role'/,'normal auth role changes must still be observed');
+ });
+}
+test('support initial role is guarded by current session and normal role listener remains',()=>{
+ const html=read('index.html');assert.match(html,/const uid=data\?\.session\?\.user\?\.id;if\(error\|\|!uid\)return;const reply=await c\.rpc\('pelak_my_admin_role'\);if\(reply\.error\|\|account\(\)\?\.id!==uid\)return/);
+ assert.match(html,/window\.addEventListener\('pelak:admin-role',e=>\{isStaff=/);
+});

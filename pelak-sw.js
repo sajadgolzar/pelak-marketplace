@@ -2,7 +2,7 @@
 self.addEventListener('install', () => self.skipWaiting());
 
 // Only cache public site assets. Never cache Supabase API, private photos or auth.
-const PELAK_CACHE = 'pelak-public-shell-v17';
+const PELAK_CACHE = 'pelak-public-shell-v18';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
@@ -36,10 +36,18 @@ self.addEventListener('fetch', event => {
   const isHome = url.pathname === '/' || url.pathname === '/index.html';
   const pinnedSdk = url.pathname === '/vendor/supabase.js' && url.search === '?v=2.120.0';
   const pinnedDecoder = url.pathname === '/vendor/libheif-1.23.7.mjs' && !url.search;
-  const isStatic = PELAK_STATIC.has(url.pathname) || pinnedSdk || pinnedDecoder;
+  // Reject arbitrary queries rather than allowing unlimited cache keys on public asset paths.
+  // Normal versioned static URLs and exact pinned vendor libraries remain eligible.
+  const staticQuery = !url.search || /^\?v=[a-zA-Z0-9._-]{1,64}$/.test(url.search);
+  const isStatic = (PELAK_STATIC.has(url.pathname) && staticQuery) || pinnedSdk || pinnedDecoder;
   if (!(isStatic || (isHome && request.mode === 'navigate'))) return;
+  if (request.headers.has('authorization') || request.headers.has('range')) return;
 
-  event.respondWith((async () => {
+  // Return the network stream to the browser immediately: waiting for cache.put() here
+  // would delay the HTML parser and script downloads until the entire body was saved.
+  // Register waitUntil synchronously to keep background writes alive during navigation.
+  let cacheWrite;
+  const responseTask = (async () => {
     const key = isHome ? new URL('/', self.registration.scope).href : request;
     try {
       // A pinned public library is immutable. The existing retry URL deliberately bypasses this cache.
@@ -49,14 +57,21 @@ self.addEventListener('fetch', event => {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), 9000);
       let response;
-      try { response = await fetch(request, {signal: controller.signal, ...(isHome || /\.(?:css|js|mjs)$/.test(url.pathname) ? {cache:'no-store'} : {})}); }
+      // A fresh home document is always fetched (never stale-while-revalidate).
+      // Mutable scripts/styles use HTTP revalidation instead of bypassing valid ETags.
+      // Keep other assets on their standard HTTP caching policy.
+      const cacheMode = isHome ? 'no-store' : /\.(?:css|js|mjs)$/.test(url.pathname) ? 'no-cache' : undefined;
+      try { response = await fetch(request, {signal: controller.signal, ...(cacheMode ? {cache:cacheMode} : {})}); }
       finally { clearTimeout(timeout); }
       if (!response.ok && response.status >= 500) throw new Error('Public origin unavailable');
-      if (response.ok && response.type === 'basic') {
+      const cacheControl = response.headers.get('cache-control') || '';
+      if (response.status === 200 && response.type === 'basic' && !response.redirected &&
+          !/\b(?:private|no-store)\b/i.test(cacheControl) && (!isHome || /text\/html/i.test(response.headers.get('content-type') || ''))) {
         // Cache only public HTML/assets, never cookies or personalized API responses.
+        // Clone before returning, but write in the background so network streaming is preserved.
         try {
-          const cache = await caches.open(PELAK_CACHE);
-          await cache.put(key, response.clone());
+          const copy = response.clone();
+          cacheWrite = caches.open(PELAK_CACHE).then(cache => cache.put(key, copy)).catch(() => {});
         } catch (_) { /* A cache failure must not replace a working network response. */ }
       }
       return response;
@@ -71,7 +86,9 @@ self.addEventListener('fetch', event => {
         status: 503, headers: { 'content-type': 'text/html;charset=utf-8', 'cache-control': 'no-store' }
       });
     }
-  })());
+  })();
+  event.respondWith(responseTask);
+  event.waitUntil(responseTask.then(() => cacheWrite).catch(() => {}));
 });
 
 self.addEventListener('push', event => {

@@ -1,0 +1,54 @@
+name: PELAK stage 2 speed and weak-network QA
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pelak-stage2-speed-qa.yml'
+      - 'scripts/qa-stage2-startup.cjs'
+      - 'tests/service-worker-cache.e2e.mjs'
+      - 'index.html'
+      - 'pelak-sw.js'
+      - 'pelak-category-live.js'
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Node regressions
+        run: node --test tests/*.test.mjs tests/*.test.cjs
+      - name: Install supported browser engines
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium firefox webkit
+      - name: Controlled before-and-after browser comparison
+        env:
+          PELAK_BASELINE_HTML: /tmp/pelak-stage2-base/index.html
+          PELAK_BASELINE_DIR: /tmp/pelak-stage2-base
+          PELAK_BASELINE_SW: /tmp/pelak-stage2-base/pelak-sw.js
+          PELAK_EXPECT_GUEST_ROLE_ZERO: 1
+          PELAK_SPEED_REPEAT: 2
+        run: |
+          git fetch --no-tags --depth=1 origin 12d29173a3fbb6c7fb735f4164b6e553258254c8
+          mkdir -p "$PELAK_BASELINE_DIR"
+          for file in index.html pelak-analytics.js pelak-listing-reports.js pelak-platform-downloads.js pelak-category-live.js pelak-sw.js pelak-local-draft-recovery.mjs pelak-listing-image.mjs; do
+            git show FETCH_HEAD:"$file" > "$PELAK_BASELINE_DIR/$file"
+          done
+          git archive FETCH_HEAD staging/category-listings | tar -x -C "$PELAK_BASELINE_DIR"
+          node scripts/qa-stage2-startup.cjs
+          node scripts/qa-stage2-car.cjs
+          node scripts/qa-stage2-photo.cjs
+          node scripts/qa-stage2-auth-race.cjs
+          node tests/service-worker-cache.e2e.mjs
+      - name: Cross-browser menu and weak-connection startup
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/pelak-stage2-http.log 2>&1 &
+          node scripts/qa-firefox-menu-footer.cjs
+          node scripts/qa-pwa-intro.cjs
