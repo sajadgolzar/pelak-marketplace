@@ -64,6 +64,25 @@ async function run(){
    if(variant==='candidate'&&process.env.PELAK_EXPECT_GUEST_ROLE_ZERO)assert.equal(roleRequests,0,'guest admin role calls');
    if(variant==='candidate'){assert.ok(stats.frames>10,'sampled actual rendering frames');assert.equal(stats.legacyFrames,0,'old footer and card layout must never be rendered');}
    if(await page.locator('#pelakMenuTrigger').isVisible()){await page.locator('#pelakMenuTrigger').click();assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'),'false');await page.keyboard.press('Escape');assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'),'true');}const metrics={label,variant,...stats,roleRequests,requests:requests.length,errors};results.push(metrics);console.log(JSON.stringify(metrics));
+   // Switching to Payments must not leave the old listing placeholder or the
+   // escaped floating close button between the service panel and the footer.
+   // Run after startup metrics, so this interaction cannot distort the A/B.
+   if(variant==='candidate'){
+    await page.locator('#pelakRealCategoryTabs [data-category=payments]').click();
+    const services=page.locator('#pelakPaymentServices');await services.waitFor({state:'visible'});
+    assert.equal(await services.getAttribute('open'),'');
+    assert.equal(await services.locator(':scope > .pelak-close').count(),0);
+    assert.deepEqual(await services.locator('a').evaluateAll(nodes=>nodes.map(a=>a.getAttribute('href'))),['https://ghabzino.com/trafficfines','https://ghabzino.com/bills','https://ghabzino.com/topup']);
+    const layout=await page.evaluate(()=>{const f=document.querySelector('footer.foot').getBoundingClientRect(),d=document.querySelector('#pelakPaymentServices').getBoundingClientRect();return {left:f.left,width:f.width,viewport:innerWidth,gap:f.top-d.bottom,overflow:document.documentElement.scrollWidth>innerWidth};});
+    assert.ok(Math.abs(layout.left)<=2&&Math.abs(layout.width-layout.viewport)<=2,'payment footer has full width '+JSON.stringify(layout));
+    assert.ok(layout.gap>=0&&layout.gap<=90,'no obsolete listing gap '+JSON.stringify(layout));
+    assert.equal(layout.overflow,false);
+    await services.locator('summary').click();assert.equal(await services.getAttribute('open'),null);
+    await services.locator('summary').click();assert.equal(await services.getAttribute('open'),'');
+    await page.locator('#pelakRealCategoryTabs [data-category=auto]').click();
+    await page.locator('#carsGrid .car-card').first().waitFor({state:'visible'});
+    console.log(JSON.stringify({paymentFooter:label,...layout}));
+   }
    await context.close();
   }}finally{await browser.close()}
  }
