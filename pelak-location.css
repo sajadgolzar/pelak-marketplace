@@ -19,3 +19,4 @@
 .pelak-geo-caption,.pelak-geo-attribution{font-size:11px;line-height:1.55;margin:5px 0;color:#52666b}
 .pelak-geo-attribution a{color:#145c42}
 .pelak-geography-badge{display:block;max-width:100%;font-size:11px;font-weight:700;color:#57746a;background:#edf6f1;border-radius:6px;padding:3px 5px;margin:4px 0;white-space:normal;overflow-wrap:anywhere}
+.pelak-location-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px}.pelak-location-dialog-head h2{margin:0}.pelak-location-dialog .pelak-location-apply{position:sticky;bottom:0;z-index:2;box-shadow:0 -4px 10px #fff9}
