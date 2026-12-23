@@ -16,6 +16,8 @@
 
 /pelak-owner-health.js
   Cache-Control: no-cache, must-revalidate
+/pelak-support-chat.js
+  Cache-Control: no-cache, must-revalidate
 
 /pelak-approved-ui.css
   Cache-Control: no-cache, must-revalidate
