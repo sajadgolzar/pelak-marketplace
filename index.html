@@ -3950,7 +3950,7 @@ window.pelakSellerReset();
    }catch(e){reviewAvailable=false;body.append(note('ابتدا SQL نسخه ۵.۳۵ را اجرا کن: '+e.message,true));}
    if(r.listing_status!=='published' && Array.isArray(r.image_paths)){
     r.image_paths.forEach((path,i)=>act('🤖 بررسی و پوشاندن پلاک عکس '+(i+1),async()=>{
-      try{await window.pelakLoadScreenScript('/pelak-admin-plate-editor.js?v=1');await window.pelakAdminEditPlate({listingId:id,photoPath:path},async()=>{
+      try{await window.pelakLoadScreenScript('/pelak-admin-plate-editor.js?v=2');await window.pelakAdminEditPlate({listingId:id,photoPath:path},async()=>{
        await opts.afterChange?.();await show(r,opts);
       });}
       catch(e){body.append(note('ویرایش عکس ناموفق: '+e.message,true));}
