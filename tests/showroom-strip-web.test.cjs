@@ -117,7 +117,8 @@ test('Empty or failed results stay hidden and reduced motion leaves hand scrolli
 });
 test('Shared web/PWA homepage mounts the reserved RTL strip after the header and public categories', () => {
   const index = readFileSync(require.resolve('../index.html'), 'utf8');
-  assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<div id="pelakInitialLocationBar"[^]*?<nav id="pelakInitialCategoryTabs"[^]*?<\/nav>\s*<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
+  assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<a id="pelakIntroLink"[^]*?<nav id="pelakInitialCategoryTabs"[^]*?<\/nav>[^]*?<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
+  assert.match(index, /id="pelakSharedSearchToolbar"[^]*?id="pelakInitialLocationBar"[^]*?id="pelakCompactFilterToggle"/);
   assert.doesNotMatch(index, /id="pelakShowroom(?:Motion|StripTitle)"/);
   assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=6" defer>/);
   assert.doesNotMatch(index, /id="pelakShowroomPlayback"/);

@@ -34,7 +34,7 @@ document.addEventListener('click',e=>{
 },true);
 document.addEventListener('keydown',e=>{if(e.key==='Escape'||(e.key==='Enter'&&isSearchField(e.target)))showRecent(false)},true);
 showRecent(false);
-const chips=document.createElement('div');chips.className='pelak-filter-chips';chips.dataset.pelakUserText='1';
+const chips=document.createElement('div');chips.className='pelak-filter-chips';chips.hidden=true;chips.dataset.pelakUserText='1';
 const items=[['filter',3],['',4],['ready',5],['in_transit',6],['abroad',7]];
 const chipButtons=items.map(([v,i])=>{const b=document.createElement('button');b.type='button';b.dataset.status=v;b.dataset.labelIndex=String(i);b.addEventListener('click',()=>{if(v==='filter'){window.pelakNavigate('search');return;}window.pelakNavigate('listings',{scroll:false});window.pelakResetPublicFilters?.();status.value=v;status.dispatchEvent(new Event('change',{bubbles:true}));$('searchBtn')?.click();paintChips()});chips.append(b);return b});intro.append(chips);
 function paintChips(){chipButtons.forEach(b=>{if(b.dataset.status!=='filter')b.setAttribute('aria-pressed',String(status.value===b.dataset.status))})}

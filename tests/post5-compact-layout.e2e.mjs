@@ -1,0 +1,103 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';import {createServer} from 'node:http';import path from 'node:path';import {createRequire} from 'node:module';
+const PW=createRequire(import.meta.url)('playwright'),engine=process.env.PELAK_ENGINE||'chromium',root=process.cwd();
+const id=n=>'11111111-2222-4333-8444-'+String(n).padStart(12,'0');
+const cars=[1,2].map(n=>({id:id(n),user_id:id(100+n),listing_status:'published',expires_at:'2099-01-01T00:00:00Z',created_at:'2026-12-10T00:00:00Z',published_at:'2026-12-10T00:00:00Z',title:'خودرو آزمایشی '+n,make:'BMW',model:'320',trim:'',year:2022,price:200000000,currency:'IRR',city:'رشت',country:'ایران',vehicle_status:'ready',description:'توضیحات واقعی آزمایشی',mileage_km:12000,seller_phone:'+989999999999',seller_contact_consent:n===1,seller_whatsapp:n===1,image_paths:n===1?[id(n)+'/one.jpg',id(n)+'/two.jpg']:[id(n)+'/one.jpg']}));
+const art={id:id(9),category:'services',intent:'offer',title:'نقاشی آزمایشی',city:'رشت',details:JSON.stringify({'رستهٔ شغلی':'craftshop','شرح خدمات':'تابلوی نقاشی','محدودهٔ خدمت':'گیلان'}),amount_toman:20000,photo_paths:[id(9)+'/one.jpg',id(9)+'/two.jpg'],contact_phone:'+989888888888',published_at:'2026-12-12T00:00:00Z',expires_at:'2099-01-01T00:00:00Z',storefront_id:null};
+const server=createServer(async(req,res)=>{try{
+ const u=new URL(req.url,'http://127.0.0.1'),relative=u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname,f=path.resolve(root,'.'+relative);
+ if(!f.startsWith(root+'/'))throw Error();
+ const ext=path.extname(f),type={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'}[ext]||'application/octet-stream';
+ res.setHeader('content-type',type);res.end(await readFile(f));
+}catch{res.statusCode=404;res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const browser=await PW[engine].launch({...(engine==='chromium'&&process.env.PELAK_CHROME?{executablePath:process.env.PELAK_CHROME}:{}),...(engine==='chromium'?{args:['--no-sandbox','--disable-dev-shm-usage']}:{} )});
+try{
+ const configs=engine==='chromium'?[[320,false],[390,false],[390,true],[1280,false]]:engine==='webkit'?[[390,true],[1280,false]]:[[390,false],[1280,false]];
+ for(const [width,pwa] of configs){
+  const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',hasTouch:width<600});
+  const p=await ctx.newPage(),errors=[],writes=[],cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'};
+  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);
+  await p.addInitScript(pwa=>{if(pwa)Object.defineProperty(navigator,'standalone',{value:true});
+    window.qaShared=[];Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>window.qaShared.push(payload)});
+  },pwa);
+  await p.route('**/*',async r=>{
+   const req=r.request(),u=new URL(req.url()),n=u.pathname,b=req.postDataJSON?.();
+   if(n==='/api/public-feed')return r.fulfill({json:{v:1,snapshot:'2026-12-23T00:00:00Z',rows:cars,hasMore:false}});
+   if(u.origin===origin)return r.continue();
+   if(!u.hostname.endsWith('supabase.co'))return r.abort();
+   if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
+   if(n.startsWith('/storage/v1/object/sign/')&&req.method()==='POST'){
+    const signed=n.replace('/storage/v1','').replace('/object/sign/',b?.transform?'/render/image/sign/':'/object/sign/')+'?token=qa';
+    return r.fulfill({json:{signedURL:signed},headers:cors});
+   }
+   if(process.env.PELAK_PREVIEW_DIR&&n.startsWith('/storage/v1/')&&req.method()==='GET'){const img=n.includes('/'+art.id+'/')?process.env.PELAK_PREVIEW_ART:root+'/pelak-sclass-hero.webp';if(img)return r.fulfill({path:img,contentType:img.endsWith('.jpg')?'image/jpeg':'image/webp',headers:cors});}
+   if(n.startsWith('/storage/v1/')&&req.method()==='GET')return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="640" height="420"><rect width="640" height="420" fill="'+(n.includes('two.jpg')?'#b48324':'#127567')+'"/></svg>',headers:cors});
+   let json=[];
+   if(n==='/rest/v1/listings'||n.endsWith('/pelak_search_public_v1')){
+    const filter=u.searchParams.get('id');json=filter?.startsWith('eq.')?cars.filter(x=>x.id===filter.slice(3)):filter?.startsWith('in.')?cars.filter(x=>filter.includes(x.id)):cars;
+    if(req.headers()['accept']?.includes('vnd.pgrst.object')&&json.length===1)json=json[0];
+   } else if(n.endsWith('/pelak_category_public_listings'))json=[art];
+   else if(n.endsWith('/pelak_public_showroom_directory'))json=[{verified:true,slug:'showroom-demo-1234',name:'نمایشگاه خودرو نمونه',city:'رشت'}];
+   else if(n.endsWith('/pelak_property_market_ready_v1')||n.endsWith('/pelak_category_safety_ready_v1'))json=true;
+   else if(n.endsWith('/pelak_category_social_api_v1')){
+    if(b?.p_action==='status')json={enabled:process.env.PELAK_PREVIEW_SOCIAL==='1'};
+    else if(b?.p_action==='stats')json={likes:0,dislikes:0,comments:0,my_vote:0,bookmarked:false,is_owner:false};
+    else json=[];
+   }else if(n.endsWith('/pelak_social_api_v1')){
+    if(b?.p_action==='status')json={enabled:true};
+    else if(b?.p_action==='stats')json={likes:2,dislikes:1,comments:1,my_vote:0,is_owner:false};
+    else if(b?.p_action==='comments')json=[{id:id(55),body:'نظر آزمایشی',created_at:'2026-12-15T00:00:00Z',replies:0,likes:0,author_name:'کاربر آزمایشی',is_owner:false}];
+    else {writes.push(b?.p_action);json={ok:false};}
+   }else if(!['GET','POST'].includes(req.method()))writes.push(n);
+   return r.fulfill({json,headers:cors});
+  });
+
+  await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await p.locator('#carsGrid .car-card').first().waitFor();await p.locator('#pelakRealCategoryTabs button').first().waitFor();
+  const toolbar=p.locator('#pelakSharedSearchToolbar'),toggle=p.locator('#pelakCompactFilterToggle'),loc=toolbar.locator('#pelakLocationBar .pelak-location-trigger');
+  await loc.waitFor();assert.equal(await toolbar.locator('#pelakQuickQuery').count(),1);await p.waitForTimeout(500);assert.equal(await toggle.locator('[data-pelak-filter-count]').isVisible(),false,'no active filters at launch');
+  const tabs=p.locator('#pelakRealCategoryTabs');assert.equal(await tabs.locator('button').count(),7);
+  const tabLayout=await tabs.evaluate(e=>({display:getComputedStyle(e).display,scroll:e.scrollWidth,client:e.clientWidth,items:[...e.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,r.width,r.height];})}));
+  assert.equal(tabLayout.display,'grid');assert.ok(tabLayout.scroll<=tabLayout.client+1);assert.ok(tabLayout.items.every(x=>x[0]>=0&&x[1]<=width+1&&x[2]>0));
+  assert.equal(await p.locator('#pelakIntroLink').getAttribute('href'),'/about/');
+  assert.equal(await p.locator('#pelakApprovedTools [data-pelak-view=search]').isVisible(),false);
+  assert.equal(await p.locator('body>#pelakVehicleSubtabs').isVisible(),false);
+  const saveShot=async(name)=>{if(process.env.PELAK_PREVIEW_DIR&&(width===390||width===1280))await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/'+name+'-'+engine+'-'+width+(pwa?'-pwa':'')+'.png'});};
+  await p.evaluate(()=>scrollTo(0,0));await saveShot('post5-tabs');
+  await toggle.click();const d=p.locator('#pelakVehicleFilterDialog');await d.waitFor({state:'visible'});
+  await d.locator('#makeFilter').selectOption('بی‌ام‌و');await p.waitForTimeout(150);assert.ok(await toggle.locator('[data-pelak-filter-count]').isVisible());
+  await saveShot('post5-vehicle-filters');await d.getByRole('button',{name:'پاک کردن همه'}).click();assert.equal(await d.locator('#makeFilter').inputValue(),'');
+  await d.getByRole('button',{name:'نمایش آگهی‌ها'}).click();await d.waitFor({state:'detached'});
+  // Location stays next to search before/after geographic selection; no duplicated location row.
+  await loc.click();const geo=p.locator('#pelakLocationDialog');await geo.getByLabel('استان',{exact:true}).selectOption('گیلان');await geo.getByLabel('شهر',{exact:true}).selectOption('رشت');
+  await geo.getByRole('button',{name:'انتخاب محله یا روی نقشه'}).click();await geo.locator('.pelak-geo-map').waitFor();
+  await geo.locator('[data-map-name="گلسار"]').click();await geo.getByLabel('شعاع جستجو',{exact:true}).selectOption('5');await geo.getByRole('button',{name:'نمایش آگهی‌ها'}).click();
+  assert.equal(await p.evaluate(()=>PelakLocation.get().city),'رشت');assert.equal(await loc.locator('span').textContent(),'رشت');
+  await p.locator('#pelakRealCategoryTabs [data-category=all]').click();
+  const all=p.locator('.pelak-unified-ad-feed');await all.locator('[data-pelak-all-id]').first().waitFor();
+  await toolbar.locator('#pelakQuickQuery').fill('نقاشی');await p.waitForTimeout(400);
+  assert.equal(await all.locator('[data-pelak-all-id]').count()>0,true);
+  assert.equal(await p.locator('.pelak-all-search-input').inputValue(),'نقاشی');assert.equal(await p.locator('.pelak-all-search-input').isVisible(),false);
+  await p.locator('#pelakRealCategoryTabs [data-category=services]').click();await toggle.click();
+  const goods=p.locator('[data-market-subgroup=goods]');await goods.waitFor({state:'visible'});await goods.click();await p.locator('#pelakRealCategoryHost .pelak-category-card--listing').first().waitFor();
+  await saveShot('post5-category-filters');await p.locator('.pelak-compact-panel-foot button').click();
+  assert.equal(await goods.isVisible(),false);await p.locator('#pelakRealCategoryHost .pelak-category-card--listing').first().scrollIntoViewIfNeeded();
+  await p.waitForTimeout(500);await saveShot('post5-unified-card');
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+  assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
+  if(width===390&&!pwa){
+   await p.goto(origin+'/services/?section=goods',{waitUntil:'domcontentloaded'});
+   const stand=p.locator('#pelakStandaloneToolbar');await stand.locator('input').waitFor();
+   await p.locator('#category-content .pelak-category-card--listing').first().waitFor();
+   assert.equal(await stand.locator('#pelakLocationBar').count(),1);
+   assert.equal(await p.locator('nav.tabs>a').count(),7);
+   await stand.getByRole('button',{name:/فیلترها/}).click();await p.locator('[data-market-subgroup=goods]').waitFor({state:'visible'});
+   await p.locator('.pelak-compact-panel-foot button').click();
+   await p.goto(origin+'/?pelakView=search',{waitUntil:'domcontentloaded'});await p.locator('#pelakVehicleFilterDialog').waitFor({state:'visible'});await p.locator('#pelakVehicleFilterDialog').getByRole('button',{name:'بستن'}).click();
+   await p.goto(origin+'/?pelakGeo=1',{waitUntil:'domcontentloaded'});await p.locator('#pelakLocationDialog').waitFor({state:'visible'});await p.locator('#pelakLocationDialog').getByRole('button',{name:'بستن',exact:true}).click();
+  }
+  console.log(JSON.stringify({engine,width,pwa,tabs:7,compactFilter:true,brandReset:true,location:true,unifiedSearch:true,mergedGoods:true,noOverflow:true,errors:0}));
+  await ctx.close();
+ }
+}finally{await browser.close();server.close();}

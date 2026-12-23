@@ -60,7 +60,7 @@ async function fixture(browser,options,label,after,standalone){
  await page.waitForFunction(sel=>{const e=document.querySelector(sel);return e?.complete&&e.naturalWidth&&e.src.includes('one.jpg');},first);
  const hero=now()-entered;
  assert.equal(await page.locator('.pelak-detail-instant-cover').count(),0,'original replaces cover');
- await page.evaluate(()=>document.querySelector('.pelak-detail-photo button[aria-label="عکس بعدی"]').click());
+ if(await page.locator('.pelak-detail-photo button[aria-label="عکس بعدی"]').count())await page.locator('.pelak-detail-photo button[aria-label="عکس بعدی"]').click();else await page.locator('.pelak-detail-photo').press('ArrowLeft');
  const tapped=now();
  await page.waitForFunction(sel=>{const e=document.querySelector(sel);return e?.complete&&e.naturalWidth&&e.src.includes('two.jpg');},first);
  const next=now()-tapped;

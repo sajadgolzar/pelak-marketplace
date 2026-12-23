@@ -26,7 +26,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
  const button=(label,action)=>{const b=e('button',label);b.type='button';b.onclick=action;return b;};
  const h=e('h1','آگهی‌های روزنامه‌ای'),intro=e('p','آگهی‌های منتشرشده در پلاک'),sections=e('nav'),filters=e('div');
  sections.className='pelak-paper-subtabs';sections.setAttribute('aria-label','بخش‌های روزنامه');
- filters.className='pelak-paper-job-filters';filters.hidden=true;
+ filters.className='pelak-paper-job-filters';filters.hidden=false;
  const jobSearch=e('input'),jobCity=e('select'),work=e('select'),trade=e('select');
  jobSearch.type='search';jobSearch.placeholder='عنوان شغل یا کارفرما';jobSearch.setAttribute('aria-label','جست‌وجوی عنوان شغل یا کارفرما');
  jobCity.setAttribute('aria-label','شهر');work.setAttribute('aria-label','شیوهٔ کار');trade.setAttribute('aria-label','رستهٔ شغلی');
@@ -42,7 +42,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   if(!Object.hasOwn(modes,key))return;
   kind=key;unmountEditor?.();unmountEditor=null;
   for(const [id,b] of Object.entries(modes))b.setAttribute('aria-pressed',String(id===kind));
-  filters.hidden=kind!=='jobs';jobSearch.value='';work.value='';trade.value='';if(firstChoose&&kind==='jobs')for(const field of [jobSearch,jobCity,work,trade])restoreBrowseField(field,initialFilters);firstChoose=false;
+  filters.hidden=false;jobSearch.placeholder=kind==='jobs'?'عنوان شغل یا کارفرما':'جستجو در آگهی‌های روزنامه‌ای';jobSearch.setAttribute('aria-label',kind==='jobs'?'جست‌وجوی عنوان شغل یا کارفرما':'جستجو در آگهی‌های روزنامه‌ای');work.hidden=trade.hidden=kind!=='jobs';jobSearch.value='';work.value='';trade.value='';if(firstChoose)for(const field of [jobSearch,jobCity,work,trade])restoreBrowseField(field,initialFilters);firstChoose=false;
   intro.textContent=intros[kind];
   if(register)register.textContent=registerLabels[kind];if(!initialId)void load();onSectionChange?.(kind);
  }
@@ -52,7 +52,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
    if(unmountEditor){unmountEditor();unmountEditor=null;return;}
    unmountEditor=mountCategoryOwnerRoute(editor,db,{params:new URLSearchParams({category:kind,panel:'listing',mode:'register'}),mediaEnabled:true,onSignIn:openLogin});
   }):null;
- if(register)controls.append(register);
+ if(register){register.dataset.pelakPublicRegister='';controls.append(register);}
  const observer='IntersectionObserver' in window?new IntersectionObserver(es=>{
   for(const entry of es)if(entry.isIntersecting){
    observer.unobserve(entry.target);const ready=waiting.get(entry.target);waiting.delete(entry.target);void ready?.();
@@ -83,7 +83,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
  async function fetchPage(){const turn=active,old=offset,k=kind;message.textContent='در حال دریافت آگهی‌ها…';
   try{let q=db.from('pelak_category_public_listings').select('id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at,expires_at,storefront_id');q=k==='lost_items'?q.in('category',['lost_items','lost_documents']):q.eq('category',k);
    if(location)q=applySearchLocation(q,location);else if(jobCity.value)q=q.eq('city',jobCity.value);
-   if(k==='jobs'){const term=String(jobSearch.value).normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100);if(term){const ids=findTrades(term).slice(0,8).map(x=>x.id).filter(x=>/^[a-z0-9-]+$/.test(x));q=q.or(['title','details'].map(f=>f+'.ilike.%'+term+'%').concat(ids.map(x=>'details.ilike.%'+x+'%')).join(','));}if(trade.value)q=q.ilike('details','%'+trade.value+'%');if(work.value)q=q.ilike('details','%'+work.value+'%');}
+   {const term=String(jobSearch.value).normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100);if(term){const ids=(k==='jobs'?findTrades(term):[]).slice(0,8).map(x=>x.id).filter(x=>/^[a-z0-9-]+$/.test(x));q=q.or(['title','details'].map(f=>f+'.ilike.%'+term+'%').concat(ids.map(x=>'details.ilike.%'+x+'%')).join(','));}if(k==='jobs'&&trade.value)q=q.ilike('details','%'+trade.value+'%');if(k==='jobs'&&work.value)q=q.ilike('details','%'+work.value+'%');}
    const r=await q.order('published_at',{ascending:false}).order('id',{ascending:false}).range(old,old+9);if(!alive||turn!==active)return false;if(r.error||!Array.isArray(r.data))throw new Error('دریافت آگهی‌ها ناموفق بود.');const batch=r.data.slice(0,9);offset=old+batch.length;hasMore=r.data.length>9;draw(batch);return hasMore;
   }catch(e){if(alive&&turn===active)message.textContent=e.message;throw e;}
  }

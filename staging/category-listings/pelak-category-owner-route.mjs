@@ -20,7 +20,7 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
  installCategoryFormStyle(root.ownerDocument);
  const shell=node('div'),head=node('div');
  shell.className='pelak-owner-shell';head.className='pelak-owner-shell__head';
- const registrationOnly=params.get('mode')==='register';
+ const registrationOnly=params.get('mode')==='register',marketGroup=registrationOnly?params.get('marketGroup'):'';
  const title=node('h1',registrationOnly?'ثبت آگهی':'ثبت و مدیریت آگهی'),status=node('p','در حال بررسی ورود…'),menu=node('nav'),view=node('section');
  status.className='pelak-owner-shell__status';status.setAttribute('role','status');menu.setAttribute('aria-label','دسته‌های قابل مدیریت');menu.className='pelak-owner-shell__nav';
  head.append(title);if(!registrationOnly)head.append(menu);head.append(status);shell.append(head,view);root.replaceChildren(shell);
@@ -55,7 +55,7 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
     if(!panes.has(type)){const pane=node('div');pane.className='pelak-lost-kind-pane';childRoot.append(pane);try{const cleanup=mountSeller(pane,db,{category:type,mediaEnabled,initialIntent,registrationOnly});panes.set(type,{root:pane,cleanup});}catch{pane.remove();head.hidden=false;status.textContent='این بخش در دسترس نیست.';}}
    }
    select.onchange=()=>chooseType(select.value);chooseType(type);child=()=>{for(const p of panes.values())p.cleanup?.();panes.clear();childRoot.replaceChildren();};
-  }else try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
+  }else try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly,marketGroup});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
  }
  const listener=db.auth.onAuthStateChange?.((event,session)=>{
   const uid=session?.user?.id??null;

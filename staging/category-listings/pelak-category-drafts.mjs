@@ -1,4 +1,5 @@
 import {installCategoryFormStyle} from './pelak-category-form-style.mjs';
+import {marketGroupForRow} from './pelak-market-groups.mjs';
 import {tradeGroups} from './pelak-trade-taxonomy.mjs';
 import {createLocalDraftRecovery} from '../../pelak-local-draft-recovery.mjs';
 import {isListingImageCandidate} from '../../pelak-listing-image.mjs';
@@ -63,20 +64,21 @@ export function createCategoryDraftAPI(db,{mediaEnabled=false}={}){
 }
 const node=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
 const button=(text,action)=>{const a=node('button',text);a.type='button';a.addEventListener('click',action);return a;};
-export function mountCategorySeller(root,db,{category,mediaEnabled=false,initialIntent='offer',registrationOnly=false}){
+export function mountCategorySeller(root,db,{category,mediaEnabled=false,initialIntent='offer',registrationOnly=false,marketGroup=''}){
  const k=exactCategory(category),api=createCategoryDraftAPI(db,{mediaEnabled}),media=mediaEnabled?createCategoryMediaAPI(db):null;
  installCategoryFormStyle(root.ownerDocument);
  const editor=node('div');editor.className='pelak-ad-editor';
+ const goods=k==='services'&&marketGroup==='goods';
  const community=['lost_items','lost_documents','roommates'].includes(k);
  const mediaFields=media&&k!=='lost_documents';
  const canWant=['services','car_wanted','motor','parts','property','stay'].includes(k);
- const draftField=s=>{
+ const draftField=(s,currentTrade='')=>{
   const choices={'نوع معامله':['فروش','رهن و اجاره'],'نوع درخواست خرید یا اجاره':['خرید','رهن و اجاره'],'نوع ملک':['آپارتمان','خانه و ویلا','زمین','مغازه و تجاری','اداری','سایر'],'پارکینگ':['دارد','ندارد'],'آسانسور':['دارد','ندارد'],'انباری':['دارد','ندارد'],'نوع همکاری':['تمام‌وقت','پاره‌وقت','پروژه‌ای','کارآموزی'],'شیوهٔ کار':['حضوری','دورکاری','ترکیبی'],'وضعیت':['گمشده','پیداشده'],'نوع مدرک':['مدرک هویتی','مدرک خودرو','مدرک تحصیلی','سایر مدارک'],'نوع درخواست':['دنبال هم‌خانه‌ام','دنبال اتاق در خانهٔ مشترک هستم']};
   const add=(parent,value,label=value)=>{const a=node('option',label);a.value=value;parent.append(a);};
   if((k==='jobs'||k==='services'||k==='property'||community)&&(choices[s]||s==='رستهٔ شغلی')){
    const select=node('select');select.required=k!=='property'||['نوع معامله','نوع درخواست خرید یا اجاره','نوع ملک'].includes(s);add(select,'','انتخاب کن');
    if(choices[s])choices[s].forEach(x=>add(select,x));
-   else tradeGroups.forEach(g=>{const group=node('optgroup');group.label=g.label;g.trades.forEach(t=>add(group,t.id,t.label));select.append(group);});
+   else tradeGroups.forEach(g=>{const group=node('optgroup');group.label=g.label;const trades=g.trades.filter(t=>!(k==='services'&&registrationOnly&&['services','goods'].includes(marketGroup))||marketGroupForRow({category:'services',details:{'رستهٔ شغلی':t.id}})===marketGroup||t.id===currentTrade);trades.forEach(t=>add(group,t.id,t.label));if(group.children.length)select.append(group);});
    return select;
   }
   const input=node(k==='newspaper'||s==='شرح موقعیت'||s==='شرح خدمات'||s==='توضیحات'||s==='توضیحات ملک'?'textarea':'input');
@@ -91,15 +93,15 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  const buyerFields={services:categoryFields.services,car_wanted:categoryFields.car_wanted,motor:['مدل موردنظر','حدود سال ساخت','توضیحات'],parts:['نام قطعه','سازگار با چه خودرویی؟','وضعیت موردنظر','توضیحات'],property:['نوع درخواست خرید یا اجاره','نوع ملک','محله','متراژ موردنظر','تعداد اتاق','حداکثر ودیعه (تومان)','حداکثر اجاره ماهانه (تومان)','توضیحات'],stay:['نوع اقامتگاه','ظرفیت','تاریخ مدنظر','توضیحات']};
  const offerFields=categoryFields[k].filter(name=>k==='property'||!(isPriced&&/قیمت|ودیعه/.test(name)));
  let details={};
- for(const [v,t] of (k==='car_wanted'?[['wanted','خریدارم']] :k==='services'?[['offer','ارائه‌دهنده خدماتم'],['wanted','درخواست خدمات دارم']]:[['offer','فروشنده‌ام'],['wanted','خریدارم']])){const o=node('option',t);o.value=v;intent.append(o);}
+ for(const [v,t] of (k==='car_wanted'?[['wanted','خریدارم']] :k==='services'?(goods?[['offer','فروشنده‌ام'],['wanted','خریدارم']]:[['offer','ارائه‌دهنده خدماتم'],['wanted','درخواست خدمات دارم']]):[['offer','فروشنده‌ام'],['wanted','خریدارم']])){const o=node('option',t);o.value=v;intent.append(o);}
  intent.value=k==='car_wanted'||initialIntent==='wanted'?'wanted':'offer';
  if(!canWant)intent.value='offer';
  amount.inputMode='numeric';amount.placeholder='تومان';amount.maxLength=20;
  const amountLabel=node('label');const amountText=node('span');amountLabel.append(amountText,amount);
  function paintFields(values={}){
-  details=Object.fromEntries((canWant&&intent.value==='wanted'?buyerFields[k]:offerFields).map(s=>[s,draftField(s)]));
-  detailBox.replaceChildren(...Object.entries(details).map(([s,a])=>{a.value=typeof values[s]==='string'?values[s]:'';return field(s,a);}));
-  amountText.textContent=intent.value==='wanted'?'حداکثر بودجه (تومان، اختیاری)':k==='services'?'دستمزد تقریبی (تومان، اختیاری)':k==='property'?'قیمت فروش (تومان، اختیاری)':'قیمت پیشنهادی (تومان، اختیاری)';
+  details=Object.fromEntries((canWant&&intent.value==='wanted'?buyerFields[k]:offerFields).map(s=>[s,draftField(s,values[s])]));
+  detailBox.replaceChildren(...Object.entries(details).map(([s,a])=>{a.value=typeof values[s]==='string'?values[s]:'';return field(goods&&s==='شرح خدمات'?'شرح کالا و محصول':goods&&s==='محدودهٔ خدمت'?'محدودهٔ عرضه':s,a);}));
+  amountText.textContent=intent.value==='wanted'?'حداکثر بودجه (تومان، اختیاری)':k==='services'?(goods?'قیمت پیشنهادی (تومان، اختیاری)':'دستمزد تقریبی (تومان، اختیاری)'):k==='property'?'قیمت فروش (تومان، اختیاری)':'قیمت پیشنهادی (تومان، اختیاری)';
   amountLabel.hidden=!isPriced;
   if(k==='property'){const deal=details['نوع معامله']||details['نوع درخواست خرید یا اجاره'];const adapt=()=>{const rental=deal?.value==='رهن و اجاره';amountLabel.hidden=rental;for(const [name,input] of Object.entries(details))if(/ودیعه|اجاره ماهانه/.test(name))input.closest('label').hidden=!rental;};deal?.addEventListener('change',adapt);adapt();}
  }

@@ -1,3 +1,5 @@
+import {mountCompactCategory} from './pelak-compact-browse.mjs';
+import {hookCategorySocialModeration} from "./pelak-category-social.mjs";
 import {captureBrowseFilters} from './pelak-browse-filters.mjs';
 import {mountStandaloneCategoryShell} from './pelak-category-shell.mjs';
 import {mountCategoryReports} from './pelak-category-reports.mjs';
@@ -15,19 +17,19 @@ async function backendReady(db){
  const checks=await Promise.all([db.from('pelak_category_public_listings').select('id').limit(1),db.rpc('pelak_search_storefronts_v1',{p_category:'business',p_limit:1})]);
  return !checks.some(r=>r.error||!Array.isArray(r.data));
 }
-export async function activateHome(db){if(!db?.auth?.getUser)return null;checkSafety(db);hookReportQueue(db);try{const [ready,capabilities]=await Promise.all([backendReady(db),propertyCapabilities(db)]);if(!ready)return null;return attachPelakCategoryHome({db,capabilities});}catch{return null;}}
+export async function activateHome(db){if(!db?.auth?.getUser)return null;checkSafety(db);hookReportQueue(db);hookCategorySocialModeration(db);try{const [ready,capabilities]=await Promise.all([backendReady(db),propertyCapabilities(db)]);if(!ready)return null;return attachPelakCategoryHome({db,capabilities});}catch{return null;}}
 export async function activateStandalone(root,db,path){
  if(!root||!db?.auth?.getUser)return;mountStandaloneCategoryShell(root.ownerDocument,path);checkSafety(db);
- const status=root.querySelector('[data-loading]'),params=new URLSearchParams(location.search);let stop=null,owner=false,capabilities=baseCapabilities;
+ const status=root.querySelector('[data-loading]'),params=new URLSearchParams(location.search);let stop=null,compactStop=null,owner=false,capabilities=baseCapabilities;
  const openLogin=()=>location.assign('/?pelakView=auth');
- const showOwner=(category,intent='offer',panel='listing')=>{
-  owner=true;stop?.();root.replaceChildren();const back=document.createElement('a');back.href=path;back.textContent='بازگشت به آگهی‌ها';const pane=document.createElement('section');root.append(back,pane);
-  stop=mountLiveCategoryEntry(pane,db,{view:'owner',capabilities,params:new URLSearchParams({category,panel,mode:'register'}),initialIntent:intent,openLogin});
+ const showOwner=(category,intent='offer',panel='listing',marketGroup='')=>{
+  owner=true;compactStop?.();compactStop=null;stop?.();root.replaceChildren();const back=document.createElement('a');back.href=path;back.textContent='بازگشت به آگهی‌ها';const pane=document.createElement('section');root.append(back,pane);
+  stop=mountLiveCategoryEntry(pane,db,{view:'owner',capabilities,params:new URLSearchParams({category,panel,mode:'register',marketGroup}),initialIntent:intent,openLogin});
  };
- const browse=()=>{if(owner)return;const initialTerm=path==='/all/'?root.querySelector('.pelak-all-search-input')?.value??'':'',initialFilters=captureBrowseFilters(root);stop?.();const geography=window.PelakLocation?.get();
-  if(path==='/all/'){stop=mountAllCategorySearch(root,db,{capabilities,location:geography,initialTerm,onOpenCategory:k=>{const dest={auto:'/',motor:'/motorcycles/',parts:'/parts/',property:'/property/',services:'/services/',car_wanted:'/wanted-cars/',business:'/businesses/',newspaper:'/newspaper/',jobs:'/newspaper/?section=jobs',lost_items:'/newspaper/?section=lost_items',lost_documents:'/newspaper/?section=lost_documents',roommates:'/newspaper/?section=roommates'}[k];if(dest)location.assign(dest)},onOpenStore:(k,id)=>location.assign((k==='business'?'/businesses/':k==='motor'?'/motorcycles/':k==='property'?'/property/':'/parts/')+'?store='+encodeURIComponent(id))});return;}
+ const browse=()=>{if(owner)return;const initialTerm=path==='/all/'?root.querySelector('.pelak-all-search-input')?.value??'':'',initialFilters=captureBrowseFilters(root);compactStop?.();compactStop=null;stop?.();const geography=window.PelakLocation?.get();
+  if(path==='/all/'){stop=mountAllCategorySearch(root,db,{capabilities,location:geography,initialTerm,onOpenCategory:k=>{const dest={auto:'/',motor:'/motorcycles/',parts:'/parts/',property:'/property/',services:'/services/',car_wanted:'/wanted-cars/',business:'/businesses/',newspaper:'/newspaper/',jobs:'/newspaper/?section=jobs',lost_items:'/newspaper/?section=lost_items',lost_documents:'/newspaper/?section=lost_documents',roommates:'/newspaper/?section=roommates'}[k];if(dest)location.assign(dest)},onOpenStore:(k,id)=>location.assign((k==='business'?'/businesses/':k==='motor'?'/motorcycles/':k==='property'?'/property/':'/parts/')+'?store='+encodeURIComponent(id))});compactStop=mountCompactCategory(root);return;}
   if(!categoryAtPath(path))throw Error('این دسته در دسترس نیست.');
-  stop=mountLiveCategoryEntry(root,db,{path,capabilities,params,initialFilters,openLogin,onOpenOwner:showOwner,onOpenStore:c=>showOwner(c,'offer','store'),geography,onSectionChange:section=>{params.set('section',section);params.delete('ad');},onModeChange:mode=>{params.set('mode',mode);params.delete('store');params.delete('stores');params.delete('ad');}});
+  stop=mountLiveCategoryEntry(root,db,{path,capabilities,params,initialFilters,openLogin,onOpenOwner:(c,i,g)=>showOwner(c,i,'listing',g),onOpenStore:c=>showOwner(c,'offer','store'),geography,onMarketSectionChange:(section,mode)=>{params.set('section',section);params.set('mode',mode);params.delete('store');params.delete('stores');params.delete('ad');},onSectionChange:section=>{params.set('section',section);params.delete('ad');},onModeChange:mode=>{params.set('mode',mode);params.delete('store');params.delete('stores');params.delete('ad');}});compactStop=mountCompactCategory(root);
  };
  try{const [ready,caps]=await Promise.all([backendReady(db),propertyCapabilities(db)]);if(!ready)throw Error('این بخش هنوز در دسترس نیست.');capabilities=caps;browse();window.addEventListener('pelak:location-change',browse);}
  catch(e){if(status)status.textContent=e.message;else root.textContent=e.message;}

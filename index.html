@@ -117,9 +117,9 @@ window.pelakStartedPublicFeed=fetch(endpoint,{credentials:'omit',cache:'no-store
 <link rel="preconnect" href="https://wzhnkciopeqdbnbknwun.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://wzhnkciopeqdbnbknwun.supabase.co">
 <link rel="preload" as="script" href="./vendor/supabase.js?v=2.120.0">
-<link rel="preload" as="style" href="/pelak-approved-ui.css?v=36">
+<link rel="preload" as="style" href="/pelak-approved-ui.css?v=37">
 <link rel="preload" as="style" href="./pelak-visual-polish.css?v=35">
-<link rel="preload" as="script" href="/pelak-approved-ui.js?v=41">
+<link rel="preload" as="script" href="/pelak-approved-ui.js?v=42">
 <meta content="پلاک بازار خودرو (PELAK): آگهی خودروهای داخلی، مونتاژی و وارداتی را ببینید، آگهی فروش خودرو را رایگان ثبت کنید یا قیمت روز و تخمین قیمت خودرو را بررسی کنید." name="description"/><title>پلاک بازار خودرو | آگهی خرید و فروش و قیمت روز خودرو</title>
 <link rel="canonical" href="https://pelakauto.ir/"/>
 <meta property="og:site_name" content="پلاک بازار خودرو"/><meta property="og:type" content="website"/><meta property="og:title" content="پلاک بازار خودرو | آگهی خرید و فروش و قیمت روز خودرو"/><meta property="og:description" content="پلاک بازار خودرو (PELAK): آگهی خودروهای داخلی، مونتاژی و وارداتی را ببینید، آگهی فروش خودرو را رایگان ثبت کنید یا قیمت روز و تخمین قیمت خودرو را بررسی کنید."/><meta property="og:url" content="https://pelakauto.ir/"/><meta property="og:image" content="https://pelakauto.ir/pelak-icon-512.png"/><meta property="og:locale" content="fa_IR"/>
@@ -479,9 +479,7 @@ body.pelak-detail-open{overflow:hidden;}
 .pelak-detail-gallery{width:100%;min-width:0;margin-bottom:12px;}
 .pelak-detail-photo{height:auto!important;aspect-ratio:16/10;min-height:205px;max-height:440px;background:#edf2f7;border-radius:17px!important;position:relative;overflow:hidden;}
 .pelak-detail-photo>img{width:100%;height:100%;object-fit:contain!important;}
-.pelak-gallery-count{position:absolute;left:12px;bottom:12px;background:#081a2ee6;color:white;direction:ltr;font-family:Arial,sans-serif;font-size:12px;min-width:42px;text-align:center;padding:4px 9px;border-radius:20px;}
-.pelak-gallery-nav{position:absolute;inset:0;display:flex;justify-content:space-between;align-items:center;pointer-events:none;padding:10px;direction:ltr;}
-.pelak-gallery-nav button{pointer-events:auto;border:1px solid #ffffff88;border-radius:50%;width:39px;height:39px;background:#102943ca;color:#fff;font-size:17px;display:grid;place-items:center;}
+.pelak-gallery-count{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);background:#10233fe6;color:white;direction:rtl;font-size:11px;text-align:center;white-space:nowrap;padding:3px 7px;border-radius:12px;}
 .pelak-gallery-thumbs{display:flex;overflow-x:auto;gap:8px;padding:11px 1px 3px;scroll-snap-type:x proximity;}
 .pelak-gallery-thumb{flex:0 0 72px;height:53px;padding:0;border:2px solid transparent;border-radius:9px;overflow:hidden;background:#eff3f7;scroll-snap-align:start;}
 .pelak-gallery-thumb.active{border-color:#c79c51;box-shadow:0 2px 8px #ae854344;}
@@ -772,11 +770,8 @@ header.nav.pelak-premium-header .pelak-big-wordmark span{font-size:clamp(11px,1.
 :is(#carsGrid,.pelak-global-car-grid) .car-photo img,#myGrid .car-photo img{width:100%;height:100%;object-fit:cover;display:block;transition:opacity .24s ease}
 :is(#carsGrid,.pelak-global-car-grid) .car-photo.pelak-image-waiting::before,#myGrid .car-photo.pelak-image-waiting::before{content:"";position:absolute;inset:0;background:linear-gradient(110deg,transparent 35%,#ffffff90 52%,transparent 68%);background-size:220% 100%;animation:pelakShimmer 1.5s linear infinite;z-index:1;pointer-events:none}
 @keyframes pelakShimmer{from{background-position:130% 0}to{background-position:-80% 0}}
-.pelak-gallery-controls{position:absolute;inset:auto 11px 11px;display:flex;justify-content:space-between;align-items:center;z-index:4;pointer-events:none}
+.pelak-gallery-controls{position:absolute;inset:auto 11px 11px;display:flex;justify-content:center;align-items:center;z-index:4;pointer-events:none}
 .pelak-photo-count{border:1px solid #ffffff35;background:#071b32dc;color:#fff;padding:4px 11px;border-radius:999px;font-weight:800;letter-spacing:.1px;font-size:12px;backdrop-filter:blur(6px);direction:rtl}
-.pelak-gallery-controls>button{pointer-events:auto;width:36px;height:36px;display:grid;place-items:center;border:1px solid #fff8;background:#081e36b9;color:#fff;border-radius:50%;font-size:23px;line-height:1;box-shadow:0 5px 13px #0004;padding:0}
-.pelak-gallery-controls>button:disabled{opacity:.25}
-.pelak-gallery-hint{position:absolute;bottom:54px;left:10px;background:#091e32ba;border:1px solid #ffffff55;color:#fff;border-radius:999px;padding:3px 10px;font-size:11px;z-index:3;pointer-events:none}
 .pelak-photo-absent{position:absolute;bottom:11px;left:11px;background:#102e4eb3;color:white;border-radius:8px;padding:4px 11px;z-index:2;font-size:11px}
 :is(#carsGrid,.pelak-global-car-grid) .card-body,#myGrid .card-body{padding:16px 17px 14px!important}
 :is(#carsGrid,.pelak-global-car-grid) .card-body h3,#myGrid .card-body h3{font-weight:900!important;font-size:clamp(20px,2vw,23px)!important;line-height:1.55!important}
@@ -1038,7 +1033,7 @@ html body main#home .pelak-new-intro .pelak-home-search-row>.pelak-quick-search{
 }
 html.pelak-pwa-mode main#home .pelak-home-search-row{margin:3px 0 0}
 </style>
-<link rel="stylesheet" href="/pelak-location.css?v=5">
+<link rel="stylesheet" href="/pelak-location.css?v=6">
 <style id="pelak-category-first-paint">
 #pelakInitialCategoryTabs,.pelak-real-category-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px auto;padding:0 10px;max-width:1120px}
 #pelakInitialCategoryTabs a,.pelak-real-category-tabs button{box-sizing:border-box;min-height:44px;background:#eef0f3;border:1px solid #d5dbe3;color:#42546a;border-radius:10px;font:inherit;font-weight:700;font-size:12px;padding:4px 2px;display:grid;justify-items:center;gap:2px;text-decoration:none}
@@ -1179,53 +1174,18 @@ html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) {
   --p3-action:#be2d42;
 }
 /* Identical dimensions before and after the dynamic category bar mounts. */
-html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]) {
-  box-sizing:border-box!important;
-  display:flex!important;
-  align-items:stretch!important;
-  gap:4px!important;
-  width:calc(100% - 24px)!important;
-  max-width:1120px!important;
-  margin:4px auto 6px!important;
-  padding:0 2px 3px!important;
-  border-bottom:1px solid var(--p3-line);
-  background:#fff;
-  overflow-x:auto!important;
-  scrollbar-width:thin;
-  overscroll-behavior-inline:contain;
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){
+ box-sizing:border-box!important;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:4px!important;width:calc(100% - 24px)!important;max-width:1120px!important;margin:4px auto 6px!important;padding:0!important;overflow:visible!important;scrollbar-width:none!important;background:transparent!important;
 }
-html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs) > :is(a,button):not([hidden]) {
-  display:flex!important;
-  flex:1 0 max-content!important;
-  align-items:center!important;
-  justify-content:center!important;
-  gap:5px!important;
-  min-height:46px!important;
-  min-width:70px!important;
-  max-width:none!important;
-  padding:7px 10px!important;
-  border:1px solid transparent!important;
-  border-radius:8px!important;
-  background:transparent!important;
-  color:var(--p3-muted)!important;
-  font-size:12px!important;
-  line-height:1.55!important;
-  white-space:nowrap!important;
-  text-decoration:none!important;
-  box-shadow:none!important;
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a,button):not([hidden]){
+ display:flex!important;flex-direction:column!important;min-width:0!important;max-width:none!important;align-items:center!important;justify-content:center!important;gap:3px!important;min-height:54px!important;padding:4px 2px!important;border:1px solid #dfe6ee!important;border-radius:10px!important;background:#f7f9fc!important;color:#52647a!important;font:inherit!important;font-size:12px!important;font-weight:750!important;line-height:1.35!important;white-space:normal!important;text-align:center!important;overflow-wrap:anywhere!important;text-decoration:none!important;box-shadow:none!important;
 }
-html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs) > :is(a[aria-current=page],button[aria-pressed=true]) {
-  background:#e2f5e9!important;
-  color:#14633a!important;
-  border-color:#83c19c!important;
-  font-weight:800!important;
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a[aria-current=page],button[aria-pressed=true]){
+ background:#e2f5e9!important;color:#14633a!important;border-color:#83c19c!important;font-weight:800!important;
 }
-html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs) svg {
-  flex:none!important;width:19px!important;height:19px!important;
-}
-html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs) > :is(a,button):focus-visible {
-  outline:2px solid #14633a!important;outline-offset:-3px!important;
-}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs) svg {flex:none!important;width:20px!important;height:20px!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a,button):focus-visible{outline:2px solid #14633a!important;outline-offset:-3px!important}
+@media(max-width:760px){html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))!important}}
 /* Keep the actual location controls, reset, and accessible dialog unchanged. */
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialLocationBar,#pelakLocationBar):not([hidden]) {
   box-sizing:border-box!important;width:calc(100% - 24px)!important;
@@ -1317,8 +1277,8 @@ html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main
 }
 @media (max-width:760px) {
   html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a,button):not([hidden]) {
-    flex-direction:column!important;flex:0 0 auto!important;min-width:64px!important;
-    padding:4px 8px!important;min-height:51px!important;gap:2px!important;
+    flex-direction:column!important;min-width:0!important;
+    padding:4px 2px!important;min-height:54px!important;gap:2px!important;
     font-size:11px!important;
   }
   html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) #pelakShowroomStrip #pelakShowroomTrack a {
@@ -1360,20 +1320,20 @@ html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main
 @media(max-width:350px){.pelak-sort-row button{font-size:10px;padding:3px}.pelak-sort-row{gap:3px}}
 </style>
 <style id="pelak-phase4-card-geometry">
+.pelak-gallery-gesture{touch-action:pan-y pinch-zoom;cursor:grab;user-select:none;-webkit-user-select:none}.pelak-gallery-gesture:active{cursor:grabbing}.pelak-gallery-gesture:focus-visible{outline:2px solid #16836b;outline-offset:-3px}
 /* Scope to real public cards. Keep owner/admin and payment layouts untouched. */
+html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .card-body h3{font-size:17px!important;font-weight:850!important;color:#10233f}
+html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .price{color:#0d3458!important;font-variant-numeric:tabular-nums}
 html[dir] :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card{box-sizing:border-box;border:1px solid #e1e7ee!important;border-radius:16px!important;box-shadow:none!important;min-width:0}
 html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-gallery-controls{inset:0!important;display:block!important;padding:0!important;pointer-events:none}
-html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-gallery-controls button{display:grid!important;position:absolute;top:50%;bottom:auto!important;transform:translateY(-50%);width:44px!important;height:44px!important;min-width:44px;min-height:44px;pointer-events:auto;font-size:21px;border-radius:50%;margin:0}
-html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-gallery-controls button:first-of-type{right:6px;left:auto}
-html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-gallery-controls button:last-of-type{left:6px;right:auto}
 html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-photo-count{position:absolute;bottom:8px;left:50%;transform:translateX(-50%);white-space:nowrap;line-height:1.4;padding:3px 7px!important;font-size:11px!important;backdrop-filter:none}
 html[dir] .pelak-fav-item{border:1px solid #e1e7ee;border-radius:16px;box-shadow:none}
 html[dir] .pelak-fav-item .pelak-fav-price{color:#0d3458}
 html[dir] .pelak-fav-item :is(button,.pelak-fav-choose){min-height:44px}
 html[dir] .pelak-fav-item .pelak-fav-details{background:#edf2f7;border-color:#e4eaf1;color:#16314e;font-weight:800}
 @media(max-width:760px){
- html[dir] :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card{display:grid!important;grid-template-columns:126px minmax(0,1fr)!important;align-items:start;gap:0!important;padding:8px!important;transform:none!important}
- html[dir] :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card .car-photo{grid-column:1;grid-row:1;width:126px!important;height:133px!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;border-radius:11px!important;margin:0!important}
+ html[dir] :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card{display:grid!important;grid-template-columns:minmax(0,40%) minmax(0,1fr)!important;align-items:start;gap:0!important;padding:8px!important;transform:none!important}
+ html[dir] :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card .car-photo{grid-column:1;grid-row:1;width:100%!important;height:133px!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;border-radius:11px!important;margin:0!important}
  html[dir] :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card .card-body{grid-column:2;grid-row:1;padding:0 9px!important;min-width:0}
  html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .card-body h3{font-size:15px!important;line-height:1.55!important;margin:0 0 2px!important;overflow-wrap:anywhere}
  html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .card-body .meta{font-size:12px!important;line-height:1.45!important;margin:2px 0!important;overflow-wrap:anywhere}
@@ -1385,17 +1345,15 @@ html[dir] .pelak-fav-item .pelak-fav-details{background:#edf2f7;border-color:#e4
  html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card>:not(.car-photo):not(.card-body){grid-column:1/-1}
  html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-card-bottom{padding:5px 0 0!important;background:white}
  html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .car-photo .tag{font-size:10px!important;right:4px!important;top:4px!important;padding:3px 4px!important}
- html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-gallery-controls button:first-of-type{right:2px}
- html[dir] :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-gallery-controls button:last-of-type{left:2px}
- html[dir] .pelak-fav-item:has(.pelak-fav-thumb){box-sizing:border-box;display:grid;grid-template-columns:126px minmax(0,1fr);align-items:start;padding:8px;gap:0}
- html[dir] .pelak-fav-thumb{width:126px;height:133px;min-height:0;border-radius:11px}
+ html[dir] .pelak-fav-item:has(.pelak-fav-thumb){box-sizing:border-box;display:grid;grid-template-columns:minmax(0,40%) minmax(0,1fr);align-items:start;padding:8px;gap:0}
+ html[dir] .pelak-fav-thumb{width:100%;height:133px;min-height:0;border-radius:11px}
  html[dir] .pelak-fav-item-content{padding:0 9px;min-width:0}
  html[dir] .pelak-fav-item h3{font-size:15px;line-height:1.55;overflow-wrap:anywhere}
  html[dir] .pelak-fav-item p,html[dir] .pelak-fav-item small{font-size:12px;line-height:1.45;white-space:normal;overflow-wrap:anywhere}
 }
 @media(max-width:350px){
- html[dir] :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card,html[dir] .pelak-fav-item:has(.pelak-fav-thumb){grid-template-columns:105px minmax(0,1fr)!important}
- html[dir] :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card .car-photo,html[dir] .pelak-fav-thumb{width:105px!important;height:126px!important}
+ html[dir] :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card,html[dir] .pelak-fav-item:has(.pelak-fav-thumb){grid-template-columns:minmax(0,40%) minmax(0,1fr)!important}
+ html[dir] :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card .car-photo,html[dir] .pelak-fav-thumb{width:100%!important;height:126px!important}
 }
 </style>
 <style id="pelak-phase3-first-paint">
@@ -1425,7 +1383,6 @@ html.pelak-keep-strip-slot header.nav.pelak-premium-header .pelak-header-brand-s
 :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-publish-time{margin:3px 0 0!important;font-size:11px!important}
 :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-card-open{background:#edf2f7!important;border-top:1px solid #e4eaf1!important;color:#16314e!important;min-height:44px!important;padding:8px 12px!important;font-weight:800}
 :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-contact-card,:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-share-actions,:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-listing-report-action{display:none!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .car-photo .pelak-gallery-hint{display:none!important}
 html.pelak-pwa-mode :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .card-body{padding:0 8px!important}
 .pelak-public-detail-extras{margin:12px 0;border-top:1px solid #e0e7ef;padding-top:8px}
 .pelak-public-detail-extras .pelak-share-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;padding:8px 0!important;background:transparent!important;border:0!important}
@@ -1466,7 +1423,39 @@ html.pelak-pwa-mode :is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom{pad
 :is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social button:focus-visible{outline:2px solid #173451;outline-offset:-2px}
 :is(#carsGrid,.pelak-global-car-grid) .car-card:has(.pelak-feed-social) .pelak-card-bottom{grid-template-columns:1fr!important}
 </style>
-</head><body><script id="pelak-early-startup-intro">
+<style id="pelak-post5-compact-critical">
+#pelakIntroLink{display:block;text-align:center;margin:3px auto 4px;padding:3px 10px;color:#254b3b;font:inherit;font-size:12px;font-weight:750;text-decoration:none;min-height:28px}#pelakIntroLink span{margin-inline:2px;font-size:15px}#pelakIntroLink:focus-visible{outline:2px solid #16836b}body:has(#cars.hidden) #pelakIntroLink{display:none!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;overflow:visible!important;gap:4px!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a,button):not([hidden]){min-width:0!important;white-space:normal!important;min-height:54px!important;padding:3px 2px!important;display:flex!important;flex-direction:column!important;gap:2px!important;line-height:1.3!important;font-size:12px!important}
+#pelakSharedSearchToolbar{display:grid!important;grid-template-columns:minmax(0,1fr) max-content max-content max-content!important;gap:4px!important;margin:4px 0!important;align-items:stretch!important;--pelak-home-control:44px;--pelak-home-search-pad:3px}
+html body main#home .pelak-new-intro #pelakSharedSearchToolbar>.pelak-quick-search{min-height:44px!important;height:44px!important;padding:2px 4px!important;gap:2px!important}
+#pelakSharedSearchToolbar .pelak-quick-search input{font-size:16px!important;min-width:0!important;padding-inline:4px!important}#pelakSharedSearchToolbar #pelakQuickSubmit{width:34px!important;min-width:34px!important;height:40px!important;min-height:40px!important}
+html body main#home #pelakSharedSearchToolbar>#pelakHomeFreeListing{height:44px!important;min-height:44px!important;max-width:none!important;padding:3px 5px!important;font-size:10px!important;gap:2px!important;flex-direction:column!important;border-radius:10px!important}
+#pelakSharedSearchToolbar>#pelakHomeFreeListing svg{width:17px!important;height:17px!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) #pelakSharedSearchToolbar :is(#pelakInitialLocationBar,#pelakLocationBar):not([hidden]){width:auto!important;margin:0!important;padding:0!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) #pelakSharedSearchToolbar :is(#pelakInitialLocationBar,#pelakLocationBar) button:not([hidden]){min-height:44px!important;font-size:10px!important;padding:3px 4px!important}
+#pelakSharedSearchToolbar .pelak-location-reset{display:none!important}
+#pelakSharedSearchToolbar .pelak-location-trigger span{max-width:58px!important}
+html.pelak-real-category-active:not(.pelak-payments-active) body main#home .pelak-new-intro:not(.pelak-ui-hidden){display:block!important}
+html.pelak-real-category-active .pelak-new-intro h1{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
+html.pelak-real-category-active .pelak-new-intro .pelak-filter-chips,.pelak-filter-chips{display:none!important}
+#pelakApprovedTools .pelak-tool-grid>[data-pelak-view="search"]{display:none!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+body>#pelakVehicleSubtabs,#cars .pelak-sort-row{display:none!important}
+#pelakVehicleFilterDialog[open] #searchBtn,#pelakVehicleFilterDialog[open] .field:has(#searchText){display:none!important}
+#pelakVehicleFilterDialog[open] #pelakVehicleSubtabs,#pelakVehicleFilterDialog[open] .pelak-sort-row{display:grid!important}
+@media(max-width:760px){html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))!important}html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a,button):not([hidden]){font-size:10.5px!important}html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(min-width:761px){#pelakSharedSearchToolbar{gap:8px!important}html body main#home #pelakSharedSearchToolbar>#pelakHomeFreeListing{flex-direction:row!important;font-size:13px!important;padding-inline:12px!important}}
+
+html body :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card .pelak-card-open,
+html body article.pelak-category-card--listing .pelak-category-open{background:#edf2f7!important;border:1px solid #dfe6ee!important;border-radius:10px!important;font-size:13px!important;font-weight:800!important;min-height:44px!important;color:#193450!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #cars .pelak-listing-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin-bottom:8px!important;padding-block:0 6px!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #cars .pelak-listing-heading .pelak-sort-title{display:block!important;min-width:0!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #cars .pelak-listing-heading .pelak-sort-title h2{display:block!important;font-size:15px!important;margin:0!important;font-weight:800!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #cars .pelak-listing-heading .pelak-sort-title p{display:none!important}
+@media(max-width:760px){html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+</style></head><body><script id="pelak-early-startup-intro">
 /* PELAK: a short installed-only intro that never waits for the listing service. */
 (()=>{'use strict';
 const root=document.documentElement;
@@ -1496,11 +1485,11 @@ animationTimer=setTimeout(()=>{animationReady=true;if(uiReady)close()},1150);
 watchdog=setTimeout(close,1650);
 })();
 </script><a class="skip" href="#cars">رفتن به آگهی‌ها</a><header class="nav pelak-premium-header"><div class="wrap navin"><div class="pelak-header-brand-stack"><div class="pelak-big-wordmark" aria-label="PELAK"><img src="/pelak-wordmark-original-20261208.png" alt="PELAK" width="340" height="77"></div></div><button aria-controls="pelakDrawer" aria-expanded="false" aria-label="باز کردن منوی اصلی" class="pelak-menu-button" id="pelakMenuTrigger" type="button" onclick="window.pelakSetMenuOpen(true)"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h16M4 12h16M4 18h16"/></svg></button><button type="button" class="pelak-header-account" aria-label="ورود / ثبت‌نام" onclick="if(!document.documentElement.classList.contains('pelak-approved-ui'))document.getElementById('authBtn')?.click()"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="3.5"/><path d="M5 21v-2a7 7 0 0 1 14 0v2"/></svg></button></div></header>
-<div id="pelakInitialLocationBar" class="pelak-location-bar" aria-hidden="true"><button class="pelak-location-trigger" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM12 12a3 3 0 1 0 0-6 3 3 0 1 0 0 6z"/></svg><span>انتخاب استان و شهر</span></button></div><nav id="pelakInitialCategoryTabs" class="pelak-real-category-tabs" aria-label="دسته‌های پلاک"><a href="/all/" aria-label="همه"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>همه</span></a><a href="/" aria-label="خودرو" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-4l2-5h14l2 5v4M3 12h18M5 16v3m14-3v3"/></svg><span>خودرو</span></a><a href="/property/" aria-label="املاک"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/></svg><span>املاک</span></a><a href="/motorcycles/" aria-label="موتورسیکلت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0m15 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M4 16l6-7h4l5 7"/></svg><span>موتورسیکلت</span></a><a href="/parts/" aria-label="لوازم یدکی"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v3m0 12v3M3 12h3m12 0h3M5.6 5.6l2.2 2.2m8.4 8.4 2.2 2.2m0-12.8-2.2 2.2m-8.4 8.4-2.2 2.2M12 7a5 5 0 1 1 0 10 5 5 0 0 1 0-10z"/></svg><span>لوازم یدکی</span></a><a href="/services/" aria-label="خدمات"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6 18 2a6 6 0 0 1-7 9l-7 7a2 2 0 0 0 3 3l7-7a6 6 0 0 0 8-8l-4 4z"/></svg><span>خدمات</span></a><a href="/businesses/" aria-label="کسب‌وکار"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 10l2-5h12l2 5v3h-2v7H6v-7H4Zm2 3h12m-8 7v-4h4v4"/></svg><span>کسب‌وکار</span></a><a href="/newspaper/" aria-label="روزنامه"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8v4H8zM8 15h8m-8 3h5"/></svg><span>روزنامه</span></a><a href="/#pelakPaymentServices" aria-label="خدمات پرداخت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18m-14 5h4"/></svg><span>خدمات پرداخت</span></a></nav>
+<a id="pelakIntroLink" href="/about/" class="pelak-intro-link">با پلاک بیشتر آشنا شوید <span aria-hidden="true">‹</span></a><nav id="pelakInitialCategoryTabs" class="pelak-real-category-tabs" aria-label="دسته‌های پلاک"><a href="/all/" aria-label="همه"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z"/></svg><span>همه</span></a><a href="/" aria-label="خودرو" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 16v-4l2-5h14l2 5v4M3 12h18M5 16v3m14-3v3"/></svg><span>خودرو</span></a><a href="/property/" aria-label="املاک"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 11l9-8 9 8M5 10v11h14V10M9 21v-7h6v7"/></svg><span>املاک</span></a><a href="/motorcycles/" aria-label="موتورسیکلت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0m15 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M4 16l6-7h4l5 7"/></svg><span>موتورسیکلت</span></a><a href="/services/" aria-label="خدمات و کسب‌وکارها"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6 18 2a6 6 0 0 1-7 9l-7 7a2 2 0 0 0 3 3l7-7a6 6 0 0 0 8-8l-4 4z"/></svg><span>خدمات و کسب‌وکارها</span></a><a href="/newspaper/" aria-label="روزنامه"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3h14v18H5zM8 7h8v4H8zM8 15h8m-8 3h5"/></svg><span>روزنامه</span></a><a href="/#pelakPaymentServices" aria-label="خدمات پرداخت"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h18v12H3zM3 10h18m-14 5h4"/></svg><span>خدمات پرداخت</span></a></nav>
 <nav id="pelakVehicleSubtabs" class="pelak-category-switch" aria-label="خودرو؛ آگهی یا نمایشگاه"><a href="#cars" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v14H4zM7 9h10m-10 4h10m-10 3h7"/></svg>آگهی‌های خودرو</a><a href="/showrooms/"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l2-5h14l2 5v3h-2v8H5v-8H3zm2 3h14m-9 8v-5h4v5"/></svg>نمایشگاه‌های خودرو</a></nav>
-<aside id="pelakShowroomStrip" dir="rtl" lang="fa" aria-label="نمایشگاه‌های تأییدشدهٔ پلاک" data-pelak-strip-pending hidden><div class="pelak-showroom-strip-inner"><div id="pelakShowroomTrack" tabindex="0" role="group" aria-label="نمایشگاه‌های تأییدشدهٔ پلاک"></div></div></aside><div class="pelak-control-row wrap" dir="rtl"><div class="pelak-control-menu"><label class="pelak-lang-switch" for="pelakSiteLang"><span aria-hidden="true"><svg class="pelak-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></span><select id="pelakSiteLang" aria-label="انتخاب زبان" title="انتخاب زبان"><option value="fa">فارسی</option><option value="en">English</option><option value="ar">العربية</option><option value="ka">ქართული</option></select></label></div><div class="pelak-control-auth"><div class="actions"><span class="authline" id="who"></span><button class="btn outline" id="authBtn" type="button">ورود / عضویت</button></div></div></div><div aria-hidden="true" class="pelak-drawer" id="pelakDrawer"><div class="pelak-drawer-inner"><button id="pelakCloseMenu" type="button" onclick="window.pelakSetMenuOpen(false)">✕ بستن منو</button><div id="pelakPushSettings" class="pelak-push-settings"><button type="button" id="pelakPushToggle" role="switch" aria-checked="false" disabled><span class="pelak-push-title"><svg class="pelak-push-bell" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span id="pelakPushLabel">اعلان‌های گوشی</span></span><span class="pelak-push-track" aria-hidden="true"></span></button><p role="status" id="pelakPushStatus" aria-live="polite"></p></div><div id="pelakMenuItems"></div><nav id="pelakMenuFallback" aria-label="دسترسی سریع"><a href="/">صفحه اصلی</a><a href="/ads/">آگهی‌ها</a><a href="/prices/">قیمت خودرو</a><a href="/android.html">دانلود اندروید</a><a href="/ios.html">راهنمای آیفون</a><a href="/social/">شبکه‌های اجتماعی</a><a href="/news/">آخرین اخبار خودرویی</a><a href="/registration/">تقویم ثبت‌نام خودرو</a><a href="/about/">درباره پلاک</a><a href="/legal/">قوانین و حریم خصوصی</a></nav></div></div><main id="home"><div class="pelak-new-intro wrap"><h1 style="margin:0 0 12px;font-size:clamp(18px,2.4vw,25px);line-height:1.6;text-align:center;color:#10233f">پلاک بازار خودرو؛ ثبت رایگان آگهی فروش خودرو</h1><div class="pelak-home-search-row"><button id="pelakHomeFreeListing" class="pelak-home-listing-cta" data-pelak-view="sell" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>ثبت رایگان آگهی فروش خودرو</span></button><div class="pelak-quick-search" role="search"><input aria-label="جست‌وجوی سریع خودرو" id="pelakQuickQuery" placeholder="برند یا مدل" type="search"/><button id="pelakQuickSubmit" type="button" aria-label="جست‌وجوی خودرو"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button></div></div></div>
+<aside id="pelakShowroomStrip" dir="rtl" lang="fa" aria-label="نمایشگاه‌های تأییدشدهٔ پلاک" data-pelak-strip-pending hidden><div class="pelak-showroom-strip-inner"><div id="pelakShowroomTrack" tabindex="0" role="group" aria-label="نمایشگاه‌های تأییدشدهٔ پلاک"></div></div></aside><div class="pelak-control-row wrap" dir="rtl"><div class="pelak-control-menu"><label class="pelak-lang-switch" for="pelakSiteLang"><span aria-hidden="true"><svg class="pelak-ui-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18M12 3a15 15 0 0 0 0 18"/></svg></span><select id="pelakSiteLang" aria-label="انتخاب زبان" title="انتخاب زبان"><option value="fa">فارسی</option><option value="en">English</option><option value="ar">العربية</option><option value="ka">ქართული</option></select></label></div><div class="pelak-control-auth"><div class="actions"><span class="authline" id="who"></span><button class="btn outline" id="authBtn" type="button">ورود / عضویت</button></div></div></div><div aria-hidden="true" class="pelak-drawer" id="pelakDrawer"><div class="pelak-drawer-inner"><button id="pelakCloseMenu" type="button" onclick="window.pelakSetMenuOpen(false)">✕ بستن منو</button><div id="pelakPushSettings" class="pelak-push-settings"><button type="button" id="pelakPushToggle" role="switch" aria-checked="false" disabled><span class="pelak-push-title"><svg class="pelak-push-bell" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9m-8 12a2 2 0 0 0 4 0"/></svg><span id="pelakPushLabel">اعلان‌های گوشی</span></span><span class="pelak-push-track" aria-hidden="true"></span></button><p role="status" id="pelakPushStatus" aria-live="polite"></p></div><div id="pelakMenuItems"></div><nav id="pelakMenuFallback" aria-label="دسترسی سریع"><a href="/">صفحه اصلی</a><a href="/ads/">آگهی‌ها</a><a href="/prices/">قیمت خودرو</a><a href="/android.html">دانلود اندروید</a><a href="/ios.html">راهنمای آیفون</a><a href="/social/">شبکه‌های اجتماعی</a><a href="/news/">آخرین اخبار خودرویی</a><a href="/registration/">تقویم ثبت‌نام خودرو</a><a href="/about/">درباره پلاک</a><a href="/legal/">قوانین و حریم خصوصی</a></nav></div></div><main id="home"><div class="pelak-new-intro wrap"><h1 style="margin:0 0 12px;font-size:clamp(18px,2.4vw,25px);line-height:1.6;text-align:center;color:#10233f">پلاک بازار خودرو؛ ثبت رایگان آگهی فروش خودرو</h1><div class="pelak-home-search-row pelak-compact-toolbar" id="pelakSharedSearchToolbar"><div class="pelak-quick-search" role="search"><input aria-label="جست‌وجوی سریع خودرو" id="pelakQuickQuery" placeholder="برند یا مدل" type="search"/><button id="pelakQuickSubmit" type="button" aria-label="جست‌وجوی خودرو"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 4 4"/></svg></button></div><div id="pelakInitialLocationBar" class="pelak-location-bar" aria-hidden="true"><button class="pelak-location-trigger" type="button" disabled><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22S4 14 4 9a8 8 0 1 1 16 0c0 5-8 13-8 13zM12 12a3 3 0 1 0 0-6 3 3 0 1 0 0 6z"/></svg><span>موقعیت</span></button></div><button type="button" class="pelak-compact-filter-toggle" id="pelakCompactFilterToggle" aria-expanded="false" aria-label="فیلترها"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/></svg><span>فیلترها</span><b data-pelak-filter-count hidden>۰</b></button><button id="pelakHomeFreeListing" class="pelak-home-listing-cta" aria-label="ثبت رایگان آگهی" data-pelak-view="sell" type="button"><svg aria-hidden="true" focusable="false" viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round"><path d="M12 5v14M5 12h14"/></svg><span>ثبت آگهی</span></button></div></div>
 
-<div class="wrap"><div aria-label="بخش‌های اصلی پلاک" class="pelak-shortcuts" role="group"><button class="active pv-shortcut" data-pelak-view="listings" type="button"><span class="pv-shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M6 7l2-3h8l2 3M5 17v2m14-2v2"/><circle cx="7.5" cy="13" r="1"/><circle cx="16.5" cy="13" r="1"/></svg></span>آگهی‌های فروش</button><button class="pv-shortcut" data-pelak-view="sell" type="button"><span class="pv-shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg></span>ثبت آگهی فروش</button><button class="pv-shortcut" data-pelak-view="search" type="button"><span class="pv-shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></span>جست‌وجوی پیشرفته</button><button class="pv-shortcut" data-pelak-view="mine" type="button"><span class="pv-shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/></svg></span>آگهی‌های من</button></div></div><section id="pelakApprovedTools" data-pelak-user-text="1" data-pelak-home-grid="six"><h2>ابزارهای خرید و فروش</h2><div class="pelak-tool-grid"><a href="/radar.html" data-label-index="9"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m12 12 7-7"/><circle cx="12" cy="12" r="1"/></svg><span>رادار خودرو</span></a><a href="/prices/" data-label-index="10"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 16l5-6 4 3 5-7"/></svg><span>قیمت روز</span></a><a href="/car-price" data-label-index="11"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2"/></svg><span>تخمین قیمت</span></a><a href="/comparisons/" data-label-index="12"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16l-4-4M20 17H4l4 4"/></svg><span>مقایسه خودرو</span></a><button type="button" class="pelak-home-tool" data-pelak-view="search" data-label-index="3"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="white"/><circle cx="15" cy="17" r="2" fill="white"/></svg><span>فیلتر خودرو</span></button><a class="pelak-home-tool" href="/showrooms/" data-label-index="16"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l2-5h14l2 5v2a3 3 0 0 1-3 3 3 3 0 0 1-3-3 3 3 0 0 1-6 0 3 3 0 0 1-6 0V9Zm1 5v7h16v-7m-10 7v-5h5v5M3 9h18"/></svg><span>نمایشگاه مجازی</span></a></div></section>
+<div class="wrap"><div aria-label="بخش‌های اصلی پلاک" class="pelak-shortcuts" role="group"><button class="active pv-shortcut" data-pelak-view="listings" type="button"><span class="pv-shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><rect x="3" y="7" width="18" height="10" rx="2"/><path d="M6 7l2-3h8l2 3M5 17v2m14-2v2"/><circle cx="7.5" cy="13" r="1"/><circle cx="16.5" cy="13" r="1"/></svg></span>آگهی‌های فروش</button><button class="pv-shortcut" data-pelak-view="sell" type="button"><span class="pv-shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v10M7 12h10"/></svg></span>ثبت آگهی فروش</button><button class="pv-shortcut" data-pelak-view="search" type="button"><span class="pv-shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></svg></span>جست‌وجوی پیشرفته</button><button class="pv-shortcut" data-pelak-view="mine" type="button"><span class="pv-shortcut-icon" aria-hidden="true"><svg viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" focusable="false"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c0-4 3-6.5 7-6.5s7 2.5 7 6.5"/></svg></span>آگهی‌های من</button></div></div><section id="pelakApprovedTools" data-pelak-user-text="1" data-pelak-home-grid="six"><h2>ابزارهای خرید و فروش</h2><div class="pelak-tool-grid"><a href="/radar.html" data-label-index="9"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><path d="m12 12 7-7"/><circle cx="12" cy="12" r="1"/></svg><span>رادار خودرو</span></a><a href="/prices/" data-label-index="10"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18M7 16l5-6 4 3 5-7"/></svg><span>قیمت روز</span></a><a href="/car-price" data-label-index="11"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 11h2m4 0h2M8 15h2m4 0h2"/></svg><span>تخمین قیمت</span></a><a href="/comparisons/" data-label-index="12"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16l-4-4M20 17H4l4 4"/></svg><span>مقایسه خودرو</span></a><button type="button" class="pelak-home-tool" data-pelak-view="search" data-label-index="3" hidden><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2" fill="white"/><circle cx="15" cy="17" r="2" fill="white"/></svg><span>فیلتر خودرو</span></button><a class="pelak-home-tool" href="/showrooms/" data-label-index="16"><svg class="pelak-ui-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9l2-5h14l2 5v2a3 3 0 0 1-3 3 3 3 0 0 1-3-3 3 3 0 0 1-6 0 3 3 0 0 1-6 0V9Zm1 5v7h16v-7m-10 7v-5h5v5M3 9h18"/></svg><span>نمایشگاه مجازی</span></a></div></section>
 <details id="pelakPaymentServices" dir="rtl" lang="fa" data-pelak-user-text="1"><summary><span><svg class="pelak-payment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="3" y="5" width="18" height="14" rx="3"/><path d="M3 10h18m-14 5h4"/></svg>خدمات پرداخت</span></summary><div class="pelak-payment-services-body"><div class="pelak-payment-services-links"><a href="https://ghabzino.com/trafficfines" target="_blank" rel="noopener noreferrer" aria-describedby="pelakPaymentExternalNote"><svg class="pelak-payment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M7 3h7l4 4v14H7zM14 3v5h4m-7 4h3m-3 4h3"/></svg><span>خلافی خودرو</span></a><a href="https://ghabzino.com/bills" target="_blank" rel="noopener noreferrer" aria-describedby="pelakPaymentExternalNote"><svg class="pelak-payment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 3h12v18l-3-2-3 2-3-2-3 2V3Zm3 5h6m-6 4h6"/></svg><span>پرداخت قبض</span></a><a href="https://ghabzino.com/topup" target="_blank" rel="noopener noreferrer" aria-describedby="pelakPaymentExternalNote"><svg class="pelak-payment-icon" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M9 10h6m-3-3v6m-1 5h2"/></svg><span>خرید شارژ</span></a></div><p id="pelakPaymentExternalNote">این لینک‌ها در سایت قبضینو باز می‌شوند. استعلام و پرداخت خارج از پلاک انجام می‌شود.</p></div></details>
 <div class="wrap"><section aria-label="جست‌وجوی خودرو" class="searchbox hidden"><div class="pelak-panel-title"><strong>خودروی موردنظرت رو پیدا کن</strong><button aria-label="بستن جست‌وجوی پیشرفته" class="pelak-close" data-pelak-close="" type="button">×</button></div><div class="search-grid" style="margin-top:10px"><div class="field"><label for="makeFilter">برند</label><select id="makeFilter"><option value="">همه برندها</option><option value="آئودی">آئودی</option><option value="آرین پارس موتور">آرین پارس موتور</option><option value="آستون مارتین">آستون مارتین</option><option value="آکورا">آکورا</option><option value="آلفارومئو">آلفارومئو</option><option value="آواتار">آواتار</option><option value="اپل">اپل</option><option value="اسمارت">اسمارت</option><option value="اشکودا">اشکودا</option><option value="اکسپنگ">اکسپنگ</option><option value="ام‌جی">ام‌جی</option><option value="ایران خودرو">ایران خودرو</option><option value="ایسوزو">ایسوزو</option><option value="ایلیا موتور">ایلیا موتور</option><option value="اینفینیتی">اینفینیتی</option><option value="بائوجون">بائوجون</option><option value="بایک">بایک</option><option value="برلیانس">برلیانس</option><option value="بنتلی">بنتلی</option><option value="بورگوارد">بورگوارد</option><option value="بوگاتی">بوگاتی</option><option value="بهمن موتور">بهمن موتور</option><option value="بی‌ام‌و">بی‌ام‌و</option><option value="بی‌وای‌دی">بی‌وای‌دی</option><option value="بیوک">بیوک</option><option value="پارس خودرو">پارس خودرو</option><option value="پاگانی">پاگانی</option><option value="پروتون">پروتون</option><option value="پرودوا">پرودوا</option><option value="پژو">پژو</option><option value="پورشه">پورشه</option><option value="پولستار">پولستار</option><option value="تاتا">تاتا</option><option value="تسلا">تسلا</option><option value="تویوتا">تویوتا</option><option value="جتور">جتور</option><option value="جگوار">جگوار</option><option value="جنسیس">جنسیس</option><option value="جی‌ام‌سی">جی‌ام‌سی</option><option value="جیپ">جیپ</option><option value="جیلی">جیلی</option><option value="چانگان">چانگان</option><option value="چری">چری</option><option value="خودروسازی بم">خودروسازی بم</option><option value="داچیا">داچیا</option><option value="دانگ‌فنگ">دانگ‌فنگ</option><option value="دوج">دوج</option><option value="دی‌اس">دی‌اس</option><option value="دیگنیتی">دیگنیتی</option><option value="رام">رام</option><option value="رنو">رنو</option><option value="رولزرویس">رولزرویس</option><option value="ریگان خودرو">ریگان خودرو</option><option value="ریویان">ریویان</option><option value="زامیاد">زامیاد</option><option value="زیکر">زیکر</option><option value="ساب">ساب</option><option value="سانگ‌یانگ">سانگ‌یانگ</option><option value="سایپا">سایپا</option><option value="سئات">سئات</option><option value="سوبارو">سوبارو</option><option value="سوزوکی">سوزوکی</option><option value="سیتروئن">سیتروئن</option><option value="شورولت">شورولت</option><option value="فراری">فراری</option><option value="فردا موتورز">فردا موتورز</option><option value="فوتون">فوتون</option><option value="فورد">فورد</option><option value="فولکس‌واگن">فولکس‌واگن</option><option value="فیات">فیات</option><option value="فیدلیتی">فیدلیتی</option><option value="کادیلاک">کادیلاک</option><option value="کرایسلر">کرایسلر</option><option value="کرمان موتور">کرمان موتور</option><option value="کوپرا">کوپرا</option><option value="کیا">کیا</option><option value="کی‌جی موبیلیتی">کی‌جی موبیلیتی</option><option value="گروه صنعتی آمیکو">گروه صنعتی آمیکو</option><option value="گریت وال">گریت وال</option><option value="گک">گک</option><option value="لادا">لادا</option><option value="لاماری">لاماری</option><option value="لامبورگینی">لامبورگینی</option><option value="لکسوس">لکسوس</option><option value="لندروور">لندروور</option><option value="لوتوس">لوتوس</option><option value="لوسید">لوسید</option><option value="لی اتو">لی اتو</option><option value="لینک اند کو">لینک اند کو</option><option value="لینکلن">لینکلن</option><option value="مازراتی">مازراتی</option><option value="ماهيندرا">ماهيندرا</option><option value="مدیران خودرو">مدیران خودرو</option><option value="مرسدس بنز">مرسدس بنز</option><option value="مزدا">مزدا</option><option value="مکث موتور">مکث موتور</option><option value="مک‌لارن">مک‌لارن</option><option value="میتسوبیشی">میتسوبیشی</option><option value="مینی">مینی</option><option value="نیسان">نیسان</option><option value="نیو">نیو</option><option value="ولوو">ولوو</option><option value="وین‌فست">وین‌فست</option><option value="هاوال">هاوال</option><option value="هایما">هایما</option><option value="هوندا">هوندا</option><option value="هونگچی">هونگچی</option><option value="هیوندای">هیوندای</option></select></div><div class="field"><label for="modelFilter">مدل</label><select id="modelFilter"><option value="">همه مدل‌ها</option></select></div><div class="field"><label for="trimFilter">تیپ</label><select id="trimFilter"><option value="">همه تیپ‌ها</option></select></div><div class="field"><label for="yearMinFilter">سال از (میلادی-شمسی)</label><select id="yearMinFilter" class="pelak-gregorian-year" dir="ltr" aria-label="سال مدل میلادی"><option value="">همه سال‌ها</option><option value="2027" dir="ltr">2027</option><option value="2026" dir="ltr">2026</option><option value="2025" dir="ltr">2025</option><option value="2024" dir="ltr">2024</option><option value="2023" dir="ltr">2023</option><option value="2022" dir="ltr">2022</option><option value="2021" dir="ltr">2021</option><option value="2020" dir="ltr">2020</option><option value="2019" dir="ltr">2019</option><option value="2018" dir="ltr">2018</option><option value="2017" dir="ltr">2017</option><option value="2016" dir="ltr">2016</option><option value="2015" dir="ltr">2015</option><option value="2014" dir="ltr">2014</option><option value="2013" dir="ltr">2013</option><option value="2012" dir="ltr">2012</option><option value="2011" dir="ltr">2011</option><option value="2010" dir="ltr">2010</option><option value="2009" dir="ltr">2009</option><option value="2008" dir="ltr">2008</option><option value="2007" dir="ltr">2007</option><option value="2006" dir="ltr">2006</option><option value="2005" dir="ltr">2005</option><option value="2004" dir="ltr">2004</option><option value="2003" dir="ltr">2003</option><option value="2002" dir="ltr">2002</option><option value="2001" dir="ltr">2001</option><option value="2000" dir="ltr">2000</option><option value="1999" dir="ltr">1999</option><option value="1998" dir="ltr">1998</option><option value="1997" dir="ltr">1997</option><option value="1996" dir="ltr">1996</option><option value="1995" dir="ltr">1995</option><option value="1994" dir="ltr">1994</option><option value="1993" dir="ltr">1993</option><option value="1992" dir="ltr">1992</option><option value="1991" dir="ltr">1991</option><option value="1990" dir="ltr">1990</option><option value="1989" dir="ltr">1989</option><option value="1988" dir="ltr">1988</option><option value="1987" dir="ltr">1987</option><option value="1986" dir="ltr">1986</option><option value="1985" dir="ltr">1985</option><option value="1984" dir="ltr">1984</option><option value="1983" dir="ltr">1983</option><option value="1982" dir="ltr">1982</option><option value="1981" dir="ltr">1981</option><option value="1980" dir="ltr">1980</option><option value="1979" dir="ltr">1979</option><option value="1978" dir="ltr">1978</option><option value="1977" dir="ltr">1977</option><option value="1976" dir="ltr">1976</option><option value="1975" dir="ltr">1975</option><option value="1974" dir="ltr">1974</option><option value="1973" dir="ltr">1973</option><option value="1972" dir="ltr">1972</option><option value="1971" dir="ltr">1971</option><option value="1970" dir="ltr">1970</option><option value="1969" dir="ltr">1969</option><option value="1968" dir="ltr">1968</option><option value="1967" dir="ltr">1967</option><option value="1966" dir="ltr">1966</option><option value="1965" dir="ltr">1965</option><option value="1964" dir="ltr">1964</option><option value="1963" dir="ltr">1963</option><option value="1962" dir="ltr">1962</option><option value="1961" dir="ltr">1961</option><option value="1960" dir="ltr">1960</option><option value="1959" dir="ltr">1959</option><option value="1958" dir="ltr">1958</option><option value="1957" dir="ltr">1957</option><option value="1956" dir="ltr">1956</option><option value="1955" dir="ltr">1955</option><option value="1954" dir="ltr">1954</option><option value="1953" dir="ltr">1953</option><option value="1952" dir="ltr">1952</option><option value="1951" dir="ltr">1951</option><option value="1950" dir="ltr">1950</option></select></div><div class="field"><label for="yearMaxFilter">سال تا (میلادی-شمسی)</label><select id="yearMaxFilter" class="pelak-gregorian-year" dir="ltr" aria-label="سال مدل میلادی"><option value="">همه سال‌ها</option><option value="2027" dir="ltr">2027</option><option value="2026" dir="ltr">2026</option><option value="2025" dir="ltr">2025</option><option value="2024" dir="ltr">2024</option><option value="2023" dir="ltr">2023</option><option value="2022" dir="ltr">2022</option><option value="2021" dir="ltr">2021</option><option value="2020" dir="ltr">2020</option><option value="2019" dir="ltr">2019</option><option value="2018" dir="ltr">2018</option><option value="2017" dir="ltr">2017</option><option value="2016" dir="ltr">2016</option><option value="2015" dir="ltr">2015</option><option value="2014" dir="ltr">2014</option><option value="2013" dir="ltr">2013</option><option value="2012" dir="ltr">2012</option><option value="2011" dir="ltr">2011</option><option value="2010" dir="ltr">2010</option><option value="2009" dir="ltr">2009</option><option value="2008" dir="ltr">2008</option><option value="2007" dir="ltr">2007</option><option value="2006" dir="ltr">2006</option><option value="2005" dir="ltr">2005</option><option value="2004" dir="ltr">2004</option><option value="2003" dir="ltr">2003</option><option value="2002" dir="ltr">2002</option><option value="2001" dir="ltr">2001</option><option value="2000" dir="ltr">2000</option><option value="1999" dir="ltr">1999</option><option value="1998" dir="ltr">1998</option><option value="1997" dir="ltr">1997</option><option value="1996" dir="ltr">1996</option><option value="1995" dir="ltr">1995</option><option value="1994" dir="ltr">1994</option><option value="1993" dir="ltr">1993</option><option value="1992" dir="ltr">1992</option><option value="1991" dir="ltr">1991</option><option value="1990" dir="ltr">1990</option><option value="1989" dir="ltr">1989</option><option value="1988" dir="ltr">1988</option><option value="1987" dir="ltr">1987</option><option value="1986" dir="ltr">1986</option><option value="1985" dir="ltr">1985</option><option value="1984" dir="ltr">1984</option><option value="1983" dir="ltr">1983</option><option value="1982" dir="ltr">1982</option><option value="1981" dir="ltr">1981</option><option value="1980" dir="ltr">1980</option><option value="1979" dir="ltr">1979</option><option value="1978" dir="ltr">1978</option><option value="1977" dir="ltr">1977</option><option value="1976" dir="ltr">1976</option><option value="1975" dir="ltr">1975</option><option value="1974" dir="ltr">1974</option><option value="1973" dir="ltr">1973</option><option value="1972" dir="ltr">1972</option><option value="1971" dir="ltr">1971</option><option value="1970" dir="ltr">1970</option><option value="1969" dir="ltr">1969</option><option value="1968" dir="ltr">1968</option><option value="1967" dir="ltr">1967</option><option value="1966" dir="ltr">1966</option><option value="1965" dir="ltr">1965</option><option value="1964" dir="ltr">1964</option><option value="1963" dir="ltr">1963</option><option value="1962" dir="ltr">1962</option><option value="1961" dir="ltr">1961</option><option value="1960" dir="ltr">1960</option><option value="1959" dir="ltr">1959</option><option value="1958" dir="ltr">1958</option><option value="1957" dir="ltr">1957</option><option value="1956" dir="ltr">1956</option><option value="1955" dir="ltr">1955</option><option value="1954" dir="ltr">1954</option><option value="1953" dir="ltr">1953</option><option value="1952" dir="ltr">1952</option><option value="1951" dir="ltr">1951</option><option value="1950" dir="ltr">1950</option></select></div><div class="field"><label for="kmMaxFilter">حداکثر کارکرد (کیلومتر)</label><input id="kmMaxFilter" min="0" placeholder="مثلاً ۱۰۰۰۰۰" type="number"/></div><div class="field"><label for="engineMinFilter">حجم موتور از</label><input id="engineMinFilter" min="0" placeholder="مثلاً ۱۶۰۰" step="any" type="number"/></div><div class="field"><label for="engineMaxFilter">حجم موتور تا</label><input id="engineMaxFilter" min="0" placeholder="مثلاً ۲۵۰۰" step="any" type="number"/><select aria-label="واحد جست‌وجوی حجم موتور" id="engineSearchUnit"><option value="cc">سی‌سی (cc)</option><option value="L">لیتر (L)</option></select></div><div class="field"><label for="powerMinFilter">قدرت از (اسب بخار)</label><input id="powerMinFilter" min="0" placeholder="مثلاً ۱۲۰" step="any" type="number"/></div><div class="field"><label for="powerMaxFilter">قدرت تا (اسب بخار)</label><input id="powerMaxFilter" min="0" placeholder="مثلاً ۲۵۰" step="any" type="number"/></div><div class="field"><label for="filter_body_condition">وضعیت بدنه</label><select id="filter_body_condition"><option value="">همه</option><option value="clean">سالم و بدون رنگ</option><option value="minor_paint">یک یا دو قطعه رنگ</option><option value="painted">چند قطعه یا تمام‌رنگ</option><option value="panel_replaced">قطعه تعویض‌شده</option><option value="accident">تصادفی</option><option value="unknown">نامشخص</option></select></div><div class="field"><label for="filter_technical_condition">وضعیت فنی</label><select id="filter_technical_condition"><option value="">همه</option><option value="healthy">سالم</option><option value="needs_service">نیازمند سرویس</option><option value="needs_repair">نیازمند تعمیر</option><option value="unknown">نامشخص</option></select></div><div class="field"><label for="filter_comprehensive_insurance">بیمه بدنه</label><select id="filter_comprehensive_insurance"><option value="">همه</option><option value="valid">دارای اعتبار</option><option value="expired">منقضی شده</option><option value="none">ندارد</option><option value="unknown">نامشخص</option></select></div><div class="field"><label for="filter_third_party_insurance">بیمه شخص ثالث</label><select id="filter_third_party_insurance"><option value="">همه</option><option value="valid">دارای اعتبار</option><option value="expired">منقضی شده</option><option value="none">ندارد</option><option value="unknown">نامشخص</option></select></div><div class="field"><label for="priceMinFilter">قیمت از</label><input id="priceMinFilter" type="text" inputmode="numeric" autocomplete="off" placeholder="از 500,000,000 تومان" dir="ltr"/></div><div class="field"><label for="priceMaxFilter">قیمت تا</label><input id="priceMaxFilter" type="text" inputmode="numeric" autocomplete="off" placeholder="از 500,000,000 تومان" dir="ltr"/></div><div class="field"><label for="negotiableFilter">نوع قیمت</label><select id="negotiableFilter"><option value="">همه قیمت‌ها</option><option value="fixed">قیمت مشخص</option><option value="negotiable">قیمت توافقی</option></select></div><div class="field"><label for="currencyFilter">واحد قیمت</label><select id="currencyFilter"><option value="">همه ارزها (بدون مقایسه بین ارزها)</option><option value="USD">USD</option><option value="AED">AED</option><option value="GEL">GEL</option><option value="OMR">OMR</option><option value="IRR" selected>تومان (IRR)</option></select></div><div class="field"><label for="countryFilter">کشور</label><select id="countryFilter"><option value="">همه کشورها</option><option>امارات</option><option>گرجستان</option><option>عمان</option><option selected>ایران</option></select></div><div class="field"><label for="statusFilter">وضعیت</label><select id="statusFilter"><option value="">همه وضعیت‌ها</option><option value="abroad">خارج از کشور</option><option value="in_transit">در مسیر</option><option value="customs">گمرک / پشت فنس</option><option value="ready">آماده تحویل</option></select></div><div class="field"><label for="searchText">مدل یا عنوان</label><input id="searchText" placeholder="مثلاً CX-5"/></div><button class="btn primary" id="searchBtn" type="button">جست‌وجو</button></div></section></div>
 <section class="section" id="cars"><div class="wrap"><div class="pelak-listing-heading pelak-sort-installed"><div class="pelak-sort-title"><h2>جدیدترین آگهی‌ها</h2><p>خودروهای منتشرشده توسط فروشندگان پلاک</p></div><div class="pelak-sort-row" role="group" aria-label="جدیدترین آگهی‌ها" data-pelak-user-text="1"><button type="button" data-sort="newest" aria-pressed="true">جدیدترین آگهی‌ها</button><button type="button" data-sort="cheap" aria-pressed="false">ارزان‌ترین</button><button type="button" data-sort="expensive" aria-pressed="false">گران‌ترین</button></div><button class="btn outline mini pelak-list-refresh" id="refreshBtn" type="button" aria-label="تازه‌سازی آگهی‌ها" title="تازه‌سازی آگهی‌ها" data-pelak-user-text="1"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2 6M20 5v6h-6"/></svg></button></div><p class="pelak-sort-state" role="status" hidden data-pelak-user-text="1"></p><div class="notice hidden" id="publicMessage" role="status"></div><div class="cards" id="carsGrid"><div class="loading">در حال دریافت آگهی‌ها…</div></div><!--PELAK_NEWS_START--><aside class="pelak-news-banner" aria-labelledby="pelak-news-label" dir="rtl" lang="fa"><div><h2 id="pelak-news-label">مرور خبرهای خودرو</h2><time datetime="2026-12-22">۱ دی ۱۴۰۵</time></div><ul><li><a href="/news/#free-zone-import-prior-claims-1405-10-01">وزیر اقتصاد: حقوق متقاضیان قبلی واردات خودرو به مناطق آزاد محفوظ است</a></li><li><a href="/news/#ikco-public-lottery-1405-10-01">دادستان تهران از عرضه عمومی ۱۰ هزار خودروی ایران‌خودرو خبر داد</a></li><li><a href="/news/#customs-tsc-extension-1405-10-01">گمرک مهلت ترخیص خودروهای مشمولِ فاقد شناسه ارزش را تا پایان دی تمدید کرد</a></li></ul><a class="pelak-news-all" href="/news/">آخرین اخبار خودرویی <span aria-hidden="true">←</span></a></aside><!--PELAK_NEWS_END--><noscript><p class="notice error">برای استفاده از امکانات پلاک، جاوااسکریپت مرورگر را فعال کنید. <a href="/connection-check.html">بررسی اتصال</a></p></noscript><p id="pelakAccessHelp" class="hint" style="text-align:center"><a href="/connection-check.html">مشکل در بارگذاری؟ بررسی اتصال</a></p></div></section>
@@ -1780,11 +1769,11 @@ function pelakMakePublicContact(row){
 
 function pelakPublicPublishLabel(r){const raw=r.published_at||null, fallback=r.created_at;const date=new Date(raw||fallback||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':Number(days).toLocaleString('fa-IR')+' روز پیش');}
 function pelakPublicCardShell(item,row){
- const time=document.createElement('div');time.className='pelak-publish-time';time.textContent='◷ '+pelakPublicPublishLabel(row);item.querySelector('.card-body').append(time);
- const bottom=document.createElement('div');bottom.className='pelak-card-bottom card-actions';const open=document.createElement('button');open.type='button';open.className='pelak-card-open';open.textContent='مشاهده آگهی کامل ←';open.dataset.pelakDetailPending='1';open.disabled=true;bottom.append(open);item.append(bottom);
+ const time=document.createElement('div');time.className='pelak-publish-time';time.textContent=pelakPublicPublishLabel(row);item.querySelector('.card-body').append(time);
+ const bottom=document.createElement('div');bottom.className='pelak-card-bottom card-actions';const open=document.createElement('button');open.type='button';open.className='pelak-card-open';open.textContent='مشاهده آگهی کامل';open.dataset.pelakDetailPending='1';open.disabled=true;bottom.append(open);item.append(bottom);
  const host=document.createElement('div');host.className='pelak-feed-social';host.dataset.pelakFeedPlaceholder='1';host.dataset.pelakUserText='1';const slot=document.createElement('div');slot.className='pelak-feed-social-slot';const skeleton=document.createElement('span');skeleton.className='pelak-social-skeleton';skeleton.setAttribute('aria-hidden','true');skeleton.innerHTML='<i></i><i></i><i></i>';slot.append(skeleton);host.append(slot);item.append(host);
 }
-function card(row,own=false){const item=document.createElement('article');item.className='car-card'+(own?'':' pelak-compact-public-card');item.dataset.listingId=row.id;const image=row._url?`<img src="${esc(row._url)}" alt="عکس خودرو">`:placeholder;item.innerHTML=`<div class="car-photo"><span class="tag">${esc(own?(row.listing_status==='draft'?'پیش‌نویس':row.listing_status):(statusNames[row.vehicle_status]||row.vehicle_status))}</span>${image}</div><div class="card-body"><h3 dir="auto" data-pelak-user-text="1">${esc(row.title)}</h3><div class="meta">${[row.make,row.model,window.pelakModelYearText(row.year,row.make)].filter(pelakListingHasValue).map(esc).join(' · ')}</div><div class="specs">${[row.country,row.city,statusNames[row.vehicle_status],row.mileage_km==null?null:number(row.mileage_km)+' کیلومتر'].filter(pelakListingHasValue).map(v=>'<span>'+esc(v)+'</span>').join('')}${own&&row.engine_cc!=null?'<span>موتور '+number(row.engine_cc)+' cc</span>':''}${own&&row.engine_power_hp!=null?'<span>'+number(row.engine_power_hp)+' hp</span>':''}</div><div class="price-row">${row.price_negotiable||pelakListingHasValue(row.price)?`<span class="price">${pelakReadablePrice(row.price,row.currency,row.price_negotiable)}</span>`:''}${own?'<span class="status">آگهی من</span>':''}</div>${own&&row.description?`<p class="meta" dir="auto" data-pelak-user-text="1">${esc(row.description).slice(0,320)}</p>`:''}</div>`;if(own&&row.listing_status==='draft'){const actions=document.createElement('div');actions.className='card-actions';actions.style.padding='0 16px 16px';const edit=document.createElement('button');edit.className='btn outline mini';edit.textContent='ویرایش';edit.onclick=()=>editListing(row.id);const del=document.createElement('button');del.type='button';del.className='btn outline mini';del.textContent='لغو و انتقال به سوابق';del.onclick=()=>pelakCancelMyListing(row.id);actions.append(edit,del);item.append(actions);}if(own&&row.listing_status==='published'){const a=document.createElement('div');a.className='card-actions pelak-own-actions';const b=document.createElement('button');b.type='button';b.className='btn outline mini';b.textContent='✎ تغییر قیمت';b.onclick=()=>openQuickSaleEditor(row.id);if(row.user_id===user?.id){b.dataset.pelakPublishedEdit='1';b.textContent='✎ ویرایش';b.onclick=()=>void pelakOpenPublishedRevision(row.id,b);if(pelakPublishedRevisionUnavailable)pelakDisablePublishedEdit(b);a.append(b);}
+function card(row,own=false){const item=document.createElement('article');item.className='car-card'+(own?'':' pelak-compact-public-card');item.dataset.listingId=row.id;const image=row._url?`<img src="${esc(row._url)}" alt="عکس خودرو">`:placeholder;item.innerHTML=`<div class="car-photo"><span class="tag">${esc(own?(row.listing_status==='draft'?'پیش‌نویس':row.listing_status):(statusNames[row.vehicle_status]||row.vehicle_status))}</span>${image}</div><div class="card-body"><h3 dir="auto" data-pelak-user-text="1">${esc(row.title)}</h3><div class="meta">${[row.make,row.model,window.pelakModelYearText(row.year,row.make)].filter(pelakListingHasValue).map(esc).join(' · ')}</div><div class="specs">${[row.country,row.city,statusNames[row.vehicle_status],row.mileage_km==null?null:number(row.mileage_km)+' کیلومتر'].filter(pelakListingHasValue).map(v=>'<span>'+esc(v)+'</span>').join('')}${own&&row.engine_cc!=null?'<span>موتور '+number(row.engine_cc)+' cc</span>':''}${own&&row.engine_power_hp!=null?'<span>'+number(row.engine_power_hp)+' hp</span>':''}</div><div class="price-row">${row.price_negotiable||pelakListingHasValue(row.price)?`<span class="price">${own?pelakReadablePrice(row.price,row.currency,row.price_negotiable):pelakReadablePrice(row.price,row.currency,row.price_negotiable).replace(/[0-9]/g,d=>'۰۱۲۳۴۵۶۷۸۹'[d]).replace(/,/g,'٬')}</span>`:''}${own?'<span class="status">آگهی من</span>':''}</div>${own&&row.description?`<p class="meta" dir="auto" data-pelak-user-text="1">${esc(row.description).slice(0,320)}</p>`:''}</div>`;if(own&&row.listing_status==='draft'){const actions=document.createElement('div');actions.className='card-actions';actions.style.padding='0 16px 16px';const edit=document.createElement('button');edit.className='btn outline mini';edit.textContent='ویرایش';edit.onclick=()=>editListing(row.id);const del=document.createElement('button');del.type='button';del.className='btn outline mini';del.textContent='لغو و انتقال به سوابق';del.onclick=()=>pelakCancelMyListing(row.id);actions.append(edit,del);item.append(actions);}if(own&&row.listing_status==='published'){const a=document.createElement('div');a.className='card-actions pelak-own-actions';const b=document.createElement('button');b.type='button';b.className='btn outline mini';b.textContent='✎ تغییر قیمت';b.onclick=()=>openQuickSaleEditor(row.id);if(row.user_id===user?.id){b.dataset.pelakPublishedEdit='1';b.textContent='✎ ویرایش';b.onclick=()=>void pelakOpenPublishedRevision(row.id,b);if(pelakPublishedRevisionUnavailable)pelakDisablePublishedEdit(b);a.append(b);}
    const renew=document.createElement('button');renew.type='button';renew.className='btn outline mini';renew.textContent='↻ تمدید ۳۰ روز';renew.onclick=()=>pelakRenewMyListing(row.id);
    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn outline mini';cancel.textContent='لغو آگهی';cancel.onclick=()=>pelakCancelMyListing(row.id);
    a.append(renew,cancel);item.append(a);
@@ -2030,7 +2019,7 @@ function renderPublic(){pelakDrawPublicRows(pelakFilteredPublic());}
 window.pelakResetPublicFilters=function(){
  const ids=['makeFilter','countryFilter','statusFilter','searchText','modelFilter','trimFilter','yearMinFilter','yearMaxFilter','kmMaxFilter','priceMinFilter','priceMaxFilter','currencyFilter','negotiableFilter','engineMinFilter','engineMaxFilter','powerMinFilter','powerMaxFilter','filter_body_condition','filter_technical_condition','filter_comprehensive_insurance','filter_third_party_insurance','customModelFilter','customTrimFilter','pelakQuickQuery'];
  ids.forEach(id=>{const el=$(id);if(el){el.value='';if(el.tagName==='SELECT'&&!Array.from(el.options).some(o=>o.value===''))el.selectedIndex=0;}});
- window.pelakSyncSearchModelYears?.();renderPublic();
+ window.pelakSyncSearchModelYears?.();renderPublic();window.pelakPaintCompactVehicleCount?.();
 };
 // Give the already-running anonymous edge request a brief head start. If the
 // direct fallback starts, keep the edge candidate alive until either wins.
@@ -3481,7 +3470,7 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
    if(!found){sel.add(new Option(value,value));sel.value=value;}else sel.value=found.value;
  }
  function choose(r){
-   if(typeof window.pelakNavigate==='function')window.pelakNavigate('search',{scroll:false});
+   if(typeof window.pelakNavigate==='function')window.pelakNavigate('listings',{scroll:false});
    selectOption($('makeFilter'),r.make);$('makeFilter').dispatchEvent(new Event('change',{bubbles:true}));
    selectOption($('modelFilter'),r.model);$('modelFilter').dispatchEvent(new Event('change',{bubbles:true}));
    selectOption($('trimFilter'),r.trim);$('trimFilter').dispatchEvent(new Event('change',{bubbles:true}));
@@ -3582,6 +3571,7 @@ function loadBrandLogos(){
  document.head.append(link);
 }
 function show(view, options={}){
+ if(view==='search'&&typeof window.pelakOpenCompactVehicleFilters==='function')return window.pelakOpenCompactVehicleFilters(options);
  if(view!=='auth'&&options.noHistory!==true)pelakRememberDealerLogin('');
  if(view==='dealer-register'||view==='dealer-manage'){pelakDealerIntent=view==='dealer-manage'?'manage':'register';view='dealer';}
  if(!visible[view]||(view==='admin'&&!adminAllowed)||(view==='account'&&!document.documentElement.classList.contains('pelak-pwa-mode')))return false;
@@ -3656,9 +3646,43 @@ window.addEventListener('pelak:admin-role',e=>{adminAllowed=['super_admin','owne
 const earlyMenuOpen=drawer.classList.contains('open');show('listings',{noHistory:true,scroll:false});if(earlyMenuOpen)window.pelakSetMenuOpen(true);
 })();</script><script id="pelak-v5-search">document.addEventListener('DOMContentLoaded',function(){
  var input=document.getElementById('pelakQuickQuery');var go=document.getElementById('pelakQuickSubmit');
- function search(){var text=(input.value||'').trim();var advanced=document.querySelector('[data-pelak-view="search"]');if(advanced)advanced.click();var existing=document.getElementById('searchText');if(existing){existing.value=text;existing.dispatchEvent(new Event('input',{bubbles:true}));}if(text){var button=document.getElementById('searchBtn');if(button)button.click();}var panel=document.querySelector('.searchbox');if(panel)panel.scrollIntoView({behavior:'smooth',block:'start'});}
+ function search(){var text=(input.value||'').trim();window.pelakNavigate?.('listings',{scroll:false});var existing=document.getElementById('searchText');if(existing){existing.value=text;existing.dispatchEvent(new Event('input',{bubbles:true}));}if(text){var button=document.getElementById('searchBtn');if(button)button.click();}document.getElementById('cars')?.scrollIntoView({behavior:'smooth',block:'start'});}
  if(go)go.addEventListener('click',search);if(input)input.addEventListener('keydown',function(e){if(e.key==='Enter'){e.preventDefault();search();}});
 });</script>
+<script id="pelak-post5-compact-home">
+(()=>{'use strict';
+const doc=document,$=id=>doc.getElementById(id);
+function bootstrap(){
+ const toggle=$('pelakCompactFilterToggle'),box=doc.querySelector('.searchbox'),search=$('pelakQuickQuery');
+ if(!toggle||!box||!search)return;
+ let active=null;
+ const fields=()=>[...box.querySelectorAll('input,select')].filter(n=>n.id!=='searchText'&&n.type!=='hidden'&&!n.disabled);
+ const paint=()=>{if(doc.documentElement.classList.contains('pelak-real-category-active'))return;let n=0,local=window.PelakLocation?.get();try{const selected=pelakGlobalSearchFilters();n=Object.keys(selected).filter(k=>k!=='q'&&!k.startsWith('_pelak')&&!(k==='country'&&local?.province)).length;}catch{for(const f of fields()){if(['engineSearchUnit','priceSearchUnit'].includes(f.id)||f.id==='countryFilter'&&local?.province)continue;if(f.value?.trim()&&(f.tagName!=='SELECT'||f.selectedIndex!==0))n++;}}if(local?.province)n++;const sort=doc.querySelector('.pelak-sort-row button[aria-pressed=true]');if(sort&&sort.dataset.sort!=='newest')n++;const badge=toggle.querySelector('[data-pelak-filter-count]');if(badge){badge.hidden=!n;badge.textContent=n.toLocaleString('fa-IR');}toggle.setAttribute('aria-label',n?'فیلترها، '+n+' فیلتر فعال':'فیلترها');};
+ window.pelakPaintCompactVehicleCount=paint;
+ function open(){
+  if(active?.open)return true;
+  if($('cars')?.classList.contains('hidden'))window.pelakNavigate?.('listings',{scroll:false});
+  const dialog=doc.createElement('dialog');dialog.id='pelakVehicleFilterDialog';dialog.className='pelak-vehicle-filter-sheet';dialog.setAttribute('aria-labelledby','pelakVehicleFilterTitle');
+  const head=doc.createElement('div'),title=doc.createElement('h2'),close=doc.createElement('button'),actions=doc.createElement('div'),clear=doc.createElement('button'),apply=doc.createElement('button');
+  head.className='pelak-filter-sheet-head';title.id='pelakVehicleFilterTitle';title.textContent='فیلترهای خودرو';close.type='button';close.textContent='بستن';close.onclick=()=>dialog.close();head.append(title,close);dialog.append(head);
+  const moved=[];const move=node=>{if(!node)return;const marker=doc.createComment('pelak compact');node.before(marker);moved.push([marker,node,node.hidden,node.classList.contains('hidden')]);node.hidden=false;node.classList.remove('hidden');dialog.append(node);};
+  move($('pelakVehicleSubtabs'));move(doc.querySelector('#cars .pelak-sort-row'));move(box);
+  actions.className='pelak-filter-sheet-actions';clear.type=apply.type='button';clear.dataset.pelakClearAll='';apply.dataset.pelakApply='';clear.textContent='پاک کردن همه';apply.textContent='نمایش آگهی‌ها';actions.append(clear,apply);dialog.append(actions);
+  clear.onclick=()=>{window.pelakResetPublicFilters?.();dialog.querySelector('[data-sort=newest]')?.click();window.PelakLocation?.set?.({});paint();};
+  apply.onclick=()=>{$('searchBtn')?.click();dialog.close();};
+  // Existing submit and dependent select handlers remain attached to their original DOM nodes.
+  const realSubmit=$('searchBtn');const afterSubmit=()=>{if(dialog.open)dialog.close();};
+  realSubmit?.addEventListener('click',afterSubmit);
+  dialog.addEventListener('close',()=>{realSubmit?.removeEventListener('click',afterSubmit);for(const [marker,node,hidden,cls] of moved){if(marker.parentNode)marker.replaceWith(node);node.hidden=hidden;node.classList.toggle('hidden',cls);}box.classList.add('hidden');dialog.remove();active=null;toggle.setAttribute('aria-expanded','false');paint();toggle.focus({preventScroll:true});},{once:true});
+  active=dialog;doc.body.append(dialog);toggle.setAttribute('aria-expanded','true');dialog.showModal();return true;
+ }
+ window.pelakOpenCompactVehicleFilters=open;toggle.addEventListener('click',open);
+ box.addEventListener('input',paint);box.addEventListener('change',paint);doc.addEventListener('click',e=>{if(e.target.closest?.('[data-sort]'))queueMicrotask(paint);});
+ window.addEventListener('pelak:location-change',paint);window.addEventListener('pelak:public-loaded',paint);window.addEventListener('pelak:startup-settled',paint);paint();
+}
+if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',bootstrap,{once:true});else bootstrap();
+})();
+</script>
 <script id="pelak-v54-close-behavior">(function(){'use strict';
  const sections=['sell','brands','compare','journal','apps','how','pelakSupport','pelakBugReportSection','pelakAbout','adminPanel'];
  function makeClose(parent){const b=document.createElement('button');b.type='button';b.className='pelak-close pelak-section-close';b.dataset.pelakClose='';b.setAttribute('aria-label','بستن بخش و بازگشت');b.textContent='×';parent.prepend(b);}
@@ -4080,6 +4104,20 @@ window.pelakSellerReset();
   const res=await Promise.all(r.image_paths.map(async path=>{try{const {data,error}=await db.storage.from('car-images').createSignedUrl(path,600);return {url:data?.signedUrl||null,error:error?.message||null};}catch(e){return {url:null,error:e.message};}}));
   return {urls:res.map(x=>x.url).filter(Boolean),fail:res.filter(x=>!x.url).map(x=>x.error||'مجوز نمایش تصویر موجود نیست')};
  }
+/** Horizontal gestures preserve normal page scroll and suppress only the drag's click. */
+function bindListingGallery(media,step){
+ media.tabIndex=0;media.setAttribute('role','group');media.setAttribute('aria-label','عکس‌های آگهی؛ با کشیدن تصویر یا کلیدهای جهت‌دار ورق بزنید');media.classList.add('pelak-gallery-gesture');
+ const control=e=>e.target.closest?.('button,a,input,select,textarea,summary');
+ let start=null,suppress=false;
+ media.addEventListener('dragstart',e=>{if(e.target.tagName==='IMG')e.preventDefault();});
+ media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.pointerType==='mouse'){e.preventDefault();media.focus({preventScroll:true});try{media.setPointerCapture(e.pointerId);}catch(_){}}});
+ media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx)){start=null;return;}if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.25&&e.pointerType!=='touch'){try{media.setPointerCapture(e.pointerId);}catch(_){}}});
+ media.addEventListener('pointerup',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.25){suppress=true;step(dx<0?1:-1);}});
+ media.addEventListener('pointercancel',()=>{start=null;});
+ media.addEventListener('click',e=>{if(suppress&&!control(e)){suppress=false;e.preventDefault();e.stopImmediatePropagation();}},true);
+ media.addEventListener('keydown',e=>{if(e.target!==media||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();step(e.key==='ArrowLeft'?1:-1);});
+}
+window.pelakBindListingGallery=bindListingGallery;
   function paintImages(urls){
    const gallery=document.createElement('div');gallery.className='pelak-detail-gallery';
    const box=document.createElement('div');box.className='pelak-detail-photo';gallery.append(box);
@@ -4087,26 +4125,18 @@ window.pelakSellerReset();
    let index=0;
    const img=document.createElement('img');img.alt='عکس 1 از '+urls.length+' خودرو';img.src=urls[0];img.loading='eager';box.append(img);
    img.onerror=()=>{img.alt='این تصویر قابل نمایش نیست';};
-   const count=document.createElement('span');count.className='pelak-gallery-count';box.append(count);
+   const count=document.createElement('span');count.className='pelak-gallery-count';count.setAttribute('aria-live','polite');if(urls.length>1)box.append(count);
    const thumbs=document.createElement('div');thumbs.className='pelak-gallery-thumbs';
    const all=[];
-   const choose=i=>{index=(i+urls.length)%urls.length;img.src=urls[index];img.alt=`عکس ${index+1} از ${urls.length} خودرو`;count.textContent=`${index+1} / ${urls.length}`;all.forEach((b,j)=>{b.classList.toggle('active',j===index);b.setAttribute('aria-pressed',String(j===index));});};
+   const choose=i=>{index=(i+urls.length)%urls.length;img.src=urls[index];img.alt=`عکس ${index+1} از ${urls.length} خودرو`;count.textContent=(index+1).toLocaleString('fa-IR')+' از '+urls.length.toLocaleString('fa-IR');all.forEach((b,j)=>{b.classList.toggle('active',j===index);b.setAttribute('aria-pressed',String(j===index));});};
    if(urls.length>1){
-    const nav=document.createElement('div');nav.className='pelak-gallery-nav';
-    for(const [label,offset] of [['عکس قبلی',-1],['عکس بعدی',1]]){
-     const button=document.createElement('button');button.type='button';button.setAttribute('aria-label',label);button.textContent=offset===-1?'❯':'❮';button.addEventListener('click',()=>choose(index+offset));nav.append(button);
-    }
-    box.append(nav);
     for(let i=0;i<urls.length;i++){
      const btn=document.createElement('button');btn.type='button';btn.className='pelak-gallery-thumb';btn.setAttribute('aria-label',`نمایش عکس ${i+1}`);
      const thumb=document.createElement('img');thumb.src=urls[i];thumb.alt='';thumb.loading='lazy';btn.append(thumb);
      btn.addEventListener('click',()=>choose(i));thumbs.append(btn);all.push(btn);
     }
     gallery.append(thumbs);
-    // Swipe on mobile. Normal scrolling inside the detail dialog remains vertical.
-    let touchX=null,touchY=null;
-    box.addEventListener('touchstart',ev=>{if(ev.touches.length!==1)return;touchX=ev.touches[0].clientX;touchY=ev.touches[0].clientY;},{passive:true});
-    box.addEventListener('touchend',ev=>{if(touchX===null)return;const dx=ev.changedTouches[0].clientX-touchX,dy=ev.changedTouches[0].clientY-touchY;touchX=null;touchY=null;if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4)choose(index+(dx>0?-1:1));},{passive:true});
+    bindListingGallery(box,delta=>choose(index+delta));
    }
    choose(0);return gallery;
   }
@@ -4133,7 +4163,7 @@ window.pelakSellerReset();
 
   }
   function discardCover(){cover?.remove();cover=null;}
-  const count=document.createElement('span');count.className='pelak-gallery-count';count.setAttribute('aria-live','polite');box.append(count);
+  const count=document.createElement('span');count.className='pelak-gallery-count';count.setAttribute('aria-live','polite');if(paths.length>1)box.append(count);
   const retry=document.createElement('button');retry.type='button';retry.className='btn outline mini pelak-public-photo-retry';retry.textContent='تلاش مجدد';retry.hidden=true;box.append(retry);
   const thumbs=document.createElement('div');thumbs.className='pelak-gallery-thumbs';
   const buttons=[],previews=[];let index=0,request=0,adjacent=null;
@@ -4179,12 +4209,6 @@ window.pelakSellerReset();
   }
   retry.onclick=()=>choose(index,true);
   if(paths.length>1){
-   const nav=document.createElement('div');nav.className='pelak-gallery-nav';
-   for(const [label,step] of [['عکس قبلی',-1],['عکس بعدی',1]]){
-    const button=document.createElement('button');button.type='button';button.setAttribute('aria-label',label);
-    button.textContent=step===-1?'❯':'❮';button.onclick=()=>choose(index+step);nav.append(button);
-   }
-   box.append(nav);
    paths.forEach((_,i)=>{
     const button=document.createElement('button');button.type='button';button.className='pelak-gallery-thumb';button.setAttribute('aria-label','نمایش عکس '+(i+1));
     button.append(document.createTextNode(String(i+1)));
@@ -4192,12 +4216,7 @@ window.pelakSellerReset();
     button.append(photo);button.onclick=()=>choose(i);thumbs.append(button);buttons.push(button);previews.push(photo);
    });
    gallery.append(thumbs);
-   let from=null;
-   box.addEventListener('touchstart',ev=>{from=ev.touches.length===1?[ev.touches[0].clientX,ev.touches[0].clientY]:null;},{passive:true});
-   box.addEventListener('touchend',ev=>{if(!from||!ev.changedTouches.length){from=null;return;}
-    const dx=ev.changedTouches[0].clientX-from[0],dy=ev.changedTouches[0].clientY-from[1];from=null;
-    if(Math.abs(dx)>55&&Math.abs(dx)>Math.abs(dy)*1.4)choose(index+(dx>0?-1:1));
-   },{passive:true});
+   bindListingGallery(box,delta=>choose(index+delta));
   }
   queueMicrotask(()=>choose(0));return gallery;
  }
@@ -5099,20 +5118,10 @@ body.pelak-quick-edit-open{overflow:hidden}
   if(publicCard)for(let sibling=card.previousElementSibling;sibling&&earlier<3;sibling=sibling.previousElementSibling)if(sibling.classList.contains('car-card'))earlier++;
   const highCandidate=publicCard&&earlier<3;
   const status=photo.querySelector('.tag');if(status){status.style.position='absolute';status.style.zIndex='5';}
-  let countText=null,prev=null,next=null;
-  if(count===1){const controls=document.createElement('div');controls.className='pelak-gallery-controls';countText=document.createElement('span');countText.className='pelak-photo-count';countText.setAttribute('aria-live','polite');controls.append(countText);photo.append(controls);}
+  let countText=null;
   if(count>1){const controls=document.createElement('div');controls.className='pelak-gallery-controls';
-   prev=document.createElement('button');prev.type='button';prev.textContent='❯';prev.setAttribute('aria-label','عکس قبلی');
-   next=document.createElement('button');next.type='button';next.textContent='❮';next.setAttribute('aria-label','عکس بعدی');
    countText=document.createElement('span');countText.className='pelak-photo-count';countText.setAttribute('aria-live','polite');
-   controls.append(prev,countText,next);photo.append(controls);
-   const hint=document.createElement('span');hint.className='pelak-gallery-hint';hint.textContent='↔ عکس‌ها را ورق بزنید';photo.append(hint);
-   prev.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();change(-1);});next.addEventListener('click',e=>{e.stopPropagation();e.preventDefault();change(1);});
-   let startX=null,startY=null,suppressUntil=0;
-   photo.addEventListener('touchstart',e=>{if(!e.touches.length)return;startX=e.touches[0].clientX;startY=e.touches[0].clientY;},{passive:true});
-   photo.addEventListener('touchend',e=>{if(startX===null||!e.changedTouches.length)return;const dx=e.changedTouches[0].clientX-startX,dy=e.changedTouches[0].clientY-startY;startX=null;
-    if(Math.abs(dx)>=40&&Math.abs(dx)>Math.abs(dy)*1.25){suppressUntil=Date.now()+650;change(dx<0?1:-1);e.preventDefault();}},{passive:false});
-   photo.addEventListener('click',e=>{if(Date.now()<suppressUntil){e.preventDefault();e.stopImmediatePropagation();}},true);
+   controls.append(countText);photo.append(controls);window.pelakBindListingGallery(photo,change);
   }
   function updateCounter(){if(countText)countText.textContent=pnum(current+1)+' از '+pnum(count);}
   function change(by){if(publicCard){stopPhotoPriority(photo);releaseVisiblePhoto(photo);img.fetchPriority='high';}current=(current+by+count)%count;show();}
@@ -5547,17 +5556,19 @@ body.pelak-quick-edit-open{overflow:hidden}
    <button id="pelakFavSyncRetry" type="button" class="pelak-fav-compare" hidden style="margin:7px 0 12px">⟳ تلاش مجدد برای همگام‌سازی</button>
    <div class="pelak-favorites-cards" id="pelakFavCards"></div>
    <nav class="pelak-favorites-pages" id="pelakFavPages" aria-label="صفحه‌بندی علاقه‌مندی‌ها"></nav>
+   <section id="pelakCategoryFavorites" hidden></section>
    <div class="pelak-favorites-bottom"><span id="pelakFavSelected">برای مقایسه، حداقل دو خودرو را انتخاب کن</span>
     <button id="pelakFavCompare" type="button" class="pelak-fav-compare" disabled>⚖ مقایسه خودروها</button></div>
    <div id="pelakFavComparison" class="pelak-favorites-comparison" hidden></div>
    <p class="pelak-favorites-privacy">بدون ورود، علاقه‌مندی‌ها روی همین مرورگر می‌مانند. با ورود، به حساب شخصی پلاک منتقل می‌شوند و میان دستگاه‌ها همگام خواهند شد.</p>
   </section>`;
  document.body.append(shade);
- function closePanel(){active=false;clearFavoritePhotoObservers();shade.hidden=true;document.body.classList.remove('pelak-fav-dialog-open');selected.clear();}
+ let categoryFavoritesCleanup;
+ function closePanel(){categoryFavoritesCleanup?.dispose?.();categoryFavoritesCleanup=null;active=false;clearFavoritePhotoObservers();shade.hidden=true;document.body.classList.remove('pelak-fav-dialog-open');selected.clear();}
  $('pelakFavClose').addEventListener('click',closePanel);
  shade.addEventListener('click',e=>{if(e.target===shade)closePanel();});
  document.addEventListener('keydown',e=>{if(active&&e.key==='Escape')closePanel();});
- async function openPanel(){active=true;shade.querySelector('.pelak-favorites-panel').setAttribute('aria-modal',document.documentElement.classList.contains('pelak-pwa-mode')?'false':'true');shade.hidden=false;document.body.classList.add('pelak-fav-dialog-open');shade.querySelector('.pelak-favorites-panel').focus();$('pelakFavComparison').hidden=true;await loadPanel();}
+ async function openPanel(){active=true;shade.querySelector('.pelak-favorites-panel').setAttribute('aria-modal',document.documentElement.classList.contains('pelak-pwa-mode')?'false':'true');shade.hidden=false;document.body.classList.add('pelak-fav-dialog-open');shade.querySelector('.pelak-favorites-panel').focus();$('pelakFavComparison').hidden=true;categoryFavoritesCleanup?.dispose?.();categoryFavoritesCleanup=window.PelakCategorySocial?.mountFavorites?.({db,host:$('pelakCategoryFavorites'),onLogin:()=>{closePanel();window.pelakNavigate?.('auth');}});await loadPanel();}
  function updateSelection(){const n=selected.size;$('pelakFavSelected').textContent=n?'تعداد انتخاب‌شده برای مقایسه: '+digits(n)+' از ۴':'برای مقایسه، حداقل دو خودرو را انتخاب کن';$('pelakFavCompare').disabled=n<2;
   $('pelakFavCards').querySelectorAll('input[data-fav-compare]').forEach(c=>{c.checked=selected.has(c.dataset.favCompare);c.disabled=n>=4&&!c.checked;});}
  async function fetchPublished(ids){let result=[];if(!ids.length)return result;
@@ -6099,7 +6110,7 @@ html body #pelakDrawer #pelakPushToggle{box-sizing:border-box;display:flex;align
   warmUpWorker();
   refresh().catch(()=>{});
   const url=new URL(location.href);const legacyView=url.searchParams.get('pelakView');const go=legacyView==='messages'?'listings':legacyView;
-  if(go&&['admin','listings','support','sell','dealer','dealer-register','dealer-manage'].includes(go)){
+  if(go&&['admin','listings','support','sell','dealer','dealer-register','dealer-manage','search','compare','apps','auth'].includes(go)){
    const attempt=()=>{if(typeof window.pelakNavigate==='function'){
     if(go==='sell'&&!(typeof user!=='undefined'&&user)){try{sessionStorage.setItem('pelak_after_login_view',JSON.stringify({route:'sell',t:Date.now()}));}catch{}}
     window.pelakNavigate(go);url.searchParams.delete('pelakView');history.replaceState(null,'',url.pathname+url.search+url.hash);return true;}return false;};
@@ -6528,8 +6539,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 41;</script>
-<script src="./pelak-platform-downloads.js?v=41" defer></script>
+<script>window.pelakLoadedWebBuild = 42;</script>
+<script src="./pelak-platform-downloads.js?v=42" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=35">
 <style id="pelak-footer-social-style">
@@ -6539,7 +6550,7 @@ footer.foot .pelak-footer-social a:focus-visible{outline:2px solid currentColor;
 </style>
 <script src="./pelak-visual-polish.js?v=37" defer></script>
 <script src="./pelak-price-entry.js?v=20261217-1" defer></script>
-<script src="./pelak-discovery-entry.js?v=41" defer></script>
+<script src="./pelak-discovery-entry.js?v=42" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
@@ -6752,8 +6763,8 @@ labels();mark('listings');const menuTrigger=$('pelakMenuTrigger');const headerNa
 .pelak-email-typo p{margin:0}.pelak-email-typo strong{display:block;text-align:left;overflow-wrap:anywhere;user-select:all;color:#163451}
 .pelak-email-typo-actions{display:flex;flex-wrap:wrap;gap:6px}.pelak-email-typo-actions button{flex:1 1 130px;min-height:44px;white-space:normal}
 </style>
-<link rel="stylesheet" href="/pelak-approved-ui.css?v=36">
-<script src="/pelak-approved-ui.js?v=41" defer></script>
+<link rel="stylesheet" href="/pelak-approved-ui.css?v=37">
+<script src="/pelak-approved-ui.js?v=42" defer></script>
 <!-- Startup cover is released by actual UI readiness; no timeout reveals legacy controls. -->
 <style id="pelak-compact-detail-iran-preview">
 .pelak-public-detail-view .pelak-detail-specs,html.pelak-pwa-mode .pelak-public-detail-view .pelak-detail-specs{grid-template-columns:repeat(2,minmax(0,1fr))!important;gap:6px!important;margin:10px 0!important}
@@ -7157,8 +7168,8 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 })();
 </script>
 
-<script src="/pelak-location.js?v=5" defer></script>
-<script src="/pelak-category-live.js?v=18" defer></script>
+<script src="/pelak-location.js?v=6" defer></script>
+<script src="/pelak-category-live.js?v=19" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

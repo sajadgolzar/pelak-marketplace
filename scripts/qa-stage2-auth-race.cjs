@@ -15,7 +15,7 @@ const firstRequest=p.waitForRequest(r=>r.url().includes('/image/'));await p.goto
 await p.evaluate(()=>triggerAuth('SIGNED_OUT'));releaseFirst();
 await p.locator('main .pelak-category-photo-status').filter({hasText:'دوباره تلاش کن'}).waitFor({state:'visible'});
 assert.equal(await p.locator('main img').evaluate(e=>e.hidden&&!e.naturalWidth),true);
-await p.locator('main button').filter({hasText:'مشاهدهٔ آگهی کامل'}).click();
+await p.locator('main button').filter({hasText:/مشاهدهٔ? آگهی کامل/}).click();
 const cover=await p.locator('.pelak-category-instant-cover').count();assert.equal(cover,0);
 await p.waitForFunction(()=>{const e=document.querySelector('dialog img');return !e.hidden&&e.complete&&e.naturalWidth;});
 assert.equal((await p.evaluate(()=>calls)).at(-1).width,0);await p.getByRole('button',{name:'بستن جزئیات آگهی'}).click();await p.locator('main .pelak-category-photo-status').click();await p.waitForFunction(()=>{const e=document.querySelector('main img');return !e.hidden&&e.complete&&e.naturalWidth;});console.log(JSON.stringify({authRace:true,oldScopeCover:cover,freshFullOriginal:true}));await p.close();
