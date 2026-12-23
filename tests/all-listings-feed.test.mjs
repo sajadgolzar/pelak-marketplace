@@ -1,0 +1,43 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {applyPublishedCursor,applySearchLocation,buildAllCategoryQueries,comparePublishedAds,takeMergedAds} from '../staging/category-listings/pelak-all-category-search.mjs';
+const id=n=>'11111111-2222-4333-8444-'+String(n).padStart(12,'0');
+const row=(n,date)=>({id:id(n),published_at:date});
+test('published-at ordering retains microseconds, UUID ties and nulls last',()=>{
+ const rows=[row(9,null),row(3,'2026-12-01T10:00:00.001001Z'),row(1,'2026-12-01T10:00:00.001002+00:00'),row(2,'2026-12-01T10:00:00.001002Z'),row(8,null)];
+ assert.deepEqual(rows.sort(comparePublishedAds).map(r=>r.id),[id(2),id(1),id(3),id(9),id(8)]);
+});
+test('two-source merge stops at unknown pages, preserves global order and drains 132 records',()=>{
+ const rows=Array.from({length:132},(_,i)=>row(i+1,new Date(1760000000000+1000*i).toISOString())).sort(comparePublishedAds);
+ const source={car:rows.filter((_,i)=>i%3!==0),catalog:rows.filter((_,i)=>i%3===0)},buffers={car:[],catalog:[]},pages={};
+ const got=[];let calls=0;
+ while(got.length<rows.length&&++calls<100){
+  for(const k of ['car','catalog'])if(!buffers[k].length&&!pages[k]?.done){buffers[k]=source[k].splice(0,k==='car'?12:24);pages[k]={done:!source[k].length};}
+  got.push(...takeMergedAds(buffers,pages).map(x=>x.row));
+ }
+ assert.deepEqual(got,rows);assert.equal(new Set(got.map(r=>r.id)).size,132);
+});
+const query=()=>{const ops=[];const q=new Proxy({ops},{get(t,k){return k==='ops'?ops:(...args)=>{ops.push([k,...args]);return q;};}});return q;};
+test('cursor is strict and includes legacy nulls without offset; invalid input rejected',()=>{
+ const q=query();applyPublishedCursor(q,row(5,'2026-12-01T10:00:00.001002+00:00'));
+ assert.deepEqual(q.ops,[['or','published_at.lt.2026-12-01T10:00:00.001002+00:00,and(published_at.eq.2026-12-01T10:00:00.001002+00:00,id.lt.'+id(5)+'),published_at.is.null']]);
+ const z=query();applyPublishedCursor(z,row(5,null));assert.deepEqual(z.ops,[['is','published_at',null],['lt','id',id(5)]]);
+ assert.throws(()=>applyPublishedCursor(query(),{id:'foo',published_at:null}));assert.throws(()=>applyPublishedCursor(query(),row(1,'x,junk')));
+});
+test('all active category capability gates, geography, search, expiry and page ordering',()=>{
+ let filters;
+ const db={rpc:(n,p)=>(filters=p,query()),from:()=>query()};
+ const q=buildAllCategoryQueries(db,{capabilities:{public:['motor','parts','property','business','car_wanted','newspaper']},term:'نقاشی',location:{province:'گیلان',city:'رشت',cities:['رشت']}});
+ assert.deepEqual([...q.categories].sort(),['car_wanted','jobs','lost_documents','lost_items','motor','newspaper','parts','property','roommates','services']);
+ assert.deepEqual(filters,{p_filters:{q:'نقاشی',country:'ایران'}});
+ for(const k of ['car','catalog','shops']){
+  assert(q[k].ops.some(op=>op[0]==='in'&&op[1]==='city'&&op[2].length===1&&op[2][0]==='رشت'));
+  assert(q[k].ops.some(op=>op[0]==='order'&&op[1]==='published_at'&&op[2].ascending===false&&op[2].nullsFirst===false));
+  assert(q[k].ops.some(op=>op[0]==='order'&&op[1]==='id'&&op[2].ascending===false));
+  assert(q[k].ops.some(op=>op[0]==='limit'));assert(!q[k].ops.some(op=>op[0]==='range'));
+ }
+ assert(q.catalog.ops.some(op=>op[0]==='gt'&&op[1]==='expires_at'));
+ assert(q.catalog.ops.some(op=>op[0]==='or'&&op[1].includes('نقاشی')));
+ const empty=buildAllCategoryQueries(db,{capabilities:{public:[]}});assert.equal(empty.catalog,null);assert.equal(empty.shops,null);
+ const p=query();applySearchLocation(p,{province:'گیلان',cities:['رشت','انزلی']});assert.deepEqual(p.ops,[['in','city',['رشت','انزلی']]]);
+});
