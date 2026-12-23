@@ -47,7 +47,7 @@ try{
   assert.equal(await page.locator('[data-category=property]').getAttribute('aria-pressed'),'true');
   await page.locator('[data-status=draft]').click();
   assert.equal(await page.locator('#pelakAdminPendingCategoryTabs').isVisible(),false);
-  assert.equal(await page.locator('select').isVisible(),true);
+  assert.equal(await page.locator('#adminReviewPagination select').isVisible(),true);
   await page.locator('[data-status=pending]').click();
   assert.equal(await page.locator('#pelakAdminPendingCategoryTabs').isVisible(),true);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
