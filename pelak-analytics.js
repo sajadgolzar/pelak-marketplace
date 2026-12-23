@@ -102,6 +102,7 @@
     '<div class="pa-overflow"><table><thead><tr><th scope="col">آگهی</th><th scope="col">وضعیت</th><th scope="col">بازدید</th></tr></thead><tbody id="paRows"></tbody></table></div><div id="paPager" class="pa-pager"></div></details>',
     '<details class="pa-section"><summary>رشد وب‌اپ و اشتراک‌گذاری · ۳۰ روز</summary><div id="paGrowth" class="pa-growth"></div></details>',
     '<details class="pa-section"><summary>مسیر ثبت آگهی از گوگل</summary><p class="pa-note">فقط نشست‌های وب با ارجاع قابل تشخیص از گوگل، در همان تب و همان روز؛ شمار افراد یکتا یا کل کلیک‌های سرچ کنسول نیست. دادهٔ گذشته بازسازی نمی‌شود.</p><div id="paSaleFunnel" class="pa-growth" aria-live="polite"></div></details>',
+    '<details class="pa-section" id="paToolsDetails"><summary>آمار و تنظیمات مرکز ابزارهای رایگان</summary><div id="paTools" class="pa-growth"></div></details>',
     '<details class="pa-section pa-method"><summary>آمار چطور شمرده می‌شود؟</summary><ul class="pa-note"><li>بازدید هر نشست مرورگر روزی یک‌بار برای سایت و یک‌بار برای هر آگهی ثبت می‌شود. این آمار شمار افراد یکتا نیست و بازدید ربات هم ممکن است.</li><li>کلیک روی لینک دانلود اندروید ثبت می‌شود؛ این رویداد به معنی تکمیل دانلود نیست.</li><li>اولین اجرای اپ بومی اندروید پس از آماده‌شدن صفحه اصلی، جداگانه ثبت می‌شود و نشانهٔ نصب و اجرای موفق است؛ نصب بدون اجرای اول قابل مشاهده نیست.</li></ul></details>'
   ].join('');
   const toggle=el('button','btn outline','📊 نمایش آمار');
@@ -117,11 +118,15 @@
   document.head.append(style);
   let page=1,token=0,debounce=null,owner=false,open=false;
   const days=$('paDays'),search=$('paSearch');
+  const toolsDetails=$('paToolsDetails');let toolsToken=0;
+  async function loadToolStats(){const seq=++toolsToken;const permitted=()=>owner&&open&&!panel.hidden&&toolsDetails.open&&seq===toolsToken;if(!permitted())return;const c=await client();if(!c||!permitted())return;try{const m=await import('/tools/admin.mjs?v=1');if(permitted())await m.mountToolsAdmin($('paTools'),c,Number(days.value)===7?7:30,permitted);}catch{if(permitted())$('paTools').textContent='دریافت آمار ابزارها ناموفق بود.';}}
+  toolsDetails.addEventListener('toggle',()=>{if(toolsDetails.open)void loadToolStats();else{toolsToken++;$('paTools').replaceChildren();}});
+
   const labels={draft:'پیش‌نویس',published:'منتشرشده',archived:'بایگانی',sold:'فروخته‌شده'};
   function shortDate(d){try{return new Date(String(d)+'T12:00:00Z').toLocaleDateString('fa-IR',{month:'short',day:'numeric',timeZone:'Asia/Tehran'});}catch(_){return d;}}
   async function refresh(){
     if(panel.hidden||panel.classList.contains('pa-collapsed'))return;
-    const id=++token,period=Number(days.value);
+    const id=++token,period=Number(days.value);if(toolsDetails.open)void loadToolStats();
     $('paMsg').textContent='در حال دریافت آمار…';
     for(const key of ['paSite','paListing','paAndroidClicks'])$(key).textContent='—';
     for(const key of ['paDaily','paRows','paPager','paGrowth','paSaleFunnel'])$(key).replaceChildren();
@@ -212,7 +217,7 @@
     owner=role==='super_admin';toggle.hidden=!owner;panel.hidden=!owner;
     if(!owner){
       setOpen(false);
-      for(const key of ['paDaily','paRows','paPager','paGrowth','paSaleFunnel'])$(key).replaceChildren();
+      for(const key of ['paDaily','paRows','paPager','paGrowth','paSaleFunnel','paTools'])$(key).replaceChildren();
       for(const key of ['paSite','paListing','paAndroidClicks'])$(key).textContent='—';
     }else if(panel.dataset.adminIntegrated&&panel.closest('.pelak-admin-pane:not([hidden])'))setOpen(true);
   }

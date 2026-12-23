@@ -153,6 +153,9 @@ build_registration(ROOT)
 weekly_prices=build_weekly_prices(ROOT)
 seller_lastmods={p:'2026-12-17' for p in ['/sell-car/','/guides/sell-car-checklist/','/car-guide/']}
 urls=['/','/brands/','/car-price','/about/','/import-cost/','/ads/','/guides/used-car-checklist/','/guides/sell-car-checklist/']+sorted(paths)+['/android','/ios','/sell-car/','/showrooms/','/showrooms/fuman/']+extra_paths+['/legal/','/social/','/news/','/registration/']+list(weekly_prices)
+# Generated tool pages are independent of discovery; retain them on every sitemap rebuild.
+if (ROOT/'tools/routes.json').is_file():
+    urls += json.loads((ROOT/'tools/routes.json').read_text(encoding='utf-8'))
 if len(urls)!=len(set(urls)): raise ValueError('Duplicate sitemap URL')
 paths.extend(extra_paths)
 (ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+BASE+p+'</loc>'+('<lastmod>'+price_date+'</lastmod>' if p=='/prices/' else '<lastmod>'+news_date+'</lastmod>' if p=='/news/' else '<lastmod>2026-12-09</lastmod>' if p=='/legal/' else '<lastmod>2026-12-24</lastmod>' if p=='/about/' else '<lastmod>2026-12-12</lastmod>' if p=='/brands/' else '<lastmod>'+model_lastmods[p]+'</lastmod>' if p in model_lastmods else '<lastmod>'+seller_lastmods[p]+'</lastmod>' if p in seller_lastmods else '<lastmod>'+weekly_prices[p]+'</lastmod>' if p in weekly_prices else '')+'</url>' for p in urls)+'</urlset>\n')
