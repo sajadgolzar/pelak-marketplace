@@ -8,6 +8,16 @@ const approved=p.get('classic')!=='1'&&p.get('simple')!=='1'&&p.get('pelakView')
 const root=document.documentElement;
 // Do not paint the news card at its temporary loading position; fail open if the feed is slow.
 if(approved){root.classList.add('pelak-news-await-feed');setTimeout(()=>root.classList.remove('pelak-news-await-feed'),4500);}
+// Permanent homepage strip geometry. Empty/failing directory keeps its non-interactive slot.
+const homeEntry=approved&&(location.pathname==='/'||location.pathname==='/index.html')&&!['listing','pelakView','showroom','notification','q'].some(k=>p.has(k))&&!location.hash;
+if(homeEntry){
+ root.classList.add('pelak-keep-strip-slot','pelak-footer-await-layout');let feed=false,ui=false;
+ const finish=()=>{if(feed&&ui)root.classList.remove('pelak-footer-await-layout');};
+ window.addEventListener('pelak:public-loaded',()=>{feed=true;finish();},{once:true});
+ window.addEventListener('pelak:ui-ready',()=>{ui=true;finish();},{once:true});
+ // A failed/empty feed must not make the pre-rendered usable footer unavailable.
+ setTimeout(()=>root.classList.remove('pelak-footer-await-layout'),4500);
+}
 const installedLaunch=standalone&&approved&&!matchMedia('(prefers-reduced-motion: reduce)').matches&&(location.pathname==='/'||location.pathname==='/index.html')&&!['listing','pelakView','showroom','notification','q','classic','simple'].some(k=>p.has(k))&&!location.hash;
 if(installedLaunch){root.classList.add('pelak-startup-pending','pelak-initial-layout');if(matchMedia('(max-width: 760px)').matches)root.classList.add('pelak-initial-mobile');}
 else if(approved){
@@ -114,7 +124,7 @@ window.pelakStartedPublicFeed=fetch(endpoint,{credentials:'omit',cache:'no-store
 <link rel="preconnect" href="https://wzhnkciopeqdbnbknwun.supabase.co" crossorigin>
 <link rel="dns-prefetch" href="https://wzhnkciopeqdbnbknwun.supabase.co">
 <link rel="preload" as="script" href="./vendor/supabase.js?v=2.120.0">
-<link rel="preload" as="style" href="/pelak-approved-ui.css?v=35">
+<link rel="preload" as="style" href="/pelak-approved-ui.css?v=36">
 <link rel="preload" as="style" href="./pelak-visual-polish.css?v=35">
 <link rel="preload" as="script" href="/pelak-approved-ui.js?v=41">
 <meta content="پلاک بازار خودرو (PELAK): آگهی خودروهای داخلی، مونتاژی و وارداتی را ببینید، آگهی فروش خودرو را رایگان ثبت کنید یا قیمت روز و تخمین قیمت خودرو را بررسی کنید." name="description"/><title>پلاک بازار خودرو | آگهی خرید و فروش و قیمت روز خودرو</title>
@@ -1365,6 +1375,62 @@ html:is(.pelak-site-fallback,.pelak-initial-layout) body header.nav.pelak-premiu
 #carsGrid>.loading:only-child{min-height:340px;display:grid;align-content:start;padding-top:16px;justify-items:center;grid-column:1/-1}@media(max-width:760px){#carsGrid>.loading:only-child{min-height:220px}}
 /* News belongs after the first real cards; do not flash its temporary loading position. */
 html.pelak-news-await-feed #cars .pelak-news-banner{display:none!important}
+html.pelak-footer-await-layout.pelak-footer-await-layout.pelak-footer-await-layout body > footer.foot{display:none!important}
+html.pelak-keep-strip-slot:not(.pelak-real-category-active):has(main#home:not(.hidden):not([hidden])) #pelakShowroomStrip{box-sizing:border-box;height:49px;min-height:49px;max-height:49px;overflow:hidden}
+html.pelak-keep-strip-slot:not(.pelak-real-category-active):has(main#home:not(.hidden):not([hidden])) #pelakShowroomStrip[hidden]{display:block!important;visibility:hidden;pointer-events:none}
+/* Even a slow or empty first feed cannot bring the footer into the first viewport. */
+html.pelak-keep-strip-slot main#home:not(.hidden):not([hidden]){min-height:100vh;min-height:100svh}
+html.pelak-keep-strip-slot header.nav.pelak-premium-header .pelak-header-brand-stack{min-height:44px}
+</style>
+<style id="pelak-compact-public-cards-v8">
+/* Only the public feed changes; account management cards are untouched. */
+:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .card-body{padding:10px 13px 8px!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .card-body h3{margin:0 0 2px!important;line-height:1.55!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .specs{padding:5px 0!important;margin:3px 0!important;gap:4px!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .price-row{border:0!important;padding:4px 0!important;margin:2px 0!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-publish-time{margin:3px 0 0!important;font-size:11px!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-card-open{background:#edf2f7!important;border-top:1px solid #e4eaf1!important;color:#16314e!important;min-height:44px!important;padding:8px 12px!important;font-weight:800}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-contact-card,:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-share-actions,:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-listing-report-action{display:none!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .car-photo .pelak-gallery-hint{display:none!important}
+html.pelak-pwa-mode :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .card-body{padding:0 8px!important}
+.pelak-public-detail-extras{margin:12px 0;border-top:1px solid #e0e7ef;padding-top:8px}
+.pelak-public-detail-extras .pelak-share-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;padding:8px 0!important;background:transparent!important;border:0!important}
+.pelak-public-detail-extras button{min-height:44px!important;white-space:normal!important;overflow-wrap:anywhere}
+.pelak-seller-other-list{display:grid;gap:6px;margin-top:8px}
+.pelak-seller-other-list button{text-align:start;white-space:normal}
+</style>
+<style id="pelak-bookmark-v9">
+:is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom{display:grid!important;grid-template-columns: minmax(0,1fr) 48px;direction:rtl;grid-column:1/-1;align-items:stretch;gap:7px!important;padding:5px 10px 8px!important;margin-top:auto;border-top:1px solid #e4eaf1;background:#f8fafc}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom .pelak-card-open{grid-column:1;margin:0!important;border:0!important;border-radius:9px!important;min-height:44px!important;width:100%;direction:inherit}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom .pelak-bookmark,.pelak-detail-bookmark-row .pelak-bookmark{position:static!important;inset:auto!important;grid-area:auto!important;display:grid!important;place-items:center;width:44px!important;height:44px!important;min-width:44px!important;margin:0!important;padding:0!important;border:1px solid #cbd7e3!important;border-radius:9px!important;background:#fff!important;color:#173451!important;box-shadow:none!important;transform:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;font-size:0!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom .pelak-bookmark{grid-column:2;grid-row:1;justify-self:center}
+.pelak-bookmark::before{content:none!important}
+.pelak-bookmark::after{content:'';display:block;width:20px;height:24px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23173451' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-6-4-6 4z'/%3E%3C/svg%3E")}
+.pelak-bookmark.is-saved::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23D6A74C' stroke='%23A77820' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-6-4-6 4z'/%3E%3C/svg%3E")}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom .pelak-bookmark:focus-visible,.pelak-detail-bookmark-row .pelak-bookmark:focus-visible{outline:2px solid #173451;outline-offset:2px}
+.pelak-detail-bookmark-row{display:flex;justify-content:flex-end;direction:rtl;margin:4px 0 10px}
+html.pelak-pwa-mode :is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom{padding:5px 0 0!important;gap:6px!important}
+</style>
+<style id="pelak-feed-social-v1">
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social{display:flex;direction:ltr;align-items:center;gap:1px;min-height:48px;padding:2px 6px;border-top:1px solid #e8edf3;grid-column:1/-1;order:99;background:#fff;color:#10233f}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social-slot{min-width:0;flex:0 1 auto}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-social-skeleton{display:inline-flex;align-items:center;gap:12px;padding:0 8px;min-height:44px;width:128px;box-sizing:border-box}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-social-skeleton i{display:block;width:22px;height:20px;border-radius:6px;background:#e6ebf0}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social-slot:has(.ps-feed-bar) .pelak-social-skeleton{display:none}
+:is(#carsGrid,.pelak-global-car-grid) .car-photo.pelak-image-waiting>svg,#myGrid .car-photo.pelak-image-waiting>svg{visibility:visible;opacity:.5}
+:is(#carsGrid,.pelak-global-car-grid) .car-photo.pelak-image-waiting,#myGrid .car-photo.pelak-image-waiting{background:#edf1f5}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-feed-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:0!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social button,:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .pelak-bookmark{display:inline-flex!important;position:static!important;align-items:center;justify-content:center;gap:3px;min-height:44px!important;min-width:38px!important;width:auto!important;margin:0!important;padding:4px 5px!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:7px!important;color:#10233f!important;transform:none!important;line-height:1!important;backdrop-filter:none!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-action-count{font-size:clamp(10px,2.7vw,13px);font-weight:700;font-variant-numeric:tabular-nums}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-feed-bar button[aria-pressed=true]:first-child{color:#e33c54!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-feed-bar button[aria-pressed=true]:first-child svg{fill:currentColor}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-feed-bar button[aria-pressed=true]:nth-child(2){color:#64748b!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-note:empty{display:none!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-note:not(:empty){font-size:10px;max-width:65px;line-height:1.2}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .pelak-bookmark{margin-inline-start:auto!important;font-size:0!important;min-width:44px!important}
+:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social button:focus-visible{outline:2px solid #173451;outline-offset:-2px}
+:is(#carsGrid,.pelak-global-car-grid) .car-card:has(.pelak-feed-social) .pelak-card-bottom{grid-template-columns:1fr!important}
 </style>
 </head><body><script id="pelak-early-startup-intro">
 /* PELAK: a short installed-only intro that never waits for the listing service. */
@@ -1594,7 +1660,7 @@ watchdog=setTimeout(close,1650);
 </div>
 </section>
 
-<section aria-label="پنل مدیریت پلاک" class="section hidden" id="adminPanel"><div id="pelakAdminLoadNotice" class="pelak-admin-load-notice" hidden><p role="status"></p><button id="pelakAdminLoadRetry" class="btn outline" type="button" hidden>تلاش مجدد</button></div><div class="wrap"><div class="panel"><div class="section-head"><div><h2>پنل مدیریت پلاک</h2><p id="adminRoleLabel">دسترسی بر اساس نقش حساب شما</p></div><button class="btn outline mini" id="adminRefresh" type="button">به‌روزرسانی</button></div><div class="notice hidden" id="adminMessage" role="status"></div><div class="row" style="flex-wrap:wrap"><span class="badge" id="adminTotal">کل: —</span><span class="badge" id="adminDraft">پیش‌نویس: —</span><span class="badge" id="adminPublished">منتشرشده: —</span></div><div id="adminReviewPagination" style="margin:14px 0"><input type="hidden" id="adminStatusFilter" value="pending"><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn outline mini" id="adminPagePrev" disabled>قبلی</button><span id="adminPageInfo" role="status">—</span><button type="button" class="btn outline mini" id="adminPageNext" disabled>بعدی</button></div></div><div class="cards" id="adminListings"></div><div class="hidden" id="adminOwnerTools" style="margin-top:24px;border-top:1px solid #dfe6ee;padding-top:16px"><h3>دسترسی مدیران (فقط مالک)</h3><p class="hint">شناسه UUID حساب شخص مورد اعتماد را وارد کنید. فقط مالک می‌تواند مدیر تعیین کند یا دسترسی را لغو کند.</p><div class="form-grid"><div class="field"><label for="adminUserId">شناسه کاربر (UUID)</label><input dir="ltr" id="adminUserId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></div><div class="field"><label for="adminGrantRole">نقش</label><select id="adminGrantRole"><option value="moderator">مدیر محدود</option><option value="admin">مدیر ارشد</option></select></div><div class="field" style="align-self:end"><button class="btn primary" id="adminGrant" type="button">اعطای دسترسی</button><button class="btn outline" id="adminRevoke" type="button">لغو دسترسی</button></div></div></div></div></div></section><section class="section hidden" id="pelakSupport"><div class="wrap"><h2>ارتباط با پشتیبانی پلاک</h2><div class="pelak-support-info"><p>برای مشکلات فنی از گزینه «گزارش مشکل» استفاده کنید. برای ارتباط با پشتیبانی، وارد حساب پلاک شوید.</p></div></div></section><section class="section hidden" id="pelakBugReportSection" aria-label="گزارش مشکل"><div class="wrap"><div class="panel"><h2>🛠️ گزارش مشکل</h2><div class="pelak-support-info" id="pelakBugReportBody"></div></div></div></section><section class="section hidden" id="pelakAbout"><div class="wrap"><div class="panel"><h2>درباره پلاک</h2><p>پلاک، بازار آنلاین خودرو برای جست‌وجو و ثبت آگهی خودرو است.</p><p><a href="/legal/">قوانین استفاده، حریم خصوصی و خرید امن</a></p></div></div></section></main><footer class="foot"><div class="wrap"><strong>پلاک | PELAK</strong><p>اطلاعات آگهی‌ها توسط فروشندگان وارد می‌شود؛ پیش از معامله، مدارک و وضعیت خودرو را مستقلاً بررسی کنید.</p><p><a href="/about/" style="text-decoration:underline">درباره پلاک</a> · <a href="https://pelakauto.ir/ads/" style="text-decoration:underline">فهرست آگهی‌های خودرو</a></p><nav aria-label="دسترسی سریع به امکانات پلاک" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin:12px 0;text-decoration:underline"><a href="/prices/">قیمت روز خودرو</a><a href="/car-price">تخمین قیمت خودرو</a><a href="/brands/">تاریخچه برندهای خودرو</a><a href="/ios.html">دریافت نسخه iOS</a><a href="/android.html">دانلود اندروید</a><a href="/ads/">مشاهده آگهی‌های جدید</a><a href="/import-cost/">محاسبه هزینه واردات خودرو</a><a href="/sell-car/">ثبت رایگان آگهی خودرو</a><a href="/showrooms/">نمایشگاه مجازی</a></nav><nav aria-label="قوانین و پشتیبانی پلاک" style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:10px 0;text-decoration:underline"><a href="/legal/#terms">قوانین</a><a href="/legal/#privacy">حریم خصوصی</a><a href="/legal/#safety">خرید امن</a><a href="/legal/#complaints">تماس و شکایت</a></nav><div class="pelak-footer-social"><a class="pelak-footer-instagram" href="https://www.instagram.com/pelak_marketplace/" target="_blank" rel="noopener noreferrer" aria-label="اینستاگرام پلاک" title="اینستاگرام پلاک"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><defs><linearGradient id="pelak-footer-ig-brand" x1="0%" y1="100%" x2="95%" y2="0%"><stop offset="0%" stop-color="#FFDC80"/><stop offset="30%" stop-color="#F77737"/><stop offset="55%" stop-color="#E1306C"/><stop offset="78%" stop-color="#C13584"/><stop offset="100%" stop-color="#5851DB"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#pelak-footer-ig-brand)"/><g fill="none" stroke="#fff" stroke-width="1.5"><rect x="5.6" y="5.6" width="12.8" height="12.8" rx="3.5"/><circle cx="12" cy="12" r="3.1"/></g><circle cx="16" cy="8" r="0.9" fill="#fff"/></svg></a><a class="pelak-footer-telegram" href="https://t.me/pelakauto" target="_blank" rel="noopener noreferrer" aria-label="کانال تلگرام پلاک" title="کانال تلگرام پلاک"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="11" fill="#229ED9"/><path fill="#fff" d="M5.88 11.83c3.02-1.31 5.03-2.17 6.04-2.59 2.88-1.2 3.47-1.41 3.86-1.42.09 0 .28.02.4.12.1.09.13.21.15.3.01.08.03.27.02.41-.16 1.66-.82 5.7-1.16 7.57-.14.79-.42 1.05-.7 1.08-.6.05-1.05-.4-1.63-.77-.9-.59-1.41-.96-2.29-1.53-1.01-.67-.36-1.03.22-1.63.15-.16 2.79-2.56 2.84-2.77.01-.03.02-.13-.05-.18s-.17-.04-.24-.02c-.1.02-1.44.91-4.03 2.67-.38.26-.73.38-1.04.37-.34-.01-.98-.19-1.45-.34-.59-.19-1.07-.29-1.03-.61.02-.17.25-.35.69-.53z" transform="translate(-.6 -.7) scale(1.12)"/></svg></a></div><small>© PELAK</small></div></footer>
+<section aria-label="پنل مدیریت پلاک" class="section hidden" id="adminPanel"><div id="pelakAdminLoadNotice" class="pelak-admin-load-notice" hidden><p role="status"></p><button id="pelakAdminLoadRetry" class="btn outline" type="button" hidden>تلاش مجدد</button></div><div class="wrap"><div class="panel"><div class="section-head"><div><h2>پنل مدیریت پلاک</h2><p id="adminRoleLabel">دسترسی بر اساس نقش حساب شما</p></div><button class="btn outline mini" id="adminRefresh" type="button">به‌روزرسانی</button></div><div class="notice hidden" id="adminMessage" role="status"></div><div class="row" style="flex-wrap:wrap"><span class="badge" id="adminTotal">کل: —</span><span class="badge" id="adminDraft">پیش‌نویس: —</span><span class="badge" id="adminPublished">منتشرشده: —</span></div><div id="adminReviewPagination" style="margin:14px 0"><input type="hidden" id="adminStatusFilter" value="pending"><div class="row" style="flex-wrap:wrap;gap:8px"><button type="button" class="btn outline mini" id="adminPagePrev" disabled>قبلی</button><span id="adminPageInfo" role="status">—</span><button type="button" class="btn outline mini" id="adminPageNext" disabled>بعدی</button></div></div><div class="cards" id="adminListings"></div><div class="hidden" id="adminOwnerTools" style="margin-top:24px;border-top:1px solid #dfe6ee;padding-top:16px"><h3>دسترسی مدیران (فقط مالک)</h3><p class="hint">شناسه UUID حساب شخص مورد اعتماد را وارد کنید. فقط مالک می‌تواند مدیر تعیین کند یا دسترسی را لغو کند.</p><div class="form-grid"><div class="field"><label for="adminUserId">شناسه کاربر (UUID)</label><input dir="ltr" id="adminUserId" placeholder="xxxxxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxx"/></div><div class="field"><label for="adminGrantRole">نقش</label><select id="adminGrantRole"><option value="moderator">مدیر محدود</option><option value="admin">مدیر ارشد</option></select></div><div class="field" style="align-self:end"><button class="btn primary" id="adminGrant" type="button">اعطای دسترسی</button><button class="btn outline" id="adminRevoke" type="button">لغو دسترسی</button></div></div></div></div></div></section><section class="section hidden" id="pelakSupport"><div class="wrap"><h2>ارتباط با پشتیبانی پلاک</h2><div class="pelak-support-info"><p>برای مشکلات فنی از گزینه «گزارش مشکل» استفاده کنید. برای ارتباط با پشتیبانی، وارد حساب پلاک شوید.</p></div></div></section><section class="section hidden" id="pelakBugReportSection" aria-label="گزارش مشکل"><div class="wrap"><div class="panel"><h2>🛠️ گزارش مشکل</h2><div class="pelak-support-info" id="pelakBugReportBody"></div></div></div></section><section class="section hidden" id="pelakAbout"><div class="wrap"><div class="panel"><h2>درباره پلاک</h2><p>پلاک، بازار آنلاین خودرو برای جست‌وجو و ثبت آگهی خودرو است.</p><p><a href="/legal/">قوانین استفاده، حریم خصوصی و خرید امن</a></p></div></div></section></main><footer class="foot"><div class="wrap pv-footer-compact"><div class="pv-footer-about"><strong><img src="/pelak-wordmark-original-20261208.png" alt="PELAK" width="340" height="77" loading="lazy"></strong><small>© PELAK — تمامی حقوق محفوظ است.</small></div><nav class="pv-footer-navigation" aria-label="پیوندهای مهم پلاک"><strong class="pv-footer-links-heading">دسترسی سریع</strong><div class="pv-footer-links"><button type="button" data-pv-view="listings">آگهی‌های خودرو</button><button type="button" data-pv-view="sell">ثبت آگهی</button><button type="button" data-pv-view="support">پشتیبانی</button><button type="button" data-pv-view="about">درباره پلاک</button><div class="pelak-footer-social"><a class="pelak-footer-instagram" href="https://www.instagram.com/pelak_marketplace/" target="_blank" rel="noopener noreferrer" aria-label="اینستاگرام پلاک" title="اینستاگرام پلاک"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><defs><linearGradient id="pelak-footer-ig-brand" x1="0%" y1="100%" x2="95%" y2="0%"><stop offset="0%" stop-color="#FFDC80"/><stop offset="30%" stop-color="#F77737"/><stop offset="55%" stop-color="#E1306C"/><stop offset="78%" stop-color="#C13584"/><stop offset="100%" stop-color="#5851DB"/></linearGradient></defs><rect x="1" y="1" width="22" height="22" rx="6" fill="url(#pelak-footer-ig-brand)"/><g fill="none" stroke="#fff" stroke-width="1.5"><rect x="5.6" y="5.6" width="12.8" height="12.8" rx="3.5"/><circle cx="12" cy="12" r="3.1"/></g><circle cx="16" cy="8" r="0.9" fill="#fff"/></svg></a><a class="pelak-footer-telegram" href="https://t.me/pelakauto" target="_blank" rel="noopener noreferrer" aria-label="کانال تلگرام پلاک" title="کانال تلگرام پلاک"><svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="11" fill="#229ED9"/><path fill="#fff" d="M5.88 11.83c3.02-1.31 5.03-2.17 6.04-2.59 2.88-1.2 3.47-1.41 3.86-1.42.09 0 .28.02.4.12.1.09.13.21.15.3.01.08.03.27.02.41-.16 1.66-.82 5.7-1.16 7.57-.14.79-.42 1.05-.7 1.08-.6.05-1.05-.4-1.63-.77-.9-.59-1.41-.96-2.29-1.53-1.01-.67-.36-1.03.22-1.63.15-.16 2.79-2.56 2.84-2.77.01-.03.02-.13-.05-.18s-.17-.04-.24-.02c-.1.02-1.44.91-4.03 2.67-.38.26-.73.38-1.04.37-.34-.01-.98-.19-1.45-.34-.59-.19-1.07-.29-1.03-.61.02-.17.25-.35.69-.53z" transform="translate(-.6 -.7) scale(1.12)"/></svg></a></div></div></nav><details class="pv-footer-more"><summary>دسترسی‌های بیشتر</summary><div class="pv-footer-extra"><p>اطلاعات آگهی‌ها توسط فروشندگان وارد می‌شود؛ پیش از معامله، مدارک و وضعیت خودرو را مستقلاً بررسی کنید.</p><p><a href="/about/" style="text-decoration:underline">درباره پلاک</a> · <a href="https://pelakauto.ir/ads/" style="text-decoration:underline">فهرست آگهی‌های خودرو</a></p><nav aria-label="دسترسی سریع به امکانات پلاک" style="display:flex;flex-wrap:wrap;justify-content:center;gap:8px 18px;margin:12px 0;text-decoration:underline"><a href="/prices/">قیمت روز خودرو</a><a href="/car-price">تخمین قیمت خودرو</a><a href="/brands/">تاریخچه برندهای خودرو</a><a href="/ios.html">دریافت نسخه iOS</a><a href="/android.html">دانلود اندروید</a><a href="/ads/">مشاهده آگهی‌های جدید</a><a href="/import-cost/">محاسبه هزینه واردات خودرو</a><a href="/sell-car/">ثبت رایگان آگهی خودرو</a><a href="/showrooms/">نمایشگاه مجازی</a></nav><nav aria-label="قوانین و پشتیبانی پلاک" style="display:flex;flex-wrap:wrap;justify-content:center;gap:6px 14px;margin:10px 0;text-decoration:underline"><a href="/legal/#terms">قوانین</a><a href="/legal/#privacy">حریم خصوصی</a><a href="/legal/#safety">خرید امن</a><a href="/legal/#complaints">تماس و شکایت</a></nav></div></details></div></footer>
 
 <script id="pelak-v530-model-year-text">
 (function(){'use strict';
@@ -1678,6 +1744,12 @@ function pelakMakePublicContact(row){
  return wrap;
 }
 
+function pelakPublicPublishLabel(r){const raw=r.published_at||null, fallback=r.created_at;const date=new Date(raw||fallback||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':Number(days).toLocaleString('fa-IR')+' روز پیش');}
+function pelakPublicCardShell(item,row){
+ const time=document.createElement('div');time.className='pelak-publish-time';time.textContent='◷ '+pelakPublicPublishLabel(row);item.querySelector('.card-body').append(time);
+ const bottom=document.createElement('div');bottom.className='pelak-card-bottom card-actions';const open=document.createElement('button');open.type='button';open.className='pelak-card-open';open.textContent='مشاهده آگهی کامل ←';open.dataset.pelakDetailPending='1';open.disabled=true;bottom.append(open);item.append(bottom);
+ const host=document.createElement('div');host.className='pelak-feed-social';host.dataset.pelakFeedPlaceholder='1';host.dataset.pelakUserText='1';const slot=document.createElement('div');slot.className='pelak-feed-social-slot';const skeleton=document.createElement('span');skeleton.className='pelak-social-skeleton';skeleton.setAttribute('aria-hidden','true');skeleton.innerHTML='<i></i><i></i><i></i>';slot.append(skeleton);host.append(slot);item.append(host);
+}
 function card(row,own=false){const item=document.createElement('article');item.className='car-card'+(own?'':' pelak-compact-public-card');item.dataset.listingId=row.id;const image=row._url?`<img src="${esc(row._url)}" alt="عکس خودرو">`:placeholder;item.innerHTML=`<div class="car-photo"><span class="tag">${esc(own?(row.listing_status==='draft'?'پیش‌نویس':row.listing_status):(statusNames[row.vehicle_status]||row.vehicle_status))}</span>${image}</div><div class="card-body"><h3 dir="auto" data-pelak-user-text="1">${esc(row.title)}</h3><div class="meta">${[row.make,row.model,window.pelakModelYearText(row.year,row.make)].filter(pelakListingHasValue).map(esc).join(' · ')}</div><div class="specs">${[row.country,row.city,statusNames[row.vehicle_status],row.mileage_km==null?null:number(row.mileage_km)+' کیلومتر'].filter(pelakListingHasValue).map(v=>'<span>'+esc(v)+'</span>').join('')}${own&&row.engine_cc!=null?'<span>موتور '+number(row.engine_cc)+' cc</span>':''}${own&&row.engine_power_hp!=null?'<span>'+number(row.engine_power_hp)+' hp</span>':''}</div><div class="price-row">${row.price_negotiable||pelakListingHasValue(row.price)?`<span class="price">${pelakReadablePrice(row.price,row.currency,row.price_negotiable)}</span>`:''}${own?'<span class="status">آگهی من</span>':''}</div>${own&&row.description?`<p class="meta" dir="auto" data-pelak-user-text="1">${esc(row.description).slice(0,320)}</p>`:''}</div>`;if(own&&row.listing_status==='draft'){const actions=document.createElement('div');actions.className='card-actions';actions.style.padding='0 16px 16px';const edit=document.createElement('button');edit.className='btn outline mini';edit.textContent='ویرایش';edit.onclick=()=>editListing(row.id);const del=document.createElement('button');del.type='button';del.className='btn outline mini';del.textContent='لغو و انتقال به سوابق';del.onclick=()=>pelakCancelMyListing(row.id);actions.append(edit,del);item.append(actions);}if(own&&row.listing_status==='published'){const a=document.createElement('div');a.className='card-actions pelak-own-actions';const b=document.createElement('button');b.type='button';b.className='btn outline mini';b.textContent='✎ تغییر قیمت';b.onclick=()=>openQuickSaleEditor(row.id);if(row.user_id===user?.id){b.dataset.pelakPublishedEdit='1';b.textContent='✎ ویرایش';b.onclick=()=>void pelakOpenPublishedRevision(row.id,b);if(pelakPublishedRevisionUnavailable)pelakDisablePublishedEdit(b);a.append(b);}
    const renew=document.createElement('button');renew.type='button';renew.className='btn outline mini';renew.textContent='↻ تمدید ۳۰ روز';renew.onclick=()=>pelakRenewMyListing(row.id);
    const cancel=document.createElement('button');cancel.type='button';cancel.className='btn outline mini';cancel.textContent='لغو آگهی';cancel.onclick=()=>pelakCancelMyListing(row.id);
@@ -1694,6 +1766,7 @@ function card(row,own=false){const item=document.createElement('article');item.c
    item.append(hint);
  }
  if(own&&['draft','published','needs_revision'].includes(row.listing_status)&&row.user_id===user?.id) item.append(pelakVerificationSuggestions());
+ if(!own)pelakPublicCardShell(item,row);
  return item;}
 function pelakVerificationSuggestions(){
  const panel=document.createElement('section');
@@ -4210,18 +4283,16 @@ window.pelakSellerReset();
  });
  // Accessible visible affordance on each public card even without a hover-capable pointer.
  const decorate=()=>{for(const card of document.querySelectorAll('#carsGrid .car-card,#myGrid .car-card')){
-  if(card.querySelector('.pelak-card-open'))continue;const btn=document.createElement('button');btn.className='pelak-card-open';btn.type='button';btn.textContent=card.closest('#carsGrid')?'مشاهده آگهی کامل ←':'مشاهده جزئیات ←';
+  let btn=card.querySelector('.pelak-card-open');if(btn&&!btn.dataset.pelakDetailPending)continue;const existing=!!btn;btn=btn||document.createElement('button');btn.className='pelak-card-open';btn.type='button';btn.textContent=card.closest('#carsGrid')?'مشاهده آگهی کامل ←':'مشاهده جزئیات ←';delete btn.dataset.pelakDetailPending;btn.disabled=false;
   btn.addEventListener('click',()=>{const id=card.dataset.listingId;const row=(card.closest('#carsGrid')?(window.pelakVisiblePublicRows||publicRows):myRows).find(x=>String(x.id)===String(id));if(row)show(row,{admin:false,publicCard:card});});
-  if(card.closest('#carsGrid')){let row=card.querySelector('.pelak-card-bottom');if(!row){row=document.createElement('div');row.className='pelak-card-bottom card-actions';card.append(row);}row.prepend(btn);}else card.append(btn);
+  if(existing)continue;if(card.closest('#carsGrid')){let row=card.querySelector('.pelak-card-bottom');if(!row){row=document.createElement('div');row.className='pelak-card-bottom card-actions';card.append(row);}row.prepend(btn);}else card.append(btn);
  }};
  // Mixed search uses the actual public vehicle card and detail renderer, not a second template.
  window.pelakRenderMarketplaceCarCard=(row)=>{
   if(!row||row.listing_status!=='published'||!row.id)return null;
   const item=card(row,false);item.dataset.pelakGlobalCar='1';
-  const actions=document.createElement('div');actions.className='pelak-card-bottom card-actions';
-  const open=document.createElement('button');open.type='button';open.className='pelak-card-open';open.textContent='مشاهده آگهی کامل ←';
+  const open=item.querySelector('.pelak-card-open');delete open.dataset.pelakDetailPending;open.disabled=false;
   const showAd=()=>show(row,{admin:false,publicCard:item});open.addEventListener('click',showAd);
-  actions.append(open);item.append(actions);
   item.addEventListener('click',e=>{if(!e.target.closest('button,a,.pelak-feed-social,.pelak-gallery-controls,.card-actions'))showAd();});
   return {node:item,activate(){window.pelakAttachGlobalCarCard?.(item,row);window.pelakMountGlobalCarBookmark?.(item);},dispose(){window.pelakDisposeGlobalCarCard?.(item);}};
  };
@@ -4966,12 +5037,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  async function nativeShare(row){if(!shareableListing(row))return;try{if(navigator.share){await navigator.share({text:shareHeadline(row),url:shareUrl(row)});return;}}catch(e){if(e?.name==='AbortError')return;}
   await pelakCopyLink(row);
  }
- function publishLabel(r){const raw=r.published_at||null, fallback=r.created_at;const date=new Date(raw||fallback||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';
-  const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});
-  if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';
-  const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));
-  return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':pnum(days)+' روز پیش');
- }
+ function publishLabel(r){return pelakPublicPublishLabel(r);}
  function imageUrl(r,idx,publicCard,force=false,preview=publicCard){const path=imgPaths(r)[idx];if(!path)return Promise.resolve(null);
   // The card is a small preview, not the original in the detail gallery.
   // Use fewer bytes on narrow screens or explicitly constrained connections.
@@ -5096,25 +5162,25 @@ body.pelak-quick-edit-open{overflow:hidden}
  function enqueueFeed(state){if(state.started||!state.host.isConnected)return;state.started=true;feedQueue.push(state);pumpFeed()}
  function pumpFeed(){while(feedActive<3&&feedQueue.length){const state=feedQueue.shift();if(!state.host.isConnected)continue;feedActive++;(async()=>{try{const api=await loadFeedSocial();if(!state.host.isConnected||typeof db==='undefined'||!db)return;const instance=await api.mount({db,listing:state.row,host:state.slot,compact:true,onLogin:()=>window.pelakNavigate?.('auth')});if(!state.host.isConnected){instance?.dispose();return}state.instance=instance;}catch(_){}finally{state.slot.querySelector('.pelak-social-skeleton')?.remove();feedActive--;pumpFeed()}})()}}
  const feedObserver=typeof IntersectionObserver==='function'?new IntersectionObserver(es=>{for(const e of es){if(!e.isIntersecting)continue;feedObserver.unobserve(e.target);const state=feedStates.get(e.target);if(state)enqueueFeed(state)}},{rootMargin:'450px 0px'}):null;
- function addFeedSocial(card,row){if((!card.closest('#carsGrid')&&card.dataset.pelakGlobalCar!=='1')||row.listing_status!=='published'||card.querySelector('.pelak-feed-social'))return;const photo=card.querySelector('.car-photo');if(!photo)return;
-  const host=document.createElement('div');host.className='pelak-feed-social';host.dataset.pelakUserText='1';
-  const slot=document.createElement('div');slot.className='pelak-feed-social-slot';
-  const skeleton=document.createElement('span');skeleton.className='pelak-social-skeleton';skeleton.setAttribute('aria-hidden','true');skeleton.innerHTML='<i></i><i></i><i></i>';slot.append(skeleton);
+ function addFeedSocial(card,row){if((!card.closest('#carsGrid')&&card.dataset.pelakGlobalCar!=='1')||row.listing_status!=='published'||card.querySelector('.pelak-feed-social:not([data-pelak-feed-placeholder])'))return;const photo=card.querySelector('.car-photo');if(!photo)return;
+  const host=card.querySelector('.pelak-feed-social[data-pelak-feed-placeholder]')||document.createElement('div');host.className='pelak-feed-social';host.dataset.pelakUserText='1';delete host.dataset.pelakFeedPlaceholder;
+  const slot=host.querySelector('.pelak-feed-social-slot')||document.createElement('div');slot.className='pelak-feed-social-slot';
+  if(!slot.querySelector('.pelak-social-skeleton')){const skeleton=document.createElement('span');skeleton.className='pelak-social-skeleton';skeleton.setAttribute('aria-hidden','true');skeleton.innerHTML='<i></i><i></i><i></i>';slot.append(skeleton);}
   const share=document.createElement('button');share.type='button';share.className='pelak-feed-share';share.setAttribute('aria-label',({fa:'اشتراک‌گذاری',en:'Share',ar:'مشاركة',ka:'გაზიარება'})[document.documentElement.lang]||'Share');share.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10"/></svg>';share.addEventListener('click',e=>{e.preventDefault();e.stopPropagation();void nativeShare(row)});
-  host.append(slot);if(shareableListing(row))host.append(share);card.append(host);const state={host,slot,row,started:false,instance:null};feedStates.set(host,state);if(feedObserver)feedObserver.observe(host);else enqueueFeed(state);
+  if(!slot.isConnected)host.prepend(slot);if(shareableListing(row))host.append(share);if(!host.isConnected)card.append(host);const state={host,slot,row,started:false,instance:null};feedStates.set(host,state);if(feedObserver)feedObserver.observe(host);else enqueueFeed(state);
   // Only actual near-viewport cards mount the social requests; a hidden card
   // has top=0 and was previously treated as visible by the layout shortcut.
   const old=card.querySelector('button.pelak-heart');if(old)host.append(old);
  }
  function enhanceCard(card){if(card.dataset.pelakV538==='1')return;const row=lookupRow(card);if(!row)return;
   card.dataset.pelakV538='1';makeGallery(card,row);addFeedSocial(card,row);
-  const body=card.querySelector('.card-body');if(body){const when=document.createElement('div');when.className='pelak-publish-time';when.textContent='◷ '+publishLabel(row);body.append(when);}
+  const body=card.querySelector('.card-body');if(body&&!body.querySelector('.pelak-publish-time')){const when=document.createElement('div');when.className='pelak-publish-time';when.textContent='◷ '+publishLabel(row);body.append(when);}
   if(card.closest('#myGrid'))addShareToolbar(card,row);
  }
  window.pelakAttachGlobalCarCard=(card,row)=>{
   if(!card?.isConnected||card.dataset.pelakGlobalCar!=='1'||card.dataset.pelakV538==='1')return;
   card.dataset.pelakV538='1';makeGallery(card,row);addFeedSocial(card,row);
-  const body=card.querySelector('.card-body');if(body){const when=document.createElement('div');when.className='pelak-publish-time';when.textContent='◷ '+publishLabel(row);body.append(when);}
+  const body=card.querySelector('.card-body');if(body&&!body.querySelector('.pelak-publish-time')){const when=document.createElement('div');when.className='pelak-publish-time';when.textContent='◷ '+publishLabel(row);body.append(when);}
  };
  window.pelakDisposeGlobalCarCard=card=>{
   const photo=card?.querySelector('.car-photo');if(photo){startPhotoNow(photo);stopPhotoPriority(photo);releaseVisiblePhoto(photo);}
@@ -6425,7 +6491,7 @@ footer.foot .pelak-footer-social{display:flex;justify-content:center;align-items
 footer.foot .pelak-footer-social a{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;width:44px;height:44px;padding:0;border-radius:8px;color:inherit;text-decoration:none}
 footer.foot .pelak-footer-social a:focus-visible{outline:2px solid currentColor;outline-offset:1px}
 </style>
-<script src="./pelak-visual-polish.js?v=36" defer></script>
+<script src="./pelak-visual-polish.js?v=37" defer></script>
 <script src="./pelak-price-entry.js?v=20261217-1" defer></script>
 <script src="./pelak-discovery-entry.js?v=41" defer></script>
 <style id="pelak-pwa-native-layout">
@@ -6614,35 +6680,8 @@ labels();mark('listings');const menuTrigger=$('pelakMenuTrigger');const headerNa
 // Public bookmarks are mounted in the shared bottom action row in all display modes.
 })();
 </script>
-<style id="pelak-compact-public-cards-v8">
-/* Only the public feed changes; account management cards are untouched. */
-:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .card-body{padding:10px 13px 8px!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .card-body h3{margin:0 0 2px!important;line-height:1.55!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .specs{padding:5px 0!important;margin:3px 0!important;gap:4px!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .price-row{border:0!important;padding:4px 0!important;margin:2px 0!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-publish-time{margin:3px 0 0!important;font-size:11px!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-card-open{background:#edf2f7!important;border-top:1px solid #e4eaf1!important;color:#16314e!important;min-height:44px!important;padding:8px 12px!important;font-weight:800}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-contact-card,:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-share-actions,:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .pelak-listing-report-action{display:none!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .car-photo .pelak-gallery-hint{display:none!important}
-html.pelak-pwa-mode :is(#carsGrid,.pelak-global-car-grid) .pelak-compact-public-card .card-body{padding:0 8px!important}
-.pelak-public-detail-extras{margin:12px 0;border-top:1px solid #e0e7ef;padding-top:8px}
-.pelak-public-detail-extras .pelak-share-actions{display:grid!important;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px!important;padding:8px 0!important;background:transparent!important;border:0!important}
-.pelak-public-detail-extras button{min-height:44px!important;white-space:normal!important;overflow-wrap:anywhere}
-.pelak-seller-other-list{display:grid;gap:6px;margin-top:8px}
-.pelak-seller-other-list button{text-align:start;white-space:normal}
-</style>
-<style id="pelak-bookmark-v9">
-:is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom{display:grid!important;grid-template-columns: minmax(0,1fr) 48px;direction:rtl;grid-column:1/-1;align-items:stretch;gap:7px!important;padding:5px 10px 8px!important;margin-top:auto;border-top:1px solid #e4eaf1;background:#f8fafc}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom .pelak-card-open{grid-column:1;margin:0!important;border:0!important;border-radius:9px!important;min-height:44px!important;width:100%;direction:inherit}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom .pelak-bookmark,.pelak-detail-bookmark-row .pelak-bookmark{position:static!important;inset:auto!important;grid-area:auto!important;display:grid!important;place-items:center;width:44px!important;height:44px!important;min-width:44px!important;margin:0!important;padding:0!important;border:1px solid #cbd7e3!important;border-radius:9px!important;background:#fff!important;color:#173451!important;box-shadow:none!important;transform:none!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;font-size:0!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom .pelak-bookmark{grid-column:2;grid-row:1;justify-self:center}
-.pelak-bookmark::before{content:none!important}
-.pelak-bookmark::after{content:'';display:block;width:20px;height:24px;background:center/contain no-repeat url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23173451' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-6-4-6 4z'/%3E%3C/svg%3E")}
-.pelak-bookmark.is-saved::after{background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='%23D6A74C' stroke='%23A77820' stroke-width='2' stroke-linejoin='round'%3E%3Cpath d='M6 3h12v18l-6-4-6 4z'/%3E%3C/svg%3E")}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom .pelak-bookmark:focus-visible,.pelak-detail-bookmark-row .pelak-bookmark:focus-visible{outline:2px solid #173451;outline-offset:2px}
-.pelak-detail-bookmark-row{display:flex;justify-content:flex-end;direction:rtl;margin:4px 0 10px}
-html.pelak-pwa-mode :is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom{padding:5px 0 0!important;gap:6px!important}
-</style>
+
+
 <style id="pelak-detail-order-v10">
 .pelak-detail-dialog .pelak-detail-header{position:sticky;top:0;z-index:15;display:flex;align-items:center;gap:8px;direction:rtl;background:#fff;padding:0 0 10px;margin:0 0 12px;border-bottom:1px solid #e8edf3}
 .pelak-detail-dialog .pelak-detail-header #pelakDetailTitle{flex:1;min-width:0;padding:0!important;margin:0!important;font-size:clamp(16px,4vw,21px);line-height:1.55;overflow-wrap:anywhere}
@@ -6667,7 +6706,7 @@ html.pelak-pwa-mode :is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom{pad
 .pelak-email-typo p{margin:0}.pelak-email-typo strong{display:block;text-align:left;overflow-wrap:anywhere;user-select:all;color:#163451}
 .pelak-email-typo-actions{display:flex;flex-wrap:wrap;gap:6px}.pelak-email-typo-actions button{flex:1 1 130px;min-height:44px;white-space:normal}
 </style>
-<link rel="stylesheet" href="/pelak-approved-ui.css?v=35">
+<link rel="stylesheet" href="/pelak-approved-ui.css?v=36">
 <script src="/pelak-approved-ui.js?v=41" defer></script>
 <!-- Startup cover is released by actual UI readiness; no timeout reveals legacy controls. -->
 <style id="pelak-compact-detail-iran-preview">
@@ -6688,27 +6727,7 @@ html.pelak-pwa-mode :is(#carsGrid,.pelak-global-car-grid) .pelak-card-bottom{pad
 .pelak-detail-more-panel .pelak-share-actions{display:flex!important;flex-direction:column!important;gap:4px;padding:7px!important;margin:0!important;border:0!important;background:transparent!important}
 .pelak-detail-more-panel .pelak-share-actions button{width:100%;min-height:44px;justify-content:flex-start;text-align:start}
 </style>
-<style id="pelak-feed-social-v1">
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social{display:flex;direction:ltr;align-items:center;gap:1px;min-height:48px;padding:2px 6px;border-top:1px solid #e8edf3;grid-column:1/-1;order:99;background:#fff;color:#10233f}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social-slot{min-width:0;flex:0 1 auto}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-social-skeleton{display:inline-flex;align-items:center;gap:12px;padding:0 8px;min-height:44px;width:128px;box-sizing:border-box}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-social-skeleton i{display:block;width:22px;height:20px;border-radius:6px;background:#e6ebf0}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social-slot:has(.ps-feed-bar) .pelak-social-skeleton{display:none}
-:is(#carsGrid,.pelak-global-car-grid) .car-photo.pelak-image-waiting>svg,#myGrid .car-photo.pelak-image-waiting>svg{visibility:visible;opacity:.5}
-:is(#carsGrid,.pelak-global-car-grid) .car-photo.pelak-image-waiting,#myGrid .car-photo.pelak-image-waiting{background:#edf1f5}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-feed-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:0!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social button,:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .pelak-bookmark{display:inline-flex!important;position:static!important;align-items:center;justify-content:center;gap:3px;min-height:44px!important;min-width:38px!important;width:auto!important;margin:0!important;padding:4px 5px!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:7px!important;color:#10233f!important;transform:none!important;line-height:1!important;backdrop-filter:none!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-action-count{font-size:clamp(10px,2.7vw,13px);font-weight:700;font-variant-numeric:tabular-nums}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-feed-bar button[aria-pressed=true]:first-child{color:#e33c54!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-feed-bar button[aria-pressed=true]:first-child svg{fill:currentColor}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-feed-bar button[aria-pressed=true]:nth-child(2){color:#64748b!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-note:empty{display:none!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .ps-note:not(:empty){font-size:10px;max-width:65px;line-height:1.2}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social .pelak-bookmark{margin-inline-start:auto!important;font-size:0!important;min-width:44px!important}
-:is(#carsGrid,.pelak-global-car-grid) .pelak-feed-social button:focus-visible{outline:2px solid #173451;outline-offset:-2px}
-:is(#carsGrid,.pelak-global-car-grid) .car-card:has(.pelak-feed-social) .pelak-card-bottom{grid-template-columns:1fr!important}
-</style>
+
 <style id="pelak-cross-browser-footer-v31">
 /* Keep the ordinary mobile browser footer flush with the reserved bottom navigation area. */
 html.pelak-browser-mobile body{padding-bottom:0!important;margin-bottom:0!important;min-height:0!important}

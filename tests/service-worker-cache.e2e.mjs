@@ -53,10 +53,13 @@ async function fixture(browser,worker,label,strict){
  const origin='http://127.0.0.1:'+server.address().port;
  const context=await browser.newContext(), page=await context.newPage();
  try{
-  await page.goto(origin+'/qa-setup');await page.evaluate(async()=>{
+  await page.goto(origin+'/qa-setup');
+  if(strict)await page.evaluate(async()=>{await (await caches.open('pelak-public-shell-v19')).put('/',new Response('<html>old shell</html>',{headers:{'content-type':'text/html'}}));await (await caches.open('unrelated-fixture')).put('/unrelated',new Response('keep'));});
+  await page.evaluate(async()=>{
     await navigator.serviceWorker.register('/pelak-sw.js',{scope:'/',updateViaCache:'none'}); await navigator.serviceWorker.ready;
   });
   await page.waitForFunction(()=>navigator.serviceWorker.controller);
+  if(strict){const names=await page.evaluate(()=>caches.keys());assert.ok(!names.includes('pelak-public-shell-v19'),'obsolete public shell evicted on activation');assert.ok(names.includes('unrelated-fixture'),'unrelated cache preserved');await page.evaluate(()=>caches.delete('unrelated-fixture'));}
   const once=async()=>{
    await page.goto(origin+'/',{waitUntil:'load'});
    await page.waitForFunction(()=>document.querySelector('#done')&&typeof window.qaScript==='number');

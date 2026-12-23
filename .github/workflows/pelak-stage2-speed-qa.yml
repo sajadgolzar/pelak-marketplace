@@ -52,7 +52,7 @@ jobs:
         run: |
           git fetch --no-tags --depth=1 origin 5ac61366587dfc666adacce1636a334dc844783a
           mkdir -p "$PELAK_BASELINE_DIR"
-          git archive FETCH_HEAD index.html pelak-approved-ui.css pelak-admin-sections.js pelak-category-live.js pelak-listing-image.mjs pelak-local-draft-recovery.mjs staging/category-listings | tar -x -C "$PELAK_BASELINE_DIR"
+          git archive FETCH_HEAD index.html pelak-approved-ui.css pelak-visual-polish.js pelak-admin-sections.js pelak-category-live.js pelak-listing-image.mjs pelak-local-draft-recovery.mjs staging/category-listings | tar -x -C "$PELAK_BASELINE_DIR"
           PELAK_ENGINE=chromium node scripts/qa-stage2-startup.cjs | tee /tmp/pelak-phase23-startup.log
           python3 - <<'PYCODE'
           import json, statistics

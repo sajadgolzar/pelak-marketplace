@@ -160,73 +160,19 @@
   };
   function improveFooter() {
     var footer = document.querySelector('footer.foot .wrap');
-    if (!footer || footer.querySelector('.pv-footer-about')) return;
-    var about = document.createElement('div');
-    about.className = 'pv-footer-about';
-    Array.from(footer.children).forEach(function (node) {
-      if (node.matches('strong, p, small')) about.appendChild(node);
-    });
-    footer.prepend(about);
-    var menu = document.createElement('nav');
-    menu.className = 'pv-footer-navigation';
-    menu.setAttribute('aria-label', 'پیوندهای مهم پلاک');
-    var heading = document.createElement('strong');
-    heading.className = 'pv-footer-links-heading';
-    menu.appendChild(heading);
-    var options = document.createElement('div');
-    options.className = 'pv-footer-links';
-    ['listings', 'sell', 'support', 'about'].forEach(function (view) {
-      var button = document.createElement('button');
-      button.type = 'button';
-      button.setAttribute('data-pv-view', view);
-      button.addEventListener('click', function () {
-        if (typeof window.pelakNavigate === 'function') window.pelakNavigate(view);
-      });
-      options.appendChild(button);
-    });
-    var social = footer.querySelector('.pelak-footer-social');
-    var instagram = social?.querySelector('a.pelak-footer-instagram');
-    var telegram = social?.querySelector('a.pelak-footer-telegram');
-    if (social) options.appendChild(social);
-    menu.appendChild(options);
-    var downloads = footer.querySelector('#pelakPlatformFooter');
-    footer.insertBefore(menu, downloads || null);
-    // Keep the original crawler-visible links and existing handlers, in a compact layout.
-    var compact = new URLSearchParams(location.search).get('classic') !== '1';
-    var more = null;
-    var moreSummary = null;
+    if (!footer || footer.dataset.pelakFooterBound==='1') return;
+    var about=footer.querySelector('.pv-footer-about'),menu=footer.querySelector('.pv-footer-navigation');
+    var heading=footer.querySelector('.pv-footer-links-heading'),options=footer.querySelector('.pv-footer-links');
+    var more=footer.querySelector('.pv-footer-more'),moreSummary=more?.querySelector('summary'),extra=footer.querySelector('.pv-footer-extra');
+    if(!about||!menu||!heading||!options||!more||!moreSummary||!extra)return;
+    footer.dataset.pelakFooterBound='1';
+    var instagram=footer.querySelector('a.pelak-footer-instagram'),telegram=footer.querySelector('a.pelak-footer-telegram');
     var moreText = {fa:'دسترسی‌های بیشتر',en:'More links',ar:'روابط إضافية',ka:'მეტი ბმული'};
-    if (compact) {
-      footer.classList.add('pv-footer-compact');
-      var brand = about.querySelector('strong');
-      var wordmark = document.querySelector('header.nav.pelak-premium-header .pelak-big-wordmark img');
-      if (brand && wordmark) {
-        var mark = wordmark.cloneNode(false);
-        mark.removeAttribute('id');
-        mark.alt = 'PELAK';
-        brand.replaceChildren(mark);
-      }
-      more = document.createElement('details');
-      more.className = 'pv-footer-more';
-      moreSummary = document.createElement('summary');
-      more.appendChild(moreSummary);
-      var extra = document.createElement('div');
-      extra.className = 'pv-footer-extra';
-      more.appendChild(extra);
-      // Move (rather than clone) all original links and transaction safety text.
-      Array.from(footer.children).filter(function(n){return n.tagName==='NAV' && n!==menu;}).forEach(function(n){extra.appendChild(n);});
-      Array.from(about.querySelectorAll('p')).forEach(function(n){extra.appendChild(n);});
-      // Existing public routes remain available through their actual anchors in the extra links.
-      footer.appendChild(more);
-      // The discovery entry script can append its guide link after this script initializes.
-      function gatherExtraLinks() {
-        Array.from(footer.children).filter(function(n){return n.tagName==='A' || n.tagName==='P' || (n.tagName==='NAV' && n!==menu);}).forEach(function(n){
-          extra.appendChild(n);
-        });
-      }
-      gatherExtraLinks();
-      new MutationObserver(gatherExtraLinks).observe(footer,{childList:true});
-    }
+    options.querySelectorAll('button[data-pv-view]').forEach(function(button){button.addEventListener('click',function(){if(typeof window.pelakNavigate==='function')window.pelakNavigate(button.dataset.pvView);});});
+    if(new URLSearchParams(location.search).get('classic')==='1')more.open=true;
+    // Existing crawler-visible links are already in the static footer; gather late-added guides.
+    function gatherExtraLinks(){Array.from(footer.children).filter(function(n){return n.tagName==='A'||n.tagName==='P'||(n.tagName==='NAV'&&n!==menu);}).forEach(function(n){extra.appendChild(n);});}
+    gatherExtraLinks();new MutationObserver(gatherExtraLinks).observe(footer,{childList:true});
     function translateFooter() {
       var terms = footerText[getLang()];
       if (moreSummary) moreSummary.textContent = moreText[getLang()] || moreText.fa;
