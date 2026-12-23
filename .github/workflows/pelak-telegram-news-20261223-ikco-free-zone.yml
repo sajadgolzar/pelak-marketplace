@@ -1,0 +1,74 @@
+name: Publish two verified PELAK news reports to Telegram
+on:
+  push:
+    branches: [ops/telegram-news-20261223-ikco-free-zone]
+    paths: ['.github/workflows/pelak-telegram-news-20261223-ikco-free-zone.yml']
+permissions: {}
+concurrency:
+  group: pelak-tg-news-20261223-ikco-free-zone
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.run_attempt == 1 && github.event.created == true && github.repository == 'sajadgolzar/pelak-marketplace'
+    runs-on: ubuntu-latest
+    timeout-minutes: 7
+    steps:
+      - name: Verify the exact live release, bot and channel, then post once
+        env:
+          BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request, datetime, hashlib, time
+          zone=datetime.timezone(datetime.timedelta(hours=3,minutes=30))
+          now=datetime.datetime.now(zone)
+          if now.date().isoformat()!='2026-12-23' or not 8<=now.hour<21:
+              raise SystemExit('Outside approved editorial publishing window')
+          slugs={'ikco-public-lottery-1405-10-01':'3778695/', 'free-zone-import-prior-claims-1405-10-01':'3778753/'}
+          expected={'/':'f40c5edd62b83e452055eccd0b487e4e36059578e167253c44837a64f71fdcbf','/news/':'4d6280228ef3a100a4ea69bb51fb04fec674df32e50555e84101076739aef358','/news/entries.json':'e19bbc237df6abf2b8e1121dfb288e9c5bbfdb1e628d8222ac61879955f5195d'}
+          for domain in ('pelakauto.ir','pelakauto.com'):
+              for path, digest in expected.items():
+                  url='https://'+domain+path
+                  for attempt in range(2):
+                      try:
+                          req=urllib.request.Request(url,headers={'User-Agent':'PELAK editorial release QA','Cache-Control':'no-cache','Accept-Encoding':'identity'})
+                          with urllib.request.urlopen(req,timeout=18) as res:
+                              body=res.read(1500001)
+                              if res.status!=200 or res.url!=url: raise ValueError('unexpected public route')
+                          if hashlib.sha256(body).hexdigest()!=digest: raise ValueError('live release content differs')
+                          if any(slug.encode() not in body for slug in slugs): raise ValueError('missing reviewed slug')
+                          if path=='/news/entries.json':
+                              entries=json.loads(body)
+                              for slug,source in slugs.items():
+                                  rows=[x for x in entries if x.get('slug')==slug]
+                                  if len(rows)!=1 or source not in rows[0].get('url',''): raise ValueError('duplicate or missing source')
+                          break
+                      except Exception:
+                          if attempt==0: time.sleep(3)
+                          else: raise SystemExit('Live parity preflight failed; no Telegram send') from None
+          print('Verified six live paths, exact release and both unique source IDs')
+          token=os.environ.get('BOT_TOKEN','')
+          if not token: raise SystemExit('Configured bot credential unavailable')
+          def request(method,payload):
+              req=urllib.request.Request('https://api.telegram.org/bot'+token+'/'+method,data=json.dumps(payload,ensure_ascii=False).encode(),headers={'Content-Type':'application/json'})
+              try:
+                  with urllib.request.urlopen(req,timeout=25) as resp: body=json.load(resp)
+              except Exception as e:
+                  raise SystemExit(f'{method}: unconfirmed ({type(e).__name__} {getattr(e,"code","")}); no retry before checking channel') from None
+              if not body.get('ok'): raise SystemExit(f'{method}: not confirmed')
+              return body['result']
+          bot=request('getMe',{})
+          if bot.get('username','').lower()!='pelakautonewsbot' or bot.get('is_bot') is not True or not isinstance(bot.get('id'),int):
+              raise SystemExit('Bot identity mismatch')
+          chat=request('getChat',{'chat_id':'@pelakauto'})
+          if chat.get('username','').lower()!='pelakauto' or chat.get('type')!='channel' or not isinstance(chat.get('id'),int):
+              raise SystemExit('Channel identity mismatch')
+          member=request('getChatMember',{'chat_id':chat['id'],'user_id':bot['id']})
+          if not (member.get('status')=='creator' or (member.get('status')=='administrator' and member.get('can_post_messages') is True)):
+              raise SystemExit('Bot channel posting authorization not verified')
+          text="🗞 مرور دو خبر خودرویی | ۱ دی ۱۴۰۵\n\n🔹 دادستان تهران: ۱۰ هزار خودروی ایران‌خودرو در دو مرحله فروش عمومی عرضه شده‌اند. قرعه‌کشی انجام شده و تحویل پس از طی مراحل قانونی است. این خبر به معنای آغاز ثبت‌نام تازه نیست.\nجزئیات: https://pelakauto.ir/news/#ikco-public-lottery-1405-10-01\n\n🔹 وزیر اقتصاد: توقف موقت ورود خودرو به مناطق آزاد متوجه اقدامات جدید است. حقوق متقاضیانی که قبلاً مراحل قانونی را انجام داده‌اند محفوظ است؛ زمان بازگشایی اعلام نشده و ترخیص فوری تضمین نشده است.\nجزئیات: https://pelakauto.ir/news/#free-zone-import-prior-claims-1405-10-01\n\nمنبع هر دو خبر: تسنیم، به نقل از مسئولان."
+          post=request('sendMessage',{'chat_id':chat['id'],'text':text,'link_preview_options':{'is_disabled':True},'disable_notification':True})
+          if post.get('chat',{}).get('id')!=chat['id'] or post.get('text')!=text or not isinstance(post.get('message_id'),int) or post['message_id']<=0:
+              raise SystemExit('Unexpected receipt; check channel before retrying')
+          print(f'CONFIRMED https://t.me/pelakauto/{post["message_id"]}')
+          print('Published slugs: '+', '.join(slugs))
+          PY
