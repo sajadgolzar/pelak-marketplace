@@ -72,17 +72,28 @@ try{for(const width of [320,390,1365]){
  assert.equal(await p.evaluate(()=>window.propertyRow.city),'رشت');if(width===390)await propertyReg.screenshot({path:'/tmp/pelak-property-submit-success.png'});assert.equal(errors.length,0,errors.join(';'));
  await propertyReg.getByRole('button',{name:'بستن',exact:true}).click();
 
- // Supported categories have exactly two equal-sized actions, listing and store.
- for(const [category,ads,stores] of [['motor','آگهی‌های موتورسیکلت','فروشگاه‌های موتور'],['parts','آگهی‌های لوازم یدکی','فروشگاه‌های لوازم یدکی'],['services','آگهی‌های خدمات','ارائه‌دهندگان خدمات'],['business','آگهی‌های کسب‌وکار','کسب‌وکارها']]){
-  await p.locator('#pelakRealCategoryTabs button[data-category='+category+']').click();
-  const pair=p.locator('#pelakRealCategoryHost .pelak-category-switch');
-  assert.equal(await pair.getByRole('button').count(),2);
-  const a=pair.getByRole('button',{name:ads,exact:true}),b=pair.getByRole('button',{name:stores,exact:true});
-  assert(Math.abs((await a.boundingBox()).width-(await b.boundingBox()).width)<=1);
-  await b.click();assert.equal(await b.getAttribute('aria-pressed'),'true');
-  await p.getByRole('button',{name:category==='services'||category==='business'?'ثبت کسب‌وکار':'ثبت فروشگاه',exact:true}).waitFor();
-  await a.click();assert.equal(await a.getAttribute('aria-pressed'),'true');assert.equal(await b.getAttribute('aria-pressed'),'false');
-  await p.getByRole('button',{name:'＋ ثبت آگهی'}).waitFor();
+ // The motor tab retains its two actions; service, goods, business and parts
+ // share one top-level tab without removing storefront or registration flows.
+ await p.locator('#pelakRealCategoryTabs button[data-category=motor]').click();
+ const motorPair=p.locator('#pelakRealCategoryHost .pelak-category-switch');
+ assert.equal(await motorPair.getByRole('button').count(),2);
+ const motorAds=motorPair.getByRole('button',{name:'آگهی‌های موتورسیکلت',exact:true}),motorStores=motorPair.getByRole('button',{name:'فروشگاه‌های موتور',exact:true});
+ assert(Math.abs((await motorAds.boundingBox()).width-(await motorStores.boundingBox()).width)<=1);
+ await motorStores.click();await p.getByRole('button',{name:'ثبت فروشگاه',exact:true}).waitFor();await motorAds.click();await p.getByRole('button',{name:'＋ ثبت آگهی'}).waitFor();
+ await p.locator('#pelakRealCategoryTabs button[data-category=services]').click();
+ const market=p.locator('#pelakRealCategoryHost .pelak-market-subgroups');
+ assert.equal(await market.getByRole('button').count(),4);
+ for(const group of ['services','goods','business','parts']){
+  const tab=market.locator('[data-market-subgroup='+group+']');await tab.click();
+  assert.equal(await tab.getAttribute('aria-pressed'),'true');
+  if(group==='business')await p.getByRole('button',{name:'ثبت کسب‌وکار',exact:true}).waitFor();
+  else if(group==='parts'){
+   const partPair=p.locator('#pelakRealCategoryHost .pelak-category-switch:not(.pelak-market-subgroups)');
+   const ads=partPair.getByRole('button',{name:'آگهی‌های لوازم یدکی',exact:true}),stores=partPair.getByRole('button',{name:'فروشگاه‌های لوازم یدکی',exact:true});
+   await stores.click();await p.getByRole('button',{name:'ثبت فروشگاه',exact:true}).waitFor();await ads.click();
+   assert.equal(await ads.getAttribute('aria-pressed'),'true');
+   await p.getByRole('button',{name:'＋ ثبت آگهی'}).waitFor();
+  }else await p.getByRole('button',{name:'＋ ثبت آگهی'}).waitFor();
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  }
 
@@ -118,7 +129,8 @@ try{for(const width of [320,390,1365]){
  await kind.selectOption('lost_documents');const docForm=p.getByRole('form',{name:'فرم ثبت آگهی'});await docForm.waitFor();assert.equal(await docForm.locator('input[type=file]').count(),0);
  await kind.selectOption('lost_items');const itemForm=p.getByRole('form',{name:'فرم ثبت آگهی'});assert.equal(await itemForm.locator('input[type=file]').count(),1);
  // New listing uses its selected category and has no owner-management navigation or inventory.
- await p.locator('#pelakRealCategoryTabs button[data-category=parts]').click();
+ await p.locator('#pelakRealCategoryTabs button[data-category=services]').click();
+ await p.locator('#pelakRealCategoryHost [data-market-subgroup=parts]').click();
  await p.getByRole('button',{name:'＋ ثبت آگهی'}).click();
  const reg=p.locator('dialog.pelak-real-category-dialog--register');await reg.getByRole('form',{name:'فرم ثبت آگهی'}).waitFor();
  assert.equal(await reg.getByText('آگهی‌های من',{exact:true}).count(),0);
