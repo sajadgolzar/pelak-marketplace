@@ -34,13 +34,13 @@ export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities=
     if(activeMode===mode)return;activeMode=mode;current?.();pane.replaceChildren();
     for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
     if(mode==='stores')current=mountStorefrontDirectory(pane,db,{category:config.store,heading:config.stores,initialStoreId:initial?params?.get?.('store')??null:null,location:geography});
-    else current=mountCategoryCatalog(pane,db,{category:config.adCategory,storefrontOnly:category==='business',initialId:initial?params?.get?.('ad')??null:null,onRegister:capabilities.owner===true?onOpenOwner:undefined,location:geography});
+    else current=mountCategoryCatalog(pane,db,{category:config.adCategory,storefrontOnly:false,initialId:initial?params?.get?.('ad')??null:null,onRegister:capabilities.owner===true?onOpenOwner:undefined,location:geography});
     initial=false;onModeChange?.(mode);
    };
    for(const [mode,label,glyph] of [['ads',config.ads,'M4 5h16v14H4zM7 9h10m-10 4h10m-10 3h7'],['stores',config.stores,'M3 9l2-5h14l2 5v3h-2v8H5v-8H3zm2 3h14m-9 8v-5h4v5']]){
     const b=d.createElement('button');b.type='button';b.dataset.mode=mode;const svg=d.createElementNS('http://www.w3.org/2000/svg','svg'),line=d.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');line.setAttribute('d',glyph);svg.append(line);b.append(svg,d.createTextNode(label));b.onclick=()=>choose(mode);nav.append(b);
    }
-   choose(params?.get?.('store')||params?.get?.('stores')==='1'?'stores':params?.get?.('ad')?'ads':params?.get?.('mode')==='stores'?'stores':params?.get?.('mode')==='ads'?'ads':category==='business'?'stores':'ads');stop=()=>current?.();
+   choose(params?.get?.('store')||params?.get?.('stores')==='1'?'stores':params?.get?.('ad')?'ads':params?.get?.('mode')==='stores'?'stores':params?.get?.('mode')==='ads'?'ads':'ads');stop=()=>current?.();
   }
   else stop=mountCategoryCatalog(content,db,{category,initialId:params?.get?.('ad')??null,location:geography,onRegister:capabilities.owner===true?onOpenOwner:undefined});
  }else if(view==='owner'&&capabilities.owner===true){
@@ -57,3 +57,4 @@ export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities=
  }else unavailable();
  return ()=>{closed=true;++generation;listener?.data?.subscription?.unsubscribe?.();clear();root.replaceChildren();};
 }
+

@@ -28,6 +28,11 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
           npx playwright install --with-deps chromium firefox webkit
+      - name: Business, painting, gallery, avatar review across browser engines
+        run: |
+          PELAK_ENGINE=chromium node tests/pr260-browser.e2e.mjs
+          PELAK_ENGINE=firefox node tests/pr260-browser.e2e.mjs
+          PELAK_ENGINE=webkit node tests/pr260-browser.e2e.mjs
       - name: Admin pending counts across mobile and desktop
         run: node tests/admin-pending-counts.e2e.mjs
       - name: Controlled before-and-after browser comparison
