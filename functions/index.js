@@ -19,13 +19,8 @@ export async function onRequestGet({ request, next }) {
   const ids = url.searchParams.getAll("listing");
   if (ids.length !== 1 || !uuid.test(ids[0])) return next();
   const id = ids[0].toLowerCase();
-  // External share links must render a useful listing without booting the
-  // entire marketplace. The canonical detail's CTA deliberately omits src=share.
-  if (url.pathname === "/" && url.searchParams.get("src") === "share" &&
-      url.searchParams.getAll("src").length === 1 &&
-      [...url.searchParams.keys()].every(k => k === "listing" || k === "src")) {
-    return new Response(null, {status:302, headers:{"Location":"https://pelakauto.ir/ads/" + id + "/", "Cache-Control":"no-store"}});
-  }
+  // Both old and new shared URLs return the interactive app directly.
+  // Search metadata and the canonical /ads/ page remain separate from this entry.
   try {
     const endpoint = new URL("/rest/v1/listings", supabase);
     endpoint.search = new URLSearchParams({
