@@ -24,6 +24,7 @@ import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.calculatePan
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.PagerState
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.graphicsLayer
@@ -175,7 +176,35 @@ private fun ListingClose(onClose: () -> Unit, light: Boolean = false) {
 @Composable
 internal fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modifier) {
     if (count > 0) Box(modifier.background(Color(0xD910233F), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-        Text("\u2066${index + 1}/$count\u2069", color = Color.White, fontSize = 12.sp)
+        Text("\u2066${index.coerceIn(0, count - 1) + 1}/$count\u2069", color = Color.White, fontSize = 12.sp)
+    }
+}
+
+// The same logical page order works in both RTL and LTR. No preload or extra
+// image request is added by the controls; only the selected pager page changes.
+@Composable
+internal fun ListingGalleryNavigation(pager: PagerState, modifier: Modifier = Modifier) {
+    if (pager.pageCount < 2) return
+    val scope = rememberCoroutineScope()
+    val rtl = LocalLayoutDirection.current == LayoutDirection.Rtl
+    val previousEnabled = pager.currentPage > 0
+    val nextEnabled = pager.currentPage < pager.pageCount - 1
+    Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.SpaceBetween) {
+        IconButton(onClick = {
+            scope.launch { pager.animateScrollToPage((pager.currentPage - 1).coerceAtLeast(0)) }
+        }, enabled = previousEnabled, modifier = Modifier.size(48.dp)
+            .background(Navy.copy(alpha = 0.72f), RoundedCornerShape(24.dp))
+            .semantics { contentDescription = "عکس قبلی" }) {
+            Text(if (rtl) "›" else "‹", color = Color.White.copy(alpha = if (previousEnabled) 1f else 0.4f), fontSize = 26.sp)
+        }
+        IconButton(onClick = {
+            scope.launch { pager.animateScrollToPage((pager.currentPage + 1).coerceAtMost(pager.pageCount - 1)) }
+        }, enabled = nextEnabled, modifier = Modifier.size(48.dp)
+            .background(Navy.copy(alpha = 0.72f), RoundedCornerShape(24.dp))
+            .semantics { contentDescription = "عکس بعدی" }) {
+            Text(if (rtl) "‹" else "›", color = Color.White.copy(alpha = if (nextEnabled) 1f else 0.4f), fontSize = 26.sp)
+        }
     }
 }
 
@@ -194,6 +223,7 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, pre
         Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
             Text("نمایش کامل عکس", color = Color.White, fontSize = 11.sp, modifier = Modifier.clickable { onOpen(pager.currentPage) }.padding(9.dp))
         }
+        ListingGalleryNavigation(pager, Modifier.align(Alignment.Center).padding(horizontal = 8.dp))
         ListingPhotoCount(pager.currentPage, paths.size, Modifier.align(Alignment.BottomEnd).padding(10.dp))
     }
 }
@@ -930,6 +960,13 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 7 -> {
                     ListingsPanel(
                         cars = recentCars,
+                        social = social,
+                        onSocialLogin = { selected = null; tab = 4 },
+                        onComments = { commentsCar = it },
+                        fullWidth = true,
+                        favoriteIds = favoriteIds,
+                        favoriteBusy = favoriteBusy,
+                        onFavorite = ::toggleListingFavorite,
                         loading = recentLoading,
                         error = recentError,
                         search = "",
@@ -1027,8 +1064,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         preloadEnabled = expandedPhoto == null, onPhoto = { expandedPhoto = car to it })
                     val vehicleName = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
                     Text(car.title, fontWeight = FontWeight.Bold, fontSize = 21.sp, color = Ink)
-                    if (vehicleName.isNotBlank()) Text(vehicleName, fontSize = 15.sp, color = ListingMuted)
+                    if (vehicleName.isNotBlank() && vehicleName != car.title) Text(vehicleName, fontSize = 15.sp, color = ListingMuted)
                     if ((car.priceNegotiable || listingHasValue(car.price)) && listingHasValue(car.priceLabel())) Text(listingDisplayNumber(car.priceLabel()), color = Navy, fontWeight = FontWeight.Bold, fontSize = 25.sp)
+                    listingPublicationLabel(car)?.let { Text(it, color = ListingMuted, fontSize = 12.sp) }
                     if (isOwner || car.listingStatus != "published")
                         Text(ownerListingStatusLabel(car.listingStatus, car.review?.state, car.submitted),
                             color = Navy, fontWeight = FontWeight.Medium,
@@ -1146,7 +1184,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     if (showListingSellerContact(car, ownerId)) {
                         HorizontalDivider(color = ListingLine)
                         Column(Modifier.fillMaxWidth().background(Color.White).navigationBarsPadding().padding(horizontal = 16.dp, vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                            Button(onClick = { contactExpanded = !contactExpanded }, modifier = Modifier.fillMaxWidth()) {
+                            Button(onClick = { contactExpanded = !contactExpanded },
+                                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                                shape = RoundedCornerShape(12.dp)) {
                                 Text(if (contactExpanded) "بستن راه‌های تماس" else "تماس با فروشنده")
                             }
                             if (contactExpanded && car.sellerPhone.isNotBlank()) {
@@ -1706,22 +1746,7 @@ internal fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = f
             HorizontalDivider(color = ListingLine)
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), horizontalArrangement = Arrangement.SpaceBetween,
                 verticalAlignment = Alignment.CenterVertically) {
-                    TextButton(onClick = {
-                        val details = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
-                        val message = listOf(car.title, details, "سال ساخت: ${car.year}",
-                            car.mileageKm?.let { "کارکرد: " + listingMileageLabel(it) }.orEmpty(),
-                            "قیمت: ${car.priceLabel()}", "موقعیت: ${car.city}، ${car.country}",
-                            "شناسه آگهی: ${car.id}", "https://pelakauto.ir/?listing=${Uri.encode(car.id)}&src=share")
-                            .filter { it.isNotBlank() }.joinToString("\n")
-                        try {
-                            context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
-                                type = "text/plain"
-                                putExtra(Intent.EXTRA_TEXT, message)
-                            }, "اشتراک‌گذاری آگهی"))
-                        } catch (_: ActivityNotFoundException) {
-                            Toast.makeText(context, "برنامه اشتراک‌گذاری پیدا نشد.", Toast.LENGTH_SHORT).show()
-                        }
-                    }, contentPadding = PaddingValues(0.dp)) { Text("↗ اشتراک‌گذاری", fontSize = 12.sp) }
+                    TextButton(onClick = { shareNativeListing(context, car) }, contentPadding = PaddingValues(0.dp)) { Text("↗ اشتراک‌گذاری", fontSize = 12.sp) }
                 if (onFavorite != null) TextButton(onClick = onFavorite, enabled = !favoriteBusy) {
                     Text(if (saved) "★ نشان‌شده" else "☆ نشان", color = Navy, fontSize = 12.sp)
                 }
