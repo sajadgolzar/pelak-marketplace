@@ -3,6 +3,7 @@ import {applySearchLocation} from './pelak-all-category-search.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
 import {createCategoryCard} from './pelak-category-card.mjs';
 import {mountCategoryCatalog} from './pelak-category-catalog.mjs';
+import {prepareListingJpeg} from '../../pelak-listing-image.mjs';
 import {tradeGroups,tradeById,findTrades,normalizeTrade} from './pelak-trade-taxonomy.mjs';
 const labels=Object.freeze({property:'مشاوران املاک',stay:'اقامتگاه‌ها',motor:'فروشگاه‌های موتورسیکلت',parts:'فروشگاه‌های قطعات',business:'کسب‌وکارها و خدمات'});
 const table='pelak_storefront_drafts',pub='pelak_public_category_storefronts';
@@ -22,25 +23,56 @@ function fillTradeSelect(select,q,empty,value=''){
  select.value=value;
 }
 const digits=/^\+98[0-9]{10}$/;
+const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
+const irMobile=/^\+989[0-9]{9}$/;
+const ascii=v=>String(v??'').replace(/[۰-۹]/g,c=>String(c.charCodeAt(0)-1776)).replace(/[٠-٩]/g,c=>String(c.charCodeAt(0)-1632));
+export function verifiedStorePhone(u){const p=String(u?.phone??'').trim();return Boolean(u?.phone_confirmed_at&&irMobile.test(p.startsWith('+')?p:'+'+p));}
+export function normalizeStorePhone(v){let n=ascii(v).replace(/[\s()-]/g,'');if(/^09[0-9]{9}$/.test(n))n='+98'+n.slice(1);else if(/^989[0-9]{9}$/.test(n))n='+'+n;else if(/^00989[0-9]{9}$/.test(n))n='+'+n.slice(2);return irMobile.test(n)?n:'';}
+export function initialStoreTrade(selected,query){if(Object.hasOwn(tradeById,selected))return selected;const exact=Object.values(tradeById).filter(t=>normalizeTrade(t.label)===normalizeTrade(query));if(exact.length===1)return exact[0].id;const matches=query?.trim()?findTrades(query):[];return matches.length===1?matches[0].id:'';}
+const avatarBucket='pelak-storefront-avatars';
+const avatarFlags=new WeakMap();
+export async function storefrontAvatarReady(db){if(!avatarFlags.has(db))avatarFlags.set(db,Promise.resolve().then(()=>db.rpc('pelak_storefront_avatar_ready_v1')).then(r=>!r.error&&r.data===true).catch(()=>false));return avatarFlags.get(db);}
+function cols(ready){return select+(ready?',avatar_path':'');}
+function publicCols(ready,base){return base+(ready?',avatar_path':'');}
+function validAvatar(path,id){return typeof path==='string'&&uuid.test(id)&&path.startsWith(id+'/')&&/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.jpg$/i.test(path);}
+
 export function storefrontAPI(db){
- async function actor(){const id=unpack(await db.auth.getUser())?.user?.id;if(!id)throw new Error('اول وارد حساب پلاک شو.');return id;}
+ async function account(){const u=unpack(await db.auth.getUser())?.user;if(!u?.id)throw new Error('اول وارد حساب پلاک شو.');return u;}
+ async function actor(){return (await account()).id;}
+ async function sameOwner(id){const u=await account();if(u.id!==id)throw Error('حساب کاربری تغییر کرده است.');return u;}
+ 
  return {
-  async mine(k){const id=await actor();return unpack(await db.from(table).select(select).eq('category',key(k)).eq('owner_id',id).maybeSingle());},
+  account,
+  async mine(k){const id=await actor();return unpack(await db.from(table).select(cols(await storefrontAvatarReady(db))).eq('category',key(k)).eq('owner_id',id).maybeSingle());},
   async save(k,p,id){
-   const u=await actor();k=key(k);
+   const u=await actor();k=key(k);const columns=cols(await storefrontAvatarReady(db));
    const fields={name:p.name.trim(),city:p.city.trim(),neighborhood:p.neighborhood.trim(),description:p.description.trim(),share_verified_phone:p.consent===true};
    if(k==='business'){if(!Object.hasOwn(tradeById,p.tradeKey))throw new Error('یک رسته را انتخاب کن.');fields.trade_key=p.tradeKey;}
-   if(!id)return unpack(await db.from(table).insert({...fields,category:k}).select(select).single());
-   const row=unpack(await db.from(table).update(fields).eq('owner_id',u).eq('id',id).eq('category',k).in('status',['draft','returned']).select(select).maybeSingle());
+   if(!id)return unpack(await db.from(table).insert({...fields,category:k}).select(columns).single());
+   const row=unpack(await db.from(table).update(fields).eq('owner_id',u).eq('id',id).eq('category',k).in('status',['draft','returned']).select(columns).maybeSingle());
    if(!row)throw new Error('این درخواست فعلاً قابل ویرایش نیست.');return row;
   },
+  async avatar(k,row,file,owner){
+   if(!await storefrontAvatarReady(db)||!uuid.test(row?.id??'')||!['draft','returned'].includes(row.status))throw Error('ویرایش عکس در دسترس نیست.');
+   await sameOwner(owner);const bucket=db.storage.from(avatarBucket);
+   const previous=row.avatar_path??null;let path=null;
+   if(file){const jpeg=await prepareListingJpeg(file,{maxBytes:12*1024*1024,maxEdge:720,quality:.82,maxPixels:50_000_000,maxOutputBytes:1024*1024});await sameOwner(owner);path=row.id+'/'+crypto.randomUUID()+'.jpg';const result=await bucket.upload(path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false});if(result.error)throw Error('بارگذاری عکس ناموفق بود. دوباره تلاش کن.');}
+   await sameOwner(owner);
+   let q=db.from(table).update({avatar_path:path}).eq('id',row.id).eq('owner_id',owner).eq('category',key(k)).in('status',['draft','returned']);
+   q=previous?q.eq('avatar_path',previous):q.is('avatar_path',null);
+   const result=await q.select(cols(true)).maybeSingle();
+   if(result.error||!result.data){throw Error('ذخیره عکس تأیید نشد. فرم محفوظ است؛ دوباره تلاش کن.');}
+   if(validAvatar(previous,row.id)&&previous!==path)await bucket.remove([previous]).catch(()=>null);
+   return result.data;
+  },
+  async avatarURL(path,id){if(!validAvatar(path,id))return '';const r=await db.storage.from(avatarBucket).createSignedUrl(path,120);return !r.error?r.data?.signedUrl??'':'';},
   async send(id){await actor();return unpack(await db.rpc('pelak_storefront_review',{p_id:id,p_return:false}));},
   async return(id){await actor();return unpack(await db.rpc('pelak_storefront_review',{p_id:id,p_return:true}));},
   async counts(){await actor();return Object.fromEntries((unpack(await db.rpc('pelak_storefront_review_count'))??[]).map(r=>[r.category,Number(r.pending_count)]));},
   async pending(k){await this.counts();return unpack(await db.from(table).select(select).eq('category',key(k)).eq('status','pending').order('created_at',{ascending:true}).limit(50))??[];},
   async publish(id,on){await actor();return unpack(await db.rpc('pelak_storefront_publish',{p_id:id,p_publish:on===true}));},
-  async directory(k,location){key(k);if(k==='stay')return [];let q=db.from(pub).select('id,name,city,neighborhood,description,contact_phone,trade_key').eq('category',k);if(location)q=applySearchLocation(q,location);return unpack(await q.order('city').order('name').limit(100))??[];},
-  async searchDirectory(k,{query='',trade='',city='',offset=0,limit=25,location}={}){key(k);if(k==='stay')return [];const text=String(query??'').trim().slice(0,100);const matches=k==='business'&&text?findTrades(text).slice(0,30).map(t=>t.id):[];if(location?.cities?.length){const term=String(text).normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();let q=applySearchLocation(db.from(pub).select('id,category,name,city,neighborhood,description,contact_phone,trade_key').eq('category',k),location);if(trade)q=q.eq('trade_key',trade);if(term)q=q.or(['name','city','description'].map(f=>f+'.ilike.%'+term+'%').concat(matches.filter(t=>/^[a-z0-9-]+$/.test(t)).map(t=>'trade_key.eq.'+t)).join(','));return unpack(await q.order('city').order('name').order('id').range(offset,offset+limit-1))??[];}return unpack(await db.rpc('pelak_search_storefronts_v1',{p_category:k,p_query:text,p_trade_matches:matches,p_trade:trade,p_city:city,p_offset:offset,p_limit:limit}))??[];}
+  async directory(k,location){key(k);if(k==='stay')return [];let q=db.from(pub).select(publicCols(await storefrontAvatarReady(db),'id,name,city,neighborhood,description,contact_phone,trade_key')).eq('category',k);if(location)q=applySearchLocation(q,location);return unpack(await q.order('city').order('name').limit(100))??[];},
+  async searchDirectory(k,{query='',trade='',city='',offset=0,limit=25,location}={}){key(k);if(k==='stay')return [];const text=String(query??'').trim().slice(0,100);const matches=k==='business'&&text?findTrades(text).slice(0,30).map(t=>t.id):[];if(location?.cities?.length){const term=String(text).normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();let q=applySearchLocation(db.from(pub).select(publicCols(await storefrontAvatarReady(db),'id,category,name,city,neighborhood,description,contact_phone,trade_key')).eq('category',k),location);if(trade)q=q.eq('trade_key',trade);if(term)q=q.or(['name','city','description'].map(f=>f+'.ilike.%'+term+'%').concat(matches.filter(t=>/^[a-z0-9-]+$/.test(t)).map(t=>'trade_key.eq.'+t)).join(','));return unpack(await q.order('city').order('name').order('id').range(offset,offset+limit-1))??[];}return unpack(await db.rpc('pelak_search_storefronts_v1',{p_category:k,p_query:text,p_trade_matches:matches,p_trade:trade,p_city:city,p_offset:offset,p_limit:limit}))??[];}
  };
 }
 export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,location,heading}){
@@ -56,6 +88,7 @@ export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,l
  function openStore(x,card){++epoch;inventoryCleanup?.();inventoryCleanup=null;grid.hidden=true;pager.reset(false);const back=btn('بازگشت به فهرست',()=>{inventoryCleanup?.();inventoryCleanup=null;detail.replaceChildren();if(initialStoreId){initialStoreId=null;reset();}else{grid.hidden=false;pager.reset(more.dataset.available==='1');card?.node.querySelector('button')?.focus();}});
  const heading=el('h3',x.name);heading.tabIndex=-1;
  detail.replaceChildren(back,heading,el('p',[x.city,x.neighborhood,tradeById[x.trade_key]?.label].filter(Boolean).join(' · ')),el('p',x.description));
+ if(validAvatar(x.avatar_path,x.id)){const photo=el('img');photo.alt='عکس پروفایل '+x.name;photo.className='pelak-storefront-avatar';photo.hidden=true;detail.prepend(photo);void api.avatarURL(x.avatar_path,x.id).then(url=>{if(active&&photo.isConnected&&url){photo.src=url;photo.hidden=false;}}).catch(()=>{});}
  if(digits.test(x.contact_phone??'')){const a=el('a','تماس با فروشگاه');a.href='tel:'+x.contact_phone;detail.append(a);}const stock=el('section');detail.append(stock);inventoryCleanup=mountCategoryCatalog(stock,db,{category:k==='business'?'services':k,storefrontId:x.id});heading.focus();}
  function draw(rows){for(const x of rows){let card;card=createCategoryCard({...x,category:k},{db,category:k,store:true,onOpen:()=>openStore(x,card)});cards.push(card);grid.append(card.node);}}
  async function fetchPage(){
@@ -71,16 +104,16 @@ export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,l
  search.addEventListener('input',debounce);city.addEventListener('input',debounce);sector.addEventListener('change',reset);
  installCategoryFormStyle(root.ownerDocument);
  const directoryHead=el('div');directoryHead.className='pelak-storefront-directory-head';
- const register=btn(k==='property'?'ثبت دفتر مشاور املاک':k==='stay'?'ثبت اقامتگاه':k==='business'?'ثبت کسب‌وکار':'ثبت فروشگاه',()=>{if(cleanup){registration.scrollIntoView({block:'start'});return;}registration.hidden=false;cleanup=mountStorefrontOwner(registration,db,{category:k,registrationOnly:true,onClose:()=>{cleanup?.();cleanup=null;registration.hidden=true;register.focus();}});registration.scrollIntoView({block:'start'});});register.className='pelak-storefront-register';
+ const register=btn(k==='property'?'ثبت دفتر مشاور املاک':k==='stay'?'ثبت اقامتگاه':k==='business'?'ثبت کسب‌وکار':'ثبت فروشگاه',()=>{if(cleanup){registration.scrollIntoView({block:'start'});return;}registration.hidden=false;++epoch;clearTimeout(timer);const trade=k==='business'?initialStoreTrade(sector.value,search.value):'';filters.hidden=true;suggestions.hidden=true;message.hidden=true;grid.hidden=true;detail.hidden=true;pager.reset(false);cleanup=mountStorefrontOwner(registration,db,{category:k,initialTrade:trade,registrationOnly:true,onClose:()=>{cleanup?.();cleanup=null;registration.hidden=true;filters.hidden=false;suggestions.hidden=false;message.hidden=false;detail.hidden=false;reset();register.focus();}});registration.scrollIntoView({block:'start'});});register.className='pelak-storefront-register';
  const filters=el('div');filters.className='pelak-storefront-directory-filters';filters.append(search,...(!location?[city]:[]),...(k==='business'?[sector]:[]));
  directoryHead.append(el('h2',heading||labels[k]),register,filters);registration.hidden=true;registration.className='pelak-storefront-registration';
  root.replaceChildren(directoryHead,registration,suggestions,message,grid,more,detail);
  if(k==='stay')message.textContent='فهرست عمومی این بخش هنوز فعال نیست.';
- else if(initialStoreId&&/^[a-f0-9-]{36}$/i.test(initialStoreId)){const v=++epoch;message.textContent='در حال دریافت فروشگاه…';void db.from(pub).select('id,category,name,city,neighborhood,description,contact_phone,trade_key').eq('id',initialStoreId).eq('category',k).maybeSingle().then(r=>{if(!active||epoch!==v)return;if(r.error||!r.data){message.textContent='فروشگاه در دسترس نیست.';return;}message.textContent='';openStore(r.data,null);}).catch(()=>{if(active)message.textContent='فروشگاه در دسترس نیست.';});}else reset();
+ else if(initialStoreId&&/^[a-f0-9-]{36}$/i.test(initialStoreId)){const v=++epoch;message.textContent='در حال دریافت فروشگاه…';void storefrontAvatarReady(db).then(ready=>db.from(pub).select(publicCols(ready,'id,category,name,city,neighborhood,description,contact_phone,trade_key')).eq('id',initialStoreId).eq('category',k).maybeSingle()).then(r=>{if(!active||epoch!==v)return;if(r.error||!r.data){message.textContent='فروشگاه در دسترس نیست.';return;}message.textContent='';openStore(r.data,null);}).catch(()=>{if(active)message.textContent='فروشگاه در دسترس نیست.';});}else reset();
  return ()=>{active=false;epoch++;clearTimeout(timer);pager.close();clearCards();inventoryCleanup?.();cleanup?.();root.replaceChildren();};
 }
-export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=false}){
- const k=key(category),api=storefrontAPI(db),form=el('form'),status=el('p'),controls=el('div'),editor=el('div'),section=el('section'),grid=el('div');let row,active=true,busy=false;
+export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=false,initialTrade=''}){
+ const k=key(category),api=storefrontAPI(db),form=el('form'),status=el('p'),controls=el('div'),editor=el('div'),section=el('section'),grid=el('div');let row,active=true,busy=false,owner=null,photoFile=null,photoRemove=false,objectURL='',photoReady=false,phoneBusy=false,pendingPhone='';
  installCategoryFormStyle(root.ownerDocument);editor.className='pelak-ad-editor pelak-storefront-editor';
  section.className='pelak-ad-editor__section';grid.className='pelak-ad-editor__grid';controls.className='pelak-ad-editor__actions';
  status.setAttribute('role','status');status.className='pelak-ad-editor__message';
@@ -93,37 +126,62 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
  if(!location){fields.province.append(el('option','فهرست استان‌ها در دسترس نیست'));fields.province.firstChild.value='';fields.city.disabled=true;}
  function label(text,a,wide=false){const l=el('label'),name=el('span',text.replace(/\s*\*\s*$/,''));l.className='pelak-ad-editor__field'+(wide?' pelak-ad-editor__field--wide':'');if(!a.hasAttribute('aria-label'))a.setAttribute('aria-label',text);if(a.required){const star=el('span',' *');star.className='pelak-required-star';star.setAttribute('aria-hidden','true');name.append(star);}l.append(name,a);return l;}
  if(k==='business'){
-  const tradeSearch=el('input');tradeSearch.type='search';tradeSearch.placeholder='مثلاً لوله‌کش';
-  fields.tradeKey.name='tradeKey';fields.tradeKey.required=true;fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن');
-  tradeSearch.oninput=()=>fillTradeSelect(fields.tradeKey,tradeSearch.value,'رسته را انتخاب کن',fields.tradeKey.value);
-  grid.append(label('جست‌وجوی رسته',tradeSearch,true),label('رستهٔ شغلی *',fields.tradeKey,true));
+  fields.tradeKey.name='tradeKey';fields.tradeKey.required=true;fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن',Object.hasOwn(tradeById,initialTrade)?initialTrade:'');
+  grid.append(label('رستهٔ شغلی *',fields.tradeKey,true));
  }
  grid.append(label(k==='property'?'نام دفتر مشاور املاک *':'نام فروشگاه یا کسب‌وکار *',fields.name,true),label('استان *',fields.province),label('شهر *',fields.city),label('محله (اختیاری)',fields.neighborhood,true),label('معرفی کوتاه (اختیاری)',fields.description,true));
- section.append(grid);
+ const photoBox=el('div');photoBox.className='pelak-storefront-photo-box';photoBox.hidden=true;
+ const photo=el('img');photo.className='pelak-storefront-avatar';photo.alt='پیش‌نمایش عکس پروفایل';photo.hidden=true;
+ const photoInput=el('input');photoInput.type='file';photoInput.accept='image/*,.heic,.heif';photoInput.setAttribute('aria-label','عکس پروفایل فروشگاه');
+ const removePhoto=btn('حذف عکس',()=>{photoRemove=true;photoFile=null;photoInput.value='';clearPreview();photo.hidden=true;removePhoto.hidden=true;});removePhoto.hidden=true;
+ function clearPreview(){if(objectURL){URL.revokeObjectURL(objectURL);objectURL='';}photo.removeAttribute('src');}
+ photoInput.onchange=()=>{const f=photoInput.files?.[0];if(!f)return;photoFile=f;photoRemove=false;clearPreview();objectURL=URL.createObjectURL(f);photo.src=objectURL;photo.hidden=false;removePhoto.hidden=false;};
+ photoBox.append(el('strong','عکس یا لوگوی پروفایل (اختیاری)'),photo,photoInput,removePhoto);section.append(photoBox,grid);
  if(k!=='stay'){const notice=el('p','با ارسال برای بررسی، شمارهٔ تأییدشدهٔ حسابت پس از انتشار برای همه نمایش داده می‌شود.');notice.className='pelak-contact-notice';section.append(notice);}
+ const phoneBox=el('section');phoneBox.className='pelak-storefront-phone-box';phoneBox.hidden=true;
+ const phoneText=el('p','برای ارسال، شمارهٔ همراه همین حساب را تأیید کن. لازم نیست از حساب خارج شوی.');
+ const phoneNumber=el('input');phoneNumber.type='tel';phoneNumber.autocomplete='tel';phoneNumber.dir='ltr';phoneNumber.placeholder='09xxxxxxxxx';phoneNumber.setAttribute('aria-label','شماره همراه ایران');
+ const code=el('input');code.inputMode='numeric';code.autocomplete='one-time-code';code.maxLength=6;code.placeholder='کد ۶ رقمی';code.setAttribute('aria-label','کد تأیید شماره');code.hidden=true;
+ const phoneMessage=el('p');phoneMessage.setAttribute('role','status');
+ const checkOwner=async()=>{const u=await api.account();if(!active||u.id!==owner)throw Error('حساب کاربری تغییر کرده است.');return u;};
+ const requestCode=btn('ارسال کد تأیید',async()=>{if(phoneBusy||busy)return;phoneBusy=true;requestCode.disabled=true;verifyCode.disabled=true;pendingPhone='';code.hidden=verifyCode.hidden=true;
+  try{const u=await checkOwner();if(verifiedStorePhone(u)){phoneMessage.textContent='شمارهٔ این حساب تأیید شده است؛ دوباره ارسال برای بررسی را بزن.';return;}const target=normalizeStorePhone(phoneNumber.value);if(!target)throw Error('شمارهٔ همراه ایران را درست وارد کن.');
+   const r=await db.auth.updateUser({phone:target});if(r.error)throw Error('ارسال پیامک تأیید نشد. اگر شماره در حساب دیگری ثبت شده است، با پشتیبانی تماس بگیر.');await checkOwner();if(!active)return;pendingPhone=target;code.hidden=verifyCode.hidden=false;phoneMessage.textContent='کد پیامک را وارد کن.';code.focus();
+  }catch(e){if(active)phoneMessage.textContent=e.message;}finally{phoneBusy=false;requestCode.disabled=verifyCode.disabled=false;}});
+ const verifyCode=btn('تأیید کد',async()=>{if(phoneBusy||busy||!pendingPhone)return;const token=ascii(code.value).trim();if(!/^\d{6}$/.test(token)){phoneMessage.textContent='کد باید ۶ رقم باشد.';return;}phoneBusy=true;requestCode.disabled=verifyCode.disabled=true;
+ try{await checkOwner();const target=pendingPhone;const r=await db.auth.verifyOtp({phone:target,token,type:'phone_change'});if(r.error)throw Error('کد تأیید نشد. دوباره امتحان کن.');const u=await checkOwner();if(!verifiedStorePhone(u)||'+'+String(u.phone).replace(/^\+/,'')!==target)throw Error('تأیید شماره در حساب ثبت نشد.');pendingPhone='';code.value='';phoneBox.hidden=true;status.textContent='شماره تأیید شد. حالا ارسال برای بررسی را بزن.';status.dataset.state='success';
+ }catch(e){if(active)phoneMessage.textContent=e.message;}finally{phoneBusy=false;requestCode.disabled=verifyCode.disabled=false;}});
+ verifyCode.hidden=true;phoneBox.append(phoneText,phoneNumber,requestCode,code,verifyCode,phoneMessage);
+ async function persistStore(send){await checkOwner();row=await api.save(k,payload(send),row?.id);if(!active)return;if(photoReady&&(photoFile||photoRemove)){row=await api.avatar(k,row,photoFile,owner);photoFile=null;photoRemove=false;photoInput.value='';}if(send){await checkOwner();await api.send(row.id);}}
  const save=el('button','ذخیرهٔ پیش‌نویس');save.type='submit';
  const actions=el('div');actions.className='pelak-ad-editor__actions pelak-storefront-actions';
- if(k!=='stay'){const send=btn('ارسال برای بررسی',()=>{if(!validate())return;void doAction(async()=>{row=await api.save(k,payload(true),row?.id);await api.send(row.id);});});send.className='pelak-ad-editor__primary';actions.append(send);}
+ if(k!=='stay'){const send=btn('ارسال برای بررسی',()=>{if(!validate())return;void doAction(async()=>{await persistStore(true);});});send.className='pelak-ad-editor__primary';actions.append(send);}
  else save.className='pelak-ad-editor__primary';actions.append(save);
 
  form.append(section,actions);
  function payload(send=false){return {...Object.fromEntries(Object.entries(fields).map(([a,i])=>[a,i.value])),consent:send||row?.share_verified_phone===true};}
  function validate(){if(!location?.valid()){status.textContent='ابتدا استان و سپس شهر را از فهرست انتخاب کنید.';(!fields.province.value?fields.province:fields.city).focus();return false;}return form.reportValidity();}
- async function doAction(f){if(busy)return;busy=true;form.inert=true;form.setAttribute('aria-busy','true');for(const b of controls.querySelectorAll('button'))b.disabled=true;try{await f();await refresh();}catch(e){if(active)status.textContent=e.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'?'پیش‌نویس ذخیره شد؛ برای ارسال، شمارهٔ همراه ایران را در پلاک من تأیید کن.':e.message;}finally{busy=false;form.inert=false;form.setAttribute('aria-busy','false');for(const b of controls.querySelectorAll('button'))b.disabled=false;}}
+ async function doAction(f){if(busy||phoneBusy)return;busy=true;status.dataset.state='';status.textContent='در حال ذخیره…';form.inert=true;form.setAttribute('aria-busy','true');for(const b of controls.querySelectorAll('button'))b.disabled=true;try{await f();await refresh();}catch(e){if(active){status.dataset.state='error';if(e.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'){status.textContent='پیش‌نویس ذخیره شد، اما هنوز ارسال نشده است. شماره همراه همین حساب را تأیید کن.';phoneBox.hidden=false;phoneBox.scrollIntoView({block:'center'});}else status.textContent=e.message;}}finally{busy=false;form.inert=false;form.setAttribute('aria-busy','false');for(const b of controls.querySelectorAll('button'))b.disabled=false;}}
  async function refresh(){
-  row=await api.mine(k);if(!active)return;
+  const u=await api.account();if(owner&&owner!==u.id)throw Error('حساب کاربری تغییر کرده است.');owner=u.id;
+  row=await api.mine(k);photoReady=await storefrontAvatarReady(db);if(!active)return;
+  photoBox.hidden=!photoReady;photoBox.inert=!!row&&!['draft','returned'].includes(row.status);
+  if(!photoFile){clearPreview();photo.hidden=true;removePhoto.hidden=!row?.avatar_path;if(photoReady&&row?.avatar_path){const path=row.avatar_path;void api.avatarURL(path,row.id).then(url=>{if(active&&!photoFile&&!photoRemove&&row?.avatar_path===path&&url){photo.src=url;photo.hidden=false;}}).catch(()=>{});}}
+  phoneBox.hidden=k==='stay'||(!!row&&!['draft','returned'].includes(row.status))||verifiedStorePhone(u);
+  
   for(const a of ['name','neighborhood','description'])fields[a].value=row?.[a]??'';
   location?.setCity(row?.city??'',fields.province.value);
-  if(k==='business'){fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن',row?.trade_key??'');}
+  if(k==='business'){fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن',row?.trade_key??(Object.hasOwn(tradeById,initialTrade)?initialTrade:''));}
   form.hidden=!!row&&!['draft','returned'].includes(row.status);
-  status.textContent=row?({draft:'پیش‌نویس',pending:'منتظر بررسی',returned:'برگشت برای اصلاح',approved:'نمایش عمومی فعال است'}[row.status]??''):'';
+  status.dataset.state='success';status.textContent=row?({draft:'پیش‌نویس ذخیره شد؛ هنوز ارسال نشده است.',pending:'درخواست ارسال شد و در انتظار تأیید مدیریت است.',returned:'برگشت برای اصلاح',approved:'نمایش عمومی فعال است'}[row.status]??''):'';
   controls.replaceChildren();
   if(row?.status==='approved'&&!registrationOnly)controls.append(btn('توقف نمایش عمومی',()=>void doAction(()=>api.publish(row.id,false))));
  }
- form.onsubmit=e=>{e.preventDefault();if(!validate())return;void doAction(async()=>{row=await api.save(k,payload(),row?.id);});};
+ form.onsubmit=e=>{e.preventDefault();if(!validate())return;void doAction(async()=>{await persistStore(false);});};
  const heading=el('h2',k==='property'?'ثبت دفتر مشاور املاک':k==='business'?'ثبت کسب‌وکار':k==='stay'?'ثبت اقامتگاه':'ثبت فروشگاه');
- const head=el('div');head.className='pelak-storefront-editor-head';head.append(heading);if(onClose)head.append(btn('بستن فرم',()=>{if(!busy)onClose();}));editor.append(head,form,controls,status);root.replaceChildren(editor);void refresh().catch(error=>{if(active){status.textContent=error.message;if(error.message==='اول وارد حساب پلاک شو.'){const signIn=btn('ورود به پلاک',()=>{if(window.pelakNavigate)window.pelakNavigate('auth');else window.location.assign('/?pelakView=auth');});signIn.className='pelak-ad-editor__primary';controls.replaceChildren(signIn);}}});
- return ()=>{active=false;root.replaceChildren();};
+ const head=el('div');head.className='pelak-storefront-editor-head';head.append(heading);if(onClose)head.append(btn('بستن فرم',()=>{if(!busy)onClose();}));editor.append(head,form,phoneBox,controls,status);root.replaceChildren(editor);void refresh().catch(error=>{if(active){status.textContent=error.message;if(error.message==='اول وارد حساب پلاک شو.'){const signIn=btn('ورود به پلاک',()=>{if(window.pelakNavigate)window.pelakNavigate('auth');else window.location.assign('/?pelakView=auth');});signIn.className='pelak-ad-editor__primary';controls.replaceChildren(signIn);}}});
+ const listener=db.auth.onAuthStateChange?.((event,session)=>{if(event==='SIGNED_OUT'||(event==='SIGNED_IN'&&owner&&session?.user?.id!==owner)){active=false;clearPreview();photoFile=null;pendingPhone='';form.hidden=true;phoneBox.hidden=true;controls.replaceChildren();status.textContent='حساب تغییر کرد؛ فرم را دوباره باز کن.';}});
+ return ()=>{active=false;listener?.data?.subscription?.unsubscribe?.();clearPreview();photoFile=null;pendingPhone='';root.replaceChildren();};
 }
 export function mountStorefrontReview(root,db){
  const api=storefrontAPI(db),nav=el('nav'),status=el('p'),list=el('div');let k='property',epoch=0;
@@ -147,3 +205,4 @@ export function mountStorefrontReview(root,db){
  const listener=db.auth.onAuthStateChange?.(()=>{++epoch;list.replaceChildren();for(const [a,b] of Object.entries(controls))b.textContent=labels[a];setTimeout(()=>{if(root.contains(nav))void render();},0);});
  void render();return ()=>{++epoch;listener?.data?.subscription?.unsubscribe?.();root.replaceChildren();};
 }
+
