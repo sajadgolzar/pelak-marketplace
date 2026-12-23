@@ -1,7 +1,6 @@
 const origin = "https://wzhnkciopeqdbnbknwun.supabase.co";
 const publicKey = "sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d";
-const imageRoute = "/object/sign/car-images/";
-const renderedRoute = "/render/image/sign/car-images/";
+const buckets = new Set(["car-images","pelak-category-photos"]);
 
 const firstPath = paths => {
   const path = Array.isArray(paths) ? paths[0] : null;
@@ -14,9 +13,11 @@ export function listingShareCover(id, paths) {
     ? "https://pelakauto.ir/ads/" + id.toLowerCase() + "/cover" : null;
 }
 
-export async function publicListingPreview(paths, fetcher, {thumbnail=false,originalExpiresIn=86400}={}) {
+export async function publicListingPreview(paths, fetcher, {thumbnail=false,originalExpiresIn=86400,bucket="car-images"}={}) {
   const path = firstPath(paths);
-  if (!path) return null;
+  if (!path || !buckets.has(bucket)) return null;
+  const imageRoute = "/object/sign/"+bucket+"/";
+  const renderedRoute = "/render/image/sign/"+bucket+"/";
   try {
     const object = path.split("/").map(encodeURIComponent).join("/");
     const response = await fetcher(origin + "/storage/v1" + imageRoute + object, {

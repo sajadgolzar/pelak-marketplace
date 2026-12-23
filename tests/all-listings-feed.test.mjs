@@ -36,7 +36,7 @@ test('all active category capability gates, geography, search, expiry and page o
   assert(q[k].ops.some(op=>op[0]==='order'&&op[1]==='id'&&op[2].ascending===false));
   assert(q[k].ops.some(op=>op[0]==='limit'));assert(!q[k].ops.some(op=>op[0]==='range'));
  }
- assert(q.catalog.ops.some(op=>op[0]==='gt'&&op[1]==='expires_at'));
+ assert(q.catalog.ops.some(op=>op[0]==='or'&&op[1].startsWith('expires_at.is.null,expires_at.gt.')));
  assert(q.catalog.ops.some(op=>op[0]==='or'&&op[1].includes('نقاشی')));
  const empty=buildAllCategoryQueries(db,{capabilities:{public:[]}});assert.equal(empty.catalog,null);assert.equal(empty.shops,null);
  const p=query();applySearchLocation(p,{province:'گیلان',cities:['رشت','انزلی']});assert.deepEqual(p.ops,[['in','city',['رشت','انزلی']]]);
