@@ -81,7 +81,7 @@ async function run(){
     await services.locator('summary').click();assert.equal(await services.getAttribute('open'),'');
     await page.locator('#pelakRealCategoryTabs [data-category=auto]').click();
     await page.locator('#carsGrid .car-card').first().waitFor({state:'visible'});
-    console.log(JSON.stringify({paymentFooter:label,...layout}));
+    console.log('PAYMENT_FOOTER '+JSON.stringify({paymentFooter:label,...layout}));
    }
    await context.close();
   }}finally{await browser.close()}
