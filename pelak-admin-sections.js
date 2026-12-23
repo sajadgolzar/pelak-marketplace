@@ -1,6 +1,6 @@
 (function(){'use strict';
  const titles={
-  fa:{followup:'✎ ثبت‌های ناتمام',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 تأیید کسب‌وکارها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
+  fa:{followup:'ثبت‌های ناتمام',accounts:'ورود حساب‌ها',stats:'آمار',reports:'گزارش آگهی',listings:'مدیریت آگهی‌ها',showrooms:'تأیید کسب‌وکارها',support:'پشتیبانی',bugs:'گزارش خطا',access:'دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
   en:{followup:'✎ Unfinished listings',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Business approvals',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
   ar:{followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 اعتماد الأنشطة التجارية',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
   ka:{followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ბიზნესების დამტკიცება',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
@@ -37,10 +37,10 @@
   listingTabs.setAttribute('role','group');
   listingTabs.setAttribute('aria-label','فیلتر وضعیت آگهی‌ها');
   const statusOptions=[
-   ['pending','🔎 بررسی و انتشار'],
-   ['draft','📝 پیش‌نویس'],
-   ['archived','⌛ منقضی‌شده'],
-   ['published','🟢 منتشرشده']
+   ['pending','بررسی و انتشار'],
+   ['draft','پیش‌نویس'],
+   ['archived','منقضی / غیرفعال'],
+   ['published','منتشرشده']
   ];
   const statusButtons=[];
   for(const [value,label] of statusOptions){
@@ -65,7 +65,7 @@
   const pendingEdits=document.createElement('div');pendingEdits.id='pelakAdminPendingRevisions';pendingEdits.hidden=true;
   const draftArea=document.createElement('section');draftArea.id='pelakUnifiedDrafts';draftArea.hidden=true;
   const propertyDetails=document.createElement('details');propertyDetails.id='pelakDraftProperty';
-  const propertySummary=document.createElement('summary');propertySummary.textContent='🏠 املاک · پیش‌نویس خصوصی';propertyDetails.append(propertySummary);
+  const propertySummary=document.createElement('summary');propertySummary.textContent='پیش‌نویس‌های خصوصی املاک (بخش قبلی)';propertyDetails.append(propertySummary);
   draftArea.append(propertyDetails);
   const draftStyle=document.createElement('style');draftStyle.textContent='#pelakUnifiedDrafts[hidden],#pelakDraftProperty[hidden]{display:none!important}#pelakDraftProperty{border:1px solid #d6e0eb;border-radius:12px;padding:10px;margin:12px 0;background:#f7f9fc}#pelakDraftProperty summary{cursor:pointer;font-weight:750;color:#16304d}';
   document.head.append(draftStyle);
@@ -83,6 +83,9 @@
   const listingTabLabel=document.createElement('span'),listingBadge=document.createElement('span');
   const pendingButton=statusButtons.find(b=>b.dataset.status==='pending');
   const pendingBadge=document.createElement('span');
+  const statusBadges={pending:pendingBadge};
+  for(const b of statusButtons){if(b.dataset.status==='pending')continue;const badge=document.createElement('span');badge.className='pelak-admin-pending-count';badge.textContent='—';badge.title='در حال دریافت شمارش';statusBadges[b.dataset.status]=badge;b.append(badge);}
+  const scopeNote=document.createElement('p');scopeNote.className='pelak-admin-scope-note';scopeNote.setAttribute('role','status');scopeNote.hidden=true;listingTabs.after(scopeNote);
   for(const badge of [listingBadge,pendingBadge]){
    badge.className='pelak-admin-pending-count';badge.hidden=true;
   }
@@ -98,22 +101,26 @@
    if(badge.textContent!==current)badge.textContent=current;
    badge.hidden=!visible;
    badge.dataset.state=value===0?'clear':'attention';
-   badge.title=value===null?'شمارش در دسترس نیست':'منتظر بررسی: '+current;
+   badge.title=value===null?'شمارش در دسترس نیست':'تعداد: '+current;
    badge.setAttribute('aria-label',badge.title);
   }
   function countVisible(){return !!adminUser()&&!root.hidden&&!root.classList.contains('hidden')&&!document.hidden;}
   function clearListingCounts(){
    ++countEpoch;countActor=null;countBusy=false;countAgain=false;countChecked=0;countState=null;
-   paintCount(listingBadge,null,false);paintCount(pendingBadge,null,false);
+   paintCount(listingBadge,null,countVisible());for(const badge of Object.values(statusBadges))paintCount(badge,null,countVisible());
    categoryTabs.hidden=true;categoryTabs.replaceChildren();
    filter.querySelector('select[aria-label="فیلتر دستهٔ آگهی‌های مدیریت"]')?.parentElement.classList.remove('pelak-counted-category-select');
   }
   function paintListingCounts(){
-   const visible=countVisible()&&countActor===adminUser()&&countState!==null;
-   paintCount(listingBadge,countState?.total??null,visible);
-   paintCount(pendingBadge,countState?.total??null,visible);
+   const visible=countVisible(),verified=countActor===adminUser()&&countState!==null;
+   const state=verified?countState:null;
+   paintCount(listingBadge,state?.total??null,visible);
+   for(const [key,badge] of Object.entries(statusBadges))paintCount(badge,key==='pending'?state?.total??null:state?.statusTotals?.[key]??null,visible);
+   const status=document.getElementById('adminStatusFilter').value;
+   scopeNote.hidden=!(status==='archived'&&active==='listings'&&state?.role==='super_admin');
+   scopeNote.textContent=scopeNote.hidden?'':'فعلاً منقضی و غیرفعالِ خودرو در این بخش قابل مدیریت است؛ شمارش کامل سایر دسته‌ها پس از تکمیل مسیر مدیریت سرور اضافه می‌شود.';
    const select=filter.querySelector('select[aria-label="فیلتر دستهٔ آگهی‌های مدیریت"]');
-   const showCategories=visible&&countState.role==='super_admin'&&active==='listings'&&
+   const showCategories=visible&&state?.role==='super_admin'&&active==='listings'&&
     document.getElementById('adminStatusFilter').value==='pending'&&select&&!select.parentElement.hidden;
    categoryTabs.hidden=!showCategories;
    select?.parentElement.classList.toggle('pelak-counted-category-select',!!showCategories);
@@ -182,8 +189,18 @@
      }
     }
     const total=carCount===null||categoryTotal===null?null:countNumber(carCount+categoryTotal);
-    countState={total,byCategory,role:verifiedRole};
-    paintListingCounts();
+    // Additional status counters reflect the same listing-query scopes. The non-car archived list lacks a complete privileged endpoint, so never claim a complete total.
+    const statusTotals={draft:null,published:null,archived:null};
+    countState={total,byCategory,role:verifiedRole,statusTotals};paintListingCounts();
+    for(const status of ['draft','published','archived']){
+     if(!current())return;
+     if(status==='archived'&&verifiedRole==='super_admin')continue;
+     const results=await Promise.allSettled([db.rpc('pelak_admin_review_page_v1',{p_status:status,p_risk:'all',p_offset:0,p_limit:1}),verifiedRole==='super_admin'?(queue?queue.categoryReviewCount(db,{status,category:'all'}):Promise.reject(Error('category unavailable'))):Promise.resolve(0)]);
+     if(!current())return;
+     const carResult=results[0].status==='fulfilled'&&!results[0].value?.error?countNumber(results[0].value?.data?.matching):null;
+     const other=results[1].status==='fulfilled'?countNumber(results[1].value):null;
+     statusTotals[status]=carResult===null||other===null?null:countNumber(carResult+other);paintListingCounts();
+    }
    }catch{
     if(current()){countState={total:null,byCategory:{},role:null};paintListingCounts();}
    }finally{
@@ -199,6 +216,34 @@
    '#pelakAdminPendingCategoryTabs[hidden],.pelak-counted-category-select{display:none!important}'+
    '#pelakAdminPendingCategoryTabs button{flex:none;white-space:nowrap;min-height:44px}#pelakAdminPendingCategoryTabs button[aria-pressed="true"]{background:#10233f;color:#fff;border-color:#10233f}';
   document.head.append(countStyle);
+  const dashboardStyle=document.createElement('style');dashboardStyle.id='pelak-admin-dashboard-v2';dashboardStyle.textContent=`
+#adminPanel > .wrap > .panel{padding:16px!important;background:#fff;border-radius:20px}
+#adminPanel .section-head h2{font-size:clamp(20px,5vw,29px);margin:0 0 4px}
+#pelakAdminTabs{position:relative!important;top:auto!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:7px!important;background:#f3f6fa!important;padding:8px!important;margin:12px 0!important}
+#pelakAdminTabs button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;min-height:62px!important;font-size:13px!important;border-radius:11px!important;white-space:normal;line-height:1.55!important}
+#pelakAdminTabs button[hidden]{display:none!important}
+#pelakAdminTabs .pelak-admin-pending-count:not([hidden]),#pelakListingStatusTabs .pelak-admin-pending-count:not([hidden]),#pelakAdminPendingCategoryTabs .pelak-admin-pending-count:not([hidden]){display:inline-flex!important;align-items:center;justify-content:center;min-width:24px;min-height:22px;margin:0 3px;padding:2px 6px;font-size:12px!important;font-weight:800;border-radius:99px;background:#ffe8b5;color:#694800;line-height:1.35}
+#adminPanel .pelak-admin-pending-count[data-state=clear]{background:#e2f1e8!important;color:#215b44!important}
+#pelakListingStatusTabs{display:grid!important;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px;margin:8px 0 12px!important}
+#pelakListingStatusTabs button{display:flex!important;align-items:center;justify-content:center;flex-wrap:wrap;gap:5px;min-height:48px!important;padding:8px 5px!important;white-space:normal;font-size:13px!important}
+#pelakAdminPendingCategoryTabs:not([hidden]){display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));max-height:none;overflow:visible;padding:0!important;gap:5px!important}
+#pelakAdminPendingCategoryTabs button{white-space:normal!important;min-width:0!important;font-size:12px!important;display:flex;align-items:center;justify-content:space-between;gap:3px;padding:6px!important}
+#adminPanel .pelak-admin-category-filter{display:flex;align-items:center;gap:9px;margin:10px 0;font-weight:700;font-size:13px}
+#adminPanel .pelak-admin-category-filter select{flex:1;min-width:0;min-height:44px;background:white;border:1px solid #d5dfe9;border-radius:10px;font:inherit;padding:6px 10px}
+#adminPanel .pelak-admin-category-filter[hidden],#adminPanel .pelak-counted-category-select{display:none!important}
+#adminPanel .pelak-admin-scope-note:not([hidden]){font-size:12px;line-height:1.8;background:#fff4d8;color:#684707;border-radius:10px;padding:8px;margin:3px 0 10px}
+#adminPanel #adminListings{display:grid!important;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:10px}
+#adminPanel #adminListings>article{padding:12px!important;border-radius:13px!important;box-shadow:none!important;min-width:0}
+#adminPanel #adminListings>article h3{margin:6px 0!important;font-size:16px!important}
+#adminPanel #adminListings .pelak-admin-category-card details{background:#f4f7fa;border-radius:10px;padding:9px;margin:7px 0}
+#adminPanel #adminListings .pelak-admin-category-card details p{font-size:13px;line-height:1.65;margin:6px 0;overflow-wrap:anywhere}
+#adminPanel #adminListings .pelak-admin-category-card details summary{font-weight:750;cursor:pointer}
+#adminPanel #adminListings .pelak-admin-category-card>button{margin:5px 0;min-height:44px}
+#pelakBusinessReviewTabs{display:grid!important;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px!important}
+#pelakBusinessReviewTabs button{min-width:0;white-space:normal!important;font-size:12px!important;padding:8px 6px!important;line-height:1.6}
+@media(max-width:640px){#adminPanel>.wrap>.panel{padding:11px!important}#pelakListingStatusTabs{grid-template-columns:repeat(2,minmax(0,1fr))}#pelakAdminTabs{grid-template-columns:repeat(3,minmax(0,1fr))}#pelakAdminPendingCategoryTabs:not([hidden]),#pelakBusinessReviewTabs{grid-template-columns:repeat(2,minmax(0,1fr))}#pelakAdminTabs button{font-size:12px!important;min-height:64px!important}}
+`;
+  document.head.append(dashboardStyle);
 
   const reviewNames={
    fa:['در انتظار تأیید','شمارش در دسترس نیست','حداقل'],
@@ -209,12 +254,12 @@
   const badgeStyle=document.createElement('style');
   badgeStyle.textContent='#pelakAdminButton-showrooms .pelak-admin-showroom-review-count:not([hidden]){display:inline-block;margin-inline-start:.5em;border-radius:20px;padding:2px 8px;background:#ffe5a8;color:#654009;font-size:.81em;font-weight:800}#pelakAdminButton-showrooms .pelak-admin-showroom-review-count[data-state="clear"]{background:#e5f3ed;color:#225a44}';
   document.head.append(badgeStyle);
-  const showroomTitle=document.createElement('h3');showroomTitle.textContent='🏬 مدیریت نمایشگاه‌های ثبت‌شده';
+  const showroomTitle=document.createElement('h3');showroomTitle.textContent='نمایشگاه‌های خودرو';
   const showroomHint=document.createElement('p');showroomHint.className='hint';
   showroomHint.textContent='تمام نمایشگاه‌ها؛ مشاهده جزئیات، تغییر وضعیت تأیید و نمایش عمومی. حذف دائمی فقط وقتی داده وابسته‌ای وجود نداشته باشد مجاز است.';
   const showroomControls=document.createElement('div');showroomControls.className='pelak-admin-showroom-controls';
   const showroomSearch=document.createElement('input');showroomSearch.type='search';
-  showroomSearch.placeholder='جست‌وجوی نام نمایشگاه، شهر یا ایمیل';
+  showroomSearch.placeholder='نام کسب‌وکار، شهر یا ایمیل';
   showroomSearch.setAttribute('aria-label','جست‌وجوی نمایشگاه');
   const showroomFilter=document.createElement('select');showroomFilter.setAttribute('aria-label','فیلتر وضعیت نمایشگاه');
   for(const [value,label] of [['','همه وضعیت‌ها'],['approved','تأییدشده'],['pending','در انتظار'],['rejected','ردشده']]){
