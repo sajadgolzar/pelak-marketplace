@@ -2,6 +2,7 @@ import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak
 import {findTrades} from './pelak-trade-taxonomy.mjs';
 import {categoryLabels} from './pelak-category-drafts.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
+import {enrichStorefrontAvatars} from './pelak-storefront-avatar.mjs';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const terms=s=>String(s??'').normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100);
 const groups={auto:'خودرو',...categoryLabels,business:'فروشگاه و کسب‌وکار'};
@@ -48,11 +49,12 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
   let src;try{src=buildAllCategoryQueries(db,{capabilities,location,term:search.value,pages:statusPages});}catch(e){if(token===generation)status.textContent='جستجو در دسترس نیست.';throw e;}
   const active=Object.keys(size).filter(k=>src[k]);
   const values=await Promise.allSettled(active.map(k=>src[k]));if(dead||token!==generation)return false;
-  const failures=new Set();
+  const failures=new Set();let stores=[];
   active.forEach((k,i)=>{const v=values[i];if(v.status!=='fulfilled'||v.value?.error||!Array.isArray(v.value?.data)){failures.add(k);return;}
    const incoming=v.value.data,slice=incoming.slice(0,size[k]);pages[k]={offset:(pages[k]?.offset??0)+slice.length,done:incoming.length<=size[k]};
-   for(const row of slice){if(k==='car')add('auto',row);else if(k==='catalog'&&src.categories.has(row.category))add(row.category,row);else if(k==='shops'&&src.storeCategories.includes(row.category))add('business',row,true);}
+   for(const row of slice){if(k==='car')add('auto',row);else if(k==='catalog'&&src.categories.has(row.category))add(row.category,row);else if(k==='shops'&&src.storeCategories.includes(row.category))stores.push(row);}
   });
+  if(stores.length){const enriched=await enrichStorefrontAvatars(db,stores);if(dead||token!==generation)return false;for(const row of enriched)add('business',row,true);}
   retries=failures.size?failures:null;
   if(retries){status.textContent='برخی دسته‌ها پاسخ ندادند. نتایج قبلی محفوظ است؛ دوباره تلاش کن.';throw new Error('failed source');}
   status.textContent=seen.size?'نتایج به تفکیک دسته':'آگهی مطابق جستجو پیدا نشد.';

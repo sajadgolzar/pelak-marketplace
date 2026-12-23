@@ -1,5 +1,7 @@
 import {installCategoryFormStyle} from './pelak-category-form-style.mjs';
 import {applySearchLocation} from './pelak-all-category-search.mjs';
+import {storefrontAvatarReady,enrichStorefrontAvatars,validAvatar,inspectAvatarJpeg} from './pelak-storefront-avatar.mjs';
+export {storefrontAvatarReady};
 import {bindNearEnd} from './pelak-near-end.mjs';
 import {createCategoryCard} from './pelak-category-card.mjs';
 import {mountCategoryCatalog} from './pelak-category-catalog.mjs';
@@ -30,11 +32,8 @@ export function verifiedStorePhone(u){const p=String(u?.phone??'').trim();return
 export function normalizeStorePhone(v){let n=ascii(v).replace(/[\s()-]/g,'');if(/^09[0-9]{9}$/.test(n))n='+98'+n.slice(1);else if(/^989[0-9]{9}$/.test(n))n='+'+n;else if(/^00989[0-9]{9}$/.test(n))n='+'+n.slice(2);return irMobile.test(n)?n:'';}
 export function initialStoreTrade(selected,query){if(Object.hasOwn(tradeById,selected))return selected;const exact=Object.values(tradeById).filter(t=>normalizeTrade(t.label)===normalizeTrade(query));if(exact.length===1)return exact[0].id;const matches=query?.trim()?findTrades(query):[];return matches.length===1?matches[0].id:'';}
 const avatarBucket='pelak-storefront-avatars';
-const avatarFlags=new WeakMap();
-export async function storefrontAvatarReady(db){if(!avatarFlags.has(db))avatarFlags.set(db,Promise.resolve().then(()=>db.rpc('pelak_storefront_avatar_ready_v1')).then(r=>!r.error&&r.data===true).catch(()=>false));return avatarFlags.get(db);}
 function cols(ready){return select+(ready?',avatar_path':'');}
 function publicCols(ready,base){return base+(ready?',avatar_path':'');}
-function validAvatar(path,id){return typeof path==='string'&&uuid.test(id)&&path.startsWith(id+'/')&&/^[a-f0-9-]{36}\/[a-f0-9-]{36}\.jpg$/i.test(path);}
 
 export function storefrontAPI(db){
  async function account(){const u=unpack(await db.auth.getUser())?.user;if(!u?.id)throw new Error('اول وارد حساب پلاک شو.');return u;}
@@ -57,22 +56,24 @@ export function storefrontAPI(db){
    await sameOwner(owner);const bucket=db.storage.from(avatarBucket);
    const previous=row.avatar_path??null;let path=null;
    if(file){const jpeg=await prepareListingJpeg(file,{maxBytes:12*1024*1024,maxEdge:720,quality:.82,maxPixels:50_000_000,maxOutputBytes:1024*1024});await sameOwner(owner);path=row.id+'/'+crypto.randomUUID()+'.jpg';const result=await bucket.upload(path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false});if(result.error)throw Error('بارگذاری عکس ناموفق بود. دوباره تلاش کن.');}
-   await sameOwner(owner);
+   try{await sameOwner(owner);
    let q=db.from(table).update({avatar_path:path}).eq('id',row.id).eq('owner_id',owner).eq('category',key(k)).in('status',['draft','returned']);
    q=previous?q.eq('avatar_path',previous):q.is('avatar_path',null);
    const result=await q.select(cols(true)).maybeSingle();
    if(result.error||!result.data){throw Error('ذخیره عکس تأیید نشد. فرم محفوظ است؛ دوباره تلاش کن.');}
-   if(validAvatar(previous,row.id)&&previous!==path)await bucket.remove([previous]).catch(()=>null);
-   return result.data;
+   let cleanupWarning=false;
+   if(validAvatar(previous,row.id)&&previous!==path){try{await sameOwner(owner);const removed=await bucket.remove([previous]);if(removed.error)cleanupWarning=true;else if(!Array.isArray(removed.data)||!removed.data.length){const check=await bucket.createSignedUrl(previous,1);cleanupWarning=!check.error&&Boolean(check.data?.signedUrl);}}catch{cleanupWarning=true;}}
+   return {...result.data,...(cleanupWarning?{_avatarCleanupWarning:true}:{})};}catch(e){if(path){try{await sameOwner(owner);await bucket.remove([path]);}catch{}}throw e;}
   },
   async avatarURL(path,id){if(!validAvatar(path,id))return '';const r=await db.storage.from(avatarBucket).createSignedUrl(path,120);return !r.error?r.data?.signedUrl??'':'';},
   async send(id){await actor();return unpack(await db.rpc('pelak_storefront_review',{p_id:id,p_return:false}));},
   async return(id){await actor();return unpack(await db.rpc('pelak_storefront_review',{p_id:id,p_return:true}));},
   async counts(){await actor();return Object.fromEntries((unpack(await db.rpc('pelak_storefront_review_count'))??[]).map(r=>[r.category,Number(r.pending_count)]));},
-  async pending(k){await this.counts();return unpack(await db.from(table).select(select).eq('category',key(k)).eq('status','pending').order('created_at',{ascending:true}).limit(50))??[];},
+  async pending(k){await this.counts();return unpack(await db.from(table).select(cols(await storefrontAvatarReady(db))).eq('category',key(k)).eq('status','pending').order('created_at',{ascending:true}).limit(50))??[];},
+  async markAvatarReviewed(id,path){await actor();if(!validAvatar(path,id))throw Error('مسیر عکس نامعتبر است.');const result=unpack(await db.rpc('pelak_storefront_avatar_review_v1',{p_id:id,p_path:path}));if(result!==true)throw Error('بررسی عکس ثبت نشد.');},
   async publish(id,on){await actor();return unpack(await db.rpc('pelak_storefront_publish',{p_id:id,p_publish:on===true}));},
   async directory(k,location){key(k);if(k==='stay')return [];let q=db.from(pub).select(publicCols(await storefrontAvatarReady(db),'id,name,city,neighborhood,description,contact_phone,trade_key')).eq('category',k);if(location)q=applySearchLocation(q,location);return unpack(await q.order('city').order('name').limit(100))??[];},
-  async searchDirectory(k,{query='',trade='',city='',offset=0,limit=25,location}={}){key(k);if(k==='stay')return [];const text=String(query??'').trim().slice(0,100);const matches=k==='business'&&text?findTrades(text).slice(0,30).map(t=>t.id):[];if(location?.cities?.length){const term=String(text).normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();let q=applySearchLocation(db.from(pub).select(publicCols(await storefrontAvatarReady(db),'id,category,name,city,neighborhood,description,contact_phone,trade_key')).eq('category',k),location);if(trade)q=q.eq('trade_key',trade);if(term)q=q.or(['name','city','description'].map(f=>f+'.ilike.%'+term+'%').concat(matches.filter(t=>/^[a-z0-9-]+$/.test(t)).map(t=>'trade_key.eq.'+t)).join(','));return unpack(await q.order('city').order('name').order('id').range(offset,offset+limit-1))??[];}return unpack(await db.rpc('pelak_search_storefronts_v1',{p_category:k,p_query:text,p_trade_matches:matches,p_trade:trade,p_city:city,p_offset:offset,p_limit:limit}))??[];}
+  async searchDirectory(k,{query='',trade='',city='',offset=0,limit=25,location}={}){key(k);if(k==='stay')return [];const text=String(query??'').trim().slice(0,100);const matches=k==='business'&&text?findTrades(text).slice(0,30).map(t=>t.id):[];if(location?.city||location?.province||location?.cities?.length){const term=String(text).normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();let q=applySearchLocation(db.from(pub).select(publicCols(await storefrontAvatarReady(db),'id,category,name,city,neighborhood,description,contact_phone,trade_key')).eq('category',k),location);if(trade)q=q.eq('trade_key',trade);if(term)q=q.or(['name','city','description'].map(f=>f+'.ilike.%'+term+'%').concat(matches.filter(t=>/^[a-z0-9-]+$/.test(t)).map(t=>'trade_key.eq.'+t)).join(','));return unpack(await q.order('city').order('name').order('id').range(offset,offset+limit-1))??[];}return enrichStorefrontAvatars(db,unpack(await db.rpc('pelak_search_storefronts_v1',{p_category:k,p_query:text,p_trade_matches:matches,p_trade:trade,p_city:city,p_offset:offset,p_limit:limit}))??[]);}
  };
 }
 export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,location,heading}){
@@ -113,7 +114,7 @@ export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,l
  return ()=>{active=false;epoch++;clearTimeout(timer);pager.close();clearCards();inventoryCleanup?.();cleanup?.();root.replaceChildren();};
 }
 export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=false,initialTrade=''}){
- const k=key(category),api=storefrontAPI(db),form=el('form'),status=el('p'),controls=el('div'),editor=el('div'),section=el('section'),grid=el('div');let row,active=true,busy=false,owner=null,photoFile=null,photoRemove=false,objectURL='',photoReady=false,phoneBusy=false,pendingPhone='';
+ const k=key(category),api=storefrontAPI(db),form=el('form'),status=el('p'),controls=el('div'),editor=el('div'),section=el('section'),grid=el('div');let row,active=true,busy=false,owner=null,photoFile=null,photoRemove=false,objectURL='',photoReady=false,phoneBusy=false,pendingPhone='',avatarCleanupWarning=false;
  installCategoryFormStyle(root.ownerDocument);editor.className='pelak-ad-editor pelak-storefront-editor';
  section.className='pelak-ad-editor__section';grid.className='pelak-ad-editor__grid';controls.className='pelak-ad-editor__actions';
  status.setAttribute('role','status');status.className='pelak-ad-editor__message';
@@ -152,7 +153,7 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
  try{await checkOwner();const target=pendingPhone;const r=await db.auth.verifyOtp({phone:target,token,type:'phone_change'});if(r.error)throw Error('کد تأیید نشد. دوباره امتحان کن.');const u=await checkOwner();if(!verifiedStorePhone(u)||'+'+String(u.phone).replace(/^\+/,'')!==target)throw Error('تأیید شماره در حساب ثبت نشد.');pendingPhone='';code.value='';phoneBox.hidden=true;status.textContent='شماره تأیید شد. حالا ارسال برای بررسی را بزن.';status.dataset.state='success';
  }catch(e){if(active)phoneMessage.textContent=e.message;}finally{phoneBusy=false;requestCode.disabled=verifyCode.disabled=false;}});
  verifyCode.hidden=true;phoneBox.append(phoneText,phoneNumber,requestCode,code,verifyCode,phoneMessage);
- async function persistStore(send){await checkOwner();row=await api.save(k,payload(send),row?.id);if(!active)return;if(photoReady&&(photoFile||photoRemove)){row=await api.avatar(k,row,photoFile,owner);photoFile=null;photoRemove=false;photoInput.value='';}if(send){await checkOwner();await api.send(row.id);}}
+ async function persistStore(send){await checkOwner();row=await api.save(k,payload(send),row?.id);if(!active)return;if(photoReady&&(photoFile||photoRemove)){row=await api.avatar(k,row,photoFile,owner);avatarCleanupWarning=Boolean(row._avatarCleanupWarning);photoFile=null;photoRemove=false;photoInput.value='';}if(send){await checkOwner();await api.send(row.id);}}
  const save=el('button','ذخیرهٔ پیش‌نویس');save.type='submit';
  const actions=el('div');actions.className='pelak-ad-editor__actions pelak-storefront-actions';
  if(k!=='stay'){const send=btn('ارسال برای بررسی',()=>{if(!validate())return;void doAction(async()=>{await persistStore(true);});});send.className='pelak-ad-editor__primary';actions.append(send);}
@@ -161,7 +162,7 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
  form.append(section,actions);
  function payload(send=false){return {...Object.fromEntries(Object.entries(fields).map(([a,i])=>[a,i.value])),consent:send||row?.share_verified_phone===true};}
  function validate(){if(!location?.valid()){status.textContent='ابتدا استان و سپس شهر را از فهرست انتخاب کنید.';(!fields.province.value?fields.province:fields.city).focus();return false;}return form.reportValidity();}
- async function doAction(f){if(busy||phoneBusy)return;busy=true;status.dataset.state='';status.textContent='در حال ذخیره…';form.inert=true;form.setAttribute('aria-busy','true');for(const b of controls.querySelectorAll('button'))b.disabled=true;try{await f();await refresh();}catch(e){if(active){status.dataset.state='error';if(e.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'){status.textContent='پیش‌نویس ذخیره شد، اما هنوز ارسال نشده است. شماره همراه همین حساب را تأیید کن.';phoneBox.hidden=false;phoneBox.scrollIntoView({block:'center'});}else status.textContent=e.message;}}finally{busy=false;form.inert=false;form.setAttribute('aria-busy','false');for(const b of controls.querySelectorAll('button'))b.disabled=false;}}
+ async function doAction(f){if(busy||phoneBusy)return;busy=true;status.dataset.state='';status.textContent='در حال ذخیره…';form.inert=true;form.setAttribute('aria-busy','true');for(const b of controls.querySelectorAll('button'))b.disabled=true;try{await f();await refresh();if(active&&avatarCleanupWarning){status.textContent+=' عکس جدید ذخیره شده ولی پاک‌سازی فایل قبلی تأیید نشد.';avatarCleanupWarning=false;}}catch(e){if(active){status.dataset.state='error';if(e.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'){status.textContent='پیش‌نویس ذخیره شد، اما هنوز ارسال نشده است. شماره همراه همین حساب را تأیید کن.';phoneBox.hidden=false;phoneBox.scrollIntoView({block:'center'});}else status.textContent=e.message;}}finally{busy=false;form.inert=false;form.setAttribute('aria-busy','false');for(const b of controls.querySelectorAll('button'))b.disabled=false;}}
  async function refresh(){
   const u=await api.account();if(owner&&owner!==u.id)throw Error('حساب کاربری تغییر کرده است.');owner=u.id;
   row=await api.mine(k);photoReady=await storefrontAvatarReady(db);if(!active)return;
@@ -196,7 +197,11 @@ export function mountStorefrontReview(root,db){
    list.replaceChildren(...rows.map(x=>{const row=el('article');
     const action=(label,fn)=>btn(label,async ev=>{ev.currentTarget.disabled=true;const b=ev.currentTarget;try{await fn();await render();}catch(e){if(current===epoch){status.textContent=e.message;b.disabled=false;}}});
     row.append(el('strong',x.name),el('p',[x.city,tradeById[x.trade_key]?.label].filter(Boolean).join(' · ')),el('p',x.description),action('برگرداندن برای اصلاح',()=>api.return(x.id)));
-    if(category!=='stay'&&!(category==='business'&&tradeById[x.trade_key]?.review))row.append(action('تأیید و نمایش عمومی',()=>api.publish(x.id,true)));
+    if(category!=='stay'&&!(category==='business'&&tradeById[x.trade_key]?.review)){
+     let ready=!x.avatar_path;const approval=action('تأیید و نمایش عمومی',async()=>{if(current!==epoch||!ready)throw Error('ابتدا عکس را بررسی کن.');if(x.avatar_path)await api.markAvatarReviewed(x.id,x.avatar_path);if(current!==epoch)throw Error('نشست بررسی تغییر کرد.');return api.publish(x.id,true);});row.append(approval);if(x.avatar_path){approval.disabled=true;const info=el('p','در حال دریافت عکس پروفایل…'),photo=el('img');photo.alt='عکس پروفایل در انتظار بررسی';photo.width=120;photo.hidden=true;row.append(photo,info);
+      if(validAvatar(x.avatar_path,x.id))void api.avatarURL(x.avatar_path,x.id).then(async url=>{if(current!==epoch||!root.contains(row))return;if(!url){info.textContent='عکس در دسترس نیست؛ تأیید غیرفعال است.';return;}const jpeg=await inspectAvatarJpeg(url);if(current!==epoch||!root.contains(row))return;const local=URL.createObjectURL(jpeg);photo.onload=()=>{URL.revokeObjectURL(local);if(current===epoch&&root.contains(row)&&photo.naturalWidth&&photo.naturalHeight&&Math.max(photo.naturalWidth,photo.naturalHeight)<=720){photo.hidden=false;info.textContent='عکس را قبل از تأیید بررسی کن.';ready=true;approval.disabled=false;}else if(current===epoch){info.textContent='ابعاد عکس نامعتبر است؛ درخواست را برای اصلاح برگردان.';}};photo.onerror=()=>{URL.revokeObjectURL(local);if(current===epoch){info.textContent='فایل عکس قابل نمایش نیست؛ درخواست را برای اصلاح برگردان.';}};photo.src=local;}).catch(()=>{if(current===epoch)info.textContent='عکس JPEG معتبر نیست یا دریافت نشد؛ تأیید غیرفعال است.';});else info.textContent='مسیر عکس نامعتبر است؛ درخواست را برای اصلاح برگردان.';
+     }
+    }
     if(category==='business'&&tradeById[x.trade_key]?.review)row.append(el('p','این رسته نیاز به بررسی جداگانه دارد.'));
     return row;
    }));

@@ -46,3 +46,29 @@ test('all-category catalog includes service ads even without a business storefro
  assert.ok(calls.some(c=>c[0]==='pelak_category_public_listings'&&c[1]==='in'&&c[2]==='category'&&c[3].includes('services')));
  assert.equal(calls.some(c=>c[0]==='pelak_category_public_listings'&&c[2]==='storefront_id'),false);
 });
+import {enrichStorefrontAvatars} from '../staging/category-listings/pelak-storefront-avatar.mjs';
+test('avatar enrichment reads only approved IDs and rejects foreign paths',async()=>{
+ const id='11111111-2222-4333-8444-555555555555',other='11111111-2222-4333-8444-666666666666',path=id+'/22222222-3333-4444-8555-666666666666.jpg';
+ let calls=[];const rows=[{id,name:'A'},{id:other,name:'B'},{id:'invalid',name:'C'}];
+ const db={rpc:async()=>({data:true}),from:table=>({select:fields=>({in:async(f,ids)=>{calls.push([table,fields,f,ids]);return {data:[{id,avatar_path:path},{id:other,avatar_path:path},{id:'unrequested',avatar_path:path}]};}})})};
+ assert.deepEqual(await enrichStorefrontAvatars(db,rows),[{...rows[0],avatar_path:path},rows[1],rows[2]]);
+ assert.deepEqual(calls,[['pelak_public_category_storefronts','id,avatar_path','id',[id,other]]]);
+ calls=[];assert.deepEqual(await enrichStorefrontAvatars({...db,rpc:async()=>({error:'not deployed'})},rows),rows);assert.equal(calls.length,0);
+ assert.deepEqual(await enrichStorefrontAvatars({...db,from:()=>{throw Error('offline');}},rows),rows);
+});
+test('avatar RLS correlates outer storage object, not inner storefront name',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const s=await readFile(new URL('../staging/category-listings/pelak-storefront-avatar-release.sql',import.meta.url),'utf8');
+ assert.equal((s.match(/split_part\(storage\.objects\.name,'\/',1\)/g)||[]).length,3);
+ assert.equal((s.match(/s\.avatar_path=storage\.objects\.name/g)||[]).length,2);
+ assert.match(s,/s\.avatar_path IS DISTINCT FROM storage\.objects\.name/);
+ assert.doesNotMatch(s,/\bs\.avatar_path\s*=\s*name\b/);
+});
+import {inspectAvatarJpeg} from '../staging/category-listings/pelak-storefront-avatar.mjs';
+test('admin avatar inspection rejects spoofed MIME and oversized files',async()=>{
+ const fetchBytes=bytes=>async()=>({ok:true,blob:async()=>new Blob([bytes],{type:'image/jpeg'})});
+ await assert.rejects(inspectAvatarJpeg('fixture',fetchBytes(new Uint8Array([9,8,7,6]))),/invalid JPEG/);
+ await assert.rejects(inspectAvatarJpeg('fixture',fetchBytes(new Uint8Array(1024*1024+1))),/photo size/);
+ const jpeg=await inspectAvatarJpeg('fixture',fetchBytes(new Uint8Array([255,216,255,1,255,217])));
+ assert.equal(jpeg.type,'image/jpeg');
+});

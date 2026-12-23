@@ -35,7 +35,7 @@ export function createCategoryPhotoSigner(db,row,{category,store=false,now=Date.
    return entry.request;
   }
   const generation=authVersion;
-  const task=Promise.resolve().then(()=>db.storage.from(bucketName).createSignedUrl(path,600,options)).then(r=>{if(r?.error||!r?.data?.signedUrl)throw Error('photo unavailable');if(cacheable&&generation!==currentAuthVersion(db))throw Error('session changed');return r.data.signedUrl;});
+  const task=Promise.resolve().then(()=>db.storage.from(bucketName).createSignedUrl(path,store?120:600,options)).then(r=>{if(r?.error||!r?.data?.signedUrl)throw Error('photo unavailable');if(cacheable&&generation!==currentAuthVersion(db))throw Error('session changed');return r.data.signedUrl;});
   if(cacheable){while(issued.size>=16)issued.delete(issued.keys().next().value);issued.set(key,{task,until:Math.min(t+120000,expires)});task.catch(()=>{if(issued.get(key)?.task===task)issued.delete(key);});}
   return task;
  }

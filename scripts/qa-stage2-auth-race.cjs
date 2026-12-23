@@ -10,12 +10,13 @@ const card=createCategoryCard(row,{db});document.querySelector('main').append(ca
 </script>`;
 (async()=>{let server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');if(u.pathname.startsWith('/image/')){setTimeout(()=>{res.setHeader('content-type','image/svg+xml');res.end(svg);},350);return;}const [,variant,...rest]=u.pathname.split('/');if(rest.length===0||rest[0]===''){res.setHeader('content-type','text/html');res.end(html.replaceAll('VAR',variant));return;}let f=path.join(bases[variant],...rest);if(!fs.existsSync(f)){res.statusCode=404;res.end();return;}res.setHeader('content-type','text/javascript');fs.createReadStream(f).pipe(res);});await new Promise(r=>server.listen(8921,'127.0.0.1',r));const browser=await chromium.launch({...(process.env.PELAK_CHROMIUM_PATH?{executablePath:process.env.PELAK_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
 const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true});
-await p.goto('http://127.0.0.1:8921/new/');
-await p.waitForFunction(()=>{const e=document.querySelector('main img');return e?.getAttribute('src')&&!e.complete;});
-await p.evaluate(()=>triggerAuth('SIGNED_OUT'));
-await p.waitForFunction(()=>{const e=document.querySelector('main img');return !e.hidden&&e.complete&&e.naturalWidth;});
+let releaseFirst;const gate=new Promise(r=>releaseFirst=r);let held=false;await p.route('**/image/**',async route=>{if(!held){held=true;await gate;}await route.continue();});
+const firstRequest=p.waitForRequest(r=>r.url().includes('/image/'));await p.goto('http://127.0.0.1:8921/new/',{waitUntil:'domcontentloaded'});await firstRequest;
+await p.evaluate(()=>triggerAuth('SIGNED_OUT'));releaseFirst();
+await p.locator('main .pelak-category-photo-status').filter({hasText:'دوباره تلاش کن'}).waitFor({state:'visible'});
+assert.equal(await p.locator('main img').evaluate(e=>e.hidden&&!e.naturalWidth),true);
 await p.locator('main button').filter({hasText:'مشاهدهٔ آگهی کامل'}).click();
 const cover=await p.locator('.pelak-category-instant-cover').count();assert.equal(cover,0);
 await p.waitForFunction(()=>{const e=document.querySelector('dialog img');return !e.hidden&&e.complete&&e.naturalWidth;});
-assert.equal((await p.evaluate(()=>calls)).at(-1).width,0);console.log(JSON.stringify({authRace:true,oldScopeCover:cover,freshFullOriginal:true}));await p.close();
+assert.equal((await p.evaluate(()=>calls)).at(-1).width,0);await p.getByRole('button',{name:'بستن جزئیات آگهی'}).click();await p.locator('main .pelak-category-photo-status').click();await p.waitForFunction(()=>{const e=document.querySelector('main img');return !e.hidden&&e.complete&&e.naturalWidth;});console.log(JSON.stringify({authRace:true,oldScopeCover:cover,freshFullOriginal:true}));await p.close();
 await browser.close();server.close();})().catch(e=>{console.error(e);process.exit(1)});
