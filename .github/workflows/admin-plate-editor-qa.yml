@@ -1,0 +1,32 @@
+name: PELAK isolated admin plate editor QA
+on:
+  push:
+    branches: ['fix/admin-plate-quad-20261223']
+    paths:
+      - 'pelak-admin-plate-editor.js'
+      - 'tests/admin-plate-editor.test.cjs'
+      - 'tests/admin-plate-editor.e2e.mjs'
+      - '.github/workflows/admin-plate-editor-qa.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-admin-plate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Node regressions
+        run: |
+          node --check pelak-admin-plate-editor.js
+          node --test tests/admin-plate-editor.test.cjs
+      - name: Install local browser engines
+        run: |
+          npm install --no-save --no-package-lock playwright@1.56.1
+          npx playwright install --with-deps chromium webkit firefox
+      - name: Isolated browser checks (synthetic photos and mocked storage)
+        run: node tests/admin-plate-editor.e2e.mjs
