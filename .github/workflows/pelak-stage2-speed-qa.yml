@@ -58,6 +58,9 @@ jobs:
           PELAK_ENGINE=chromium node tests/category-card-matrix.e2e.mjs
           PELAK_ENGINE=firefox node tests/category-card-matrix.e2e.mjs
           PELAK_ENGINE=webkit node tests/category-card-matrix.e2e.mjs
+          PELAK_ENGINE=chromium node tests/all-listings-feed.e2e.mjs
+          PELAK_ENGINE=firefox node tests/all-listings-feed.e2e.mjs
+          PELAK_ENGINE=webkit node tests/all-listings-feed.e2e.mjs
       - name: Admin pending counts and safer storefront moderation across mobile and desktop
         run: |
           node tests/admin-pending-counts.e2e.mjs
@@ -123,5 +126,19 @@ jobs:
       - name: Cross-browser menu and weak-connection startup
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 >/tmp/pelak-stage2-http.log 2>&1 &
+          # Wait for the loopback HTTP server to bind before the browser navigates.
+          # The preceding test matrix has already passed; this fixes a harness race.
+          python3 - <<'PYCODE'
+          import time, urllib.request
+          for _ in range(50):
+              try:
+                  with urllib.request.urlopen('http://127.0.0.1:8765/', timeout=1) as response:
+                      if response.status == 200:
+                          break
+              except OSError:
+                  time.sleep(0.2)
+          else:
+              raise SystemExit('Local QA server did not become ready')
+          PYCODE
           node scripts/qa-firefox-menu-footer.cjs
           node scripts/qa-pwa-intro.cjs

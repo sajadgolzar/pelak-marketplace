@@ -87,12 +87,15 @@ try{for(const width of [320,390,1365]){
  }
 
 
- // Selecting a result group in All must land on its exact newspaper section, including after a location change.
- await p.evaluate(()=>{window.fixtureRows=['lost_items','lost_documents','jobs','roommates'].map((category,i)=>({category,id:'00000000-0000-4000-8000-00000000000'+(i+1),title:'آگهی نمونه '+category,city:'رشت',details:'{}',intent:'offer',amount_toman:null,photo_paths:[],published_at:'2026-12-22T00:00:00Z'}))});
- for(const [section,label] of [['lost_items','گمشده و پیداشده'],['jobs','فرصت‌های شغلی'],['roommates','هم‌خانه']]){
-  await p.locator('#pelakRealCategoryTabs button[data-category=all]').click();
-  const group=p.locator('.pelak-all-category-group').filter({has:p.getByRole('heading',{name:label,exact:true})});
-  await group.getByRole('button',{name:'مشاهدهٔ این دسته'}).click();
+ // All has one feed; newspaper subcategories still navigate independently.
+ await p.evaluate(()=>{window.fixtureRows=['lost_items','lost_documents','jobs','roommates'].map((category,i)=>({category,id:'00000000-0000-4000-8000-00000000000'+(i+1),title:'آگهی نمونه '+category,city:'رشت',details:'{}',intent:'offer',amount_toman:null,photo_paths:[],published_at:'2026-12-22T00:00:00Z',expires_at:'2099-01-01'}))});
+ await p.locator('#pelakRealCategoryTabs button[data-category=all]').click();
+ await p.waitForFunction(()=>document.querySelectorAll('.pelak-unified-ad-feed [data-pelak-all-id]').length===4);
+ assert.equal(await p.locator('.pelak-unified-ad-feed').count(),1);
+ assert.equal(await p.locator('.pelak-unified-ad-feed [data-pelak-all-id]').count(),4);
+ for(const section of ['lost_items','jobs','roommates']){
+  await p.locator('#pelakRealCategoryTabs button[data-category=newspaper]').click();
+  await p.locator('#pelakRealCategoryHost .pelak-paper-subtabs button[data-newspaper-category='+section+']').click();
   const tab=p.locator('#pelakRealCategoryHost .pelak-paper-subtabs button[data-newspaper-category='+section+']');
   await tab.waitFor();assert.equal(await tab.getAttribute('aria-pressed'),'true','All → '+section);
   await p.evaluate(()=>{window.queryOps=[];window.PelakLocation.set({province:'گیلان',city:'رشت'});});
