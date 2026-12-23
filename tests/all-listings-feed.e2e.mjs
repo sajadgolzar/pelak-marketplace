@@ -9,9 +9,10 @@ function fixture(){
  const id=n=>'11111111-2222-4333-8444-'+String(n).padStart(12,'0');
  const date=n=>'2026-12-01T10:00:'+String(Math.floor(n/10)).padStart(2,'0')+'.00100'+n%10+'Z';
  const rows=Array.from({length:132},(_,i)=>({id:id(i+1),category:i%2===0?'auto':categories[Math.floor(i/2)%categories.length],title:'نمونه '+(i%4===0||i%4===1?'ویژه ':'')+i,city:cities[i%3],country:'ایران',description:'توضیح نمونه',details:'{}',make:'نمونه',model:'آزمایش',price:100000,price_negotiable:false,currency:'IRR',year:1403,mileage_km:10,listing_status:'published',photo_paths:[],image_paths:[],contact_phone:'+989999999999',published_at:date(i),expires_at:'2099-01-01T00:00:00Z'}));
+ rows[1].expires_at=null;rows[1].storefront_id=id(700); // Permanent active inventory is a published ad.
  rows.push({...rows[0],id:id(900),title:'آگهی منقضی',expires_at:'2025-01-01T00:00:00Z'},{...rows[1],id:id(901),title:'آگهی منقضی',expires_at:'2025-01-01T00:00:00Z'},{...rows[0],id:id(902),title:'پیش‌نویس',listing_status:'draft'});
  const sort=(a,b)=>a.published_at===b.published_at?(a.id<b.id?1:-1):a.published_at<b.published_at?1:-1;
- const active=()=>rows.filter(r=>r.listing_status==='published'&&Date.parse(r.expires_at)>Date.now()).sort(sort);
+ const active=()=>rows.filter(r=>r.listing_status==='published'&&(r.expires_at===null||Date.parse(r.expires_at)>Date.now())).sort(sort);
  let fail=false;const calls=[];window.auditCalls=calls;window.failNext=()=>fail=true;
  window.expected=(term='',filter=[])=>active().filter(r=>(!term||r.title.includes(term))&&(!filter.length||filter.includes(r.city))).map(r=>(r.category==='auto'?'car:':'catalog:')+r.id);
  window.changeBeforeCursor=()=>{rows.splice(rows.findIndex(x=>x.id===id(132)),1);rows.push({...rows[0],id:id(999),title:'آگهی تازه',published_at:'2026-12-22T00:00:00.000000Z'});};

@@ -45,7 +45,7 @@
     if(!root) return;
     const lang=Object.hasOwn(labels,options.lang)?options.lang:'fa', w=labels[lang], old=views.get(root);
     if(old?.lang===lang) {if(!old.loading && !old.error && Date.now()-fetchedAt>=TTL)old.refresh(false);return;}
-    const v={lang,k:old?.k??0,loading:false,error:false};views.set(root,v);
+    old?.observer?.disconnect();const v={lang,k:old?.k??0,loading:false,error:false,nodes:new Map(),observer:null};views.set(root,v);
     function el(tag,css,txt){
       const n=document.createElement(tag);if(css)n.className=css;if(txt)n.textContent=txt;return n;
     }
@@ -62,24 +62,38 @@
     });
     function paint() {
       tabs.forEach((b,k)=>b.setAttribute('aria-pressed',String(k===v.k)));
-      retry.hidden=!v.error;list.replaceChildren();
+      retry.hidden=!v.error;v.observer?.disconnect();v.observer=null;list.replaceChildren();
       if(v.loading){status.textContent=w[5];return;}
       if(v.error){status.textContent=w[8];return;}
       const active=(v.rows||[]).filter(r=>r.expiry>Date.now());
       const rows=category(active,v.k);
       status.textContent=rows.length?'':active.length?w[7]:w[6];
+      // Reuse already painted public thumbnails when the ranking tab changes.
+      // Bound the near-viewport requests; no eager signing or original prefetch.
+      if(typeof IntersectionObserver==='function')v.observer=new IntersectionObserver(entries=>{
+       for(const entry of entries){if(!entry.isIntersecting)continue;const img=entry.target;v.observer?.unobserve(img);if(img.isConnected&&!img.getAttribute('src'))img.src=img.dataset.previewUrl;}
+      },{rootMargin:'160px'});
       for(const row of rows){
+        const previous=v.nodes.get(row.id);if(previous){list.append(previous.li);if(previous.img&&v.observer&&!previous.img.getAttribute('src'))v.observer.observe(previous.img);continue;}
         const li=el('li','pelak-explore-card'), a=el('a'), title=el('strong','',row.title);
-        a.href='https://pelakauto.ir/ads/'+row.id+'/';title.dir='auto';a.append(title);
-        const facts=[row.city,row.mileage!==null?format.format(row.mileage)+' '+w[12]:'',row.price!==null?format.format(row.price/10)+' '+w[11]:row.negotiable?w[13]:''].filter(Boolean);
-        if(facts.length){const metadata=el('span','',facts.join(' · '));metadata.dir='auto';a.append(metadata);}
-        li.append(a);list.append(li);
+        const href='https://pelakauto.ir/ads/'+row.id+'/';a.href=href;title.dir='auto';
+        const cover=el('div','pelak-explore-cover');cover.setAttribute('aria-hidden','true');
+        // Existing public, ID-bound thumbnail route; no Storage path, account
+        // or contact access. Only visible images load, and data-saver stays text-first.
+        const conn=typeof navigator==='undefined'?null:navigator.connection;let img=null;
+        if(!conn?.saveData&&!['slow-2g','2g'].includes(conn?.effectiveType)){img=el('img');img.alt='';img.loading='lazy';img.decoding='async';img.fetchPriority='low';img.width=640;img.height=400;img.onerror=()=>{img.hidden=true;};if(v.observer){img.dataset.previewUrl=href+'cover';}else img.src=href+'cover';cover.append(img);}
+        const copy=el('div','pelak-explore-copy');copy.append(title);
+        const facts=[row.city,row.mileage!==null?format.format(row.mileage)+' '+w[12]:''].filter(Boolean);
+        if(facts.length){const metadata=el('span','pelak-explore-facts',facts.join(' · '));metadata.dir='auto';copy.append(metadata);}
+        const price=row.price!==null?format.format(row.price/10)+' '+w[11]:row.negotiable?w[13]:'';
+        if(price){const amount=el('strong','pelak-explore-price',price);copy.append(amount);}
+        a.append(cover,copy);li.append(a);list.append(li);v.nodes.set(row.id,{li,img});if(v.observer&&img)v.observer.observe(img);
       }
     }
     v.refresh=async force=>{
       if(v.loading) return;
       v.loading=true;v.error=false;paint();
-      try{v.rows=await feed(force);}catch{v.error=true;}
+      try{const next=await feed(force);if(v.rows!==next)v.nodes.clear();v.rows=next;}catch{v.error=true;}
       finally{v.loading=false;if(views.get(root)===v)paint();}
     };
     retry.addEventListener('click',()=>void v.refresh(true));

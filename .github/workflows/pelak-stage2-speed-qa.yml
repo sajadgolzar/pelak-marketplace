@@ -61,6 +61,9 @@ jobs:
           PELAK_ENGINE=chromium node tests/all-listings-feed.e2e.mjs
           PELAK_ENGINE=firefox node tests/all-listings-feed.e2e.mjs
           PELAK_ENGINE=webkit node tests/all-listings-feed.e2e.mjs
+          PELAK_ENGINE=chromium node tests/phase4-card-parity.e2e.mjs
+          PELAK_ENGINE=firefox node tests/phase4-card-parity.e2e.mjs
+          PELAK_ENGINE=webkit node tests/phase4-card-parity.e2e.mjs
       - name: Admin pending counts and safer storefront moderation across mobile and desktop
         run: |
           node tests/admin-pending-counts.e2e.mjs
