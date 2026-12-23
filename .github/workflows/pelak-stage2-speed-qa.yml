@@ -15,6 +15,14 @@ jobs:
   browser:
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    # Official image includes the exact three browser engines and all OS dependencies.
+    # Pin its verified immutable manifest and keep the existing hosted runner and time budget.
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
+      options: --ipc=host
+    defaults:
+      run:
+        shell: bash
     steps:
       - uses: actions/checkout@v4
         with:
@@ -22,12 +30,16 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
       - name: Node regressions
         run: node --test tests/*.test.mjs tests/*.test.cjs
-      - name: Install supported browser engines
+      - name: Verify the preinstalled browser engines
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1
-          npx playwright install --with-deps chromium firefox webkit
+          node -e "const {chromium,firefox,webkit}=require('playwright'); (async()=>{for(const engine of [chromium,firefox,webkit]){const browser=await engine.launch({headless:true}); console.log(engine.name(),browser.version()); await browser.close();}})().catch(e=>{console.error(e);process.exit(1);})"
+          python3 --version
       - name: Business, painting, gallery, avatar review across browser engines
         run: |
           PELAK_ENGINE=chromium node tests/pr260-browser.e2e.mjs
