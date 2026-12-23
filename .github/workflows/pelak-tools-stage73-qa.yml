@@ -1,0 +1,42 @@
+name: PELAK stage 7.3 tools QA
+on:
+  pull_request:
+    paths: ['tools/**','scripts/build-tools.mjs','scripts/build_discovery.py','scripts/qa-tools-stage73.cjs','tests/tools-stage73.test.mjs','staging/tools/**','.github/workflows/pelak-tools-stage73-qa.yml']
+permissions:
+  contents: read
+jobs:
+  code-and-db:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.mjs tests/*.test.cjs
+      - run: node scripts/build-tools.mjs && python scripts/build_discovery.py && git diff --exit-code -- tools sitemap.xml
+      - run: npm install --no-save --no-audit @electric-sql/pglite@0.6.4
+      - run: node staging/tools/qa-stage73-db.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit playwright@1.62.1
+      - run: npx playwright install --with-deps ${{matrix.engine}}
+      - run: node scripts/qa-tools-stage73.cjs
+        env:
+          PELAK_TOOL_ENGINE: ${{matrix.engine}}
+          PELAK_QA_OUTPUT: /tmp/pelak-tools-preview
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: tools-preview-${{matrix.engine}}
+          path: /tmp/pelak-tools-preview/*.png

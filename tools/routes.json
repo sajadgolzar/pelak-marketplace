@@ -1,0 +1,23 @@
+[
+  "/tools/",
+  "/tools/car-transfer/",
+  "/tools/car-depreciation/",
+  "/tools/car-installment/",
+  "/tools/fuel-consumption/",
+  "/tools/trip-fuel/",
+  "/tools/annual-car-cost/",
+  "/tools/annual-mileage/",
+  "/tools/model-year/",
+  "/tools/car-value-change/",
+  "/tools/property-unit-price/",
+  "/tools/property-total-price/",
+  "/tools/rent-conversion/",
+  "/tools/rent-yield/",
+  "/tools/mortgage-installment/",
+  "/tools/loan-installment/",
+  "/tools/profit-loss/",
+  "/tools/discount/",
+  "/tools/price-change/",
+  "/tools/investment-return/",
+  "/tools/vat/"
+]
