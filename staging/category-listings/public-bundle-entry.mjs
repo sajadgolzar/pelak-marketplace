@@ -1,3 +1,4 @@
+import {activateSharedCategory} from './pelak-category-shared.mjs';
 import {mountStandaloneCategoryShell} from './pelak-category-shell.mjs';
 import {mountCategoryReports} from './pelak-category-reports.mjs';
 import {validAvatar,inspectAvatarJpeg} from './pelak-storefront-avatar.mjs';
@@ -31,5 +32,5 @@ export async function activateStandalone(root,db,path){
  try{const [ready,caps]=await Promise.all([backendReady(db),propertyCapabilities(db)]);if(!ready)throw Error('این بخش هنوز در دسترس نیست.');capabilities=caps;browse();window.addEventListener('pelak:location-change',browse);}
  catch(e){if(status)status.textContent=e.message;else root.textContent=e.message;}
 }
-window.PelakCategories=Object.freeze({activateHome,activateStandalone,adminQueue,avatarReview:Object.freeze({validAvatar,inspectAvatarJpeg})});
+window.PelakCategories=Object.freeze({activateHome,activateStandalone,activateShared(root,db,options){checkSafety(db);return activateSharedCategory(root,db,options);},adminQueue,avatarReview:Object.freeze({validAvatar,inspectAvatarJpeg})});
 window.dispatchEvent(new Event('pelak:category-admin-ready'));
