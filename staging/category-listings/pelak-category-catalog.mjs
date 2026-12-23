@@ -1,3 +1,5 @@
+import {restoreBrowseField} from './pelak-browse-filters.mjs';
+import {geographicMatch,annotateGeography} from '../../pelak-geography-core.mjs';
 import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
 import {applySearchLocation} from './pelak-all-category-search.mjs';
@@ -21,9 +23,9 @@ export function publicCatalogQuery(db,{category,intent='offer',query='',city='',
  if(priced.has(category)&&(category!=='property'||['فروش','خرید'].includes(propertyDeal))){const lo=parseCatalogAmount(minPrice),hi=parseCatalogAmount(maxPrice);if(lo!==null&&hi!==null&&BigInt(lo)>BigInt(hi))throw Error('حداقل قیمت از حداکثر بیشتر است.');if(lo!==null)q=q.gte('amount_toman',lo);if(hi!==null)q=q.lte('amount_toman',hi);if(sort!=='newest')q=q.order('amount_toman',{ascending:sort==='cheap',nullsFirst:false});}
  return q.order('published_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+9);
 }
-export function mountCategoryCatalog(root,db,{category,onRegister,storefrontId=null,storefrontOnly=false,initialId=null,location,observe=globalThis.IntersectionObserver}={}){
+export function mountCategoryCatalog(root,db,{category,onRegister,storefrontId=null,storefrontOnly=false,initialId=null,location,initialFilters={},observe=globalThis.IntersectionObserver}={}){
  if(!allowed.has(category))throw Error('دستهٔ عمومی معتبر نیست.');
- let intent=category==='car_wanted'?'wanted':'offer',offset=0,epoch=0,closed=false,timer=null,cards=[];const seen=new Set();
+ let intent=category==='car_wanted'||initialFilters.intent==='wanted'&&['services','motor','parts','property'].includes(category)?'wanted':'offer',offset=0,epoch=0,closed=false,timer=null,cards=[];const seen=new Set();
  const status=el('p'),controls=el('div'),choices=el('div'),search=el('input'),city=el('input'),sortBox=el('select'),grid=el('div'),more=btn('آگهی‌های بیشتر'),min=el('input'),max=el('input'),deal=el('select'),propertyType=el('select');
  status.setAttribute('role','status');controls.className='pelak-category-catalog-controls';grid.className='pelak-category-catalog-grid';choices.className='pelak-category-subtabs';
  search.type='search';search.placeholder='جستجو در همین دسته';search.setAttribute('aria-label','جستجو در دسته انتخاب‌شده');city.type='search';city.placeholder='شهر';city.setAttribute('aria-label','شهر');
@@ -33,6 +35,7 @@ export function mountCategoryCatalog(root,db,{category,onRegister,storefrontId=n
  function fillDeal(){deal.replaceChildren();for(const t of ['همه نوع معاملات',intent==='wanted'?'خرید':'فروش','رهن و اجاره']){const o=el('option',t);o.value=t==='همه نوع معاملات'?'':t;deal.append(o);}priceVisibility();}
  function priceVisibility(){if(category!=='property')return;const show=['فروش','خرید'].includes(deal.value);min.hidden=max.hidden=sortBox.hidden=!show;if(!show){min.value=max.value='';sortBox.value='newest';}}
  controls.append(search);if(!location)controls.append(city);if(category==='property'){deal.setAttribute('aria-label','نوع معامله');propertyType.setAttribute('aria-label','نوع ملک');for(const t of ['همه نوع ملک','آپارتمان','خانه و ویلا','زمین','مغازه و تجاری','اداری','سایر']){const o=el('option',t);o.value=t==='همه نوع ملک'?'':t;propertyType.append(o);}fillDeal();deal.onchange=()=>{priceVisibility();refresh();};propertyType.onchange=refresh;controls.append(deal,propertyType);}if(priced.has(category))controls.append(min,max,sortBox);if(onRegister){const register=btn('＋ ثبت آگهی',()=>onRegister(category,intent));register.dataset.categoryRegister='';controls.append(register);}
+ if(category==='property'){restoreBrowseField(deal,initialFilters);restoreBrowseField(propertyType,initialFilters);priceVisibility();}for(const field of [search,city,sortBox,min,max])restoreBrowseField(field,initialFilters);
  root.replaceChildren(choices,controls,status,grid,more);
  const pager=bindNearEnd(more,load,{observe});
  function paint(){for(const b of choices.children)b.setAttribute('aria-pressed',String(b.dataset.intent===intent));}
@@ -41,11 +44,11 @@ export function mountCategoryCatalog(root,db,{category,onRegister,storefrontId=n
  function refresh(){closeCategoryDetail();invalidate();offset=0;clearCards();paint();pager.reset();void pager.start();}
  function debounce(){invalidate();timer=setTimeout(refresh,280);}
  for(const input of [search,city,min,max])input.addEventListener('input',debounce);sortBox.addEventListener('change',refresh);
- function draw(row,open=false){const card=createCategoryCard(row,{db,onOpen:sourceCard=>openCategoryDetail(row,{db,sourceCard})});grid.append(card.node);cards.push(card);if(open)openCategoryDetail(row,{db});}
+ function draw(row,open=false){const card=createCategoryCard(row,{db,onOpen:sourceCard=>openCategoryDetail(row,{db,sourceCard})});annotateGeography(card.node,row,location);grid.append(card.node);cards.push(card);if(open)openCategoryDetail(row,{db});}
  async function load(){const current=epoch,oldOffset=offset;status.textContent='در حال دریافت آگهی‌ها…';
   try{const response=await publicCatalogQuery(db,{category,intent,query:search.value,city:city.value,location,sort:sortBox.value,offset:oldOffset,storefrontId,storefrontOnly,minPrice:min.value,maxPrice:max.value,propertyDeal:deal.value,propertyType:propertyType.value});if(closed||current!==epoch)return false;
    if(response.error)throw Error('دریافت آگهی‌ها انجام نشد.');const incoming=response.data??[];if(!Array.isArray(incoming)||incoming.some(r=>r.category!==category||r.intent!==intent||!uuid.test(String(r.id))))throw Error('پاسخ دسته معتبر نیست.');
-   const slice=incoming.slice(0,9);for(const row of slice)if(!seen.has(row.id)){seen.add(row.id);draw(row);}offset=oldOffset+slice.length;status.textContent=seen.size?'':'هنوز آگهی منتشرشده‌ای مطابق جستجو وجود ندارد.';return incoming.length>9;
+   const slice=incoming.slice(0,9);for(const row of slice)if(!seen.has(row.id)&&geographicMatch(row,location)!=='outside'){seen.add(row.id);draw(row);}offset=oldOffset+slice.length;status.textContent=seen.size?'':incoming.length>9?'در حال بررسی آگهی‌های بیشتر…':'هنوز آگهی منتشرشده‌ای مطابق جستجو وجود ندارد.';return incoming.length>9;
   }catch(e){if(!closed&&current===epoch)status.textContent=e.message;throw e;}
  }
  paint();if(initialId&&uuid.test(initialId)){

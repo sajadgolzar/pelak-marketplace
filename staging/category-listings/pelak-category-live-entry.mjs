@@ -15,7 +15,7 @@ export const categoryViews=Object.freeze({
  business:{ads:'آگهی‌های کسب‌وکار',stores:'کسب‌وکارها',adCategory:'services',store:'business'}
 });
 export function categoryAtPath(path){return typeof path==='string'&&Object.hasOwn(publicRoutes,path)?publicRoutes[path]:null;}
-export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',openLogin,onOpenOwner,geography,onOpenStore,onModeChange,onSectionChange}={}){
+export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',initialFilters={},openLogin,onOpenOwner,geography,onOpenStore,onModeChange,onSectionChange}={}){
  if(!root?.ownerDocument||!db?.auth?.getUser||!db?.from||!db?.rpc)throw TypeError('Existing PELAK client and host required');
  const d=root.ownerDocument,status=d.createElement('p'),content=d.createElement('section');status.setAttribute('role','status');root.replaceChildren(status,content);
  let stop=null,listener=null,generation=0,closed=false;
@@ -26,15 +26,15 @@ export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities=
   if(category==='property'&&capabilities.privateDrafts?.includes('property')&&!capabilities.public?.includes('property')){
    const title=d.createElement('h2');title.textContent='املاک';const text=d.createElement('p');text.textContent='در حال حاضر آگهی منتشرشده‌ای وجود ندارد. می‌توانی مشخصات ملک یا دفتر مشاور املاک را به صورت پیش‌نویس خصوصی ذخیره کنی.';const controls=d.createElement('div');controls.className='pelak-category-registration-options';const btn=(label,fn)=>{const a=d.createElement('button');a.type='button';a.textContent=label;a.onclick=fn;controls.append(a);};btn('ثبت فروش یا اجاره ملک',()=>onOpenOwner?.('property','offer'));btn('درخواست خرید یا اجاره ملک',()=>onOpenOwner?.('property','wanted'));btn('ثبت دفتر مشاور املاک',()=>onOpenStore?.('property'));content.append(title,text,controls);
   }else if(!category||!Array.isArray(capabilities.public)||!capabilities.public.includes(category))unavailable();
-  else if(category==='newspaper')stop=mountNewspaper(content,db,{initialId:params?.get?.('ad')??null,initialSection:params?.get?.('section')??null,canSubmit:capabilities.owner===true,openLogin,location:geography,onSectionChange});
+  else if(category==='newspaper')stop=mountNewspaper(content,db,{initialId:params?.get?.('ad')??null,initialSection:params?.get?.('section')??null,canSubmit:capabilities.owner===true,openLogin,location:geography,onSectionChange,initialFilters});
   else if(Object.hasOwn(categoryViews,category)){
    const config=categoryViews[category],nav=d.createElement('nav'),pane=d.createElement('section');nav.className='pelak-category-switch';nav.setAttribute('aria-label','نوع نمایش '+config.ads);content.append(nav,pane);
    let current=null,activeMode=null,initial=true;
    const choose=mode=>{
     if(activeMode===mode)return;activeMode=mode;current?.();pane.replaceChildren();
     for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
-    if(mode==='stores')current=mountStorefrontDirectory(pane,db,{category:config.store,heading:config.stores,initialStoreId:initial?params?.get?.('store')??null:null,location:geography});
-    else current=mountCategoryCatalog(pane,db,{category:config.adCategory,storefrontOnly:false,initialId:initial?params?.get?.('ad')??null:null,onRegister:capabilities.owner===true?onOpenOwner:undefined,location:geography});
+    if(mode==='stores')current=mountStorefrontDirectory(pane,db,{category:config.store,heading:config.stores,initialStoreId:initial?params?.get?.('store')??null:null,location:geography,initialFilters});
+    else current=mountCategoryCatalog(pane,db,{category:config.adCategory,storefrontOnly:false,initialId:initial?params?.get?.('ad')??null:null,onRegister:capabilities.owner===true?onOpenOwner:undefined,location:geography,initialFilters});
     initial=false;onModeChange?.(mode);
    };
    for(const [mode,label,glyph] of [['ads',config.ads,'M4 5h16v14H4zM7 9h10m-10 4h10m-10 3h7'],['stores',config.stores,'M3 9l2-5h14l2 5v3h-2v8H5v-8H3zm2 3h14m-9 8v-5h4v5']]){
@@ -42,7 +42,7 @@ export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities=
    }
    choose(params?.get?.('store')||params?.get?.('stores')==='1'?'stores':params?.get?.('ad')?'ads':params?.get?.('mode')==='stores'?'stores':params?.get?.('mode')==='ads'?'ads':'ads');stop=()=>current?.();
   }
-  else stop=mountCategoryCatalog(content,db,{category,initialId:params?.get?.('ad')??null,location:geography,onRegister:capabilities.owner===true?onOpenOwner:undefined});
+  else stop=mountCategoryCatalog(content,db,{category,initialId:params?.get?.('ad')??null,location:geography,initialFilters,onRegister:capabilities.owner===true?onOpenOwner:undefined});
  }else if(view==='owner'&&capabilities.owner===true){
   stop=mountCategoryOwnerRoute(content,db,{params,mediaEnabled:capabilities.media===true,initialIntent,onSignIn:openLogin});
  }else if(view==='admin'&&capabilities.review===true){
