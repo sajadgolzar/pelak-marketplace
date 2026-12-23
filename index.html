@@ -3151,11 +3151,11 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
  let reviewCategory='all',categoryReviewControls=null;
  function syncCategoryReviewControls(){
   const api=window.PelakCategories?.adminQueue,status=get('adminStatusFilter').value;
-  const enabled=api&&role==='super_admin'&&['pending','draft'].includes(status);
+  const enabled=api&&role==='super_admin'&&['pending','draft','published'].includes(status);
   if(!enabled){if(categoryReviewControls)categoryReviewControls.hidden=true;reviewCategory='all';return null;}
   if(!categoryReviewControls){
    const label=document.createElement('label'),select=document.createElement('select');
-   label.textContent='دستهٔ آگهی ';label.style.display='block';label.style.marginBottom='8px';
+   label.textContent='دستهٔ آگهی ';label.className='pelak-admin-category-filter';
    select.setAttribute('aria-label','فیلتر دستهٔ آگهی‌های مدیریت');
    for(const [value,name] of Object.entries({all:'همهٔ دسته‌ها',car:'خودرو',...api.queueLabels})){
     const o=document.createElement('option');o.value=value;o.textContent=name;select.append(o);
@@ -3517,7 +3517,7 @@ function prepareAdminPanel(){
  const ready=document.readyState==='loading'?new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true})):Promise.resolve();
  adminPanelTask=ready.then(()=>{
   if(!adminAllowed||viewNow!=='admin')return null;
-  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=11');
+  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=12');
  }).then(result=>{
   if(result===null||!adminAllowed||viewNow!=='admin')return;
   if(window.pelakMountAdminSections?.()!==true)throw new Error('admin sections unavailable');
@@ -7104,7 +7104,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=4" defer></script>
-<script src="/pelak-category-live.js?v=16" defer></script>
+<script src="/pelak-category-live.js?v=17" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>
