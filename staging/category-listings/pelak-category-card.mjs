@@ -35,7 +35,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  const card=el('article');card.className='pelak-category-card'+(category==='auto'?' pelak-category-card--auto':'')+(full?' pelak-category-card--full':'');
  const media=el('div');media.className='pelak-category-card-media';const image=el('img');image.alt='عکس آگهی '+(row.title??row.name??'');image.loading='eager';image.decoding='async';image.hidden=true;
  const fallback=el('div');fallback.className='pelak-category-card-fallback';fallback.append(symbol(category),el('span',names[category]??'پلاک'));media.append(fallback,image);
- const source=(category==='lost_documents'?[]:category==='auto'?row.image_paths??[]:row.photo_paths??[]).filter(path=>typeof path==='string'&&!path.includes('..')&&(category==='auto'||path.startsWith(row.id+'/'))).slice(0,8);
+ const source=(store?[row.avatar_path]:category==='lost_documents'?[]:category==='auto'?row.image_paths??[]:row.photo_paths??[]).filter(path=>typeof path==='string'&&!path.includes('..')&&(category==='auto'&&!store||path.startsWith(row.id+'/'))).slice(0,8);
  let index=0,epoch=0,closed=false,observer=null,touch=null,loadedPath=null,loadedScope=null,poster=null;
  const signer=createCategoryPhotoSigner(db,row,{category,store});
  // Display already-painted pixels of exactly the same published first photo
@@ -106,3 +106,4 @@ export function openCategoryDetail(row,{db,sourceCard=null}={}){
  dialog.showModal();close.focus();
  return ()=>{if(dialog.open)dialog.close();};
 }
+
