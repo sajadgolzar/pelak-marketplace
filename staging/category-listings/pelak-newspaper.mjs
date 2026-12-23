@@ -65,17 +65,17 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   const load=async()=>{try{const src=await api.preview(path,id);if(alive&&img.isConnected)img.src=src;}catch{if(alive&&img.isConnected)img.replaceWith(e('span','عکس در دسترس نیست'));}};
   if(observer){waiting.set(img,load);observer.observe(img);}else void load();
  }
- async function view(id){
+ async function view(id,sourceCard=null){
   const turn=++active;pager.reset(false);message.textContent='در حال دریافت آگهی…';
   try{
    const row=await api.detail(id);if(!alive||turn!==active)return;
    if(!row||!(row.category===kind||kind==='lost_items'&&row.category==='lost_documents')){message.textContent='آگهی در دسترس نیست.';return;}
-   message.textContent='';openCategoryDetail(row,{db});if(!seen.size)load();else pager.reset(hasMore);
+   message.textContent='';openCategoryDetail(row,{db,sourceCard});if(!seen.size)load();else pager.reset(hasMore);
 
   }catch(error){if(alive&&turn===active)message.textContent=error.message;}
  }
  function draw(rows){
-  for(const row of rows){if(seen.has(row.id))continue;seen.add(row.id);const card=createCategoryCard(row,{db,category:row.category,onOpen:()=>void view(row.id)});cards.push(card);grid.append(card.node);}
+  for(const row of rows){if(seen.has(row.id))continue;seen.add(row.id);const card=createCategoryCard(row,{db,category:row.category,onOpen:sourceCard=>void view(row.id,sourceCard)});cards.push(card);grid.append(card.node);}
   message.textContent=seen.size?'':kind==='jobs'?'فرصت شغلی با این فیلترها پیدا نشد.':'هنوز در این بخش آگهی منتشر نشده.';
  }
  async function fetchPage(){const turn=active,old=offset,k=kind;message.textContent='در حال دریافت آگهی‌ها…';

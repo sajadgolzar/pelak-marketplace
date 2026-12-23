@@ -224,5 +224,5 @@
   $('paReload').onclick=()=>void refresh();
   days.onchange=()=>{page=1;void refresh();};
   search.addEventListener('input',()=>{clearTimeout(debounce);debounce=setTimeout(()=>{page=1;void refresh();},400);});
-  void (async()=>{const c=await client();if(!c)return;try{const r=await c.rpc('pelak_my_admin_role');if(!r.error)setRole(r.data);}catch(_){}})();
+  void (async()=>{const c=await client();if(!c)return;try{const session=await c.auth.getSession();const uid=session.data?.session?.user?.id;if(session.error||!uid)return;const r=await c.rpc('pelak_my_admin_role');const current=await c.auth.getSession();if(!r.error&&!current.error&&current.data?.session?.user?.id===uid)setRole(r.data);}catch(_){}})();
 })();

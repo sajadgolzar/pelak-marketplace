@@ -226,5 +226,5 @@ function roleChange(role){
  else if(panel.dataset.adminIntegrated&&panel.closest('.pelak-admin-pane:not([hidden])'))setOwnerReportsOpen(true);
 }
 window.addEventListener('pelak:admin-role',e=>roleChange(e.detail?.role));
-void (async()=>{try{roleChange(await call('pelak_my_admin_role'));}catch(_){}})();
+void (async()=>{try{const c=await getDb();const session=await c.auth.getSession();const uid=session.data?.session?.user?.id;if(session.error||!uid)return;const role=await call('pelak_my_admin_role');const current=await c.auth.getSession();if(!current.error&&current.data?.session?.user?.id===uid)roleChange(role);}catch(_){}})();
 })();

@@ -41,7 +41,7 @@ export function mountCategoryCatalog(root,db,{category,onRegister,storefrontId=n
  function refresh(){closeCategoryDetail();invalidate();offset=0;clearCards();paint();pager.reset();void pager.start();}
  function debounce(){invalidate();timer=setTimeout(refresh,280);}
  for(const input of [search,city,min,max])input.addEventListener('input',debounce);sortBox.addEventListener('change',refresh);
- function draw(row,open=false){const card=createCategoryCard(row,{db,onOpen:()=>openCategoryDetail(row,{db})});grid.append(card.node);cards.push(card);if(open)openCategoryDetail(row,{db});}
+ function draw(row,open=false){const card=createCategoryCard(row,{db,onOpen:sourceCard=>openCategoryDetail(row,{db,sourceCard})});grid.append(card.node);cards.push(card);if(open)openCategoryDetail(row,{db});}
  async function load(){const current=epoch,oldOffset=offset;status.textContent='در حال دریافت آگهی‌ها…';
   try{const response=await publicCatalogQuery(db,{category,intent,query:search.value,city:city.value,location,sort:sortBox.value,offset:oldOffset,storefrontId,storefrontOnly,minPrice:min.value,maxPrice:max.value,propertyDeal:deal.value,propertyType:propertyType.value});if(closed||current!==epoch)return false;
    if(response.error)throw Error('دریافت آگهی‌ها انجام نشد.');const incoming=response.data??[];if(!Array.isArray(incoming)||incoming.some(r=>r.category!==category||r.intent!==intent||!uuid.test(String(r.id))))throw Error('پاسخ دسته معتبر نیست.');

@@ -39,7 +39,7 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
   if(key==='auto'&&!store&&typeof window.pelakRenderMarketplaceCarCard==='function'){
    const same=window.pelakRenderMarketplaceCarCard(row);if(same){cards.push(same);grid.append(same.node);same.activate();return;}
   }
-  const card=createCategoryCard({...row,category:store?row.category:key},{db,category:store?row.category:key,store,prime:key==='auto'&&!store&&grid.children.length<3,onOpen:store?(onOpenStore?()=>onOpenStore(row.category,row.id):undefined):key==='auto'?undefined:()=>openCategoryDetail(row,{db})});
+  const card=createCategoryCard({...row,category:store?row.category:key},{db,category:store?row.category:key,store,prime:key==='auto'&&!store&&grid.children.length<3,onOpen:store?(onOpenStore?()=>onOpenStore(row.category,row.id):undefined):key==='auto'?undefined:sourceCard=>openCategoryDetail(row,{db,sourceCard})});
   cards.push(card);grid.append(card.node);
  }
  async function load(){
