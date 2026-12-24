@@ -4302,7 +4302,8 @@ window.pelakSellerReset();
  const countryCurrency={'ایران':'IRR','امارات':'AED','گرجستان':'GEL','عمان':'OMR'};
  $('country').addEventListener('change',()=>{const c=countryCurrency[$('country').value];if(c){$('currency').value=c;$('currency').dispatchEvent(new Event('change',{bubbles:true}));}});
  $('countryFilter').addEventListener('change',()=>{const c=countryCurrency[$('countryFilter').value]||'';$('currencyFilter').value=c;$('currencyFilter').dispatchEvent(new Event('change',{bubbles:true}));});
- $('country').value='ایران';$('currency').value='IRR';$('countryFilter').value='ایران';$('currencyFilter').value='IRR';
+ // Default the seller's form, not the public search. Search filters remain unselected until the user applies them.
+ $('country').value='ایران';$('currency').value='IRR';
  changeMoney();changeSearchMoney();
  
  // The engine-size form uses cc as normalized storage, hp for power. All values are optional.
@@ -5490,12 +5491,20 @@ body.pelak-quick-edit-open{overflow:hidden}
  <div class="pelak-profile-location-field"><label for="pelakProfileCity">شهر فعالیت *</label><input id="pelakProfileCity" required minlength="2" maxlength="80" placeholder="مثلاً رشت"></div>
  <label>شماره کاری (اختیاری، عمومی)<input id="pelakProfilePhone" maxlength="22" inputmode="tel" placeholder="شماره تماس نمایشگاه"></label>
  <label class="wide">درباره نمایشگاه<textarea id="pelakProfileBio" maxlength="700" placeholder="معرفی کوتاه (اختیاری)"></textarea></label>
- <label class="pelak-showroom-upload">لوگو یا عکس پروفایل<span class="pelak-showroom-upload-box"><input id="pelakProfileAvatarFile" type="file" accept="image/*"><span class="pelak-showroom-upload-action" aria-hidden="true">انتخاب عکس</span><span id="pelakProfileAvatarFileName" class="pelak-showroom-file-name" aria-hidden="true"></span></span></label>
+ <label class="pelak-showroom-upload"><span>لوگو یا عکس پروفایل <span id="pelakProfileAvatarRequired" class="pelak-required-star" style="color:#c62828;display:inline" aria-hidden="true">*</span></span><span class="pelak-showroom-upload-box"><input id="pelakProfileAvatarFile" type="file" accept="image/*,.heic,.heif" aria-required="true"><span class="pelak-showroom-upload-action" aria-hidden="true">انتخاب عکس</span><span id="pelakProfileAvatarFileName" class="pelak-showroom-file-name" aria-hidden="true"></span></span></label>
+ <div id="pelakProfileAvatarCrop" class="wide" hidden></div>
  <label class="pelak-showroom-upload">عکس کاور<span class="pelak-showroom-upload-box"><input id="pelakProfileCoverFile" type="file" accept="image/*"><span class="pelak-showroom-upload-action" aria-hidden="true">انتخاب عکس</span><span id="pelakProfileCoverFileName" class="pelak-showroom-file-name" aria-hidden="true"></span></span></label>
  <div class="wide"><button class="btn primary" type="submit" id="pelakProfileSave">ثبت نمایشگاه</button></div>
  <p id="pelakProfileNotice" class="wide pelak-profile-note" role="status"></p></form>`;
  if(dealer){const head=dealer.querySelector('.p526-head');if(head)head.insertAdjacentElement('afterend',profileEl);else dealer.prepend(profileEl);}
  const avatarPlaceholder=$('pelakProfileAvatar').getAttribute('src');
+ let showroomCrop=null,showroomCropTask=null,showroomAvatarPending=false,showroomCropEpoch=0;
+ function resetShowroomCrop(){showroomCropEpoch++;showroomAvatarPending=false;showroomCrop?.reset();$('pelakProfileAvatarCrop').hidden=true;}
+ $('pelakProfileAvatarFile').addEventListener('change',async()=>{const file=$('pelakProfileAvatarFile').files[0],actor=user?.id,epoch=++showroomCropEpoch;if(!file){resetShowroomCrop();return;}showroomAvatarPending=true;profNotice('در حال آماده‌سازی عکس…');try{
+  if(!showroomCrop)showroomCrop=await (showroomCropTask||=(import('/pelak-avatar-crop.mjs?v=1').then(m=>m.mountAvatarCrop($('pelakProfileAvatarFile'),$('pelakProfileAvatarCrop'),{autoListen:false,onPreview:url=>{if(user?.id===profileOwner)$('pelakProfileAvatar').src=url;},onError:message=>profNotice(message)})).finally(()=>showroomCropTask=null)));
+  if(epoch!==showroomCropEpoch||user?.id!==actor)return;$('pelakProfileAvatarCrop').hidden=false;await showroomCrop.select(file);if(epoch===showroomCropEpoch&&showroomCrop.ready)profNotice('پیش‌نمایش عکس آماده است؛ در صورت نیاز برش را تنظیم کن.');
+ }catch(e){if(epoch===showroomCropEpoch)profNotice(e?.message||'آماده‌سازی عکس انجام نشد.');}finally{if(epoch===showroomCropEpoch)showroomAvatarPending=false;}});
+
  function paintShowroomFileNames(){
   for(const key of ['Avatar','Cover'])$('pelakProfile'+key+'FileName').textContent=$('pelakProfile'+key+'File').files[0]?.name||'';
  }
@@ -5506,6 +5515,7 @@ body.pelak-quick-edit-open{overflow:hidden}
   const existing=!!lastProfile, manage=pelakDealerIntent==='manage', header=$('pelakDealerSignupCta'), notice=$('pelakDealerModeNotice');
   header.textContent=user?(existing?'مدیریت نمایشگاه':'ثبت نمایشگاه'):(manage?'ورود برای مدیریت نمایشگاه':'ثبت نمایشگاه');
   $('pelakProfileSave').textContent=existing?'ذخیره تغییرات':'ثبت نمایشگاه';
+  $('pelakProfileAvatarRequired').hidden=existing;$('pelakProfileAvatarRequired').style.display=existing?'none':'inline';$('pelakProfileAvatarFile').setAttribute('aria-required',String(!existing));
   profileEl.hidden=!(user&&profileKnown&&(!manage||existing));
   notice.hidden=true;
   if(user&&!profileKnown){notice.textContent='در حال بررسی وضعیت نمایشگاه…';notice.hidden=false;}
@@ -5517,7 +5527,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  }
  function resetShowroomOwner(owner){
   if(profileOwner===owner)return;
-  profileOwner=owner;profileRequest++;profileKnown=false;lastProfile=null;$('pelakProfileForm').reset();profilePaint({});showroomLabels();
+  profileOwner=owner;profileRequest++;profileKnown=false;lastProfile=null;resetShowroomCrop();$('pelakProfileForm').reset();profilePaint({});showroomLabels();
  }
  function dealerPageVisible(){
   const section=$('pelakDealerPanel');return !!section&&!section.hidden&&!section.classList.contains('hidden');
@@ -5582,56 +5592,36 @@ body.pelak-quick-edit-open{overflow:hidden}
  async function saveProfile(e){
   e.preventDefault();const owner=user?.id;if(!owner){profNotice('اول وارد حساب شو.');return;}
   const invalid=window.PelakLocation?.legacyInvalid?.('pelakProfileCity');if(invalid||!window.PelakLocation){profNotice('ابتدا استان و سپس شهر را از فهرست انتخاب کنید.');invalid?.focus();return;}
-  const submit=$('pelakProfileSave');submit.disabled=true;
-  profNotice('در حال ذخیره…');
-  let mainSaved=false;
+  if(!profileKnown){profNotice('ابتدا وضعیت نمایشگاه را بررسی کن.');return;}
+  if(showroomAvatarPending||showroomCrop?.pending){profNotice('صبر کن تا تصویر آماده شود.');return;}
+  if(!lastProfile&&!showroomCrop?.ready){profNotice('برای ثبت نمایشگاه جدید، عکس یا لوگوی پروفایل الزامی است.');$('pelakProfileAvatarFile').focus();return;}
+  const submit=$('pelakProfileSave');if(submit.disabled)return;submit.disabled=true;profNotice('در حال ذخیره…');
+  const uploaded={},previous=lastProfile;let saved=false;
   try{
    const name=$('pelakProfileName').value.trim(),city=$('pelakProfileCity').value.trim();
-   const {data,error}=await db.rpc('pelak_free_showroom_save',{
-    p_business_name:name,p_city:city,
-    p_public_phone:$('pelakProfilePhone').value.trim()||null,
-    p_bio:$('pelakProfileBio').value.trim()||null
-   });
-   if(error)throw error;
-   if(user?.id!==owner)return;
-   mainSaved=true;
-   const avatar=$('pelakProfileAvatarFile').files[0],cover=$('pelakProfileCoverFile').files[0];
-   let mediaNotice='';
-   if(avatar||cover){
-    try{
-     // Check optional media RPC BEFORE upload; no orphan files when SQL has not been installed.
-     const probe=await db.rpc('pelak_free_showroom_media_save',{p_avatar_path:null,p_cover_path:null});
-     if(probe.error)throw probe.error;
-     const uploaded={};
-     for(const [kind,file] of [['avatar',avatar],['cover',cover]]){
-      if(!file)continue;
-      const blob=await jpegOf(file,kind==='avatar'?650:1400);
-      if(blob.size>5*1024*1024)throw Error('عکس بیش از ۵ مگابایت است.');
-      if(user?.id!==owner)return;
-      const path=owner+'/'+kind+'-'+Date.now()+'-'+Math.random().toString(36).slice(2,8)+'.jpg';
-      const {error:uploadError}=await db.storage.from('pelak-showrooms').upload(path,blob,{contentType:'image/jpeg',upsert:false});
-      if(uploadError)throw uploadError;
-      uploaded[kind]=path;
-     }
-     if(user?.id!==owner)return;
-     const saved=await db.rpc('pelak_free_showroom_media_save',{
-      p_avatar_path:uploaded.avatar||null,p_cover_path:uploaded.cover||null
-     });
-     if(saved.error)throw saved.error;
-     $('pelakProfileAvatarFile').value='';$('pelakProfileCoverFile').value='';paintShowroomFileNames();
-    }catch(mediaError){
-     mediaNotice=' عکس ذخیره نشد. دوباره عکس را انتخاب کن.';
-    }
+   const avatar=showroomCrop?.ready?await showroomCrop.file():null,cover=$('pelakProfileCoverFile').files[0];
+   const bucket=db.storage.from('pelak-showrooms');
+   for(const [kind,file] of [['avatar',avatar],['cover',cover]]){
+    if(!file)continue;if(user?.id!==owner)throw Error('حساب کاربری تغییر کرد.');
+    const blob=kind==='avatar'?file:await jpegOf(file,1400);if(!blob||blob.size>5*1024*1024)throw Error('عکس بیش از ۵ مگابایت است.');
+    if(user?.id!==owner)throw Error('حساب کاربری تغییر کرد.');
+    const path=owner+'/'+kind+'-'+crypto.randomUUID()+'.jpg';uploaded[kind]=path;
+    const {error:uploadError}=await bucket.upload(path,blob,{contentType:'image/jpeg',upsert:false});if(uploadError)throw uploadError;
    }
-   if(user?.id!==owner)return;
-   lastProfile={...(lastProfile||{}),business_name:name,city,
-    bio:$('pelakProfileBio').value.trim(),public_phone:$('pelakProfilePhone').value.trim(),
-    free_profile_public:true,slug:data?.slug||lastProfile?.slug};
-   await getMyProfile();
-   profNotice('مشخصات نمایشگاه ذخیره شد.'+mediaNotice);
+   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرد.');
+   // The server calls the existing pelak_free_showroom_save and pelak_free_showroom_media_save in one transaction.
+   const {data,error}=await db.rpc('pelak_free_showroom_save_with_media_v1',{p_business_name:name,p_city:city,p_public_phone:$('pelakProfilePhone').value.trim()||null,p_bio:$('pelakProfileBio').value.trim()||null,p_avatar_path:uploaded.avatar||null,p_cover_path:uploaded.cover||null});
+   if(error)throw error;saved=true;if(user?.id!==owner)return;
+   // Storage API cleanup only; server policy denies deletion of any path still referenced by a profile.
+   let cleanupWarning=false;for(const [kind,key] of [['avatar','free_avatar_path'],['cover','free_cover_path']])if(uploaded[kind]&&previous?.[key]&&previous[key]!==uploaded[kind]){try{const result=await bucket.remove([previous[key]]);if(result.error)cleanupWarning=true;}catch{cleanupWarning=true;}}
+   resetShowroomCrop();$('pelakProfileAvatarFile').value='';$('pelakProfileCoverFile').value='';paintShowroomFileNames();
+   await getMyProfile();if(user?.id!==owner)return;
+   profNotice((data?.status==='pending'?'درخواست نمایشگاه با عکس ذخیره شد؛ در انتظار بررسی مدیریت است.':'مشخصات نمایشگاه ذخیره شد.')+(cleanupWarning?' پاک‌سازی فایل قبلی تأیید نشد.':''));
    window.dispatchEvent(new Event('pelak:free-dealer-profile-saved'));
   }catch(ex){
-   profNotice((mainSaved?'پروفایل ذخیره شد، اما ادامه کار با خطا مواجه شد: ':'ذخیره نشد: ')+(ex?.message||ex));
+   // Ambiguous network response: never claim failure as success; server refuses cleanup if save committed.
+   if(!saved&&user?.id===owner){try{const bucket=db.storage.from('pelak-showrooms'),paths=Object.values(uploaded);if(paths.length)await bucket.remove(paths);}catch{}}
+   if(user?.id===owner)profNotice('ثبت یا ویرایش تأیید نشد؛ وضعیت را دوباره بررسی کن. '+(ex?.message==='PELAK_PROFILE_PHOTO_REQUIRED'?'عکس پروفایل الزامی است.':ex?.message||ex));
   }finally{submit.disabled=false;}
  }
  $('pelakProfileForm')?.addEventListener('submit',saveProfile);
@@ -6755,8 +6745,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 46;</script>
-<script src="./pelak-platform-downloads.js?v=46" defer></script>
+<script>window.pelakLoadedWebBuild = 47;</script>
+<script src="./pelak-platform-downloads.js?v=47" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=35">
 <style id="pelak-footer-social-style">
@@ -6766,7 +6756,7 @@ footer.foot .pelak-footer-social a:focus-visible{outline:2px solid currentColor;
 </style>
 <script src="./pelak-visual-polish.js?v=37" defer></script>
 <script src="./pelak-price-entry.js?v=20261217-1" defer></script>
-<script src="./pelak-discovery-entry.js?v=46" defer></script>
+<script src="./pelak-discovery-entry.js?v=47" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
@@ -7385,7 +7375,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=6" defer></script>
-<script src="/pelak-category-live.js?v=23" defer></script>
+<script src="/pelak-category-live.js?v=24" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

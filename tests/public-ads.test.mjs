@@ -1,4 +1,4 @@
-import test from 'node:test';import assert from 'node:assert/strict';import {detail,directory,sitemap,listingCover,listingLastmod} from '../pelak-public-ads.mjs';
+import test from 'node:test';import assert from 'node:assert/strict';import {detail,directory,sitemap,listingCover,listingLastmod,headOf} from '../pelak-public-ads.mjs';
 const id='11111111-1111-4111-8111-111111111111',now=Date.parse('2026-11-28T00:00:00Z');
 const r={id,listing_status:'published',expires_at:'2026-12-01T00:00:00Z',make:'تویوتا',model:'پرادو <script>alert(1)</script>',year:2022,price:150000000000,currency:'IRR',city:'رشت',mileage_km:12000};
 const req=new Request('https://pelakauto.ir/ads/'+id+'/');
@@ -171,4 +171,18 @@ test('numbered gallery reads only a published listing image, falls back to origi
  assert.equal(out.status,307);assert.match(out.headers.get('Location'),/photos\/other.jpg\?token=fixture$/);assert.equal(calls.length,3);
  assert.equal((await listingCover(id,()=>{throw Error('must not fetch')},now,8)).status,404);
  assert.equal((await listingCover(id,stub([row]),now,2)).status,404);
+});
+
+test('canonical vehicle HEAD preserves GET status, public headers and error privacy without response body',async()=>{
+ for(const [rows,status] of [[[r],200],[[{...r,listing_status:'draft'}],404],[[{...r,expires_at:'2026-10-01'}],404],[[],404]]){
+  const get=await detail(req,id,stub(rows),now);const head=await headOf(detail(req,id,stub(rows),now));assert.equal(head.status,status);assert.equal(head.headers.get('Content-Type'),get.headers.get('Content-Type'));assert.equal(head.headers.get('X-Robots-Tag'),get.headers.get('X-Robots-Tag'));assert.equal(await head.text(),'');
+ }
+ const head=await headOf(detail(req,id,async()=>new Response('',{status:500}),now));assert.equal(head.status,503);assert.equal(head.headers.get('Retry-After'),'60');assert.equal(await head.text(),'');
+ const xml=await headOf(sitemap(stub([r]),now));assert.equal(xml.status,200);assert.match(xml.headers.get('Content-Type'),/xml/);assert.equal(await xml.text(),'');
+});
+test('Pages routes register bodyless HEAD handlers for vehicle ads, directory, covers and sitemap',async()=>{
+ for(const path of ['../functions/ads/[id].js','../functions/ads/index.js','../functions/ads/[id]/cover.js','../functions/sitemap-listings.xml.js']){
+  const route=await import(path);assert.equal(typeof route.onRequestHead,'function');assert.equal(typeof route.onRequestGet,'function');
+ }
+ const route=await import('../functions/ads/[id].js');const result=await route.onRequestHead({request:new Request('https://pelakauto.ir/ads/bad/',{method:'HEAD'}),params:{id:'bad'}});assert.equal(result.status,404);assert.equal(await result.text(),'');
 });

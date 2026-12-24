@@ -18,10 +18,10 @@ test('Iran mobile confirmation must be explicit, not admin status',()=>{
  assert.equal(verifiedStorePhone({phone:'989120000000',phone_confirmed_at:'confirmed'}),true);
  assert.equal(verifiedStorePhone({phone:'982120000000',phone_confirmed_at:'confirmed'}),false);
 });
-test('send uses existing RPC; phone refusal is explicit, never bypassed',async()=>{
+test('web send uses avatar-guard wrapper; phone refusal is explicit, never bypassed',async()=>{
  const calls=[];const db={auth:{getUser:async()=>({data:{user:{id:'fixture'}}})},rpc:async(name,args)=>{calls.push([name,args]);return {error:{message:'PELAK_VERIFIED_IR_PHONE_REQUIRED'}};}};
  await assert.rejects(storefrontAPI(db).send('test-id'),/PELAK_VERIFIED_IR_PHONE_REQUIRED/);
- assert.deepEqual(calls,[['pelak_storefront_review',{p_id:'test-id',p_return:false}]]);
+ assert.deepEqual(calls,[['pelak_storefront_submit_with_avatar_v1',{p_id:'test-id'}]]);
 });
 test('avatar feature disabled when backend migration is unconfirmed',async()=>{
  assert.equal(await storefrontAvatarReady({rpc:async()=>({error:{message:'missing capability'}})}),false);

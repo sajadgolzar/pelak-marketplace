@@ -2,6 +2,8 @@ name: PELAK published revisions isolated Supabase QA
 on:
   push:
     branches: ['qa/published-listing-revision-release-20261212']
+  pull_request:
+    paths: ['.github/workflows/pelak-stage76-final-qa.yml','tests/published-revision-local-stack.*','supabase/staged/published-listing-revisions.sql']
 permissions:
   contents: read
 jobs:

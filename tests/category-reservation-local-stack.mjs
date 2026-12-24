@@ -64,6 +64,22 @@ await ok(await req('/rest/v1/pelak_category_listing_drafts?id=eq.'+rid,{method:'
 await ok(await rpc('pelak_category_draft_submit',{p_id:rid},owner.token),'owner resubmit');
 await ok(await rpc('pelak_category_approve',{p_id:rid},staff.token),'manager approve');
 assert.equal((await publicRows(rid)).length,1);await ok(await sign(uploaded[0]),'public only after approval');
+// This row and the database are synthetic: force the expiration to test the existing
+// owner withdrawal -> edit -> moderation -> publication path, without a new renewal API.
+sql("UPDATE public.pelak_category_public_listings SET expires_at=now()-interval '1 minute' WHERE id='"+rid+"'");
+assert.deepEqual(await publicRows(rid),[],'expired catalog ad is no longer public');
+assert(!(await sign(uploaded[0])).ok,'expired photos cannot be signed by anonymous users');
+assert(!(await rpc('pelak_category_withdraw',{p_id:rid},other.token)).ok,'another user cannot withdraw the expired ad');
+await ok(await rpc('pelak_category_withdraw',{p_id:rid},owner.token),'owner withdraws expired ad for editing');
+assert.equal((await ownRows(owner))[0].status,'returned');
+await ok(await req('/rest/v1/pelak_category_listing_drafts?id=eq.'+rid,{method:'PATCH',token:owner.token,body:{title:'موتور بازنشانی شده'}}),'owner edits expired ad');
+await ok(await rpc('pelak_category_draft_submit',{p_id:rid},owner.token),'owner resubmits expired ad');
+assert.deepEqual(await publicRows(rid),[],'resubmission remains private until management approval');
+await ok(await rpc('pelak_category_approve',{p_id:rid},staff.token),'manager republishes expired ad');
+const republished=await json(req('/rest/v1/pelak_category_public_listings?select=id,expires_at,photo_paths&id=eq.'+rid),'republished ad');
+assert.equal(republished.length,1);assert.equal(republished[0].id,rid);assert.ok(Date.parse(republished[0].expires_at)>Date.now());
+assert.deepEqual(republished[0].photo_paths,uploaded);assert.equal((await ownRows(owner)).length,1);await ok(await sign(uploaded[0]),'public photo restored after approval');
+
 const doc=await reserve(other,'lost_documents',randomUUID());assert(!(await upload(doc.id+'/'+randomUUID()+'.jpg',other)).ok,'lost documents cannot accept image');
 const u=await reserve(unverified,'services',randomUUID());
 const ud={p_reservation_id:u.id,p_category:'services',p_title:'درخواست تعمیر',p_city:'رشت',p_details:JSON.stringify({'رستهٔ شغلی':'electrician','شرح خدمات':'درخواست تعمیر سیم‌کشی'}),p_intent:'wanted',p_amount_toman:null,p_share_verified_phone:true,p_photo_paths:[]};
@@ -77,4 +93,4 @@ const abandonList=await json(rpc('pelak_category_abandoned_photos_v2',{},other.t
 assert(abandonList.some(x=>x.path===abPath));assert(!(await json(rpc('pelak_category_abandoned_photos_v2',{},owner.token),'other abandoned list')).some(x=>x.path===abPath));
 await ok(await req('/storage/v1/object/pelak-category-photos',{method:'DELETE',token:other.token,body:{prefixes:[abPath]}}),'owner explicitly deletes abandoned upload');
 assert(!(await json(rpc('pelak_category_abandoned_photos_v2',{},other.token),'owner abandoned list after cleanup')).some(x=>x.path===abPath));
-console.log('PASS isolated real Supabase Auth + PostgreSQL concurrency + PostgREST + Storage: reservation, 8 upload cap, privacy, same-row review, phone guard, abandoned owner cleanup.');
+console.log('PASS isolated real Supabase Auth + PostgreSQL concurrency + PostgREST + Storage: reservation, 8 upload cap, privacy, same-row review and expired republish, phone guard, abandoned owner cleanup.');
