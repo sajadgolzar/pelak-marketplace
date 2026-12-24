@@ -32,6 +32,7 @@ async function testViewport(width, height, label) {
   await page.locator('#pelakApprovedTools').waitFor({ state: 'visible', timeout: 15000 });
   const tools = page.locator('#pelakApprovedTools .pelak-tool-grid');
   assert.equal(await tools.locator(':scope > :is(a,button):visible').count(), 6, label + ': six visible homepage tools; advanced search moved to shared filters');
+  assert.equal(await tools.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length),width<=760?3:6,label+': fixed tool columns after stylesheet activation');
   assert.equal(await page.locator('main [data-pelak-explore-preview], main #pelak-price-shortcut').count(), 0, label + ': no duplicate homepage shortcuts');
   for(const href of ['/radar.html','/prices/','/car-price','/comparisons/','/showrooms/','/businesses/?register=1']){
     assert.ok(await tools.locator('a[href="'+href+'"]').isVisible(), label + ': visible '+href);
