@@ -86,9 +86,9 @@ test('healthy edge avoids a redundant direct call; absent edge falls back',async
 test('public detail reuses only the loaded same-listing cover and clears it on a different frame',()=>{
  assert.match(html,/source\.dataset\.pelakLoadedPhoto===paths\[0\]/);
  assert.match(html,/publicCard\.dataset\.listingId===String\(row\.id\)/);
- assert.match(html,/if\(index!==0\)discardCover\(\)/);
- assert.match(html,/discardCover\(\);showPreview\(i,url\)/);
- assert.match(html,/img\.dataset\.pelakLoadedPhoto=paths\[frame\]/);
+ assert.match(html,/onPaint\(candidate,i\)\{discardCover\(\)/);
+ assert.match(html,/showPreview\(i,candidate\)/);
+ assert.match(html,/candidate\.dataset\.pelakLoadedPhoto=paths\[i\]/);
 });
 
 test('direct failure does not invalidate a still-pending anonymous edge success',async()=>{

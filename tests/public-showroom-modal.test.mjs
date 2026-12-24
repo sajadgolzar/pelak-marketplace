@@ -11,19 +11,18 @@ test('public showroom uses one accessible heading, contained media and internal 
  assert.match(render,/img\.onerror=\(\)=>figure\.remove\(\)/);
  assert.match(render,/if\(!live\(\)\)return/);
  assert.match(render,/contact.href='tel:'\+phone/);
- assert.match(approved,/pelak-showroom-inventory.js\?v=5/);
+ assert.match(approved,/pelak-showroom-inventory.js\?v=6/);
 });
 test('inventory remains paginated and private listing photos require the signer instead of a placeholder',()=>{
  assert.match(inventory,/\.psr-photo img\{position:absolute;inset:0;width:100%;height:100%;[^}]*object-fit:contain;object-position:center/);
  assert.match(inventory,/p_before:cursor\?\.created_at/);
  assert.match(inventory,/p_before_id:cursor\?\.id/);
- assert.match(inventory,/createSignedUrl\(path,600\)/);
- assert.match(inventory,/createSignedUrl\(path,600,\{transform:\{width:480,quality:65,resize:'contain'\}\}\)/);
- assert.match(inventory,/seen.size<=2\)void photo\(cover,true\)/);
- assert.match(inventory,/root:host/);
+ assert.match(inventory,/window\.PelakPublicCard\.mountGallery/);
+ assert.match(inventory,/window\.PelakPublicCard\.createSigner/);
+ assert.match(inventory,/select\('id,image_paths'\)\.in\('id',ids\)/);
+ assert.match(inventory,/image_paths\[0\]===e.cover/);
  assert.doesNotMatch(inventory,/getPublicUrl/);
- assert.match(inventory,/cover.hidden=true/);
- assert.doesNotMatch(inventory,/im.loading='lazy'/);
+ assert.doesNotMatch(inventory,/cover.hidden=true/);
  assert.match(inventory,/psr-card:last-child:nth-child\(odd\)\{grid-column:1\/-1\}/);
  assert.match(inventory,/\.psr-grid:empty\{display:none\}/);
  assert.match(inventory,/eq\('listing_status','published'\)/);
