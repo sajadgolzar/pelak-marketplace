@@ -10,13 +10,21 @@ const card=createCategoryCard(row,{db});document.querySelector('main').append(ca
 </script>`;
 (async()=>{let server=http.createServer((req,res)=>{const u=new URL(req.url,'http://127.0.0.1');if(u.pathname.startsWith('/image/')){setTimeout(()=>{res.setHeader('content-type','image/svg+xml');res.end(svg);},350);return;}const [,variant,...rest]=u.pathname.split('/');if(rest.length===0||rest[0]===''){res.setHeader('content-type','text/html');res.end(html.replaceAll('VAR',variant));return;}let f=path.join(bases[variant],...rest);if(!fs.existsSync(f)){res.statusCode=404;res.end();return;}res.setHeader('content-type','text/javascript');fs.createReadStream(f).pipe(res);});await new Promise(r=>server.listen(8921,'127.0.0.1',r));const browser=await chromium.launch({...(process.env.PELAK_CHROMIUM_PATH?{executablePath:process.env.PELAK_CHROMIUM_PATH}:{}),args:['--no-sandbox','--disable-dev-shm-usage']});
 const p=await browser.newPage({viewport:{width:390,height:844},isMobile:true});
-let releaseFirst;const gate=new Promise(r=>releaseFirst=r);let held=false;await p.route('**/image/**',async route=>{if(!held){held=true;await gate;}await route.continue();});
-const firstRequest=p.waitForRequest(r=>r.url().includes('/image/'));await p.goto('http://127.0.0.1:8921/new/',{waitUntil:'domcontentloaded'});await firstRequest;
-await p.evaluate(()=>triggerAuth('SIGNED_OUT'));releaseFirst();
-await p.locator('main .pelak-category-photo-status').filter({hasText:'دوباره تلاش کن'}).waitFor({state:'visible'});
+// Hold both public cover requests so an old session response cannot paint while the new authorization is pending.
+let releaseFirst,releaseNew;const gate=new Promise(r=>releaseFirst=r),newGate=new Promise(r=>releaseNew=r);
+const coverToken=req=>{const u=new URL(req.url());return u.pathname.includes('/image/')&&u.pathname.includes('one.jpg')&&u.searchParams.get('w')!=='0'?u.searchParams.get('token'):null;};
+await p.route('**/image/**',async route=>{const token=coverToken(route.request());if(token==='1')await gate;else if(token)await newGate;await route.continue().catch(()=>{});});
+const firstRequest=p.waitForRequest(r=>coverToken(r)==='1');await p.goto('http://127.0.0.1:8921/new/',{waitUntil:'domcontentloaded'});await firstRequest;
+const nextRequest=p.waitForRequest(r=>coverToken(r)!==null&&coverToken(r)!=='1');
+await p.evaluate(()=>triggerAuth('SIGNED_OUT'));const fresh=await nextRequest;const token=coverToken(fresh);assert.notEqual(token,'1');
+releaseFirst();await p.waitForTimeout(600);
+// The obsolete response was allowed to finish, but should never become visible.
 assert.equal(await p.locator('main img').evaluate(e=>e.hidden&&!e.naturalWidth),true);
 await p.locator('main button').filter({hasText:/مشاهدهٔ? آگهی کامل/}).click();
 const cover=await p.locator('.pelak-category-instant-cover').count();assert.equal(cover,0);
 await p.waitForFunction(()=>{const e=document.querySelector('dialog img');return !e.hidden&&e.complete&&e.naturalWidth;});
-assert.equal((await p.evaluate(()=>calls)).at(-1).width,0);await p.getByRole('button',{name:'بستن جزئیات آگهی'}).click();await p.locator('main .pelak-category-photo-status').click();await p.waitForFunction(()=>{const e=document.querySelector('main img');return !e.hidden&&e.complete&&e.naturalWidth;});console.log(JSON.stringify({authRace:true,oldScopeCover:cover,freshFullOriginal:true}));await p.close();
+assert.equal((await p.evaluate(()=>calls)).at(-1).width,0);await p.getByRole('button',{name:'بستن جزئیات آگهی'}).click();
+releaseNew();await p.waitForFunction(token=>{const e=document.querySelector('main img');return !e.hidden&&e.complete&&e.naturalWidth&&new URL(e.src).searchParams.get('token')===token;},token);
+assert.equal(await p.locator('main .pelak-category-photo-status').isVisible(),false);
+console.log(JSON.stringify({authRace:true,oldScopeCover:cover,freshFullOriginal:true,automaticFreshCover:true}));await p.close();
 await browser.close();server.close();})().catch(e=>{console.error(e);process.exit(1)});
