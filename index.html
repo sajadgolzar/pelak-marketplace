@@ -107,9 +107,22 @@ const endpoint=location.hostname==='pelakauto.com'?'https://pelakauto.ir/api/pub
 const controller=new AbortController();
 const timeout=setTimeout(()=>controller.abort(),4750);
 window.pelakCancelStartedPublicFeed=()=>controller.abort();
+// Overlap only the first verified anonymous cover's existing signing request
+// with SDK startup. No image bytes are fetched or stored here, no new grant.
+function warmFirstCover(payload){
+ try{
+  if(document.visibilityState==='hidden'||localStorage.getItem('sb-wzhnkciopeqdbnbknwun-auth-token'))return;
+  const row=payload.rows[0],path=row?.image_paths?.[0];
+  if(!row||row.listing_status!=='published'||!Object.hasOwn(row,'expires_at')||(row.expires_at!==null&&!(Date.parse(row.expires_at)>Date.now()))||!/^[a-f0-9-]{36}$/i.test(row.id)||typeof path!=='string'||path.includes('..')||path.length>500||!path.trim())return;
+  const c=navigator.connection,small=matchMedia('(max-width:720px)').matches||c?.saveData||['slow-2g','2g','3g'].includes(c?.effectiveType);
+  const transform={width:small?480:640,quality:small?58:68,resize:'contain'},origin='https://wzhnkciopeqdbnbknwun.supabase.co',ac=new AbortController(),timer=setTimeout(()=>ac.abort(),4200);
+  const task=fetch(origin+'/storage/v1/object/sign/car-images/'+path.split('/').map(encodeURIComponent).join('/'),{method:'POST',credentials:'omit',cache:'no-store',signal:ac.signal,headers:{apikey:'sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d','Content-Type':'application/json'},body:JSON.stringify({expiresIn:600,transform})}).then(async r=>{if(!r.ok)throw Error('sign');const d=await r.json();if(typeof d.signedURL!=='string'||!d.signedURL.startsWith('/render/image/sign/car-images/')||!d.signedURL.includes('?token='))throw Error('sign');return origin+'/storage/v1'+d.signedURL;}).finally(()=>clearTimeout(timer));
+  task.catch(()=>{});window.pelakEarlyPublicCover={id:row.id,path,transform,until:Date.now()+90000,task};
+ }catch{}
+}
 window.pelakPublicFeedStartedAt=Date.now();
 window.pelakStartedPublicFeed=fetch(endpoint,{credentials:'omit',cache:'no-store',signal:controller.signal,headers:{Accept:'application/json'}})
- .then(async r=>{if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))return null;const p=await r.json();return p?.v===1&&Array.isArray(p.rows)&&p.rows.length<=9&&p.rows.every(r=>r?.listing_status==='published')&&typeof p.hasMore==='boolean'&&Number.isFinite(Date.parse(p.snapshot))?p:null;})
+ .then(async r=>{if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))return null;const p=await r.json();const valid=p?.v===1&&Array.isArray(p.rows)&&p.rows.length<=9&&p.rows.every(r=>r?.listing_status==='published')&&typeof p.hasMore==='boolean'&&Number.isFinite(Date.parse(p.snapshot));if(valid)warmFirstCover(p);return valid?p:null;})
  .catch(()=>null).finally(()=>clearTimeout(timeout));
 })();
 </script>
@@ -1738,7 +1751,7 @@ function state(db){
   if(event==='INITIAL_SESSION'){s.identity=session?.user?.id??null;return;}
   if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','PASSWORD_RECOVERY'].includes(event))return;
   const identity=session?.user?.id??null;if(event==='SIGNED_IN'&&s.identity===identity&&identity!==null)return;s.identity=identity;
-  s.generation++;s.cache.clear();for(const ctl of s.controllers)ctl.authChanged();
+  s.generation++;G.pelakEarlyPublicCover=null;s.cache.clear();for(const ctl of s.controllers)ctl.authChanged();
  });s.tracked=true;}}catch{}
  return s;
 }
@@ -1754,9 +1767,10 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   if(force)s.cache.delete(k);
   for(const [x,v] of s.cache)if(v.until<=now)s.cache.delete(x);
   const known=cacheable&&s.cache.get(k);if(known)return known.task;
-  const task=Promise.resolve().then(()=>db.storage.from(bucket).createSignedUrl(path,store?120:600,opts)).then(r=>{
-   if(r?.error||!r?.data?.signedUrl||generation!==s.generation||expires<=Date.now())throw Error('photo unavailable');return r.data.signedUrl;
-  });
+  const request=()=>Promise.resolve().then(()=>db.storage.from(bucket).createSignedUrl(path,store?120:600,opts)).then(r=>{if(r?.error||!r?.data?.signedUrl)throw Error('photo unavailable');return r.data.signedUrl;});
+  let pending=null;const early=G.pelakEarlyPublicCover;
+  if(!force&&cacheable&&category==='auto'&&!store&&opts?.transform&&early?.until>now&&early.id===row.id&&early.path===path&&JSON.stringify(early.transform)===JSON.stringify(opts.transform)){G.pelakEarlyPublicCover=null;pending=early.task.catch(()=>request());}
+  const task=(pending||request()).then(url=>{if(generation!==s.generation||expires<=Date.now())throw Error('photo unavailable');return url;});
   if(cacheable){while(s.cache.size>=120)s.cache.delete(s.cache.keys().next().value);s.cache.set(k,{task,until:Math.min(now+120000,expires)});task.catch(()=>{if(s.cache.get(k)?.task===task)s.cache.delete(k);});}
   return task;
  }

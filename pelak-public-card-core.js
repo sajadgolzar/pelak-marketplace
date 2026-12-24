@@ -13,7 +13,7 @@ function state(db){
   if(event==='INITIAL_SESSION'){s.identity=session?.user?.id??null;return;}
   if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','PASSWORD_RECOVERY'].includes(event))return;
   const identity=session?.user?.id??null;if(event==='SIGNED_IN'&&s.identity===identity&&identity!==null)return;s.identity=identity;
-  s.generation++;s.cache.clear();for(const ctl of s.controllers)ctl.authChanged();
+  s.generation++;G.pelakEarlyPublicCover=null;s.cache.clear();for(const ctl of s.controllers)ctl.authChanged();
  });s.tracked=true;}}catch{}
  return s;
 }
@@ -29,9 +29,10 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   if(force)s.cache.delete(k);
   for(const [x,v] of s.cache)if(v.until<=now)s.cache.delete(x);
   const known=cacheable&&s.cache.get(k);if(known)return known.task;
-  const task=Promise.resolve().then(()=>db.storage.from(bucket).createSignedUrl(path,store?120:600,opts)).then(r=>{
-   if(r?.error||!r?.data?.signedUrl||generation!==s.generation||expires<=Date.now())throw Error('photo unavailable');return r.data.signedUrl;
-  });
+  const request=()=>Promise.resolve().then(()=>db.storage.from(bucket).createSignedUrl(path,store?120:600,opts)).then(r=>{if(r?.error||!r?.data?.signedUrl)throw Error('photo unavailable');return r.data.signedUrl;});
+  let pending=null;const early=G.pelakEarlyPublicCover;
+  if(!force&&cacheable&&category==='auto'&&!store&&opts?.transform&&early?.until>now&&early.id===row.id&&early.path===path&&JSON.stringify(early.transform)===JSON.stringify(opts.transform)){G.pelakEarlyPublicCover=null;pending=early.task.catch(()=>request());}
+  const task=(pending||request()).then(url=>{if(generation!==s.generation||expires<=Date.now())throw Error('photo unavailable');return url;});
   if(cacheable){while(s.cache.size>=120)s.cache.delete(s.cache.keys().next().value);s.cache.set(k,{task,until:Math.min(now+120000,expires)});task.catch(()=>{if(s.cache.get(k)?.task===task)s.cache.delete(k);});}
   return task;
  }
