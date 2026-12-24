@@ -3795,7 +3795,7 @@ function prepareAdminPanel(){
  const ready=document.readyState==='loading'?new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true})):Promise.resolve();
  adminPanelTask=ready.then(()=>{
   if(!adminAllowed||viewNow!=='admin')return null;
-  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=12');
+  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=13');
  }).then(result=>{
   if(result===null||!adminAllowed||viewNow!=='admin')return;
   if(window.pelakMountAdminSections?.()!==true)throw new Error('admin sections unavailable');
@@ -6745,8 +6745,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 47;</script>
-<script src="./pelak-platform-downloads.js?v=47" defer></script>
+<script>window.pelakLoadedWebBuild = 48;</script>
+<script src="./pelak-platform-downloads.js?v=48" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=35">
 <style id="pelak-footer-social-style">
@@ -7375,7 +7375,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=6" defer></script>
-<script src="/pelak-category-live.js?v=24" defer></script>
+<script src="/pelak-category-live.js?v=25" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

@@ -52,6 +52,7 @@ jobs:
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1 @electric-sql/pglite@0.3.15
           node tests/category-social-isolated.mjs
+          node staging/category-listings/qa-storefront-moderation-hotfix.mjs
           node -e "const {chromium,firefox,webkit}=require('playwright'); (async()=>{for(const engine of [chromium,firefox,webkit]){const browser=await engine.launch({headless:true}); console.log(engine.name(),browser.version()); await browser.close();}})().catch(e=>{console.error(e);process.exit(1);})"
           python3 --version
       - name: Business, painting, gallery, avatar review across browser engines
