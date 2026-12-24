@@ -63,7 +63,7 @@ test('frontend share and clipboard contain one clean link, with the headline abo
  await context.nativeShare(row); await context.pelakCopyLink(row);
  assert.equal(calls[0].text,row.title);assert.equal(calls[0].url,origin+'/a/'+Buffer.from(id.replaceAll('-',''),'hex').toString('base64url'));
  const code=new URL(calls[0].url).pathname.split('/').at(-1);
- assert.equal(followShortLink({params:{code}}).headers.get('Location'),origin+'/ads/'+id+'/');
+ assert.equal(followShortLink({params:{code}}).headers.get('Location'),origin+'/ads/'+id+'/?src=share');
  assert.ok(calls[0].url.length<(origin+'/?listing='+id+'&src=share').length);
  assert.equal(writes[0],row.title+'\n'+calls[0].url);
  await context.nativeShare({...row,listing_status:'draft'});
@@ -118,7 +118,11 @@ test('external legacy share URL redirects to canonical detail, internal listing 
  const request=new Request(origin+'/?listing='+id+'&src=share');
  const out=await onRequestGet({request,next:()=>{throw Error('must not fetch homepage')}});
  assert.equal(out.status,302);
- assert.equal(out.headers.get('Location'),origin+'/ads/'+id+'/');
+ assert.equal(out.headers.get('Location'),origin+'/ads/'+id+'/?src=share');
  const response=await detail(new Request(out.headers.get('Location')),id,upstream(row,[]));
- assert.ok((await response.text()).includes('href="/?listing='+id+'"'));
+ const html=await response.text();
+ assert.ok(html.includes('href="/all/?focus=car:'+id+'"'));
+ assert.ok(html.includes('data-share-target="/all/?focus=car:'+id+'"'));
+ assert.ok(html.includes('href="/?listing='+id+'"'));
+
 });

@@ -42,8 +42,11 @@ function validAd(r,now,shop){
  return r.intent==='offer'&&validId(r.storefront_id)&&validShop(shop,now)&&shop.id.toLowerCase()===r.storefront_id.toLowerCase()&&(r.category===shop.category||(r.category==='services'&&shop.category==='business'));
 }
 function browseURL(kind,row){
- return '/all/?focus='+kind+':'+row.id;
+ const search=new URLSearchParams(kind==='shop'?{store:row.id}:{ad:row.id});
+ if(PAPER_SECTIONS.has(row.category))search.set('section',row.category);
+ return META[row.category][1]+'?'+search;
 }
+function sharedBrowseURL(kind,row){return '/all/?focus='+kind+':'+row.id;}
 const defaultFetch=(...args)=>globalThis.fetch(...args);
 async function query(kind,params,fetcher,signal){
  const url=new URL(API+'/rest/v1/'+TABLES[kind]);
@@ -142,8 +145,8 @@ export async function marketDetail(request,kind,rawId,fetcher=defaultFetch,now=D
   const cover=image?'<figure '+(photos.length>1?'data-pelak-public-gallery data-pelak-expiry="'+escape(row.expires_at||'')+'" ':'')+'style="margin:12px auto;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2;position:relative;touch-action:pan-y pinch-zoom"><img src="'+escape(image)+'" alt="'+escape('عکس '+title)+'" width="640" height="480" loading="eager" fetchpriority="high" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain">'+(photos.length>1?'<span hidden data-pelak-public-count aria-live="polite" style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#10233fe6;color:white;font-size:11px;padding:3px 7px;border-radius:12px">۱ از '+digits.format(photos.length)+'</span>':'')+'</figure>':'';
   const gallery=photos.length>1?'<details><summary>مشاهدهٔ '+digits.format(photos.length-1)+' عکس دیگر</summary>'+photos.slice(1).map((src,i)=>'<a data-pelak-gallery-alternative class="button secondary" href="'+escape(src)+'">عکس '+digits.format(i+2)+'</a>').join(' ')+'</details><script defer src="/pelak-public-card-core.js?v=2"></script><script defer src="/pelak-public-detail-gallery.js?v=1"></script>':'';
   const direct=incoming.searchParams.get('src')==='share'||(request.headers.get('sec-fetch-mode')==='navigate'&&request.headers.get('sec-fetch-dest')==='document'&&['cross-site','none'].includes(request.headers.get('sec-fetch-site')));
-  const entry='<script defer src="/pelak-share-entry.js?v=1" data-share-target="'+escape(browseURL(kind,row))+'" data-share-auto="'+(direct?"1":"0")+'"></script>';
-  const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="'+categoryPath+'">'+category+'</a></nav><h1>'+escape(title)+'</h1><p class="lead">'+escape(desc)+'</p>'+cover+gallery+'<section class="panel"><h2>مشخصات '+(kind==='shop'?'فروشگاه':'آگهی')+'</h2><dl>'+info+'</dl><div class="actions"><a class="button" href="'+escape(browseURL(kind,row))+'">'+button+'</a></div>'+storeLink+'</section>'+entry;
+  const entry='<script defer src="/pelak-share-entry.js?v=1" data-share-target="'+escape(sharedBrowseURL(kind,row))+'" data-share-auto="'+(direct?"1":"0")+'"></script>';
+  const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="'+categoryPath+'">'+category+'</a></nav><h1>'+escape(title)+'</h1><p class="lead">'+escape(desc)+'</p>'+cover+gallery+'<section class="panel"><h2>مشخصات '+(kind==='shop'?'فروشگاه':'آگهی')+'</h2><dl>'+info+'</dl><div class="actions"><a class="button" href="'+escape(sharedBrowseURL(kind,row))+'">مشاهدهٔ همین مورد در همه آگهی‌ها</a><a class="button secondary" href="'+escape(browseURL(kind,row))+'">'+button+'</a></div>'+storeLink+'</section>'+entry;
   return shell({title:title+' | '+category+' پلاک',description:desc,canonical,body,index,...(image?{image}:{}),structured:kind==='ad'&&index?detailBreadcrumbs(category,categoryPath,title,canonical):''});
  }catch{return failed(503);}
 }

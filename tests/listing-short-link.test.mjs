@@ -20,7 +20,7 @@ test('short path redirects GET and HEAD once to the exact existing listing, with
  for(const route of [onRequestGet,onRequestHead]){
   const res=route({request:incoming,params:{code}});
   assert.equal(res.status,302);
-  assert.equal(res.headers.get('Location'),origin+'/ads/'+id+'/');
+  assert.equal(res.headers.get('Location'),origin+'/ads/'+id+'/?src=share');
   assert.equal(res.headers.get('Cache-Control'),'no-store');
  }
  assert.ok(JSON.parse(readFileSync(new URL('../_routes.json',import.meta.url))).include.includes('/a/*'));
@@ -43,4 +43,13 @@ test('short path is not a new indexable listing; canonical and sitemap continue 
  assert.ok(html.includes('content="'+path+'cover"'));
  assert.ok(xml.includes('<loc>'+path+'</loc>'));
  assert.ok(!xml.includes(origin+'/a/'));
+});
+
+test('short entry preserves canonical cover while opening exact shared card in All',async()=>{
+ const row={id,title:'نمونه آگهی',make:'کیا',model:'سورنتو',listing_status:'published',expires_at:null,image_paths:['demo/cover.jpg']};
+ const path=origin+'/ads/'+id+'/';
+ const html=await (await detail(new Request(path+'?src=share'),id,async()=>Response.json([row]))).text();
+ assert.ok(html.includes('rel="canonical" href="'+path+'"'));
+ assert.ok(html.includes('content="'+path+'cover"'));
+ assert.ok(html.includes('data-share-target="/all/?focus=car:'+id+'"'));
 });
