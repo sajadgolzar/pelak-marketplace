@@ -1,0 +1,155 @@
+name: PELAK stage8 synthetic security QA only
+'on':
+  push:
+    branches:
+    - qa/stage8-20261224-isolated
+    paths:
+    - .github/workflows/pelak-stage8-isolated-qa.yml
+permissions:
+  contents: read
+concurrency:
+  group: pelak-stage8-isolated-20261224
+  cancel-in-progress: false
+jobs:
+  metrics-concurrency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.2
+        env:
+          POSTGRES_DB: pelak_metrics_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pelak-fixture
+        ports:
+        - 5432:5432
+        options: --health-cmd="pg_isready -U postgres -d pelak_metrics_test" --health-interval=5s --health-timeout=3s --health-retries=15
+    steps:
+    - &id001
+      uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - &id002
+      uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version: '22'
+    - name: Single-session behavior/ACL synthetic checks
+      run: 'npm install --prefix staging/stage8-metrics --no-save --ignore-scripts --no-audit --no-fund @electric-sql/pglite@0.3.14
+
+        node staging/stage8-metrics/qa-metrics-cap.mjs'
+    - name: Multi-client localhost PostgreSQL rate-limit and duplicate tests
+      run: 'command -v psql || { sudo apt-get -qq update; sudo apt-get -qq install -y --no-install-recommends postgresql-client;
+        }
+
+        python3 staging/stage8-metrics/qa-metrics-concurrency.py'
+  category-auth-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
+      with:
+        version: 3.6.0
+    - name: Start isolated local Supabase (never link a hosted project)
+      run: "scratch=\"$(mktemp -d)\"\ncd \"$scratch\"\nsupabase init\n# Local synthetic users only; password sign-in uses\
+        \ admin-confirmed test phones, never sends SMS.\nsupabase config convert --to toml\nsed -Ei '/^\\[auth\\.sms\\]/,/^\\\
+        [/ s/^(enabled|enable_signup)[[:space:]]*=.*/enabled = true/' supabase/config.toml\npython3 - <<'PY'\nimport pathlib,re,tomllib\n\
+        p=pathlib.Path(\"supabase/config.toml\")\ns=p.read_text()\ndef section(name,body):\n    global s\n    pattern=r\"\
+        (?m)^\\[\"+re.escape(name)+r\"\\][^\\n]*\\n(?:(?!^\\[).*(?:\\n|$))*\"\n    block=\"[\"+name+\"]\\n\"+body+\"\\n\\\
+        n\"\n    s,n=re.subn(pattern,lambda _:block,s,count=1)\n    if not n:s+=\"\\n\"+block\nsection(\"auth.sms.twilio\"\
+        ,'enabled = true\\naccount_sid = \"placeholder\"\\nmessage_service_sid = \"placeholder\"\\nauth_token = \"placeholder\"\
+        ')\nsection(\"auth.sms.test_otp\",'14155552671 = \"123456\"\\n989120000011 = \"123456\"\\n989120000012 = \"123456\"\
+        \\n989120000013 = \"123456\"')\np.write_text(s)\ncfg=tomllib.loads(s)[\"auth\"][\"sms\"]\nassert cfg[\"enabled\"]\
+        \ and cfg[\"twilio\"][\"enabled\"] and cfg[\"test_otp\"][\"14155552671\"]==\"123456\"\nPY\nsupabase start -x studio,logflare,vector,realtime,imgproxy,inbucket,edge-runtime,supavisor\
+        \ >\"$RUNNER_TEMP/supabase-stage1-start.log\" 2>&1 || { tail -n 25 \"$RUNNER_TEMP/supabase-stage1-start.log\" | sed\
+        \ -E 's/(eyJ|sb_)[A-Za-z0-9._-]+/[redacted]/g'; exit 1; }\nsupabase status -o json > \"$RUNNER_TEMP/supabase-stage1-local.json\"\
+        \n# Fixed local-only OTP verifies actual phone Auth without contacting an SMS provider.\nanon=\"$(jq -er .ANON_KEY\
+        \ \"$RUNNER_TEMP/supabase-stage1-local.json\")\"\ncurl -fsS -o /dev/null -X POST http://127.0.0.1:54321/auth/v1/otp\
+        \ -H \"apikey: $anon\" -H \"Content-Type: application/json\" -d '{\"phone\":\"+14155552671\"}'\ncurl -fsS -o \"$scratch/local-otp.json\"\
+        \ -X POST http://127.0.0.1:54321/auth/v1/verify -H \"apikey: $anon\" -H \"Content-Type: application/json\" -d '{\"\
+        phone\":\"+14155552671\",\"token\":\"123456\",\"type\":\"sms\"}'\njq -e '(.access_token | length > 20) and (.user.phone_confirmed_at\
+        \ != null)' \"$scratch/local-otp.json\" >/dev/null\necho \"Local synthetic phone OTP sign-in verified; no real messages\
+        \ sent.\"\n"
+    - name: Apply only the isolated schema fixture and test real Auth, REST and Storage
+      run: "qa_db=\"$(jq -er .DB_URL \"$RUNNER_TEMP/supabase-stage1-local.json\")\"\n[[ \"$qa_db\" == postgresql://*@127.0.0.1:54322/postgres\
+        \ ]]\npsql \"$qa_db\" -v ON_ERROR_STOP=1 -f tests/category-reservation-local-stack.sql -f staging/category-listings/pelak-category-foundation.sql\
+        \ -f staging/category-listings/pelak-category-safety-release.sql -f staging/category-listings/pelak-property-market-release.sql\
+        \ -f staging/category-listings/pelak-category-reservation-v2-STAGING.sql -c \"NOTIFY pgrst, 'reload schema';\"\nif\
+        \ [[ -f staging/stage76/category-photo-cap-actual-insert.sql ]]; then psql \"$qa_db\" -v ON_ERROR_STOP=1 -f staging/stage76/category-photo-cap-actual-insert.sql;\
+        \ fi\nif ! command -v ffmpeg >/dev/null; then\n  sudo apt-get update -qq\n  sudo apt-get install -y --no-install-recommends\
+        \ ffmpeg\nfi\nmkdir \"$RUNNER_TEMP/pelak-stage1-qa-jpeg\"\nffmpeg -y -loglevel error -f lavfi -i 'color=c=white:size=128x96'\
+        \ -frames:v 1 -threads 1 \"$RUNNER_TEMP/pelak-stage1-qa-jpeg/raw.jpg\"\nQA_LOCAL_STATUS=\"$RUNNER_TEMP/supabase-stage1-local.json\"\
+        \ QA_MEDIA=\"$RUNNER_TEMP/pelak-stage1-qa-jpeg\" node tests/category-reservation-local-stack.mjs\n"
+    - name: Stage 7.6 real isolated profile media and atomic registration
+      run: 'if [[ ! -f staging/stage76/profile-photo-web.sql ]]; then exit 0; fi
+
+        qa_db="$(jq -er .DB_URL "$RUNNER_TEMP/supabase-stage1-local.json")"
+
+        [[ "$qa_db" == postgresql://*@127.0.0.1:54322/postgres ]]
+
+        psql "$qa_db" -v ON_ERROR_STOP=1 -f staging/category-listings/pelak-storefront-avatar-release.sql -f staging/stage76/profile-photo-real-fixture.sql
+        -f staging/stage76/profile-photo-fixture-functions.sql -f staging/stage76/profile-photo-web.sql -c "NOTIFY pgrst,
+        ''reload schema'';"
+
+        QA_LOCAL_STATUS="$RUNNER_TEMP/supabase-stage1-local.json" QA_MEDIA="$RUNNER_TEMP/pelak-stage1-qa-jpeg" node staging/stage76/qa-profile-photo-real.mjs
+
+        '
+  garage-auth-storage:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: supabase/setup-cli@1dedf2c611547ede7232d26866dd3c56ab903bbb
+      with:
+        version: 3.6.0
+    - name: Start official disposable local Supabase, never link hosted project
+      run: 'scratch="$(mktemp -d)"
+
+        cd "$scratch"
+
+        supabase init
+
+        supabase start -x studio,logflare,vector,realtime,imgproxy,inbucket,edge-runtime,supavisor >"$RUNNER_TEMP/supabase-garage-start.log"
+        2>&1 || { tail -n 25 "$RUNNER_TEMP/supabase-garage-start.log" | sed -E ''s/(eyJ|sb_)[A-Za-z0-9._-]+/[redacted]/g'';
+        exit 1; }
+
+        supabase status -o json > "$RUNNER_TEMP/supabase-garage-local.json"
+
+        '
+    - name: Actual isolated Auth, PostgREST and Storage API QA
+      run: 'qa_db="$(jq -er .DB_URL "$RUNNER_TEMP/supabase-garage-local.json")"
+
+        [[ "$qa_db" == postgresql://*@127.0.0.1:54322/postgres ]]
+
+        psql "$qa_db" -v ON_ERROR_STOP=1 -f staging/garage/real-stack-fixture.sql -f staging/garage/stage75-garage.sql -c
+        "NOTIFY pgrst, ''reload schema'';"
+
+        mkdir "$RUNNER_TEMP/garage-qa-media"
+
+        command -v ffmpeg >/dev/null || { sudo apt-get -qq update; sudo apt-get -qq install ffmpeg; }
+
+        ffmpeg -y -loglevel error -f lavfi -i ''color=c=white:size=128x96'' -frames:v 1 -threads 1 "$RUNNER_TEMP/garage-qa-media/raw.jpg"
+
+        ffmpeg -y -loglevel error -f lavfi -i ''color=c=blue:size=128x96'' -frames:v 1 -threads 1 "$RUNNER_TEMP/garage-qa-media/next.jpg"
+
+        QA_LOCAL_STATUS="$RUNNER_TEMP/supabase-garage-local.json" QA_MEDIA="$RUNNER_TEMP/garage-qa-media" node staging/garage/qa-real-stack.mjs
+
+        '
+  upload-and-storefront:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+    - *id001
+    - *id002
+    - name: Native photo relay mocked identity/storage and web recovery tests
+      run: node --test tests/native-photo-relay.test.mjs tests/web-photo-upload-recovery.test.mjs tests/photo-first-web.test.mjs
+    - name: Latest storefront moderation RLS fixture
+      run: 'npm install --no-save --ignore-scripts --no-audit @electric-sql/pglite@0.6.4
+
+        node staging/category-listings/qa-storefront-moderation-hotfix.mjs'
+    - name: 100 synthetic draft/photo transfers with lost acknowledgements
+      run: PELAK_SYNTHETIC_LISTINGS=100 node tests/photo-transfer-scale.mjs

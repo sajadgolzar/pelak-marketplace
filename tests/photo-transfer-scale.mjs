@@ -60,7 +60,7 @@ const server=createServer(async(req,res)=>{
     assert(update.paths.length<=8&&new Set(update.paths).size===update.paths.length);
     assert(update.paths.every(p=>objects.has(p)&&p.startsWith(row.user_id+'/'+id+'/')));
     row.image_paths=update.paths;row.updated_at=String(Number(row.updated_at)+1);
-    if(Number(id.slice(6))%20===3&&row.image_paths.length===5){lostAttach++;req.socket.destroy();return;}
+    if(Number(id.slice(6))%20===3&&row.image_paths.length===8){lostAttach++;req.socket.destroy();return;}
     return send(res,200,row);
    }
   }
@@ -80,7 +80,7 @@ function fixture(i){
  const bucket={upload:(path,file,options)=>{assert.equal(options.upsert,false);return request('/upload?'+qstr({path}),{method:'POST',body:file});},
  list:(folder,{search})=>request('/list?'+qstr({folder,search}))};
  function from(){let update,expected;const q={select(){return q},eq(k,v){if(k==='updated_at')expected=v;return q;},is(){expected=null;return q;},update(v){update=v;return q;},maybeSingle(){const url='/draft?'+qstr({id});return update?request(url,{method:'PATCH',headers:{'content-type':'application/json'},body:JSON.stringify({expected,paths:update.image_paths})}):request(url);}};return q;}
- const ctx=vm.createContext({db:{from,storage:{from:()=>bucket}},user:{id:owner},$:()=>null,errText:e=>e?.message||String(e),crypto:{subtle:webcrypto.subtle,randomUUID},setTimeout,Uint8Array});
+ const ctx=vm.createContext({window:{},db:{from,storage:{from:()=>bucket}},user:{id:owner},$:()=>null,errText:e=>e?.message||String(e),crypto:{subtle:webcrypto.subtle,randomUUID},setTimeout,Uint8Array});
  vm.runInContext(code,ctx);
  // Prepared JPEG bytes supplied directly, not testing browser canvas.
  vm.runInContext('pelakPrepareDraftImage=async file=>file',ctx);

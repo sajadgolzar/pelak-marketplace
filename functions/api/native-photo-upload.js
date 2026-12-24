@@ -21,6 +21,52 @@ function matchesOwner(auth, owner) {
     return claims.role === 'authenticated' && claims.sub === owner;
   } catch { return false; }
 }
+// Stage-eight candidate: bounded JPEG envelope/segment validation, not a pixel decoder.
+// This native relay accepts JPEG; the native client currently resizes to <=1600px.
+// Preserve valid baseline and progressive JPEG, including EXIF/JFIF and restart markers.
+function validJpegStructure(b) {
+  if (b.length < 16 || b[0] !== 255 || b[1] !== 216 || b[b.length - 2] !== 255 || b[b.length - 1] !== 217) return false;
+  let i=2, scanning=false, scanCount=0, scanBytes=0, frame=false, dqt=false, dht=false, segments=0;
+  while (i < b.length) {
+    if (scanning) {
+      // Entropy data: FF00 is a stuffed FF; RST markers are legal inside a scan.
+      if (b[i++] !== 255) { scanBytes++; continue; }
+      if (i >= b.length) return false;
+      while (i < b.length && b[i] === 255) i++;
+      if (i >= b.length) return false;
+      const marker=b[i];
+      if (marker === 0 || (marker >= 208 && marker <= 215)) { if(marker===0)scanBytes++; i++; continue; }
+      if(!scanBytes)return false;
+      i--; scanning=false; // reprocess the marker prefix in the outer parser
+    }
+    if (b[i++] !== 255) return false;
+    while (i < b.length && b[i] === 255) i++;
+    if (i >= b.length) return false;
+    const marker=b[i++];
+    if (++segments>4096) return false;
+    if (marker===217) return frame && scanCount>0 && i===b.length;
+    if (marker===0 || marker===216 || marker===1 || (marker>=208&&marker<=215)) return false;
+    if (i+2>b.length) return false;
+    const size=(b[i]<<8)|b[i+1];
+    if(size<2 || i+size>b.length) return false;
+    if (marker===192 || marker===193 || marker===194) {
+      if (frame || size<11 || b[i+2]!==8) return false;
+      const h=(b[i+3]<<8)|b[i+4],w=(b[i+5]<<8)|b[i+6],c=b[i+7];
+      // Margin above the currently shipped 1600px client; prevent extreme dimensions.
+      if(!w||!h||w>4096||h>4096||w*h>16000000||![1,3,4].includes(c)||size!==8+3*c) return false;
+      frame=true;
+    } else if (marker===218) {
+      if(!frame||!dqt||!dht||size<8||++scanCount>256) return false;
+      const c=b[i+2]; if(!c||c>4||size!==6+2*c) return false;
+      scanning=true;scanBytes=0;
+    } else if ((marker>=192&&marker<=207)&&![196,200,204].includes(marker)) return false;
+    // Recognize legal APP/COM, DQT(219), DHT(196), DRI(221) and DAC(204), reject reserved markers.
+    else if (!((marker>=224&&marker<=239)||[196,204,219,221,254].includes(marker))) return false;
+    if(marker===219)dqt=true; if(marker===196)dht=true;
+    i+=size;
+  }
+  return false;
+}
 async function readJpeg(request) {
   const size = request.headers.get('Content-Length');
   if (size !== null && (!/^\d+$/.test(size) || Number(size) > MAX)) return null;
@@ -39,7 +85,7 @@ async function readJpeg(request) {
   if (total < 3 || (size !== null && Number(size) !== total)) return null;
   const bytes = new Uint8Array(total); let offset = 0;
   for (const chunk of chunks) { bytes.set(chunk, offset); offset += chunk.byteLength; }
-  return bytes[0] === 255 && bytes[1] === 216 && bytes[2] === 255 ? bytes : null;
+  return validJpegStructure(bytes) ? bytes : null;
 }
 export async function handle(request, upstream = fetch) {
   const url = new URL(request.url);
@@ -55,6 +101,14 @@ export async function handle(request, upstream = fetch) {
   try {
     if (request.method === 'POST') {
       if (request.headers.get('Content-Type') !== 'image/jpeg') return json(415,{error:'type'});
+      const length=request.headers.get('Content-Length');
+      if(length!==null && (!/^\d+$/.test(length)||Number(length)>MAX)) return json(400,{error:'invalid_image'});
+      if (!request.body) return json(400,{error:'invalid_image'});
+      const identity=await upstream(ROOT+'/auth/v1/user', {method:'GET',headers:baseHeaders,redirect:'error',signal:controller.signal});
+      if(!identity.ok) return json([401,403,429].includes(identity.status)?identity.status:502,{error:'auth'});
+      let verified;
+      try{verified=await identity.json();}catch{return json(502,{error:'auth'});}
+      if(verified?.id!==owner) return json(401,{error:'auth'});
       const bytes = await readJpeg(request);
       if (!bytes) return json(400,{error:'invalid_image'});
       const resp = await upstream(ROOT + '/storage/v1/object/car-images/' + owner + '/' + name, {
