@@ -114,7 +114,7 @@ export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,l
  const heading=el('h3',x.name);heading.tabIndex=-1;
  detail.replaceChildren(back,heading,el('p',[x.city,x.neighborhood,tradeById[x.trade_key]?.label].filter(Boolean).join(' · ')),el('p',x.description));
  if(validAvatar(x.avatar_path,x.id)){const photo=el('img');photo.alt='عکس پروفایل '+x.name;photo.className='pelak-storefront-avatar';photo.hidden=true;detail.prepend(photo);void api.avatarURL(x.avatar_path,x.id).then(url=>{if(active&&photo.isConnected&&url){photo.src=url;photo.hidden=false;}}).catch(()=>{});}
- if(digits.test(x.contact_phone??'')){const a=el('a','تماس با فروشگاه');a.href='tel:'+x.contact_phone;detail.append(a);}const stock=el('section');detail.append(stock);inventoryCleanup=mountCategoryCatalog(stock,db,{category:x.category==='business'?'services':k,storefrontId:x.id});heading.focus();}
+ if(digits.test(x.contact_phone??'')){const a=el('a','تماس با فروشگاه');a.href='tel:'+x.contact_phone;globalThis.PelakPublicCard.phoneButton(a,'تماس با فروشگاه');detail.append(a);}const stock=el('section');detail.append(stock);inventoryCleanup=mountCategoryCatalog(stock,db,{category:x.category==='business'?'services':k,storefrontId:x.id});heading.focus();}
  function draw(rows){for(const x of rows){if(geographicMatch(x,location)==='outside')continue;let card;card=createCategoryCard({...x,category:k},{db,category:k,store:true,onOpen:()=>openStore(x,card)});annotateGeography(card.node,x,location);cards.push(card);grid.append(card.node);}}
  async function fetchPage(){
   const v=epoch,current=offset;message.textContent='در حال جست‌وجو…';

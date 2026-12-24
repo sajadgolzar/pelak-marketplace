@@ -10,7 +10,7 @@ test('public showroom uses one accessible heading, contained media and internal 
  assert.match(html,/\.is-public-showroom #pelakProOverlayBody\{[^}]*overflow:auto/);
  assert.match(render,/img\.onerror=\(\)=>figure\.remove\(\)/);
  assert.match(render,/if\(!live\(\)\)return/);
- assert.match(render,/contact.href='tel:'\+phone/);
+ assert.match(render,/contact.href='tel:'\+phone/);assert.match(render,/PelakPublicCard.phoneButton\(contact,'تماس با نمایشگاه'\)/);
  assert.match(approved,/pelak-showroom-inventory.js\?v=6/);
 });
 test('inventory remains paginated and private listing photos require the signer instead of a placeholder',()=>{
