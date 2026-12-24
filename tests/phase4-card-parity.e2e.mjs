@@ -2,8 +2,8 @@ import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {createServer} from 'node:http';import path from 'node:path';import {createRequire} from 'node:module';
 const PW=createRequire(import.meta.url)('playwright'),engine=process.env.PELAK_ENGINE||'chromium',root=process.cwd();
 const id=n=>'11111111-2222-4333-8444-'+String(n).padStart(12,'0');
-const cars=[1,2].map(n=>({id:id(n),user_id:id(100+n),listing_status:'published',expires_at:'2099-01-01T00:00:00Z',created_at:'2026-12-10T00:00:00Z',published_at:'2026-12-10T00:00:00Z',title:'خودرو آزمایشی '+n,make:'BMW',model:'320',trim:'',year:2022,price:200000000,currency:'IRR',city:'رشت',country:'ایران',vehicle_status:'ready',description:'توضیحات واقعی آزمایشی',mileage_km:12000,seller_phone:'+989999999999',seller_contact_consent:n===1,seller_whatsapp:n===1,image_paths:n===1?[id(n)+'/one.jpg',id(n)+'/two.jpg']:[id(n)+'/one.jpg']}));
-const art={id:id(9),category:'services',intent:'offer',title:'نقاشی آزمایشی',city:'رشت',details:JSON.stringify({'رستهٔ شغلی':'craftshop','شرح خدمات':'تابلوی نقاشی','محدودهٔ خدمت':'گیلان'}),amount_toman:20000,photo_paths:[id(9)+'/one.jpg',id(9)+'/two.jpg'],contact_phone:'+989888888888',published_at:'2026-12-12T00:00:00Z',expires_at:'2099-01-01T00:00:00Z',storefront_id:null};
+const cars=[1,2].map(n=>({id:id(n),user_id:id(100+n),listing_status:'published',expires_at:'2099-01-01T00:00:00Z',created_at:'2026-12-10T00:00:00Z',published_at:'2026-12-10T00:00:00Z',title:'خودرو آزمایشی '+n,make:'BMW',model:'320',trim:'',year:2022,price:200000000,currency:'IRR',city:'رشت',country:'ایران',vehicle_status:'ready',description:'توضیحات واقعی آزمایشی',mileage_km:12000,seller_phone:'+989999999999',seller_contact_consent:n===1,seller_whatsapp:n===1,image_paths:n===1?[id(n)+'/one.jpg',id(n)+'/two.jpg',id(n)+'/three.jpg']:[id(n)+'/one.jpg']}));
+const art={id:id(9),category:'services',intent:'offer',title:'نقاشی آزمایشی',city:'رشت',details:JSON.stringify({'رستهٔ شغلی':'craftshop','شرح خدمات':'تابلوی نقاشی','محدودهٔ خدمت':'گیلان'}),amount_toman:20000,photo_paths:[id(9)+'/one.jpg',id(9)+'/two.jpg',id(9)+'/three.jpg'],contact_phone:'+989888888888',published_at:'2026-12-12T00:00:00Z',expires_at:'2099-01-01T00:00:00Z',storefront_id:null};
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://127.0.0.1'),relative=u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname,f=path.resolve(root,'.'+relative);
  if(!f.startsWith(root+'/'))throw Error();
@@ -53,10 +53,13 @@ try{
   const geometry=async(card,selector)=>card.evaluate((el,sel)=>{const a=el.getBoundingClientRect(),m=el.querySelector(sel).getBoundingClientRect();return {width:a.width,radius:getComputedStyle(el).borderRadius,mediaWidth:m.width,mediaHeight:m.height,overflow:el.scrollWidth>el.clientWidth+1};},selector);
   const a=await geometry(car,'.car-photo');assert.equal(a.overflow,false);
   if(width<760){assert.ok(Math.abs(a.mediaWidth/(a.width-18)-.4)<.02);assert.equal(Math.round(a.mediaHeight),width<=350?126:133);}
-  const ccount=car.locator('.pelak-photo-count');await ccount.waitFor({state:'visible'});assert.match(await ccount.textContent(),/۱ از ۲/);
-  assert.equal(await car.locator('.pelak-gallery-controls button').count(),0);await car.locator('.car-photo').press('ArrowLeft');
-  await p.waitForFunction(()=>document.querySelector('#carsGrid .car-card .pelak-photo-count')?.textContent.includes('۲ از ۲'));
+  const ccount=car.locator('.pelak-photo-count');await ccount.waitFor({state:'visible'});assert.match(await ccount.textContent(),/۱ از ۳/);
+  assert.equal(await car.locator('.pelak-gallery-controls button').count(),0);await car.locator('.car-photo').press('ArrowRight');await p.waitForTimeout(100);assert.match(await ccount.textContent(),/۱ از ۳/);await car.locator('.car-photo').press('ArrowLeft');
+  await p.waitForFunction(()=>document.querySelector('#carsGrid .car-card .pelak-photo-count')?.textContent.includes('۲ از ۳'));
   await p.waitForFunction(()=>document.querySelector('#carsGrid .car-card .car-photo img')?.dataset.pelakLoadedPhoto?.endsWith('/two.jpg'));
+  await car.locator('.car-photo').press('ArrowLeft');await ccount.filter({hasText:'۳ از ۳'}).waitFor();await car.locator('.car-photo').press('ArrowLeft');await p.waitForTimeout(100);assert.match(await ccount.textContent(),/۳ از ۳/);await car.locator('.car-photo').press('ArrowRight');await ccount.filter({hasText:'۲ از ۳'}).waitFor();
+  const carSwipe=async forward=>car.locator('.car-photo').evaluate((el,f)=>{const b=el.getBoundingClientRect(),base={bubbles:true,pointerType:'touch',pointerId:45,isPrimary:true,button:0,clientY:b.y+b.height*.45};el.dispatchEvent(new PointerEvent('pointerdown',{...base,clientX:b.x+b.width*(f?.90:.15)}));el.dispatchEvent(new PointerEvent('pointermove',{...base,clientX:b.x+b.width*.5}));el.dispatchEvent(new PointerEvent('pointerup',{...base,clientX:b.x+b.width*(f?.15:.90)}));},forward);
+  await carSwipe(true);await ccount.filter({hasText:'۳ از ۳'}).waitFor();await carSwipe(false);await ccount.filter({hasText:'۲ از ۳'}).waitFor();
   assert.equal(await second.locator('.pelak-photo-count').count(),0);assert.equal(await second.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);
   // Real vehicle public card opens the existing detail. Phone disclosure honors consent.
   await car.locator('.pelak-card-open').click();const detail=p.locator('.pelak-detail-backdrop:not([hidden])');await detail.waitFor();
@@ -80,7 +83,7 @@ try{
   if(width<760){assert.equal(Math.round(b.mediaWidth),Math.round(v.mediaWidth));assert.equal(Math.round(b.mediaHeight),Math.round(v.mediaHeight));}
   assert.equal(await cat.locator('.pelak-category-share').count(),1);assert.equal(await cat.locator('.pelak-bookmark,.ps-bar').count(),0,'no fake car social controls for non-car IDs');
   await cat.locator('.pelak-category-share').click();assert.equal(await p.evaluate(()=>qaShared.at(-1)?.url),'https://pelakauto.ir/market/ad/'+art.id+'/');
-  assert.equal(await cat.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);await cat.locator('.pelak-category-card-media').press('ArrowLeft');await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۲'}).waitFor();
+  assert.equal(await cat.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);await cat.locator('.pelak-category-card-media').press('ArrowLeft');await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();
   const media=cat.locator('.pelak-category-card-media');
   // Desktop must receive real mouse drag in ALL engines; mobile profiles
   // exercise touch in both directions. Firefox's emulated touch profile in
@@ -90,13 +93,13 @@ try{
    await p.waitForFunction(()=>{const el=document.querySelector('.pelak-unified-ad-feed .pelak-category-card--listing .pelak-category-card-media');if(!el)return false;const b=el.getBoundingClientRect();return [.25,.85].every(x=>{const target=document.elementFromPoint(b.x+b.width*x,b.y+b.height*.45);return target&&el.contains(target)&&!target.closest('button,a,input,select,textarea,summary');});});
    await media.evaluate(el=>{window.qaGalleryPointers=[];for(const type of ['pointerdown','pointerup','pointercancel','dragstart'])el.addEventListener(type,e=>window.qaGalleryPointers.push([type,e.pointerType,e.clientX,e.clientY,e.target.tagName]),true);});
    const box=await media.boundingBox();await p.mouse.move(box.x+box.width*.25,box.y+box.height*.45);await p.mouse.down();await p.mouse.move(box.x+box.width*.85,box.y+box.height*.45,{steps:6});await p.mouse.up();
-   try{await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۲'}).waitFor();}catch(e){console.error('Gallery mouse gesture',engine,width,await p.evaluate(()=>qaGalleryPointers));throw e;}
+   try{await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();}catch(e){console.error('Gallery mouse gesture',engine,width,await p.evaluate(()=>qaGalleryPointers));throw e;}
   }
   if(width<760){
    const swipe=async forward=>media.evaluate((el,f)=>{const b=el.getBoundingClientRect(),base={bubbles:true,pointerType:'touch',pointerId:41,isPrimary:true,button:0,clientY:b.y+40};el.dispatchEvent(new PointerEvent('pointerdown',{...base,clientX:b.x+b.width*(f ? .90 : .15)}));el.dispatchEvent(new PointerEvent('pointermove',{...base,clientX:b.x+b.width*.5}));el.dispatchEvent(new PointerEvent('pointerup',{...base,clientX:b.x+b.width*(f ? .15 : .90)}));},forward);
-   if(engine!=='chromium'){await swipe(false);await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۲'}).waitFor();}
-   await swipe(true);await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۲'}).waitFor();
-   await swipe(false);await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۲'}).waitFor();
+   if(engine!=='chromium'){await swipe(false);await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();}
+   await swipe(true);await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();
+   await swipe(false);await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();
   }
   if(process.env.PELAK_PREVIEW_DIR)await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/post5-cards-'+engine+'-'+width+(pwa?'-pwa':'')+'.png'});
   await cat.getByRole('button',{name:/مشاهده آگهی کامل/}).click();const cd=p.locator('dialog.pelak-category-dialog');await cd.waitFor();await cd.locator('.pelak-category-contact summary').click();assert.equal(await cd.locator('a[href^="tel:"]').getAttribute('href'),'tel:'+art.contact_phone);assert.equal(await cd.locator('a[href^="sms:"]').getAttribute('href'),'sms:'+art.contact_phone);
