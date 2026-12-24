@@ -21,7 +21,8 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
  const shell=node('div'),head=node('div');
  shell.className='pelak-owner-shell';head.className='pelak-owner-shell__head';
  const registrationOnly=params.get('mode')==='register',marketGroup=registrationOnly?params.get('marketGroup'):'';
- const title=node('h1',registrationOnly?'ثبت آگهی':'ثبت و مدیریت آگهی'),status=node('p','در حال بررسی ورود…'),menu=node('nav'),view=node('section');
+ const storeRegistration=registrationOnly&&params.get('panel')==='store'&&params.get('category')==='business';
+ const title=node('h1',storeRegistration?'ثبت فروشگاه مجازی':registrationOnly?'ثبت آگهی':'ثبت و مدیریت آگهی'),status=node('p','در حال بررسی ورود…'),menu=node('nav'),view=node('section');
  status.className='pelak-owner-shell__status';status.setAttribute('role','status');menu.setAttribute('aria-label','دسته‌های قابل مدیریت');menu.className='pelak-owner-shell__nav';
  head.append(title);if(!registrationOnly)head.append(menu);head.append(status);shell.append(head,view);root.replaceChildren(shell);
  let selected=readOwnerCategory(params)??{category:'motor',panel:'listing'},child=null,epoch=0,closed=false,actor=null;
@@ -43,7 +44,7 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
   let res;try{res=await db.auth.getUser();}catch{res=null;}
   if(closed||seq!==epoch)return;
   actor=res&&!res.error?res.data?.user?.id??null:null;
-  if(!actor){status.textContent=registrationOnly?'برای ثبت آگهی وارد پلاک شو.':'برای مدیریت آگهی و فروشگاه وارد پلاک شو.';if(onSignIn){const b=node('button','ورود به پلاک');b.type='button';b.className='pelak-owner-shell__signin';b.onclick=onSignIn;view.append(b);}return;}
+  if(!actor){status.textContent=storeRegistration?'برای ثبت فروشگاه مجازی وارد حساب پلاک شو.':registrationOnly?'برای ثبت آگهی وارد پلاک شو.':'برای مدیریت آگهی و فروشگاه وارد پلاک شو.';if(onSignIn){const b=node('button','ورود به پلاک');b.type='button';b.className='pelak-owner-shell__signin';b.onclick=onSignIn;view.append(b);}return;}
   const mount=selected.panel==='store'?mountStore:mountSeller;
   const childRoot=node('div');view.replaceChildren(childRoot);status.textContent='';head.hidden=registrationOnly;if(!registrationOnly)build();
   if(selected.panel==='listing'&&['lost_items','lost_documents'].includes(selected.category)){
