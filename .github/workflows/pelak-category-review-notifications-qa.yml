@@ -1,0 +1,23 @@
+name: Isolated category review notification QA
+on:
+  pull_request:
+    paths:
+      - 'staging/category-listings/category-listing-review-notifications.sql'
+      - 'staging/category-listings/qa-category-listing-review-notifications.mjs'
+      - 'tests/category-review-notification-web.test.mjs'
+      - '.github/workflows/pelak-category-review-notifications-qa.yml'
+permissions:
+  contents: read
+jobs:
+  isolated-notifications:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit --no-package-lock @electric-sql/pglite@0.3.15
+      - run: node staging/category-listings/qa-category-listing-review-notifications.mjs
+      - run: node --test tests/category-review-notification-web.test.mjs tests/showroom-review-web-push.test.mjs tests/published-revision-push.test.mjs
