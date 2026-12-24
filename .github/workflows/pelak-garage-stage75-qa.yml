@@ -1,0 +1,65 @@
+name: PELAK stage 7.5 private garage QA
+on:
+  pull_request:
+    paths: ['garage/**','staging/garage/**','tests/garage-stage75.test.mjs','scripts/qa-garage.mjs','index.html','pelak-listing-social.js','pelak-admin-sections.js','.github/workflows/pelak-garage-stage75-qa.yml']
+permissions:
+  contents: read
+jobs:
+  sql-and-core:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit @electric-sql/pglite@0.6.4
+      - run: node staging/garage/qa-stage75-db.mjs
+      - run: node --test tests/garage-stage75.test.mjs
+  browser:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
+      options: --ipc=host
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit playwright@1.56.1 @electric-sql/pglite@0.6.4
+      - run: node scripts/qa-garage.mjs
+        env:
+          PELAK_GARAGE_ENGINE: ${{matrix.engine}}
+          PELAK_GARAGE_QA_OUTPUT: /tmp/pelak-garage-preview
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-garage-preview-${{matrix.engine}}
+          path: /tmp/pelak-garage-preview/*.png
+  speed-baseline:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
+      options: --ipc=host
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit playwright@1.56.1
+      - name: Controlled A/B to released web45 (same synthetic network)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git fetch --depth=1 origin 12ec08c9888d7696301bf3e2cc4f180f7329106a
+          mkdir /tmp/pelak-garage-base
+          for f in index.html pelak-approved-ui.js pelak-listing-social.js pelak-admin-sections.js pelak-platform-downloads.js; do git show 12ec08c9888d7696301bf3e2cc4f180f7329106a:$f > /tmp/pelak-garage-base/$f; done
+          PELAK_BASELINE_DIR=/tmp/pelak-garage-base PELAK_BASELINE_HTML=/tmp/pelak-garage-base/index.html PELAK_ENGINE=chromium PELAK_SPEED_REPEAT=2 PELAK_EXPECT_GUEST_ROLE_ZERO=1 node scripts/qa-stage2-startup.cjs

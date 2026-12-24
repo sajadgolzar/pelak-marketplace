@@ -158,6 +158,7 @@ urls=['/','/brands/','/car-price','/about/','/import-cost/','/ads/','/guides/use
 if (ROOT/'tools/routes.json').is_file():
     urls += json.loads((ROOT/'tools/routes.json').read_text(encoding='utf-8'))
 if (ROOT/'prices/history/index.html').is_file(): urls += ['/prices/history/']
+if (ROOT/'garage/index.html').is_file(): urls += ['/garage/']
 if len(urls)!=len(set(urls)): raise ValueError('Duplicate sitemap URL')
 paths.extend(extra_paths)
 (ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+BASE+p+'</loc>'+('<lastmod>'+price_date+'</lastmod>' if p=='/prices/' else '<lastmod>'+news_date+'</lastmod>' if p=='/news/' else '<lastmod>2026-12-09</lastmod>' if p=='/legal/' else '<lastmod>2026-12-24</lastmod>' if p=='/about/' else '<lastmod>2026-12-12</lastmod>' if p=='/brands/' else '<lastmod>'+model_lastmods[p]+'</lastmod>' if p in model_lastmods else '<lastmod>'+seller_lastmods[p]+'</lastmod>' if p in seller_lastmods else '<lastmod>'+weekly_prices[p]+'</lastmod>' if p in weekly_prices else '')+'</url>' for p in urls)+'</urlset>\n')

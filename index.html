@@ -3011,7 +3011,6 @@ if(window.pelakGallerySelectionWarning?.()&&!window.pelakGalleryFiles?.().length
 }
 if(!$('editingId').value && smartShots.length+(window.pelakGalleryFiles?.().length??$('photos').files?.length??0)>PELAK_MAX_LISTING_PHOTOS){window.pelakShowListingStep?.(1);msg('sellerMessage','حداکثر ۸ عکس برای هر آگهی مجاز است؛ تعداد عکس‌های انتخابی را کاهش بده.','error');return;}
 const owner=user.id;
-const garageIntent=pelakGarageSaleIntent?.owner===owner?pelakGarageSaleIntent:null;
 const revision=pelakPublishedRevision?.owner===owner&&pelakPublishedRevision.id===$('editingId').value?pelakPublishedRevision:null;
 const submitReview=e.submitter?.id==='pelakSubmitReview', shownPhone=submitReview?$('pelakSellerAccountContact').dataset.shownPhone:null;
 if(revision&&!submitReview){msg('sellerMessage','برای ذخیره ویرایش آگهی منتشرشده، ارسال برای بررسی را انتخاب کن.','error');return;}
@@ -3026,6 +3025,7 @@ if(!revision&&submitReview&&!selectedPhotoCount&&(!activeDraftId||(activeDraft?.
  return;
 }
 if(window.PelakLocation?.legacyInvalid?.('city')||(!window.PelakLocation&&$('country').value==='ایران')){window.pelakShowListingStep?.(2);msg('sellerMessage','ابتدا استان و سپس شهر را از فهرست انتخاب کنید.','error');return;}
+const garageIntent=typeof pelakGarageSaleIntent!=='undefined'&&pelakGarageSaleIntent?.owner===owner?pelakGarageSaleIntent:null;
 const reviewBtn=$('pelakSubmitReview');
 const btn=$('saveBtn');window.pelakSavingListing=true;btn.disabled=true;reviewBtn.disabled=true;btn.textContent='در حال ذخیره، لطفاً صبر کنید…';msg('sellerMessage','ثبت آگهی و عکس‌ها در حال انجام است؛ لطفاً صبر کن.');const id=$('editingId').value;let old=myRows.find(x=>x.id===id&&x.user_id===owner);const payload={title:$('title').value.trim(),make:$('make').value.trim(),model:$('model').value.trim(),trim:$('trim').value.trim()||null,year:Number($('year').value),mileage_km:$('mileage').value===''?null:Number($('mileage').value),price:$('priceNegotiable').checked?null:(window.pelakPriceForStorage?window.pelakPriceForStorage():pelakPriceNumber($('price').value)),price_negotiable:$('priceNegotiable').checked,currency:$('currency').value,country:$('country').value,city:$('city').value.trim()||null,vehicle_status:$('vehicleStatus').value,description:$('description').value.trim()||null};const engineCC=window.pelakEngineCC?.()??null,engineHP=window.pelakEngineHP?.()??null;if((engineCC!==null||engineHP!==null)&&!window.pelakEngineFieldsReady){msg('sellerMessage','برای ثبت مشخصات موتور ابتدا فایل SQL نسخه 5.16 را در Supabase اجرا کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}if(window.pelakEngineFieldsReady){payload.engine_cc=engineCC;payload.engine_power_hp=engineHP;}for(const key of ['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'])payload[key]=$('pelak_'+key).value||null;if(!payload.title||!payload.make||!payload.model||!Number.isInteger(payload.year)||(!payload.price_negotiable&&(!Number.isFinite(payload.price)||payload.price<=0))){msg('sellerMessage','اطلاعات اجباری آگهی را درست وارد کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}let savedId=id,photoTotal=old?.image_paths?.length||0;
 try{
@@ -3803,11 +3803,11 @@ async function openGarageModal(initial='garage'){
     if(!confirm('فرم آگهی فعلی حاوی اطلاعات است. برای شروع فرم جدید از گاراژ، فرم فعلی را ببندیم؟ آگهی ذخیره‌شده حذف نمی‌شود.'))return false;
   }
   await window.pelakVehicleDraftFlush?.();if(user?.id!==actor)return false;
-  clearForm();if(user?.id!==actor)return false;
+  clearForm();await new Promise(resolve=>setTimeout(resolve,0));if(user?.id!==actor)return false;
   window.pelakSellerLoadListing?.({make:fields.make,model:fields.model,trim:fields.trim,currency:'IRR',price:null,price_negotiable:false,body_condition:fields.body_condition,technical_condition:fields.technical_condition});
-  $('year').value=String(fields.year);$('mileage').value=String(fields.mileage_km??'');$('title').value=[fields.make,fields.model,fields.trim].filter(Boolean).join(' ');
+  $('year').value=window.pelakValidListingYear?.(fields.year)?String(fields.year):'';$('mileage').value=String(fields.mileage_km??'');$('title').value=[fields.make,fields.model,fields.trim].filter(Boolean).join(' ');
   for(const id of ['make','model','trim','year','mileage','title','pelak_body_condition','pelak_technical_condition'])$(id)?.dispatchEvent(new Event('input',{bubbles:true}));
-  if(photo instanceof Blob&&photo.size)window.pelakRestoreGalleryFiles?.([new File([photo],'garage-car.jpg',{type:'image/jpeg'})]);
+  if(photo instanceof Blob&&photo.size){window.pelakRestoreGalleryFiles?.([new File([photo],'garage-car.jpg',{type:'image/jpeg'})]);if(!window.pelakGalleryFiles?.().length)alert('عکس به فرم منتقل نشد؛ از گزینه انتخاب عکس استفاده کنید. مشخصات خودرو منتقل شده است.');}
   pelakGarageSaleIntent={owner:actor,vehicleId};show('sell');window.pelakShowListingStep?.(0);void window.pelakVehicleDraftFlush?.();return true;
  }});}catch(_){if(user?.id===actor)alert('گاراژ بارگیری نشد. اتصال را بررسی و دوباره تلاش کنید.');return false;}
 }
@@ -6721,8 +6721,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 45;</script>
-<script src="./pelak-platform-downloads.js?v=45" defer></script>
+<script>window.pelakLoadedWebBuild = 46;</script>
+<script src="./pelak-platform-downloads.js?v=46" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=35">
 <style id="pelak-footer-social-style">
@@ -6732,7 +6732,7 @@ footer.foot .pelak-footer-social a:focus-visible{outline:2px solid currentColor;
 </style>
 <script src="./pelak-visual-polish.js?v=37" defer></script>
 <script src="./pelak-price-entry.js?v=20261217-1" defer></script>
-<script src="./pelak-discovery-entry.js?v=45" defer></script>
+<script src="./pelak-discovery-entry.js?v=46" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}

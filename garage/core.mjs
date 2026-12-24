@@ -4,7 +4,7 @@ export const reminderKinds=Object.freeze({third_party:'بیمه شخص ثالث'
 export const expenseKinds=Object.freeze({fuel:'سوخت',insurance:'بیمه',repair:'تعمیرات',service:'سرویس دوره‌ای',parts:'قطعات و مصرفی',toll:'عوارض',other:'سایر هزینه‌ها'});
 export const bodyKinds=Object.freeze({clean:'سالم و بدون رنگ',minor_paint:'یک یا دو قطعه رنگ',multi_paint:'چند قطعه یا تمام‌رنگ',replaced:'قطعه تعویض‌شده',structural:'آسیب سازه‌ای / تصادف جدی',unknown:'نامشخص'});
 export const technicalKinds=Object.freeze({healthy:'سالم',minor:'ایراد جزئی؛ هزینه تعمیر مشخص',major:'نیازمند تعمیر جدی',unknown:'نامشخص'});
-export const fa=n=>new Intl.NumberFormat('fa-IR').format(n);export const toman=n=>`${fa(n)} تومان`;
+export const faYear=n=>new Intl.NumberFormat('fa-IR',{useGrouping:false}).format(n);export const fa=n=>new Intl.NumberFormat('fa-IR').format(n);export const toman=n=>`${fa(n)} تومان`;
 export function tehranDay(t=new Date()){const parts=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Tehran',year:'numeric',month:'2-digit',day:'2-digit'}).formatToParts(t);return ['year','month','day'].map(k=>parts.find(p=>p.type===k).value).join('-')}
 export function jalali(d){if(!validDay(d))return '—';return new Intl.DateTimeFormat('fa-IR-u-ca-persian',{dateStyle:'medium',timeZone:'Asia/Tehran'}).format(new Date(d+'T12:00:00Z'))}
 export function validDay(d){if(typeof d!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(d))return false;let t=new Date(d+'T12:00:00Z');return Number.isFinite(t.getTime())&&t.toISOString().slice(0,10)===d;}
@@ -26,4 +26,4 @@ export function estimateVehicle(v,dataset,now=Date.now()){if(!validDataset(datas
 export function estimateHistory(rows,key){return (rows||[]).filter(r=>r.scenario_key===key&&validDay(r.observed_on)&&Number.isSafeInteger(Number(r.center))&&Number(r.center)>0).sort((a,b)=>a.observed_on.localeCompare(b.observed_on));}
 const bodyMap={clean:'clean',minor_paint:'minor_paint',multi_paint:'painted',replaced:'panel_replaced',structural:'accident',unknown:'unknown'},techMap={healthy:'healthy',minor:'needs_repair',major:'needs_repair',unknown:'unknown'};
 // Exact allowlist: never spread private row into registration, no price, notes, garage photo path, owner or history.
-export function listingPrefill(v){return {make:v.make,model:v.model,trim:v.trim||'',year:v.model_year,mileage_km:v.mileage_km??'',body_condition:bodyMap[v.body_condition]||'',technical_condition:techMap[v.technical_condition]||''};}
+export function listingPrefill(v){const year=v.model_year<1700?v.model_year+621:v.model_year;return {make:v.make,model:v.model,trim:v.trim||'',year,mileage_km:v.mileage_km??'',body_condition:bodyMap[v.body_condition]||'',technical_condition:techMap[v.technical_condition]||''};}

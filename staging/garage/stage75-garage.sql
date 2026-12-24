@@ -174,9 +174,28 @@ CREATE FUNCTION public.pelak_garage_report_v1() RETURNS jsonb LANGUAGE sql STABL
 REVOKE ALL ON ALL FUNCTIONS IN SCHEMA pelak_garage_private FROM PUBLIC,anon,authenticated;
 REVOKE ALL ON FUNCTION public.pelak_garage_refresh_v1(),public.pelak_garage_mark_read_v1(uuid),public.pelak_garage_conversion_v1(uuid,uuid),public.pelak_garage_error_v1(text),public.pelak_garage_report_v1() FROM PUBLIC,anon,authenticated;
 GRANT EXECUTE ON FUNCTION pelak_garage_private.enabled(),pelak_garage_private.claim_device(uuid,uuid,boolean),pelak_garage_private.refresh_notices(),pelak_garage_private.mark_read(uuid),pelak_garage_private.record_conversion(uuid,uuid),pelak_garage_private.record_error(text),pelak_garage_private.report(),public.pelak_garage_refresh_v1(),public.pelak_garage_mark_read_v1(uuid),public.pelak_garage_conversion_v1(uuid,uuid),public.pelak_garage_error_v1(text),public.pelak_garage_report_v1() TO authenticated;
+-- Prevent a single account from exhausting existing free-storage resources; only new garage rows are bounded.
+CREATE FUNCTION pelak_garage_private.limit_vehicle() RETURNS trigger LANGUAGE plpgsql SET search_path='' AS $$ BEGIN
+ IF NEW.owner_id IS DISTINCT FROM auth.uid() THEN RAISE insufficient_privilege; END IF;
+ PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(NEW.owner_id::text,75001));
+ IF EXISTS(SELECT 1 FROM public.pelak_garage_vehicles WHERE id=NEW.id AND owner_id=NEW.owner_id) THEN RETURN NEW; END IF;
+ IF (SELECT count(*) FROM public.pelak_garage_vehicles WHERE owner_id=NEW.owner_id)>=30 THEN RAISE EXCEPTION 'garage_vehicle_limit'; END IF;
+ RETURN NEW;
+END $$;
+REVOKE ALL ON FUNCTION pelak_garage_private.limit_vehicle() FROM PUBLIC,anon,authenticated;
+CREATE TRIGGER garage_vehicle_limit BEFORE INSERT ON public.pelak_garage_vehicles FOR EACH ROW EXECUTE FUNCTION pelak_garage_private.limit_vehicle();
+CREATE FUNCTION pelak_garage_private.can_upload_photo(p_name text) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$ DECLARE actor uuid:=auth.uid(); vehicle uuid; BEGIN
+ IF actor IS NULL OR NOT pelak_garage_private.enabled() OR p_name IS NULL OR p_name !~ ('^'||actor::text||'/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}[.]jpg$') THEN RETURN false; END IF;
+ vehicle:=split_part(p_name,'/',2)::uuid;
+ IF NOT EXISTS(SELECT 1 FROM public.pelak_garage_vehicles WHERE id=vehicle AND owner_id=actor) THEN RETURN false; END IF;
+ PERFORM pg_catalog.pg_advisory_xact_lock(pg_catalog.hashtextextended(vehicle::text,75002));
+ RETURN (SELECT count(*) FROM storage.objects WHERE bucket_id='pelak-garage-private' AND name LIKE actor::text||'/'||vehicle::text||'/%')<4;
+END $$;
+REVOKE ALL ON FUNCTION pelak_garage_private.can_upload_photo(text) FROM PUBLIC,anon,authenticated;
+GRANT EXECUTE ON FUNCTION pelak_garage_private.can_upload_photo(text) TO authenticated;
 -- Private image bucket. Mutate actual object bytes only through Storage API; do not SQL-delete storage.objects.
 INSERT INTO storage.buckets(id,name,public,file_size_limit,allowed_mime_types) VALUES('pelak-garage-private','pelak-garage-private',false,5242880,ARRAY['image/jpeg']);
 CREATE POLICY garage_photo_select ON storage.objects FOR SELECT TO authenticated USING(bucket_id='pelak-garage-private' AND (SELECT pelak_garage_private.enabled()) AND (storage.foldername(name))[1]=(SELECT auth.uid())::text);
-CREATE POLICY garage_photo_insert ON storage.objects FOR INSERT TO authenticated WITH CHECK(bucket_id='pelak-garage-private' AND (SELECT pelak_garage_private.enabled()) AND name ~ ('^'||(SELECT auth.uid())::text||'/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}/[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}[.]jpg$') AND EXISTS(SELECT 1 FROM public.pelak_garage_vehicles v WHERE v.id::text=(storage.foldername(name))[2] AND v.owner_id=(SELECT auth.uid())));
+CREATE POLICY garage_photo_insert ON storage.objects FOR INSERT TO authenticated WITH CHECK(bucket_id='pelak-garage-private' AND pelak_garage_private.can_upload_photo(name));
 CREATE POLICY garage_photo_delete ON storage.objects FOR DELETE TO authenticated USING(bucket_id='pelak-garage-private' AND (SELECT pelak_garage_private.enabled()) AND (storage.foldername(name))[1]=(SELECT auth.uid())::text);
 COMMIT;
