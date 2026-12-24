@@ -1,4 +1,4 @@
-"""Publish exactly one current-day PDF per requested category group, never stale data."""
+"""Publish only the first PDF page per current-day category group, never stale data."""
 from __future__ import annotations
 
 import argparse
@@ -136,8 +136,8 @@ def build_pdf(work, group, stamp, tables, font, preview=False):
     stale_note = f"\n{str(stale_count).translate(FARSI)} ردیف با قیمت پیشین در فایل نیامده." if stale_count else ""
     caption = (f"قیمت روز خودرو | {name.removeprefix('قیمت روز خودروهای ')}\n"
                f"{persian_date}، ساعت {time_fa} تهران\n\n"
-               f"{str(fresh_count).translate(FARSI)} ردیف قیمت بازار به تومان در فایل پیوست."
-               f"{stale_note}\n\nجدول قابل جست‌وجو: {SITE}{anchor}")
+               f"فقط صفحه اول جدول قیمت در فایل پیوست است. قیمت‌های کامل و قابل جست‌وجو ({str(fresh_count).translate(FARSI)} نرخ تازه) را در سایت پلاک ببینید."
+               f"{stale_note}\n\nبرای مشاهده تمام قیمت‌ها روی لینک زیر بزنید:\n{SITE}{anchor}")
     sections = []
     for i in indexes:
         rows = [r for r, stale in tables[i] if not stale]
@@ -155,6 +155,7 @@ def build_pdf(work, group, stamp, tables, font, preview=False):
     header{border-top:5px solid #133a62;border-bottom:1px solid #d5dde5;padding:9px 5px}
     .brand{font-weight:750;color:#21476b;font-size:13px;margin:0}
     p{margin:5px 0}.sample{font-weight:700;color:#874414}
+    .full-link {font-weight:750;color:#21476b;background:#e8f4ec;padding:6px;border-radius:4px}
     table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}
     th,td{border-bottom:1px solid #dce4ec;padding:4px 6px;line-height:1.55;text-align:right}
     th{background:#e8eef5;font-weight:750}th:first-child{width:54%}
@@ -163,7 +164,8 @@ def build_pdf(work, group, stamp, tables, font, preview=False):
     tr{break-inside:avoid}a{color:#21476b} footer{font-size:10px;margin-top:12px}
     """
     source += (f"</style><header><p class='brand'>پلاک | گزارش قیمت خودرو</p><h1>{escape(name)}</h1>"
-               f"<p>{escape(persian_date)}، ساعت {time_fa} تهران · قیمت بازار به تومان</p>{banner}</header>"
+               f"<p>{escape(persian_date)}، ساعت {time_fa} تهران · قیمت بازار به تومان</p>{banner}"
+               f"<p class='full-link'>پیش‌نمایش یک صفحه‌ای · <a href='{SITE}{anchor}'>برای مشاهده همه قیمت‌ها وارد سایت پلاک شوید</a></p></header>"
                + "".join(sections)
                + f"<footer>منبع: <a href='{SITE}{anchor}'>جدول قیمت روز پلاک</a> · "
                "قیمت‌ها تضمین معامله نیستند.</footer></html>")
@@ -176,7 +178,15 @@ def build_pdf(work, group, stamp, tables, font, preview=False):
         if not url.startswith("data:font/woff2;base64,"):
             raise ValueError("remote PDF resources are disabled")
         return default_url_fetcher(url)
-    HTML(string=source, url_fetcher=permit_bundled_font).write_pdf(pdf)
+    rendered = HTML(string=source, url_fetcher=permit_bundled_font).render()
+    if not rendered.pages:
+        raise RuntimeError("empty rendered price table")
+    # Use the actual first page of the full group report, not an arbitrary row limit.
+    # The complete verified tables remain available on the site.
+    first_page = rendered.copy(rendered.pages[:1])
+    if len(first_page.pages) != 1:
+        raise RuntimeError("Telegram preview must contain exactly one page")
+    first_page.write_pdf(pdf)
     if not pdf.exists() or not (4000 < pdf.stat().st_size < 8_000_000) or pdf.read_bytes()[:5] != b"%PDF-":
         raise RuntimeError("invalid print output")
     return pdf, caption, fresh_count
