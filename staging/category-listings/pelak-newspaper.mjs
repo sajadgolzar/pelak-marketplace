@@ -50,7 +50,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
  const register=(canSubmit||openLogin)?button('ثبت آگهی روزنامه‌ای',()=>{
    if(!canSubmit){openLogin?.();return;}
    if(unmountEditor){unmountEditor();unmountEditor=null;return;}
-   unmountEditor=mountCategoryOwnerRoute(editor,db,{params:new URLSearchParams({category:kind,panel:'listing',mode:'register'}),mediaEnabled:true,onSignIn:openLogin});
+   unmountEditor=mountCategoryOwnerRoute(editor,db,{params:new URLSearchParams({category:kind,panel:'listing',mode:'register'}),mediaEnabled:true,onSignIn:()=>openLogin?.({route:'category',category:kind,panel:'listing',initialIntent:'offer',marketGroup:''})});
   }):null;
  if(register){register.dataset.pelakPublicRegister='';controls.append(register);}
  const observer='IntersectionObserver' in window?new IntersectionObserver(es=>{

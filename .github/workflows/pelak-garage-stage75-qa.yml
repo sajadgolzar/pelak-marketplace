@@ -59,9 +59,9 @@ jobs:
       - name: Controlled A/B to released web45 (same synthetic network)
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          git fetch --depth=1 origin 12ec08c9888d7696301bf3e2cc4f180f7329106a
+          git fetch --depth=1 origin 9e26fcdf60b1188c852abcfdbddb97ae122b5a4a
           mkdir /tmp/pelak-garage-base
-          for f in index.html pelak-approved-ui.js pelak-listing-social.js pelak-admin-sections.js pelak-platform-downloads.js; do git show 12ec08c9888d7696301bf3e2cc4f180f7329106a:$f > /tmp/pelak-garage-base/$f; done
+          for f in index.html pelak-approved-ui.js pelak-listing-social.js pelak-admin-sections.js pelak-platform-downloads.js; do git show 9e26fcdf60b1188c852abcfdbddb97ae122b5a4a:$f > /tmp/pelak-garage-base/$f; done
           PELAK_BASELINE_DIR=/tmp/pelak-garage-base PELAK_BASELINE_HTML=/tmp/pelak-garage-base/index.html PELAK_ENGINE=chromium PELAK_SPEED_REPEAT=2 PELAK_EXPECT_GUEST_ROLE_ZERO=1 node scripts/qa-stage2-startup.cjs
   official-local-stack:
     runs-on: ubuntu-latest
