@@ -2466,6 +2466,7 @@ function pelakReturnHomeAfterLogin(){
   else window.pelakDeferredCategoryLogin=categoryIntent;
  }
  const target=dealer||returnView||'listings';
+ if(target==='garage'&&typeof window.pelakNavigate==='function'){window.pelakNavigate('listings',{noHistory:true,scroll:false});window.pelakNavigate('garage',{noHistory:true,scroll:false});return;}
  if(typeof window.pelakNavigate==='function')window.pelakNavigate(target,{noHistory:true,scroll:!!(dealer||returnView)});
  if(!dealer&&!returnView)window.scrollTo(0,0);
 }
