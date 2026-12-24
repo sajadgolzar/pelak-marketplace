@@ -46,3 +46,21 @@ export async function publicListingPreview(paths, fetcher, {thumbnail=false,orig
   } catch { /* The listing remains available without its photo. */ }
   return null;
 }
+
+// Optional same-origin fallback for a verified public listing photo. It never accepts a caller URL
+// or storage path. The endpoint must revalidate the listing and sign its selected attachment first.
+export async function relayPublicListingPhoto(signedURL,fetcher){
+ const reject=()=>new Response(null,{status:503,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ try{
+  const url=new URL(signedURL);
+  if(url.origin!==origin||!/^\/storage\/v1\/(?:render\/image\/sign|object\/sign)\/(?:car-images|pelak-category-photos)\//.test(url.pathname)||!url.searchParams.get('token'))return reject();
+  const response=await fetcher(url.href,{method:'GET',redirect:'error',signal:AbortSignal.timeout(6000)});
+  const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase(),limit=6*1024*1024;
+  if(!response.ok||!['image/jpeg','image/webp','image/png','image/avif'].includes(type)||Number(response.headers.get('content-length'))>limit||!response.body)return reject();
+  const reader=response.body.getReader(),parts=[];let total=0;
+  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit){await reader.cancel();return reject();}parts.push(value);}}finally{reader.releaseLock();}
+  if(total===0)return reject();
+  const bytes=new Uint8Array(total);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.byteLength;}
+  return new Response(bytes,{headers:{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'cross-origin'}});
+ }catch{return reject();}
+}

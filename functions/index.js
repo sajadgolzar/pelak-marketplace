@@ -24,7 +24,7 @@ export async function onRequestGet({ request, next }) {
   if (url.pathname === "/" && url.searchParams.get("src") === "share" &&
       url.searchParams.getAll("src").length === 1 &&
       [...url.searchParams.keys()].every(k => k === "listing" || k === "src")) {
-    return new Response(null, {status:302, headers:{"Location":"https://pelakauto.ir/ads/" + id + "/", "Cache-Control":"no-store"}});
+    return new Response(null, {status:302, headers:{"Location":"https://pelakauto.ir/ads/" + id + "/?src=share", "Cache-Control":"no-store"}});
   }
   try {
     const endpoint = new URL("/rest/v1/listings", supabase);

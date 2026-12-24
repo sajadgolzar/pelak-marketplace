@@ -21,7 +21,7 @@ function redirect({params}) {
   if (!id) return new Response(null, {status:404, headers:{...headers,'X-Robots-Tag':'noindex'}});
   // No existence oracle here; the canonical server-rendered listing controls access
   // and supplies its usual unavailable message. Never forward query parameters.
-  headers.Location = SITE + '/ads/' + id + '/';
+  headers.Location = SITE + '/ads/' + id + '/?src=share';
   return new Response(null, {status:302, headers});
 }
 

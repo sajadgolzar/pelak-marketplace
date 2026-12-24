@@ -2,7 +2,7 @@
 self.addEventListener('install', () => self.skipWaiting());
 
 // Only cache public site assets. Never cache Supabase API, private photos or auth.
-const PELAK_CACHE = 'pelak-public-shell-v26';
+const PELAK_CACHE = 'pelak-public-shell-v27';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
@@ -12,7 +12,7 @@ const PELAK_STATIC = new Set([
   '/pelak-app-icon-v6-192.png', '/pelak-app-icon-v6-512.png',
   '/pelak-app-icon-v6-180.png', '/pelak-app-icon-v6-maskable.png',
   '/apple-touch-icon.png', '/apple-touch-icon-180x180.png', '/apple-touch-icon-precomposed.png',
-  '/pelak-category-live.js', '/pelak-category-shell.css', '/pelak-location.js', '/pelak-location.css', '/pelak-geography-core.mjs', '/pelak-geography-map.mjs', '/pelak-geography-data.json',
+  '/pelak-category-live.js', '/pelak-share-entry.js', '/pelak-public-card-core.js', '/pelak-category-shell.css', '/pelak-location.js', '/pelak-location.css', '/pelak-geography-core.mjs', '/pelak-geography-map.mjs', '/pelak-geography-data.json',
   '/pelak-support-chat.js', '/pelak-local-draft-recovery.mjs', '/pelak-listing-image.mjs', '/pelak-heic-worker.mjs',
   '/pelak-font.css', '/fonts/Vazirmatn-variable.woff2', '/discovery.css', '/pelak-car-price.css'
 ]);

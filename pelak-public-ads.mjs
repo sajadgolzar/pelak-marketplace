@@ -1,6 +1,6 @@
 export async function headOf(responsePromise){const response=await responsePromise;return new Response(null,{status:response.status,statusText:response.statusText,headers:response.headers});}
 import {listingShareTitle} from "./pelak-listing-share-title.mjs";
-import {listingShareCover, publicListingPreview} from "./pelak-listing-preview.mjs";
+import {listingShareCover, publicListingPreview,relayPublicListingPhoto} from "./pelak-listing-preview.mjs";
 import {detailBreadcrumbs} from "./pelak-detail-seo.mjs";
 import {digits} from "./pelak-price-core.mjs";
 
@@ -55,7 +55,7 @@ function shell(title,description,canonical,body,{status=200,index=true,ogTitle=t
 function unavailable(status){return shell(status===404?'آگهی در دسترس نیست | پلاک':'دسترسی موقتاً ممکن نیست | پلاک','به بازار خودرو پلاک بازگردید.',SITE+'/ads/','<h1>'+(status===404?'این آگهی در دسترس نیست':'دریافت آگهی‌ها موقتاً ممکن نیست')+'</h1><p>برای مشاهده سایر آگهی‌ها به پلاک برگرد.</p><a class="button" href="/">بازگشت به پلاک</a>',{status,index:false});}
 // The crawlable URL uses a listing ID, never a caller-provided storage path.
 // Revalidate publication on every access before granting a short-lived URL.
-export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...args),now=Date.now(),photoIndex=0){
+export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...args),now=Date.now(),photoIndex=0,relay=false){
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
  const reply=(status)=>new Response(null,{status,headers});
  if(!UUID.test(id??'')||!Number.isInteger(photoIndex)||photoIndex<0||photoIndex>=8)return reply(404);
@@ -67,7 +67,7 @@ export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...arg
   const paths=[row.image_paths[photoIndex]];
   const photo=await publicListingPreview(paths,fetcher,{thumbnail:true})||await publicListingPreview(paths,fetcher,{originalExpiresIn:120});
   if(!photo)return reply(503);
-  return new Response(null,{status:307,headers:{...headers,Location:photo}});
+  return relay?relayPublicListingPhoto(photo,fetcher):new Response(null,{status:307,headers:{...headers,Location:photo}});
  }catch{return reply(503);}
 }
 export async function detail(request,id,fetcher=(...args)=>globalThis.fetch(...args),now=Date.now()){
@@ -80,8 +80,11 @@ export async function detail(request,id,fetcher=(...args)=>globalThis.fetch(...a
  const image=listingShareCover(r.id,r.image_paths);
  const photos=image?r.image_paths.slice(0,8).map((_,i)=>({i,src:pathFor(r.id)+'cover'+(i?'?photo='+(i+1):'')})):[];
  const cover=photos.length?'<figure '+(photos.length>1?'data-pelak-public-gallery data-pelak-expiry="'+esc(r.expires_at||'')+'" ':'')+'style="margin:12px auto;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2;position:relative;touch-action:pan-y pinch-zoom"><img src="'+photos[0].src+'" alt="'+esc('عکس '+title)+'" width="640" height="480" decoding="async" fetchpriority="high" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain">'+(photos.length>1?'<span hidden data-pelak-public-count aria-live="polite" style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#10233fe6;color:white;font-size:11px;padding:3px 7px;border-radius:12px">۱ از '+fmt.format(photos.length)+'</span>':'')+'</figure>':'';
- const gallery=photos.length>1?'<details><summary>مشاهدهٔ '+fmt.format(photos.length-1)+' عکس دیگر</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px">'+photos.slice(1).map(({i,src})=>'<a data-pelak-gallery-alternative href="'+src+'" aria-label="باز کردن عکس '+fmt.format(i+1)+'"><img src="'+src+'" alt="'+esc('عکس '+fmt.format(i+1)+' '+title)+'" width="640" height="480" loading="lazy" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#e8edf2;border-radius:8px"></a>').join('')+'</div></details><script defer src="/pelak-public-card-core.js?v=2"></script><script defer src="/pelak-public-detail-gallery.js?v=1"></script>':'';
- const contact='<div class="actions" style="margin:14px 0"><a class="button" style="width:100%;text-align:center;min-width:0" href="/?listing='+esc(r.id)+'">جزئیات کامل و تماس با فروشنده</a></div>';
+ const gallery=photos.length>1?'<details><summary>مشاهدهٔ '+fmt.format(photos.length-1)+' عکس دیگر</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px">'+photos.slice(1).map(({i,src})=>'<a data-pelak-gallery-alternative href="'+src+'" aria-label="باز کردن عکس '+fmt.format(i+1)+'"><img src="'+src+'" alt="'+esc('عکس '+fmt.format(i+1)+' '+title)+'" width="640" height="480" loading="lazy" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#e8edf2;border-radius:8px"></a>').join('')+'</div></details><script defer src="/pelak-public-card-core.js?v=3"></script><script defer src="/pelak-public-detail-gallery.js?v=2"></script>':'';
+ const linked='/all/?focus=car:'+r.id;
+ const shared=new URL(request.url).searchParams.get('src')==='share';
+ const entry=shared?'<script defer src="/pelak-share-entry.js?v=1" data-share-target="'+esc(linked)+'"></script>':'';
+ const contact='<div class="actions" style="margin:14px 0"><a class="button" style="width:100%;text-align:center;min-width:0" href="'+(shared?esc(linked):'/?listing='+esc(r.id))+'">جزئیات کامل و تماس با فروشنده</a></div>'+entry;
  const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="/ads/">آگهی‌ها</a></nav><h1>'+esc(heading)+'</h1><p class="lead">آگهی فروش خودرو در بازار آنلاین پلاک</p>'+cover+contact+gallery+'<section class="panel"><h2>مشخصات خودرو</h2><dl style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:8px;overflow-wrap:anywhere">'+facts.filter(x=>x[1]).map(([k,v])=>'<dt>'+esc(k)+'</dt><dd>'+esc(v)+'</dd>').join('')+'</dl><div class="actions"><a class="button" href="/?listing='+esc(r.id)+'">مشاهده جزئیات و ارتباط با فروشنده</a><a class="button secondary" href="/?q='+encodeURIComponent(clean(r.model))+'">جست‌وجوی آگهی‌های همین مدل</a></div><p class="hint">قیمت و مشخصات توسط فروشنده اعلام شده‌اند؛ پیش از معامله آن‌ها را مستقلاً بررسی کن.</p>'+buyerGuidance(r)+'</section>';
  return shell(heading+' | پلاک',desc,canonical,body,{ogTitle:listingShareTitle(r)+' | پلاک',structured:detailBreadcrumbs('آگهی‌ها','/ads/',heading,canonical),...(image?{image}:{})});
  }catch{return unavailable(503);}

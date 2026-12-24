@@ -95,7 +95,7 @@ try{
   assert.equal(b.overflow,false);assert.equal(v.overflow,false);assert.ok(Math.abs(b.width-v.width)<=2,'mixed card widths differ '+JSON.stringify({b,v}));
   if(width<760){assert.equal(Math.round(b.mediaWidth),Math.round(v.mediaWidth));assert.equal(Math.round(b.mediaHeight),Math.round(v.mediaHeight));}
   assert.equal(await cat.locator('.pelak-category-share').count(),1);await cat.scrollIntoViewIfNeeded();const categoryBar=cat.locator('.ps-bar');await categoryBar.waitFor({state:'visible'});assert.equal(await cat.locator('.pelak-bookmark').count(),0,'no native vehicle bookmark on non-car IDs');await cat.locator('.pelak-category-bookmark-shared').waitFor({state:'visible'});await categoryBar.locator('[data-action=comments]').click();await comments.getByText('نظر نمونه دسته خدمات',{exact:true}).waitFor();await comments.locator('.ps-close').click();
-  await cat.locator('.pelak-category-share').click();assert.equal(await p.evaluate(()=>qaShared.at(-1)?.url),'https://pelakauto.ir/market/ad/'+art.id+'/');
+  await cat.locator('.pelak-category-share').click();assert.equal(await p.evaluate(()=>qaShared.at(-1)?.url),'https://pelakauto.ir/market/ad/'+art.id+'/#share');
   assert.equal(await cat.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);await cat.locator('.pelak-category-card-media').press('ArrowLeft');await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();
   const media=cat.locator('.pelak-category-card-media');
   // Desktop must receive real mouse drag in ALL engines; mobile profiles
