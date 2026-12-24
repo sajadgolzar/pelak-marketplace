@@ -1,0 +1,39 @@
+name: PELAK isolated storefront profile revision QA
+on:
+  pull_request:
+    paths: ['staging/category-listings/storefront-profile-revision-candidate.sql','staging/category-listings/qa-storefront-profile-revision*.mjs','staging/category-listings/pelak-storefronts.mjs','pelak-admin-sections.js','.github/workflows/pelak-storefront-profile-revision-qa.yml']
+permissions:
+  contents: read
+jobs:
+  database:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit @electric-sql/pglite@0.3.15
+      - run: node staging/category-listings/qa-storefront-profile-revision.mjs
+      - run: node --test tests/storefront-registration.test.mjs tests/stage76-avatar.test.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit playwright@1.62.1
+      - run: npx playwright install --with-deps ${{matrix.engine}}
+      - run: node staging/category-listings/qa-storefront-profile-revision-browser.mjs
+        env:
+          PELAK_ENGINE: ${{matrix.engine}}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: isolated-storefront-revision-${{matrix.engine}}
+          path: /tmp/storefront-revision-preview/*.png
