@@ -2,8 +2,10 @@
 from datetime import datetime, timedelta
 from pathlib import Path
 import tempfile
+import sys
+from types import SimpleNamespace
 import unittest
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 import pelak_telegram_prices as p
 
 
@@ -25,6 +27,32 @@ class DailyTelegramPolicy(unittest.TestCase):
         now = datetime.now(p.TEHRAN)
         with self.assertRaises(ValueError):
             p.load_prices(self.html(now).replace('id="daily-2"', 'id="wrong"'), now)
+
+    def test_only_first_pdf_page_and_full_table_link(self):
+        now = datetime.now(p.TEHRAN)
+        _, tables = p.load_prices(self.html(now), now)
+        rendered = Mock()
+        rendered.pages = [object(), object(), object()]
+        first = Mock()
+        first.pages = rendered.pages[:1]
+        first.write_pdf.side_effect = lambda path: path.write_bytes(b"%PDF-" + b"0" * 5000)
+        rendered.copy.return_value = first
+        html = Mock()
+        html.return_value.render.return_value = rendered
+        fake_weasyprint = SimpleNamespace(HTML=html)
+        with tempfile.TemporaryDirectory() as work, patch.dict(sys.modules, {"weasyprint": fake_weasyprint}), patch.object(p, "iran_date", return_value="نمونه"):
+            for group in p.GROUPS:
+                pdf, caption, count = p.build_pdf(Path(work), group, now, tables, "mock")
+                rendered.copy.assert_called_with(rendered.pages[:1])
+                first.write_pdf.assert_called_with(pdf)
+                self.assertIn("فقط صفحه اول", caption)
+                self.assertIn("برای مشاهده تمام قیمت‌ها", caption)
+                self.assertIn(p.SITE + group[3], caption)
+                rendered_html = html.call_args.kwargs["string"]
+                self.assertIn(f"href='{p.SITE + group[3]}'", rendered_html)
+                self.assertIn("پیش‌نمایش یک صفحه‌ای", rendered_html)
+                self.assertNotIn("آخرین قیمت معتبر", rendered_html)
+                self.assertEqual(count, 21 * len(group[2]))
 
     def test_no_repeat_when_both_groups_already_sent(self):
         day = datetime.now(p.TEHRAN).date()
