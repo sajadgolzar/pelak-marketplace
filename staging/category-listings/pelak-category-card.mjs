@@ -180,14 +180,14 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  if(category==='auto'&&!full){const specs=[row.make,row.model,row.year].filter(Boolean);if(specs.length)copy.append(el('p',specs.join(' · ')));const chips=el('div');chips.className='pelak-category-car-chips pelak-category-chips';for(const value of [row.country,row.city,({'ready_delivery':'آماده تحویل','preorder':'پیش‌فروش'}[row.vehicle_status]||(/^[\u0600-\u06ff\s]+$/.test(row.vehicle_status||'')?row.vehicle_status:null)),row.mileage_km==null?null:Number(row.mileage_km).toLocaleString('fa-IR')+' کیلومتر'].filter(Boolean)){const label=el('span',value);chips.append(label);}copy.append(chips);}
  if(!store&&!full&&category!=='auto'){const fields=categoryPreviewFacts(row,category);if(fields.length){const chips=el('div');chips.className='pelak-category-chips';for(const [key,value] of fields){const label=el('span',key+': '+value);label.dir='auto';chips.append(label);}copy.append(chips);}}
  const price=amount(row);if(price)copy.append(el('strong',price));
- if(row.published_at&&Number.isFinite(Date.parse(row.published_at))){const time=el('time','انتشار: '+new Date(row.published_at).toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'}));time.dateTime=row.published_at;copy.append(time);}
+ if(row.published_at&&Number.isFinite(Date.parse(row.published_at))){const time=el('time',PublicCard.publishLabel(row));time.dateTime=row.published_at;copy.append(time);}
  const actions=el('div');actions.className='pelak-category-card-actions';
  const url=publicAdURL(row,{store});
  // Use canonical .ir links only for sharing new categories; preserve the gallery click paths.
  const shareUrl=url&&row.category!=='auto'?'https://pelakauto.ir/market/'+(store?'shop':'ad')+'/'+String(row.id).toLowerCase()+'/':url;
- if(!full&&onOpen)actions.append(btn(store?'مشاهدهٔ فروشگاه':'مشاهده آگهی کامل',()=>onOpen(card)));
- else if(!full&&!store&&category!=='auto')actions.append(btn('مشاهده آگهی کامل',()=>openCategoryDetail(row,{db,sourceCard:card})));
- else if(!full&&url){const a=el('a',store?'مشاهدهٔ فروشگاه':'مشاهده آگهی کامل');a.href=url;actions.append(a);}
+ if(!full&&onOpen)actions.append(btn(store?'مشاهدهٔ فروشگاه':'مشاهده آگهی کامل ←',()=>onOpen(card)));
+ else if(!full&&!store&&category!=='auto')actions.append(btn('مشاهده آگهی کامل ←',()=>openCategoryDetail(row,{db,sourceCard:card})));
+ else if(!full&&url){const a=el('a',store?'مشاهدهٔ فروشگاه':'مشاهده آگهی کامل ←');a.href=url;actions.append(a);}
  if(full&&/^\+98[0-9]{10}$/.test(row.contact_phone??'')){
   const group=el('details'),summary=el('summary','تماس با آگهی‌دهنده'),choices=el('div'),a=el('a','تماس تلفنی'),sms=el('a','ارسال پیامک');
   group.className='pelak-category-contact';choices.className='pelak-category-contact-choices';a.href='tel:'+row.contact_phone;sms.href='sms:'+row.contact_phone;
@@ -204,7 +204,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(link);feedback.textContent='لینک کپی شد';return;}}catch{}
    if(!field){field=el('input');field.readOnly=true;field.setAttribute('aria-label','لینک آگهی');menuActions.append(field);}field.value=link;field.focus();field.select();feedback.textContent='لینک آمادهٔ کپی است.';
   });
-  if(preview){b.className='pelak-category-share';b.setAttribute('aria-label','اشتراک‌گذاری');b.title='اشتراک‌گذاری';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d','M22 2 7 11 2 8 22 2 16 22 12 15 22 2M7 11l5 4');svg.append(p);b.replaceChildren(svg);}
+  if(preview){b.className='pelak-category-share';b.setAttribute('aria-label','اشتراک‌گذاری');b.title='اشتراک‌گذاری';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d','M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10');svg.append(p);b.replaceChildren(svg);}
   menuActions.append(feedback,b);
  }
  let reportButton=null;const enableReport=()=>{if(closed||reportButton||!full||store||category==='auto'||!idPattern.test(String(row.id))||!window.PelakCategorySafetyReady)return;reportButton=btn('گزارش',()=>void showCategoryReport(db,row.id));reportButton.setAttribute('aria-label','گزارش تخلف آگهی');menuActions.append(reportButton);};
