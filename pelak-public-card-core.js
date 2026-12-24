@@ -20,7 +20,7 @@ function state(db){
 function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-storefront-avatars':category==='auto'?'car-images':'pelak-category-photos'}={}){
  const s=state(db),expires=row.expires_at==null?Infinity:Date.parse(row.expires_at);
  const eligible=!store&&category!=='lost_documents'&&(row.listing_status==='published'||(!row.listing_status&&Number.isFinite(Date.parse(row.published_at))))&&expires>Date.now();
- const scope=()=>eligible&&s.tracked&&expires>Date.now()?s.generation:null;
+ const scope=()=>eligible&&s.tracked&&expires>Date.now()?s.generation:null;let claimed=null;
  const key=(path,opts)=>JSON.stringify([bucket,row.id,path,opts?.transform??null]);
  function validate(path){return typeof path==='string'&&path.trim()&&!path.includes('..')&&(category==='auto'&&!store||path.startsWith(row.id+'/'));}
  function sign(path,opts,force=false){
@@ -31,13 +31,13 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   const known=cacheable&&s.cache.get(k);if(known)return known.task;
   const request=()=>Promise.resolve().then(()=>db.storage.from(bucket).createSignedUrl(path,store?120:600,opts)).then(r=>{if(r?.error||!r?.data?.signedUrl)throw Error('photo unavailable');return r.data.signedUrl;});
   let pending=null;const early=G.pelakEarlyPublicCover;
-  if(!force&&cacheable&&category==='auto'&&!store&&opts?.transform&&early?.until>now&&early.id===row.id&&early.path===path&&JSON.stringify(early.transform)===JSON.stringify(opts.transform)){G.pelakEarlyPublicCover=null;pending=early.task.catch(()=>request());}
+  if(!force&&cacheable&&category==='auto'&&!store&&opts?.transform&&early?.until>now&&early.id===row.id&&early.path===path&&JSON.stringify(early.transform)===JSON.stringify(opts.transform)){G.pelakEarlyPublicCover=null;early.claimed=true;claimed={path,opts,task:early.imageTask};pending=early.task.catch(()=>request());}
   const task=(pending||request()).then(url=>{if(generation!==s.generation||expires<=Date.now())throw Error('photo unavailable');return url;});
   if(cacheable){while(s.cache.size>=120)s.cache.delete(s.cache.keys().next().value);s.cache.set(k,{task,until:Math.min(now+120000,expires)});task.catch(()=>{if(s.cache.get(k)?.task===task)s.cache.delete(k);});}
   return task;
  }
  function invalidate(path,opts){s.cache.delete(key(path,opts));}
- return {sign,scope,invalidate,subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
+ return {sign,scope,invalidate,takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
 }
 function publishLabel(r){const raw=r.published_at||null,date=new Date(raw||r.created_at||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':number(days)+' روز پیش');}
 function previewOptions({full=false,narrow=false,connection}={}){if(full)return undefined;const small=narrow||connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:{width:small?480:640,quality:small?58:68,resize:'contain'}};}
@@ -59,9 +59,9 @@ function viewport(media){const b=media.getBoundingClientRect();const w=media.own
 function canWarm(media,inView){const c=media.ownerDocument.defaultView.navigator?.connection;return (inView??viewport(media))&&!c?.saveData&&!['2g','slow-2g'].includes(c?.effectiveType)&&media.ownerDocument.visibilityState!=='hidden';}
 function reserve(entry){prepared.delete(entry);prepared.add(entry);while(prepared.size>6){const first=prepared.values().next().value;prepared.delete(first);first.evict();}}
 function pump(){while(warming<1&&warmQueue.length&&!visiblePending.size){const job=warmQueue.shift();if(!job.valid())continue;warming++;Promise.resolve().then(job.work).catch(()=>{}).finally(()=>{warming--;pump()});}}
-function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>{},initialPriority='auto',warm=true}){
+function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>{},initialPriority='auto',warm=true,adoptInitial=false}){
  if(galleries.has(media))return galleries.get(media);
- let dead=false,seq=0,current=0,displayed=-1,view=false,started=false,firstObserver,viewObserver,loadedScope=null,lastUser=0,clock=0,signAhead=null,gestureBound=false;
+ let dead=false,seq=0,current=0,displayed=-1,view=false,started=false,firstObserver,viewObserver,loadedScope=null,lastUser=0,clock=0,signAhead=null,gestureBound=false,initialAvailable=adoptInitial&&!!image;
  const entries=new Map();const doc=media.ownerDocument,win=doc.defaultView;
  const active=()=>!dead&&connected(media)&&visible();const inView=()=>viewObserver?view:viewport(media);
  const opts=()=>previewOptions({full,narrow:win.matchMedia?.('(max-width: 720px)').matches,connection:win.navigator?.connection});
@@ -77,9 +77,10 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   e.evict=()=>{if(entries.get(i)===e&&i!==displayed&&i!==current)evict(i);};
   const fetchImage=async(original)=>{
    const o=original?undefined:opts();let url;
-   try{url=await signer.sign(paths[i],o,force);if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
+   try{const signature=signer.sign(paths[i],o,force),earlyImage=signer.takeEarlyImage?.(paths[i],o);url=await signature;if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
     if(i===0&&priority!=='high')await waitForTransfer();
     if(e.cancel||!active())throw Error('gallery inactive');
+    if(earlyImage){try{const warmed=await earlyImage;if(warmed?.naturalWidth&&warmed.src===url&&!e.cancel&&active()&&(e.scope===null||e.scope===scope())){e.img=warmed;return warmed;}}catch{}}
     const candidate=makeImage?makeImage():doc.createElement('img');e.img=candidate;candidate.loading='eager';candidate.decoding='async';candidate.draggable=false;candidate.fetchPriority=priority;
     await new Promise((resolve,reject)=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;candidate.onload=candidate.onerror=null;ok?resolve():reject(Error('image load'));};candidate.onload=()=>finish(true);candidate.onerror=()=>finish(false);candidate.src=url;if(candidate.complete&&candidate.naturalWidth)finish(true);});
     if(candidate.decode)try{await candidate.decode()}catch{if(!candidate.naturalWidth)throw Error('image decode');}
@@ -87,7 +88,10 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
     return candidate;
    }catch(err){if(!e.cancel&&active())signer.invalidate(paths[i],o);if(!original&&!e.cancel&&active())return fetchImage(true);throw err;}
   };
-  e.task=fetchImage(full).then(img=>{e.ready=true;return img;});
+  if(initialAvailable&&i===0&&!force&&image?.getAttribute('src')){
+   initialAvailable=false;e.img=image;
+   e.task=new Promise((resolve,reject)=>{if(image.complete){image.naturalWidth?resolve(image):reject(Error('cover unavailable'));return;}image.addEventListener('load',()=>resolve(image),{once:true});image.addEventListener('error',()=>reject(Error('cover unavailable')),{once:true});}).then(async im=>{if(im.decode)try{await im.decode()}catch{}if(!im.naturalWidth)throw Error('cover unavailable');return im;}).catch(()=>fetchImage(full)).then(img=>{e.ready=true;return img;});
+  }else e.task=fetchImage(full).then(img=>{e.ready=true;return img;});
   e.task.catch(()=>{if(entries.get(i)===e)evict(i);});
   return e;
  }

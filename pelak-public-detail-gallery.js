@@ -1,0 +1,21 @@
+/* Same public detail gallery controller for SEO/share routes.
+   Existing server cover route remains authoritative for every new photo. */
+(function(){
+'use strict';
+const media=document.querySelector('[data-pelak-public-gallery]'),api=window.PelakPublicCard;if(!media||!api)return;
+const image=media.querySelector('img'),counter=media.querySelector('[data-pelak-public-count]');if(!image||!counter)return;
+const links=[...document.querySelectorAll('[data-pelak-gallery-alternative]')];
+const first=new URL(image.src,location.href);const allowed=u=>['pelakauto.ir','pelakauto.com',location.hostname].includes(u.hostname)&&u.pathname===first.pathname&&/^\/(?:ads\/[a-f0-9-]{36}|market\/ad\/[a-f0-9-]{36})\/cover$/i.test(u.pathname)&&[...u.searchParams.keys()].every(k=>k==='photo');
+if(!allowed(first))return;
+const paths=[first.href];const alternatives=[];
+for(const a of links){try{const u=new URL(a.href,location.href);if(allowed(u)&&!paths.includes(u.href)){paths.push(u.href);alternatives.push(a);}}catch{}}
+if(paths.length<2)return;
+const expires=media.dataset.pelakExpiry?Date.parse(media.dataset.pelakExpiry):Infinity,until=Date.now()+120000;
+const active=()=>Number.isFinite(expires)?Date.now()<expires:expires===Infinity;
+const signer={scope:()=>active()&&Date.now()<until?0:null,sign:p=>active()&&paths.includes(p)?Promise.resolve(p):Promise.reject(Error('listing unavailable')),invalidate(){}};
+const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش مجدد';retry.className='button secondary';retry.style.cssText='position:absolute;bottom:32px;left:8px;z-index:5';retry.hidden=true;media.append(retry);counter.hidden=false;
+const originalStyle=image.getAttribute('style')||'display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain';
+const ctl=api.mountGallery({media,paths,signer,full:true,prime:true,adoptInitial:true,image,counter,retry,makeImage(){const im=document.createElement('img');im.width=640;im.height=480;im.style.cssText=originalStyle;return im;}});
+alternatives.forEach((a,i)=>{const thumb=a.querySelector('img');if(thumb){const label=thumb.alt||a.getAttribute('aria-label')||'عکس '+(i+2).toLocaleString('fa-IR');a.replaceChildren(document.createTextNode(label));}a.addEventListener('click',event=>{if(event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||!event.cancelable)return;event.preventDefault();void ctl.choose(i+1);});});
+window.addEventListener('pagehide',e=>{if(!e.persisted)ctl.dispose()},{once:true});
+})();
