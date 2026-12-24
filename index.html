@@ -4302,7 +4302,8 @@ window.pelakSellerReset();
  const countryCurrency={'ایران':'IRR','امارات':'AED','گرجستان':'GEL','عمان':'OMR'};
  $('country').addEventListener('change',()=>{const c=countryCurrency[$('country').value];if(c){$('currency').value=c;$('currency').dispatchEvent(new Event('change',{bubbles:true}));}});
  $('countryFilter').addEventListener('change',()=>{const c=countryCurrency[$('countryFilter').value]||'';$('currencyFilter').value=c;$('currencyFilter').dispatchEvent(new Event('change',{bubbles:true}));});
- $('country').value='ایران';$('currency').value='IRR';$('countryFilter').value='ایران';$('currencyFilter').value='IRR';
+ // Default the seller's form, not the public search. Search filters remain unselected until the user applies them.
+ $('country').value='ایران';$('currency').value='IRR';
  changeMoney();changeSearchMoney();
  
  // The engine-size form uses cc as normalized storage, hp for power. All values are optional.

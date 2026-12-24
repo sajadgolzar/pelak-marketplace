@@ -69,6 +69,7 @@ jobs:
       PELAK_ENGINE: chromium
       PELAK_SPEED_REPEAT: 3
       PELAK_EXPECT_GUEST_ROLE_ZERO: 1
+      PELAK_EXPECT_UNFILTERED_STARTUP: 1
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -80,7 +81,7 @@ jobs:
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
           git fetch --no-tags --depth=1 origin b73842d9756c50291cd5eef3bafe43164d0d71e0
           mkdir -p "$PELAK_BASELINE_DIR"
-          git archive FETCH_HEAD index.html pelak-category-live.js pelak-platform-downloads.js pelak-approved-ui.js pelak-listing-social.js pelak-admin-sections.js | tar -x -C "$PELAK_BASELINE_DIR"
+          git archive FETCH_HEAD index.html pelak-release.json pelak-category-live.js pelak-platform-downloads.js pelak-approved-ui.js pelak-listing-social.js pelak-admin-sections.js | tar -x -C "$PELAK_BASELINE_DIR"
           node scripts/qa-stage2-startup.cjs | tee /tmp/stage76-exact-ab.log
           node --input-type=module - <<'JS'
           import fs from 'node:fs';
@@ -90,7 +91,7 @@ jobs:
           for(const label of ['chromium-mobile','chromium-desktop']){
             const base=rows.filter(r=>r.label===label&&r.variant==='base'),candidate=rows.filter(r=>r.label===label&&r.variant==='candidate');
             assert.equal(base.length,3);assert.equal(candidate.length,3);
-            const summary=a=>Object.fromEntries(['lcp','fcp','cls','feed','requests'].map(k=>[k,median(a.map(r=>r[k]))]));
+            const summary=a=>Object.fromEntries(['lcp','fcp','cls','feed','requests','searchRequests'].map(k=>[k,median(a.map(r=>r[k]))]));
             console.log(JSON.stringify({label,baseline:summary(base),candidate:summary(candidate),legacyFrames:candidate.reduce((n,r)=>n+r.legacyFrames,0),frames:candidate.reduce((n,r)=>n+r.frames,0)}));
             assert.ok(median(candidate.map(r=>r.lcp))<=2500);assert.ok(median(candidate.map(r=>r.cls))<=0.1);assert.ok(candidate.every(r=>!r.legacyFrames&&!r.errors.length&&r.roleRequests===0));
           }

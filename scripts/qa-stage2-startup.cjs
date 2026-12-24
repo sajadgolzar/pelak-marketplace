@@ -63,8 +63,9 @@ async function run(){
    // Only the guest role probes should disappear; analytics remains mounted.
    const roleRequests=requests.filter(x=>x===roleRpc).length;
    if(variant==='candidate'&&process.env.PELAK_EXPECT_GUEST_ROLE_ZERO)assert.equal(roleRequests,0,'guest admin role calls');
+   if(variant==='candidate'&&process.env.PELAK_EXPECT_UNFILTERED_STARTUP==='1')assert.equal(requests.filter(x=>x==='pelak_search_public_v1').length,0,'unfiltered homepage must not start a search RPC');
    if(variant==='candidate'){assert.ok(stats.frames>10,'sampled actual rendering frames');assert.equal(stats.legacyFrames,0,'old footer and card layout must never be rendered');}
-   if(await page.locator('#pelakMenuTrigger').isVisible()){await page.locator('#pelakMenuTrigger').click();assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'),'false');await page.keyboard.press('Escape');assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'),'true');}const metrics={label,variant,...stats,roleRequests,requests:requests.length,errors};results.push(metrics);console.log(JSON.stringify(metrics));
+   if(await page.locator('#pelakMenuTrigger').isVisible()){await page.locator('#pelakMenuTrigger').click();assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'),'false');await page.keyboard.press('Escape');assert.equal(await page.locator('#pelakDrawer').getAttribute('aria-hidden'),'true');}const metrics={label,variant,...stats,roleRequests,requests:requests.length,...(process.env.PELAK_EXPECT_UNFILTERED_STARTUP==='1'?{searchRequests:requests.filter(x=>x==='pelak_search_public_v1').length}:{}),errors};results.push(metrics);console.log(JSON.stringify(metrics));
    // Switching to Payments must not leave the old listing placeholder or the
    // escaped floating close button between the service panel and the footer.
    // Run after startup metrics, so this interaction cannot distort the A/B.

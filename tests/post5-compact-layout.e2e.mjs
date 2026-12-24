@@ -60,7 +60,7 @@ try{
   await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
   await p.locator('#carsGrid .car-card').first().waitFor();await p.locator('#pelakRealCategoryTabs button').first().waitFor();
   const toolbar=p.locator('#pelakSharedSearchToolbar'),toggle=p.locator('#pelakCompactFilterToggle'),loc=toolbar.locator('#pelakLocationBar .pelak-location-trigger');
-  await loc.waitFor();assert.equal(await toolbar.locator('#pelakQuickQuery').count(),1);await p.waitForTimeout(500);assert.equal(await toggle.locator('[data-pelak-filter-count]').isVisible(),false,'no active filters at launch');
+  await loc.waitFor();assert.equal(await toolbar.locator('#pelakQuickQuery').count(),1);await p.waitForTimeout(500);assert.equal(await toggle.locator('[data-pelak-filter-count]').isVisible(),false,'no active filters at launch');assert.equal(await p.locator('#countryFilter').inputValue(),'','no implicit country search');assert.equal(await p.locator('#currencyFilter').inputValue(),'','no implicit currency search');
   const tabs=p.locator('#pelakRealCategoryTabs');assert.equal(await tabs.locator('button').count(),7);
   const tabLayout=await tabs.evaluate(e=>({display:getComputedStyle(e).display,scroll:e.scrollWidth,client:e.clientWidth,items:[...e.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,r.width,r.height];})}));
   assert.equal(tabLayout.display,'grid');assert.ok(tabLayout.scroll<=tabLayout.client+1);assert.ok(tabLayout.items.every(x=>x[0]>=0&&x[1]<=width+1&&x[2]>0));
@@ -70,8 +70,8 @@ try{
   const saveShot=async(name)=>{if(process.env.PELAK_PREVIEW_DIR&&(width===390||width===1280))await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/'+name+'-'+engine+'-'+width+(pwa?'-pwa':'')+'.png'});};
   await p.evaluate(()=>scrollTo(0,0));await saveShot('post5-tabs');
   await toggle.click();const d=p.locator('#pelakVehicleFilterDialog');await d.waitFor({state:'visible'});
-  await d.locator('#makeFilter').selectOption('بی‌ام‌و');await p.waitForTimeout(150);assert.ok(await toggle.locator('[data-pelak-filter-count]').isVisible());
-  await saveShot('post5-vehicle-filters');await d.getByRole('button',{name:'پاک کردن همه'}).click();assert.equal(await d.locator('#makeFilter').inputValue(),'');
+  await d.locator('#makeFilter').selectOption('بی‌ام‌و');await p.waitForTimeout(150);assert.ok(await toggle.locator('[data-pelak-filter-count]').isVisible());await d.locator('#countryFilter').selectOption('ایران');assert.equal(await d.locator('#currencyFilter').inputValue(),'IRR','manual country selection recommends currency');
+  await saveShot('post5-vehicle-filters');await d.getByRole('button',{name:'پاک کردن همه'}).click();assert.equal(await d.locator('#makeFilter').inputValue(),'');assert.equal(await d.locator('#countryFilter').inputValue(),'');assert.equal(await d.locator('#currencyFilter').inputValue(),'');
   await d.getByRole('button',{name:'نمایش آگهی‌ها'}).click();await d.waitFor({state:'detached'});
   // Location stays next to search before/after geographic selection; no duplicated location row.
   await loc.click();const geo=p.locator('#pelakLocationDialog');await geo.getByLabel('استان',{exact:true}).selectOption('گیلان');await geo.getByLabel('شهر',{exact:true}).selectOption('رشت');
