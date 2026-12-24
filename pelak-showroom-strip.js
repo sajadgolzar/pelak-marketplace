@@ -64,9 +64,9 @@
   const reduced = window.matchMedia('(prefers-reduced-motion: reduce)');
   const hover = window.matchMedia('(hover: hover)');
   let inView = true, touchUntil = 0, queued = false, phase = 0, animating = false;
-  let motionTimer = null, multiple = false;
+  let motionTimer = null, entryCount = 0;
   function canRotate() {
-    return multiple && !reduced.matches && track.scrollWidth - track.clientWidth >= 2;
+    return entryCount > 0 && !reduced.matches;
   }
   function paused() {
     return !canRotate() || document.hidden || !inView || Date.now() < touchUntil ||
@@ -93,7 +93,11 @@
   async function advance() {
     if (animating || paused()) return;
     const left = nextScroll(track.scrollLeft, track.clientWidth, track.scrollWidth);
-    if (left === null) return;
+    if (entryCount===1 || left===null) {
+      const target=track.firstElementChild||track;
+      target.animate?.([{opacity:.55,transform:'perspective(240px) rotateX(-25deg)'},{opacity:1,transform:'perspective(240px) rotateX(0deg)'}],{duration:420,easing:'ease-out'});
+      return;
+    }
     const transition = motions[phase++ % motions.length];
     if (!transition || typeof track.animate !== 'function') {
       track.scrollTo({ left, behavior: 'smooth' });
@@ -230,7 +234,7 @@
       track.replaceChildren(links);
       strip.hidden = false;
       watchThumbnails();
-      multiple = rows.length > 1;
+      entryCount = rows.length;
       syncMotion();
     } catch { /* Optional strip: do not surface network failures in the main UI. */ }
     finally { clearPending(); }

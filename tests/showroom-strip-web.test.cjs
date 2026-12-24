@@ -120,7 +120,7 @@ test('Shared web/PWA homepage mounts the reserved RTL strip after the header and
   assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<a id="pelakIntroLink"[^]*?<nav id="pelakInitialCategoryTabs"[^]*?<\/nav>[^]*?<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
   assert.match(index, /id="pelakSharedSearchToolbar"[^]*?id="pelakInitialLocationBar"[^]*?id="pelakCompactFilterToggle"/);
   assert.doesNotMatch(index, /id="pelakShowroom(?:Motion|StripTitle)"/);
-  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=6" defer>/);
+  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=7" defer>/);
   assert.doesNotMatch(index, /id="pelakShowroomPlayback"/);
 });
 
@@ -139,10 +139,10 @@ test('Slide, fade and flip wrap to start and continue the rotation without anoth
   assert.equal(rpcCalls.length, 1);
 });
 
-test('Ticker needs no playback control; a single card, hidden page and reduced motion stop the loop', async () => {
-  const single = setup({ data: twoRows.data.slice(0, 1) });
+test('Ticker needs no playback control; single card animates; hidden page and reduced motion stop the loop', async () => {
+  const single = setup({ data: twoRows.data.slice(0, 1) },false,true);
   await single.timers[0]();
-  assert.equal(single.ticks.length, 0);
+  assert.equal(single.ticks.length, 1);await single.ticks[0]();assert.equal(single.ids.pelakShowroomTrack.scrollLeft,0);assert.equal(single.frames.length,1);assert.match(single.frames[0][0].transform,/rotateX/);assert.equal(single.rpcCalls.length,1);
   const { ids, timers, ticks, activeTicks, document, docEvents, observers, reducedQuery } = setup(twoRows);
   await timers[0]();
   assert.ok(!ids.pelakShowroomPlayback);
