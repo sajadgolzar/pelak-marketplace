@@ -31,11 +31,31 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import kotlinx.coroutines.CancellationException
 
+// Public vehicle detail is the canonical share address on both web releases.
+private val canonicalListingId = Regex("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$")
+internal fun nativeListingShareUrl(id: String): String =
+    if (canonicalListingId.matches(id)) "https://pelakauto.ir/ads/${id.lowercase(java.util.Locale.ROOT)}/"
+    else "https://pelakauto.ir/?listing=${Uri.encode(id)}&src=share"
+
+internal fun nativeListingShareText(car: Car): String {
+    val model = listOf(car.make, car.model, car.trim).filter(::listingHasValue).joinToString(" ")
+    val location = listOf(car.city, car.country).filter(::listingHasValue).joinToString("، ")
+    return listOfNotNull(
+        car.title,
+        model.takeIf { it.isNotBlank() && it != car.title },
+        car.year.takeIf { it in 1950..2100 }?.let { "سال ساخت: $it" },
+        car.mileageKm?.let { "کارکرد: ${listingMileageLabel(it)}" },
+        car.priceLabel().takeIf { (car.priceNegotiable || listingHasValue(car.price)) && listingHasValue(it) }?.let { "قیمت: $it" },
+        location.takeIf { it.isNotBlank() }?.let { "موقعیت: $it" },
+        nativeListingShareUrl(car.id)
+    ).joinToString("\n")
+}
+
 internal fun shareNativeListing(context: android.content.Context, car: Car) {
     try {
         context.startActivity(Intent.createChooser(Intent(Intent.ACTION_SEND).apply {
             type = "text/plain"
-            putExtra(Intent.EXTRA_TEXT, car.title + "\nhttps://pelakauto.ir/?listing=" + Uri.encode(car.id) + "&src=share")
+            putExtra(Intent.EXTRA_TEXT, nativeListingShareText(car))
         }, "اشتراک‌گذاری آگهی"))
     } catch (_: android.content.ActivityNotFoundException) {
         Toast.makeText(context, "برنامه اشتراک‌گذاری پیدا نشد.", Toast.LENGTH_SHORT).show()
@@ -72,6 +92,7 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
                             if (i == 0) onCoverReady()
                         })
                 }
+                ListingGalleryNavigation(pager, Modifier.align(Alignment.Center).padding(horizontal = 8.dp))
                 ListingPhotoCount(pager.currentPage,count,Modifier.align(Alignment.BottomEnd).padding(8.dp))
             } else CarPhoto(null,car.title,null,Modifier.fillMaxSize())
         }
