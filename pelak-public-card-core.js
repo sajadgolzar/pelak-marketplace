@@ -2,7 +2,7 @@
 (function(G){
 'use strict';
 if(G.PelakPublicCard)return;
-const clients=new WeakMap(),galleries=new WeakMap(),gallerySet=new Set(),prepared=new Set(),visiblePending=new Set(),watchers=new WeakMap();
+const clients=new WeakMap(),galleries=new WeakMap(),gallerySet=new Set(),prepared=new Set(),visiblePending=new Set(),coverWaits=new Map(),watchers=new WeakMap();
 let warming=0;const warmQueue=[];
 const connected=el=>!!el?.isConnected;
 const number=n=>Number(n).toLocaleString('fa-IR');
@@ -69,8 +69,10 @@ function watch(doc,media,kind,fn){const win=doc.defaultView;if(typeof win.Inters
 function viewport(media){const b=media.getBoundingClientRect();const w=media.ownerDocument.defaultView;return b.width>0&&b.height>0&&b.bottom>0&&b.top<w.innerHeight&&b.right>0&&b.left<w.innerWidth;}
 function canWarm(media,inView){const c=media.ownerDocument.defaultView.navigator?.connection;return (inView??viewport(media))&&!c?.saveData&&!['2g','slow-2g'].includes(c?.effectiveType)&&media.ownerDocument.visibilityState!=='hidden';}
 function reserve(entry){prepared.delete(entry);prepared.add(entry);while(prepared.size>6){const first=prepared.values().next().value;prepared.delete(first);first.evict();}}
+function releaseCover(media){const finish=coverWaits.get(media);finish?.();visiblePending.delete(media);if(!visiblePending.size)for(const done of [...coverWaits.values()])done();pump();}
+function waitVisibleCover(media){if(viewport(media)||!visiblePending.size)return;const win=media.ownerDocument.defaultView,c=win.navigator?.connection,compact=win.matchMedia?.('(max-width:480px)').matches,constrained=c?.saveData||['slow-2g','2g','3g'].includes(c?.effectiveType);if(!compact&&!constrained)return;return new Promise(resolve=>{let done=false;const finish=()=>{if(done)return;done=true;clearTimeout(timer);if(coverWaits.get(media)===finish)coverWaits.delete(media);resolve();};const timer=setTimeout(finish,constrained?1400:900);coverWaits.set(media,finish);});}
 function pump(){while(warming<1&&warmQueue.length&&!visiblePending.size){const job=warmQueue.shift();if(!job.valid())continue;warming++;Promise.resolve().then(job.work).catch(()=>{}).finally(()=>{warming--;pump()});}}
-function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>{},initialPriority='auto',warm=true,adoptInitial=false,primeOriginals=false}){
+function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>waitVisibleCover(media),initialPriority='auto',warm=true,adoptInitial=false,primeOriginals=false}){
  if(galleries.has(media))return galleries.get(media);
  let dead=false,seq=0,current=0,displayed=-1,view=false,started=false,firstObserver,viewObserver,loadedScope=null,lastUser=0,clock=0,signAhead=null,gestureBound=false,initialAvailable=adoptInitial&&!!image;
  const entries=new Map();const doc=media.ownerDocument,win=doc.defaultView;
@@ -82,17 +84,17 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
  function trim(){for(const [i,e] of entries)if(i!==displayed&&i!==current)evict(i);}
  function clearWarm(){clock++;for(const i of [...entries.keys()])if(i!==displayed&&i!==current)evict(i);}
  function build(i,priority,force=false){
-  let e=entries.get(i);if(!force&&valid(e)){if(e.img)e.img.fetchPriority=priority;return e;}
+  let e=entries.get(i);if(!force&&valid(e)){e.priority=priority;if(e.img)e.img.fetchPriority=priority;return e;}
   if(e)evict(i);
-  e={scope:scope(),time:Date.now(),img:null,cancel:false};entries.set(i,e);
+  e={scope:scope(),time:Date.now(),img:null,cancel:false,priority};entries.set(i,e);
   e.evict=()=>{if(entries.get(i)===e&&i!==displayed&&i!==current)evict(i);};
   const fetchImage=async(original)=>{
    const o=original?undefined:opts();let url;
    try{const signature=signer.sign(paths[i],o,force),earlyImage=signer.takeEarlyImage?.(paths[i],o);url=await signature;if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
-    if(i===0&&priority!=='high')await waitForTransfer();
+    if(i===0&&e.priority!=='high')await waitForTransfer();
     if(e.cancel||!active())throw Error('gallery inactive');
     if(earlyImage){try{const warmed=await earlyImage;if(warmed?.naturalWidth&&warmed.src===url&&!e.cancel&&active()&&(e.scope===null||e.scope===scope())){e.img=warmed;return warmed;}}catch{}}
-    const candidate=makeImage?makeImage():doc.createElement('img');e.img=candidate;candidate.loading='eager';candidate.decoding='async';candidate.draggable=false;candidate.fetchPriority=priority;
+    const candidate=makeImage?makeImage():doc.createElement('img');e.img=candidate;candidate.loading='eager';candidate.decoding='async';candidate.draggable=false;candidate.fetchPriority=e.priority;
     await new Promise((resolve,reject)=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;candidate.onload=candidate.onerror=null;ok?resolve():reject(Error('image load'));};candidate.onload=()=>finish(true);candidate.onerror=()=>finish(false);candidate.src=url;if(candidate.complete&&candidate.naturalWidth)finish(true);});
     if(candidate.decode)try{await candidate.decode()}catch{if(!candidate.naturalWidth)throw Error('image decode');}
     if(e.cancel||!active()||e.scope!==null&&e.scope!==scope()||!candidate.naturalWidth)throw Error('gallery inactive');
@@ -118,7 +120,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   const old=displayed,oldEntry=entries.get(old);candidate.hidden=false;candidate.alt='عکس '+number(i+1)+' از '+number(paths.length)+' آگهی';
   candidate.dataset.pelakLoadedPhoto=paths[i];candidate.dataset.pelakFrame=String(i);
   if(image?.parentNode===media&&image!==candidate)image.replaceWith(candidate);else if(!candidate.isConnected)media.prepend(candidate);
-  image=candidate;displayed=i;loadedScope=e.scope;visiblePending.delete(media);pump();prepared.delete(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;if(counter)counter.textContent=number(i+1)+' از '+number(paths.length);
+  image=candidate;displayed=i;loadedScope=e.scope;releaseCover(media);prepared.delete(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;if(counter)counter.textContent=number(i+1)+' از '+number(paths.length);
   if(retry)retry.hidden=true;media.classList.remove('pelak-image-waiting');onPaint(candidate,i,old);
   // One previous frame (bounded globally) makes reverse swipe instant. No duplicate download.
   if(oldEntry&&old!==i&&valid(oldEntry))reserve(oldEntry);
@@ -135,20 +137,20 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   if(!force&&valid(old)&&old.img?.complete&&old.img.naturalWidth&&old.ready){paint(i,old.img,old,n);return;}
   onLoading(i,displayed);if(displayed<0&&inView())visiblePending.add(media);const priority=manual||inView()||full?'high':initialPriority==='high'?'high':'low';const e=build(i,priority,force);
   if(full&&paths.length>1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=(i+1)%paths.length;if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
-  try{const img=await e.task;e.ready=true;paint(i,img,e,n);}catch{if(active()&&n===seq){visiblePending.delete(media);pump();if(retry)retry.hidden=false;onError(i,displayed);}}
+  try{const img=await e.task;e.ready=true;paint(i,img,e,n);}catch{if(active()&&n===seq){releaseCover(media);if(retry)retry.hidden=false;onError(i,displayed);}}
  }
  function step(delta){if(paths.length>1)void choose(current+delta,false,true);}
- function dispose(){if(dead)return;dead=true;seq++;clock++;visiblePending.delete(media);pump();firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
- function authChanged(){seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active())void choose(current,true,false);}
+ function dispose(){if(dead)return;dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
+ function authChanged(){seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);}}
  function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));if(counter){counter.hidden=paths.length<2;counter.textContent=number(Math.max(0,displayed)+1)+' از '+number(paths.length);}if(paths.length>1&&!gestureBound){bindGesture(media,step);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
  const ctl={choose,step,dispose,authChanged,updatePaths,scope:()=>loadedScope,loaded:()=>displayed,image:()=>image};const unsubscribe=signer.subscribe?.(ctl);
  galleries.set(media,ctl);gallerySet.add(ctl);ctl.media=media;
  if(retry)retry.onclick=()=>void choose(current,true,true);
  if(paths.length>1){bindGesture(media,step);gestureBound=true;}
- function start(entry){if(started||!active())return;started=true;onStart(entry);void choose(0,false,false);}
+ function start(entry){if(started||!active()||!media.getClientRects().length)return;started=true;view=viewport(media);if(image)image.fetchPriority=view?'high':'low';onStart(entry);void choose(0,false,false);}
  if(paths.length){
   if(typeof win.IntersectionObserver==='function'){
-   viewObserver=watch(doc,media,'view',x=>{view=x.isIntersecting;if(view){if(!started)start(x);else if(displayed>=0)schedule(displayed);else if(entries.get(current)&&!entries.get(current).ready)visiblePending.add(media);const pending=entries.get(current);if(pending?.img)pending.img.fetchPriority='high';}else{visiblePending.delete(media);clearWarm();pump();}});
+   viewObserver=watch(doc,media,'view',x=>{view=x.isIntersecting;if(view){if(!started)start(x);else if(displayed>=0)schedule(displayed);else if(entries.get(current)&&!entries.get(current).ready)visiblePending.add(media);const pending=entries.get(current);if(pending){pending.priority='high';if(pending.img)pending.img.fetchPriority='high';}coverWaits.get(media)?.();}else{releaseCover(media);clearWarm();}});
    if(full||prime)queueMicrotask(()=>start());else firstObserver=watch(doc,media,'near',e=>{if(e.isIntersecting){firstObserver?.disconnect();start(e);}});
   }else queueMicrotask(()=>start());
  }
