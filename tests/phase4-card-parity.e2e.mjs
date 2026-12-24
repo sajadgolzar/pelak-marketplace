@@ -38,7 +38,12 @@ try{
     if(req.headers()['accept']?.includes('vnd.pgrst.object')&&json.length===1)json=json[0];
    } else if(n.endsWith('/pelak_category_public_listings'))json=[art];
    else if(n.endsWith('/pelak_property_market_ready_v1')||n.endsWith('/pelak_category_safety_ready_v1'))json=true;
-   else if(n.endsWith('/pelak_social_api_v1')){
+   else if(n.endsWith('/pelak_category_social_api_v1')){
+    if(b?.p_action==='status')json={enabled:true};
+    else if(b?.p_action==='stats'){assert.equal(b.p_data.listing_id,art.id);json={likes:2,dislikes:1,comments:1,my_vote:0,is_owner:false,bookmarked:false};}
+    else if(b?.p_action==='comments'){assert.equal(b.p_data.listing_id,art.id);json=[{id:id(56),body:'نظر نمونه دسته خدمات',created_at:'2026-12-15T00:00:00Z',replies:0,likes:0,author_name:'کاربر آزمایشی',is_owner:false}];}
+    else {writes.push(b?.p_action);json={ok:false};}
+   }else if(n.endsWith('/pelak_social_api_v1')){
     if(b?.p_action==='status')json={enabled:true};
     else if(b?.p_action==='stats')json={likes:2,dislikes:1,comments:1,my_vote:0,is_owner:false};
     else if(b?.p_action==='comments')json=[{id:id(55),body:'نظر آزمایشی',created_at:'2026-12-15T00:00:00Z',replies:0,likes:0,author_name:'کاربر آزمایشی',is_owner:false}];
@@ -81,7 +86,7 @@ try{
   const b=await geometry(cat,'.pelak-category-card-media'),v=await geometry(vc,'.car-photo');
   assert.equal(b.overflow,false);assert.equal(v.overflow,false);assert.ok(Math.abs(b.width-v.width)<=2,'mixed card widths differ '+JSON.stringify({b,v}));
   if(width<760){assert.equal(Math.round(b.mediaWidth),Math.round(v.mediaWidth));assert.equal(Math.round(b.mediaHeight),Math.round(v.mediaHeight));}
-  assert.equal(await cat.locator('.pelak-category-share').count(),1);assert.equal(await cat.locator('.pelak-bookmark,.ps-bar').count(),0,'no fake car social controls for non-car IDs');
+  assert.equal(await cat.locator('.pelak-category-share').count(),1);await cat.scrollIntoViewIfNeeded();const categoryBar=cat.locator('.ps-bar');await categoryBar.waitFor({state:'visible'});assert.equal(await cat.locator('.pelak-bookmark').count(),0,'no native vehicle bookmark on non-car IDs');await cat.locator('.pelak-category-bookmark-shared').waitFor({state:'visible'});await categoryBar.locator('[data-action=comments]').click();await comments.getByText('نظر نمونه دسته خدمات',{exact:true}).waitFor();await comments.locator('.ps-close').click();
   await cat.locator('.pelak-category-share').click();assert.equal(await p.evaluate(()=>qaShared.at(-1)?.url),'https://pelakauto.ir/market/ad/'+art.id+'/');
   assert.equal(await cat.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);await cat.locator('.pelak-category-card-media').press('ArrowLeft');await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();
   const media=cat.locator('.pelak-category-card-media');
