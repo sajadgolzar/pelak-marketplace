@@ -63,3 +63,30 @@ jobs:
           mkdir /tmp/pelak-garage-base
           for f in index.html pelak-approved-ui.js pelak-listing-social.js pelak-admin-sections.js pelak-platform-downloads.js; do git show 12ec08c9888d7696301bf3e2cc4f180f7329106a:$f > /tmp/pelak-garage-base/$f; done
           PELAK_BASELINE_DIR=/tmp/pelak-garage-base PELAK_BASELINE_HTML=/tmp/pelak-garage-base/index.html PELAK_ENGINE=chromium PELAK_SPEED_REPEAT=2 PELAK_EXPECT_GUEST_ROLE_ZERO=1 node scripts/qa-stage2-startup.cjs
+  official-local-stack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: supabase/setup-cli@v1
+        with:
+          version: 3.6.0
+      - name: Start official disposable local Supabase, never link hosted project
+        run: |
+          scratch="$(mktemp -d)"
+          cd "$scratch"
+          supabase init
+          supabase start -x studio,logflare,vector,realtime,imgproxy,inbucket,edge-runtime,supavisor >"$RUNNER_TEMP/supabase-garage-start.log" 2>&1 || { tail -n 25 "$RUNNER_TEMP/supabase-garage-start.log" | sed -E 's/(eyJ|sb_)[A-Za-z0-9._-]+/[redacted]/g'; exit 1; }
+          supabase status -o json > "$RUNNER_TEMP/supabase-garage-local.json"
+      - name: Actual isolated Auth, PostgREST and Storage API QA
+        run: |
+          qa_db="$(jq -er .DB_URL "$RUNNER_TEMP/supabase-garage-local.json")"
+          [[ "$qa_db" == postgresql://*@127.0.0.1:54322/postgres ]]
+          psql "$qa_db" -v ON_ERROR_STOP=1 -f staging/garage/real-stack-fixture.sql -f staging/garage/stage75-garage.sql -c "NOTIFY pgrst, 'reload schema';"
+          mkdir "$RUNNER_TEMP/garage-qa-media"
+          command -v ffmpeg >/dev/null || { sudo apt-get -qq update; sudo apt-get -qq install ffmpeg; }
+          ffmpeg -y -loglevel error -f lavfi -i 'color=c=white:size=128x96' -frames:v 1 -threads 1 "$RUNNER_TEMP/garage-qa-media/raw.jpg"
+          ffmpeg -y -loglevel error -f lavfi -i 'color=c=blue:size=128x96' -frames:v 1 -threads 1 "$RUNNER_TEMP/garage-qa-media/next.jpg"
+          QA_LOCAL_STATUS="$RUNNER_TEMP/supabase-garage-local.json" QA_MEDIA="$RUNNER_TEMP/garage-qa-media" node staging/garage/qa-real-stack.mjs
