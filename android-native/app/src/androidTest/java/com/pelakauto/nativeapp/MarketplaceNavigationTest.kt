@@ -1,6 +1,12 @@
 package com.pelakauto.nativeapp
 
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.foundation.layout.Column
+import androidx.compose.runtime.*
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.onNodeWithText
+import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithTag
@@ -67,6 +73,36 @@ class MarketplaceNavigationTest {
         compose.runOnIdle {check(contact==("+989000000001" to false)); check(marketDetailFacts(listing).single().first=="نوع ملک")}
         compose.onNodeWithTag("market-contact-sms").performClick()
         compose.runOnIdle {check(contact==("+989000000001" to true))}
+    }
+
+    @Test fun locationSelectionIsDependentSearchableAndRequired() {
+        val context=ApplicationProvider.getApplicationContext<android.content.Context>()
+        val data=context.assets.open("iran-provinces-cities.json").bufferedReader().use{parseIranLocationData(it.readText())}
+        var province by mutableStateOf("")
+        var city by mutableStateOf("")
+        compose.setContent { MaterialTheme { Column {
+            RequiredLocationPicker("استان",province,data.keys.toList(),true,"province-test") {province=it;city=""}
+            RequiredLocationPicker("شهر",city,data[province].orEmpty(),province.isNotBlank(),"city-test") {city=it}
+        } } }
+        compose.onNodeWithTag("city-test").assertIsNotEnabled()
+        compose.onNodeWithTag("province-test").performClick()
+        compose.onNodeWithTag("province-test-search").performTextInput("گیلان")
+        compose.onNodeWithTag("province-test-item-گیلان").performClick()
+        compose.onNodeWithTag("city-test").performClick()
+        compose.onNodeWithTag("city-test-search").performTextInput("رشت")
+        compose.onNodeWithTag("city-test-item-رشت").performClick()
+        compose.runOnIdle {check(validListingLocation("ایران",province,city,data))}
+        compose.onNodeWithTag("province-test").performClick()
+        compose.onNodeWithTag("province-test-search").performTextInput("تهران")
+        compose.onNodeWithTag("province-test-item-تهران").performClick()
+        compose.runOnIdle {check(city=="" && !validListingLocation("ایران",province,city,data))}
+    }
+    @Test fun verifiedPhoneNoticeDoesNotRequestAnotherCode() {
+        var phone by mutableStateOf<String?>(null)
+        compose.setContent { MaterialTheme { ListingAccountContact(phone,false,false,true,true,{}) } }
+        compose.onNodeWithText("حساب دارای شمارهٔ تأییدشده لازم است",substring=true).assertIsDisplayed()
+        compose.runOnIdle {phone="+989000000001"}
+        compose.onNodeWithText("پس از انتشار برای همه نمایش داده می‌شود",substring=true).assertIsDisplayed()
     }
 
 }

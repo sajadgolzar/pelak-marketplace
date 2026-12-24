@@ -684,14 +684,30 @@ internal class PelakApi {
         session: PelakSession, title: String, make: String, model: String,
         year: Int, priceRials: String?, country: String, city: String, consentedPhone: String?,
         trim: String = "", mileageKm: Int? = null, description: String = "",
-        vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition(), currency: String = "IRR"
-    ): String = withContext(Dispatchers.IO) {
+        vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition(), currency: String = "IRR",
+        attemptId: String, alreadyAttempted: Boolean
+    ): DraftCreation = withContext(Dispatchers.IO) {
+        require(marketUuid.matches(attemptId))
         val payload = sellerListingFields(title, make, model, year, priceRials, country, city,
             trim, mileageKm, description, vehicleStatus, condition, currency).listingContactAssertion(consentedPhone)
-            .put("user_id", session.userId).put("listing_status", "draft")
-        val row = JSONArray(perform("/rest/v1/listings", "POST", payload, session.accessToken))
-        if (row.length() == 0) throw IllegalStateException("پیش‌نویس ذخیره نشد")
-        row.getJSONObject(0).getString("id")
+            .put("id",attemptId).put("user_id", session.userId).put("listing_status", "draft")
+        suspend fun readOwned(): DraftCreation? {
+            val result=JSONArray(perform("/rest/v1/listings?select=id,user_id,listing_status,image_paths&id=eq." +
+                Uri.encode(attemptId) + "&user_id=eq." + Uri.encode(session.userId),jwt=session.accessToken))
+            val row=result.optJSONObject(0) ?: return null
+            return parseOwnedDraftCreation(row,session.userId,attemptId)
+        }
+        val record = recoverNativeDraft(alreadyAttempted,read={readOwned()},write={
+            val row = JSONArray(perform("/rest/v1/listings", "POST", payload, session.accessToken))
+            if (row.length() != 1) throw IllegalStateException("پیش‌نویس ذخیره نشد")
+            parseOwnedDraftCreation(row.getJSONObject(0),session.userId,attemptId)
+        })
+        if(record.recovered) {
+            // Fields may have changed since an interrupted attempt; update only the same owned draft.
+            val attached = updateDraft(session,attemptId,title,make,model,year,priceRials,country,city,consentedPhone,
+                trim,mileageKm,description,vehicleStatus,condition,currency)
+            record.copy(photos=attached)
+        } else record
     }
     suspend fun updateDraft(
         session: PelakSession, id: String, title: String, make: String,

@@ -232,7 +232,7 @@ class NativeUiRegressionTest {
                 ListingAccountContact(phone, false, false, emailAvailable = true, enabled = true, onRetry = {})
             }
         }
-        compose.onNodeWithText("بدون نمایش شماره ارسال کنی", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("حساب دارای شمارهٔ تأییدشده لازم است", substring = true).assertIsDisplayed()
         compose.onNodeWithText("تأیید شمارهٔ حساب").assertDoesNotExist()
         compose.runOnIdle { phone = "+989121234567" }
         compose.onNodeWithText("شماره تماس فروشنده").assertDoesNotExist()

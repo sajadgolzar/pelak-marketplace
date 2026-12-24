@@ -1516,7 +1516,7 @@ private fun ListingsPanel(
                 }
             }
             Box(Modifier.padding(12.dp)) {
-                VehicleBrandField(search, "نام برند، مدل، تیپ یا شهر", onSearchChange)
+                VehicleBrandField(search, "نام برند، مدل، تیپ یا شهر", onChange=onSearchChange)
             }
         }
         Row(
@@ -1873,7 +1873,7 @@ private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> U
         onClick = { older = false; open = true },
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(selected?.let { "$fieldLabel: ${label(it)}" } ?: fieldLabel)
+        Text(requiredFieldLabel(selected?.let { "$fieldLabel: ${label(it)}" } ?: fieldLabel,true))
     }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
@@ -1939,6 +1939,15 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
     var year by rememberSaveable(editing?.id) { mutableStateOf(editing?.year?.toString().orEmpty()) }
     var city by rememberSaveable(editing?.id) { mutableStateOf(editing?.city.orEmpty()) }
     var country by rememberSaveable(editing?.id) { mutableStateOf(editing?.country ?: "ایران") }
+    val iranCatalog = remember(context) { runCatching {
+        context.assets.open("iran-provinces-cities.json").bufferedReader().use { parseIranLocationData(it.readText()) }
+    }.getOrDefault(emptyMap()) }
+    var province by rememberSaveable(editing?.id) { mutableStateOf(inferredProvince(city,iranCatalog)) }
+    fun changeCountry(value: String) {
+        if(country != value) { country=value; city=""; province="" }
+    }
+    val fixedLocationValid = validListingLocation(country,province,city,iranCatalog)
+
     var verifiedPhone by remember(session.userId, session.accessToken) { mutableStateOf<String?>(null) }
     var contactLoading by remember(session.accessToken) { mutableStateOf(true) }
     var contactError by remember(session.accessToken) { mutableStateOf(false) }
@@ -1960,19 +1969,30 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
             ?.let { if (currency == "IRR") it.divide(BigDecimal.TEN) else it }?.toPlainString().orEmpty())
     }
     var negotiable by rememberSaveable(editing?.id) { mutableStateOf(editing?.priceNegotiable ?: false) }
+    val newDraftAttemptId = rememberSaveable(session.userId,editing?.id) { java.util.UUID.randomUUID().toString() }
+    var newDraftAttempted by rememberSaveable(session.userId,editing?.id) { mutableStateOf(false) }
     val photoCheckpoint = remember(context, session.userId) { DraftPhotoCheckpoint(context, session.userId) }
-    val checkpointKey = revision?.id?.let { "revision:$it" } ?: editing?.id
+    val checkpointKey = revision?.id?.let { "revision:$it" } ?: editing?.id ?: newDraftAttemptId
     val restoredPhotos = remember(checkpointKey, session.userId) {
-        if (checkpointKey != null && editing != null) photoCheckpoint.restore(checkpointKey, editing.imagePaths) else null
+        photoCheckpoint.restore(checkpointKey, editing?.imagePaths.orEmpty())
     }
     var photos by rememberSaveable(editing?.id, stateSaver = DraftPhotoListSaver) {
         mutableStateOf(restoredPhotos ?: editing?.imagePaths.orEmpty().map { DraftPhoto(path = it) })
     }
     var photoErrors by remember(editing?.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
     var draftId by rememberSaveable(editing?.id) { mutableStateOf(editing?.id) }
+
     var step by rememberSaveable(editing?.id, startAtReview) { mutableIntStateOf(if (startAtReview) 2 else 0) }
     var working by remember { mutableStateOf(false) }
     var info by remember { mutableStateOf(if (restoredPhotos != null) "صف عکس‌های ذخیره‌شده روی این گوشی بازیابی شد؛ برای ادامه، ذخیره را بزن." else "") }
+    LaunchedEffect(photos,newDraftAttempted,editing?.id) {
+        if(editing==null && !newDraftAttempted) try {
+            if(photos.isEmpty()) photoCheckpoint.clear(newDraftAttemptId)
+            else photoCheckpoint.save(newDraftAttemptId,photos,emptyList())
+        } catch (_:Exception) {
+            info="ذخیره محلی عکس‌ها ناموفق بود. عکس‌ها هنوز در فرم هستند؛ دوباره ذخیره را امتحان کن."
+        }
+    }
     var uploadProgress by remember { mutableStateOf("") }
     var processedPhotos by remember { mutableIntStateOf(0) }
     var totalUploadPhotos by remember { mutableIntStateOf(0) }
@@ -1989,8 +2009,8 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                         info = "این آگهی در وضعیت قابل ارسال نیست."
                     } else if (revision == null && send && contactLoading) {
                         info = "در حال بررسی اطلاعات تماس حساب…"
-                    } else if (revision == null && send && contactAssertion == null && session.email.isBlank()) {
-                        info = "برای ارسال آگهی بدون شماره، با حساب ایمیلی وارد شو."
+                    } else if (revision == null && send && contactAssertion == null) {
+                        info = "شماره تأییدشدهٔ حساب برای ارسال لازم است. پیش‌نویس را ذخیره کن و از پلاک من با حساب پیامکی وارد شو."
                     } else if (send && photos.isEmpty()) {
                         info = "برای ارسال آگهی دست‌کم یک عکس خودرو اضافه کن."
                     } else if (!validVehicleNumbers(engineCc, powerHp)) {
@@ -1998,9 +2018,9 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                     } else if (!negotiable && listingPriceExceedsStorage(p, currency)) {
                         info = listingPriceLimitMessage(currency)
                     } else if (title.isBlank() || make.isBlank() || model.isBlank() ||
-                        y == null || y !in 1950..2100 || country.isBlank() || city.isBlank() ||
+                        y == null || y !in 1950..2100 || !fixedLocationValid ||
                         (mileage.isNotBlank() && mileage.toIntOrNull() == null) || (!negotiable && (p == null || p <= BigDecimal.ZERO))) {
-                        info = "عنوان، برند، مدل، سال، کارکرد، کشور، شهر و قیمت را درست وارد کن."
+                        info = "عنوان، برند، مدل، سال، کارکرد، کشور، استان و شهر و قیمت را درست وارد کن."
                     } else {
                         focusManager.clearFocus()
                         working = true
@@ -2043,8 +2063,13 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                 val savedId = draftId
                                 var lastKnownAttached = emptyList<String>()
                                 val id = if (savedId == null) {
-                                    api.createDraft(session, title, make, model, y, storedPrice, country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
-                                        .also { draftId = it }
+                                    photoCheckpoint.save(newDraftAttemptId,photos,emptyList())
+                                    val wasAttempted = newDraftAttempted
+                                    newDraftAttempted = true
+                                    val result = api.createDraft(session, title, make, model, y, storedPrice, country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency, newDraftAttemptId, wasAttempted)
+                                    draftId=result.id
+                                    lastKnownAttached=result.photos
+                                    result.id
                                 } else {
                                     lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, storedPrice,
                                         country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
@@ -2155,7 +2180,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                 info = if (revision != null) {
                                     "ارسال تغییرات تأیید نشد. آگهی فعلی همچنان بدون تغییر است."
                                 } else if (draftId == null) {
-                                    "ثبت پیش‌نویس انجام نشد؛ اتصال اینترنت و اطلاعات آگهی را بررسی کن و دوباره تلاش کن."
+                                    "ذخیره پیش‌نویس هنوز تأیید نشده؛ اطلاعات فرم و عکس‌ها را نگه داشتم. با اتصال اینترنت دوباره تلاش کن؛ همان شناسه استفاده می‌شود."
                                 } else if (pendingPhotos > 0) {
                                     "پیش‌نویس با شناسه ${draftId} ذخیره شده، اما ${pendingPhotos} عکس هنوز متصل نشده است. دوباره ذخیره را بزن؛ عکس‌های قبلی تکراری بارگذاری نمی‌شوند."
                                 } else {
@@ -2191,9 +2216,9 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
             }
         }
         if (step == 0) {
-        item { ListingGuide(R.string.listing_guide_title) { NativeField("عنوان آگهی", title) { title = it } } }
-        item { ListingGuide(R.string.listing_guide_make) { VehicleBrandField(make, "برند خودرو") { if (it != make) { model = ""; trim = "" }; make = it } } }
-        item { ListingGuide(R.string.listing_guide_model) { VehicleDetailField(model, make, null, "مدل خودرو") { if (it != model) trim = ""; model = it } } }
+        item { ListingGuide(R.string.listing_guide_title) { NativeField("عنوان آگهی", title, required=true) { title = it } } }
+        item { ListingGuide(R.string.listing_guide_make) { VehicleBrandField(make, "برند خودرو",required=true) { if (it != make) { model = ""; trim = "" }; make = it } } }
+        item { ListingGuide(R.string.listing_guide_model) { VehicleDetailField(model, make, null, "مدل خودرو",required=true) { if (it != model) trim = ""; model = it } } }
         item { ListingGuide(R.string.listing_guide_trim) { VehicleDetailField(trim, make, model, "تیپ خودرو") { trim = it } } }
         item { ListingGuide(R.string.listing_guide_mileage) { NativeField("کارکرد (کیلومتر)", mileage, KeyboardType.Number) { mileage = it.filter(Char::isDigit) } } }
         item {
@@ -2210,14 +2235,25 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         }
         if (step == 1) {
         item {
-            ListingGuide(R.string.listing_guide_country) { NativeField("کشور", country) { country = it } }
+            ListingGuide(R.string.listing_guide_country) { NativeField("کشور", country,required=true) { changeCountry(it) } }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 ListingPhone.preferredCountries.forEach { option ->
-                    FilterChip(selected = country == option, onClick = { country = option }, label = { Text(option) })
+                    FilterChip(selected = country == option, onClick = { changeCountry(option) }, label = { Text(option) })
                 }
             }
         }
-        item { ListingGuide(R.string.listing_guide_city) { NativeField("شهر", city) { city = it } } }
+        if(ListingPhone.region(country)=="IR") {
+            item {
+                if(iranCatalog.isEmpty()) Text("فهرست شهرها در دسترس نیست؛ لطفاً برنامه را دوباره باز کن.")
+                RequiredLocationPicker("استان",province,iranCatalog.keys.toList(),iranCatalog.isNotEmpty(),"listing-province") { value ->
+                    if(province!=value) { province=value;city="" }
+                }
+            }
+            item {
+                RequiredLocationPicker("شهر",city,iranCatalog[province].orEmpty(),province.isNotBlank(),"listing-city") { city=it }
+                if(city.isNotBlank() && !fixedLocationValid) Text("برای حفظ اطلاعات قبلی، شهر قدیمی نمایش داده شده؛ استان و شهر را مجدداً انتخاب کن.",fontSize=12.sp,color=Color(0xFFC62828))
+            }
+        } else item { ListingGuide(R.string.listing_guide_city) { NativeField("شهر", city,required=true) { city = it } } }
         item {
             Text("وضعیت خودرو", color = Navy)
             ListingGuideText(R.string.listing_guide_status)
@@ -2238,7 +2274,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         }
         if (!negotiable) item {
             ListingGuide(if (currency == "IRR") R.string.listing_guide_price else null) { NativeField(
-                if (currency == "IRR") "قیمت به تومان" else "قیمت به $currency", price, KeyboardType.Decimal, ListingPriceGrouping) {
+                if (currency == "IRR") "قیمت به تومان" else "قیمت به $currency", price, KeyboardType.Decimal, ListingPriceGrouping,required=true) {
                 normalizeListingPrice(it)?.let { normalized -> price = normalized }
             } }
         }
@@ -2272,9 +2308,9 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                             "عنوان، برند، مدل و سال ساخت معتبر را وارد کن."
                         step == 0 && !validVehicleNumbers(engineCc, powerHp) -> "حجم و قدرت موتور را به صورت عدد معتبر وارد کن."
                         step == 1 && !negotiable && listingPriceExceedsStorage(p, currency) -> listingPriceLimitMessage(currency)
-                        step == 1 && (country.isBlank() || city.isBlank() ||
+                        step == 1 && (!fixedLocationValid ||
                             (!negotiable && (p == null || p <= BigDecimal.ZERO))) ->
-                            "کشور، شهر و قیمت را وارد کن."
+                            "کشور، استان و شهر را از فهرست و قیمت را وارد کن."
                         else -> ""
                     }
                     if (info.isBlank()) {
@@ -2296,7 +2332,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
             } else if (reviewAction != null) {
                 ListingAccountContact(verifiedPhone, contactLoading, contactError, emailAvailable = session.email.isNotBlank(),
                     enabled = !working, onRetry = { contactRefresh++ })
-                Button(modifier = Modifier.fillMaxWidth(), enabled = !working && !contactLoading && (verifiedPhone != null || session.email.isNotBlank()),
+                Button(modifier = Modifier.fillMaxWidth(), enabled = !working && !contactLoading && (verifiedPhone != null),
                     onClick = { saveListing(true) }) {
                     Text(if (working) "در حال انجام…" else if (reviewAction == "resubmit")
                         "ارسال مجدد برای بررسی" else "ارسال آگهی برای بررسی")
@@ -2360,11 +2396,12 @@ private fun NativeField(
     value: String,
     keyboard: KeyboardType = KeyboardType.Text,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    required:Boolean=false,
     onChange: (String) -> Unit
 ) {
     OutlinedTextField(
         value = value, onValueChange = onChange,
-        label = { Text(label) }, singleLine = true,
+        label = { Text(requiredFieldLabel(label,required)) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         visualTransformation = visualTransformation,
         modifier = Modifier.fillMaxWidth(),
