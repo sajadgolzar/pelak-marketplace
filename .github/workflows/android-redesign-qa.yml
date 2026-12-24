@@ -66,13 +66,9 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            cd android-native
-            gradle :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.pelakauto.nativeapp.MarketplaceNavigationTest,com.pelakauto.nativeapp.ListingPhotoSwipeWarmupTest,com.pelakauto.nativeapp.NativeSocialBarRegressionTest,com.pelakauto.nativeapp.RedesignGalleryParityTest,com.pelakauto.nativeapp.PublicShowroomTickerUiTest
+            gradle -p android-native :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.pelakauto.nativeapp.MarketplaceNavigationTest,com.pelakauto.nativeapp.ListingPhotoSwipeWarmupTest,com.pelakauto.nativeapp.NativeSocialBarRegressionTest,com.pelakauto.nativeapp.RedesignGalleryParityTest,com.pelakauto.nativeapp.PublicShowroomTickerUiTest
             mkdir -p "$GITHUB_WORKSPACE/redesign-screenshots"
-            for name in redesign-vehicle-card redesign-category-card redesign-category-grid redesign-discover; do
-              adb exec-out run-as com.pelakauto.nativepreview.redesignqa cat "files/$name.png" > "$GITHUB_WORKSPACE/redesign-screenshots/$name.png"
-              test -s "$GITHUB_WORKSPACE/redesign-screenshots/$name.png"
-            done
+            for name in redesign-vehicle-card redesign-category-card redesign-category-grid redesign-discover; do adb exec-out run-as com.pelakauto.nativepreview.redesignqa cat "files/$name.png" > "$GITHUB_WORKSPACE/redesign-screenshots/$name.png" && test -s "$GITHUB_WORKSPACE/redesign-screenshots/$name.png" || exit 1; done
       - uses: actions/upload-artifact@v4
         with:
           name: pelak-redesign-emulator-screenshots
