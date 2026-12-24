@@ -1,3 +1,4 @@
+import {createCategoryCard,openCategoryDetail} from './pelak-category-card.mjs';
 // Existing social UI, routed to the separately enabled category gateway.
 // No placeholders or writes until actual capability and published-listing stats succeed.
 const ids=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -31,11 +32,12 @@ function bind({db,listing,host,compact=false,onLogin}={}){
  return {dispose};
 }
 function mountFavorites({db,host,onLogin}={}){
- let disposed=false,epoch=0;const dispose=()=>{disposed=true;window.removeEventListener('pelak:category-bookmark',reload);if(host){host.hidden=true;host.replaceChildren();}};
+ let disposed=false,epoch=0;const cards=[];const clear=()=>{for(const card of cards.splice(0))card.dispose();};const dispose=()=>{disposed=true;clear();window.removeEventListener('pelak:category-bookmark',reload);if(host){host.hidden=true;host.replaceChildren();}};
  if(!db?.rpc||!host)return {dispose};host.hidden=true;
- const heading=node('h3','نشان‌های سایر دسته‌ها'),list=node('div'),status=node('p');status.setAttribute('role','status');
- const load=async(before=null)=>{const ticket=epoch;try{const rows=await checked(db,'my_bookmarks',before?{before:before.created_at,before_id:before.id}:{});if(disposed||ticket!==epoch)return;if(!Array.isArray(rows))throw Error('invalid response');if(!before)list.replaceChildren();
- for(const row of rows){if(!ids.test(row.id))continue;const line=node('p'),link=node('a',row.title||'مشاهده آگهی');link.href='/market/ad/'+row.id+'/';const remove=node('button','حذف نشان');remove.type='button';remove.className='pelak-fav-remove';remove.onclick=async()=>{remove.disabled=true;try{const r=await checked(db,'bookmark',{listing_id:row.id,saved:false});if(r?.saved!==false)throw Error('unconfirmed');window.dispatchEvent(new CustomEvent('pelak:category-bookmark',{detail:{id:row.id}}));}catch(_){status.textContent='حذف نشان ناموفق بود.';remove.disabled=false;}};line.append(link,document.createTextNode(row.city?' · '+row.city+' ': ' '),remove);list.append(line);}
+ const heading=node('h3','نشان‌های سایر دسته‌ها'),list=node('div'),status=node('p');list.className='pelak-category-catalog-grid';status.setAttribute('role','status');
+ const load=async(before=null)=>{const ticket=epoch;try{const rows=await checked(db,'my_bookmarks',before?{before:before.created_at,before_id:before.id}:{});if(disposed||ticket!==epoch)return;if(!Array.isArray(rows))throw Error('invalid response');if(!before){clear();list.replaceChildren();}
+ let published=new Map();if(rows.length)try{const result=await db.from('pelak_category_public_listings').select('id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at,expires_at,storefront_id').in('id',rows.filter(r=>ids.test(r.id)).map(r=>r.id).slice(0,20));if(!result.error&&Array.isArray(result.data))published=new Map(result.data.map(r=>[r.id,r]));}catch{}if(disposed||ticket!==epoch)return;
+ for(const row of rows){if(!ids.test(row.id))continue;const line=node('p'),link=node('a',row.title||'مشاهده آگهی');link.href='/market/ad/'+row.id+'/';const remove=node('button','حذف نشان');remove.type='button';remove.className='pelak-fav-remove';remove.onclick=async()=>{remove.disabled=true;try{const r=await checked(db,'bookmark',{listing_id:row.id,saved:false});if(r?.saved!==false)throw Error('unconfirmed');window.dispatchEvent(new CustomEvent('pelak:category-bookmark',{detail:{id:row.id}}));}catch(_){status.textContent='حذف نشان ناموفق بود.';remove.disabled=false;}};const item=published.get(row.id);if(item&&item.category===row.category){const card=createCategoryCard(item,{db,onOpen:sourceCard=>openCategoryDetail(item,{db,sourceCard})});cards.push(card);card.node.querySelector('.pelak-category-card-actions')?.append(remove);list.append(card.node);}else{line.append(link,document.createTextNode(row.city?' · '+row.city+' ': ' '),remove);list.append(line);}}
  if(!before&&!rows.length)status.textContent='هنوز آگهی دیگری نشان نکرده‌ای.';else status.textContent='';
  if(rows.length===20){const more=node('button','نشان‌های بیشتر');more.type='button';more.onclick=()=>{more.remove();void load(rows.at(-1));};list.append(more);}
  }catch(_){if(!disposed&&ticket===epoch)status.textContent='دریافت نشان‌ها ناموفق بود.';}};

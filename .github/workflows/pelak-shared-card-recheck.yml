@@ -1,0 +1,48 @@
+name: PELAK shared card and gallery acceptance QA
+on:
+  pull_request:
+    paths: ['index.html','pelak-public-card-core.js','pelak-category-live.js','pelak-showroom-inventory.js','staging/category-listings/**','scripts/qa-shared*','tests/shared-public-card.test.mjs','.github/workflows/pelak-shared-card-recheck.yml']
+permissions:
+  contents: read
+jobs:
+  source-and-regression:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --test tests/*.test.mjs tests/*.test.cjs
+      - run: |
+          npm_config_cache=/tmp/npm-cache npx --yes esbuild@0.25.0 staging/category-listings/public-bundle-entry.mjs --bundle --minify --format=iife --outfile=/tmp/pelak-category-live.js
+          cmp /tmp/pelak-category-live.js pelak-category-live.js
+  browsers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit playwright@1.62.1
+      - run: npx playwright install --with-deps ${{matrix.engine}}
+      - run: node tests/category-card-matrix.e2e.mjs && node tests/phase4-card-parity.e2e.mjs
+        env:
+          PELAK_ENGINE: ${{matrix.engine}}
+      - run: node scripts/qa-shared-card-scale.cjs
+        env:
+          PELAK_ENGINE: ${{matrix.engine}}
+      - run: node scripts/qa-shared-public-card.cjs
+        env:
+          PELAK_ENGINE: ${{matrix.engine}}
+          PELAK_CARD_ONLY_WEAK: '1'
+          PELAK_CARD_OUTPUT: /tmp/card-qa
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shared-card-${{matrix.engine}}
+          path: /tmp/card-qa/

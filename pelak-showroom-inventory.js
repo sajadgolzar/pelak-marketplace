@@ -9,29 +9,28 @@ async function mount({db,slug,host,intro,onOpen}){
  const api=async cursor=>{const {data,error}=await db.rpc('pelak_showroom_listings_v1',{p_slug:slug,p_before:cursor?.created_at??null,p_before_id:cursor?.id??null});if(error)throw error;return data};
  const page=await api(null);
  if(!page||!Array.isArray(page.items)||!intro.isConnected||intro.parentNode!==host||host.closest('#pelakProOverlay')?.hidden)return null;
- styles();const section=node('section','psr-inventory'),head=node('header','psr-head'),title=node('h3','',t[0]),total=node('small','',format(page.total)+' '+t[1]),grid=node('div','psr-grid'),note=node('p','psr-note'),more=node('button','btn outline psr-more',t[2]);more.type='button';note.setAttribute('role','status');head.append(title,total);section.append(head,grid,note,more);
+ styles();const section=node('section','psr-inventory'),head=node('header','psr-head'),title=node('h3','',t[0]),total=node('small','',format(page.total)+' '+t[1]),grid=node('div','psr-grid'),note=node('p','psr-note'),more=node('button','btn outline psr-more',t[2]);more.type='button';note.setAttribute('role','status');head.append(title,total);section.append(head,grid,note,more);grid.style.gridTemplateColumns='repeat(auto-fit,minmax(min(100%,290px),1fr))';
  let disposed=false,cursor=null,busy=false,seen=new Set();const live=()=>!disposed&&section.isConnected&&!host.closest('#pelakProOverlay')?.hidden;
- const thumbs=typeof IntersectionObserver==='function'?new IntersectionObserver(entries=>{for(const entry of entries){if(entry.isIntersecting){thumbs.unobserve(entry.target);void photo(entry.target.querySelector('.psr-photo'))}}},{root:host,rootMargin:'150px'}):null;
- async function photo(box,priority=false){if(!live()||!box?.dataset.path)return;const path=box.dataset.path,bucket=db.storage.from('car-images');
-  const im=node('img');im.alt=t[6];im.decoding='async';if(priority)im.fetchPriority='high';
-  im.onload=()=>{if(live()&&box.isConnected){box.hidden=false;box.parentElement?.classList.add('has-photo')}};
-  const attached=()=>live()&&box.isConnected;
-  async function load(original){
-   try{
-    const {data,error}=original?await bucket.createSignedUrl(path,600):await bucket.createSignedUrl(path,600,{transform:{width:480,quality:65,resize:'contain'}});
-    if(!attached())return;if(error||!data?.signedUrl)throw Error('photo unavailable');
-    im.onerror=()=>{if(!attached())return;if(!original){void load(true);return;}box.hidden=true;box.replaceChildren();box.parentElement?.classList.remove('has-photo')};
-    im.src=data.signedUrl;box.replaceChildren(im);
-   }catch(_){if(!original&&attached())void load(true);}
-  }
-  await load(false);
+ const galleryControllers=new Map();
+ function render(row){
+  if(!row.id||seen.has(row.id))return;seen.add(row.id);
+  const card=node('article','psr-card'),cover=node('div','psr-photo'),body=node('div','psr-copy'),h=node('h3','',row.title||[row.make,row.model].filter(Boolean).join(' ')),meta=node('div','psr-meta',[row.year,row.mileage_km==null?null:format(row.mileage_km)+' '+t[10],row.city].filter(v=>v!==null&&v!==undefined&&v!=='').join(' · '));
+  const price=row.price_negotiable?t[7]:row.price==null?t[8]:format(row.currency==='IRR'?Number(row.price)/10:row.price)+' '+(row.currency==='IRR'?t[9]:row.currency||'');
+  const footer=node('div','psr-actions'),b=node('button','btn outline pelak-card-open',t[3]),when=node('div','pelak-publish-time',row.published_at?new Date(row.published_at).toLocaleDateString(lang==='fa'?'fa-IR':lang):'');
+  b.type='button';b.addEventListener('click',async()=>{if(b.disabled||!live())return;b.disabled=true;note.textContent='';try{const {data,error}=await db.from('listings').select('*').eq('id',row.id).eq('listing_status','published').or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).maybeSingle();if(error||!data)throw Error('listing_unavailable');if(live())onOpen(data)}catch(_){if(live())note.textContent=t[5]}finally{b.disabled=false}});
+  const pic=node('img');pic.hidden=true;pic.alt=t[6];const counter=node('span','pelak-photo-count');counter.hidden=true;const retry=node('button','btn outline mini pelak-public-photo-retry',t[5]);retry.type='button';retry.hidden=true;cover.append(pic,counter,retry);body.append(h,meta,node('b','price',price),when);footer.append(b);
+  window.PelakPublicCard.assemble({card,media:cover,body,actions:footer});grid.append(card);
+  if(row.cover_path){const paths=[row.cover_path],signer=window.PelakPublicCard.createSigner(db,{...row,listing_status:'published'},{category:'auto'});const controller=window.PelakPublicCard.mountGallery({media:cover,paths,signer,image:pic,counter,retry,visible:live,onPaint(){card.classList.add('has-photo')}});galleryControllers.set(row.id,{controller,cover:row.cover_path});}
  }
- function render(row){if(!row.id||seen.has(row.id))return;seen.add(row.id);const card=node('article','psr-card'),cover=node('div','psr-photo'),body=node('div','psr-copy'),h=node('strong','',row.title||[row.make,row.model].filter(Boolean).join(' ')),meta=node('div','psr-meta',[row.year,row.mileage_km==null?null:format(row.mileage_km)+' '+t[10],row.city].filter(v=>v!==null&&v!==undefined&&v!=='').join(' · '));const price=row.price_negotiable?t[7]:row.price==null?t[8]:format(row.currency==='IRR'?Number(row.price)/10:row.price)+' '+(row.currency==='IRR'?t[9]:row.currency||'');const b=node('button','btn outline',t[3]);cover.hidden=true;b.type='button';b.addEventListener('click',async()=>{if(b.disabled||!live())return;b.disabled=true;note.textContent='';try{const {data,error}=await db.from('listings').select('*').eq('id',row.id).eq('listing_status','published').or('expires_at.is.null,expires_at.gt.'+new Date().toISOString()).maybeSingle();if(error||!data)throw Error('listing_unavailable');if(live())onOpen(data)}catch(_){if(live())note.textContent=t[5]}finally{b.disabled=false}});body.append(h,meta,node('b','',price),b);card.append(cover,body);grid.append(card);if(row.cover_path){cover.dataset.path=row.cover_path;if(seen.size<=2)void photo(cover,true);else if(thumbs)thumbs.observe(card);else void photo(cover)}}
- function append(p){for(const row of p.items)render(row);if(p.items.length)cursor=p.items[p.items.length-1];total.textContent=format(p.total)+' '+t[1];more.hidden=p.items.length<20||seen.size>=Number(p.total);if(!seen.size)note.textContent=t[4]}
+ // The existing showroom RPC deliberately supplies only the cover. Fetch
+ // just public path metadata in one bounded batch per page, asynchronously;
+ // never delay the first cover or fetch original photo bytes speculatively.
+ async function completeGallery(items){try{const ids=items.filter(x=>x.cover_path).map(x=>x.id).slice(0,20);if(!ids.length)return;const {data,error}=await db.from('listings').select('id,image_paths').in('id',ids).eq('listing_status','published').or('expires_at.is.null,expires_at.gt.'+new Date().toISOString());if(error||!live()||!Array.isArray(data))return;for(const row of data){const e=galleryControllers.get(row.id);if(e&&Array.isArray(row.image_paths)&&row.image_paths[0]===e.cover)e.controller.updatePaths(row.image_paths.filter(x=>typeof x==='string'&&!x.includes('..')));}}catch{}}
+ function append(p){for(const row of p.items)render(row);void completeGallery(p.items);if(p.items.length)cursor=p.items[p.items.length-1];total.textContent=format(p.total)+' '+t[1];more.hidden=p.items.length<20||seen.size>=Number(p.total);if(!seen.size)note.textContent=t[4]}
  const legacy=[...host.children].filter(x=>x!==intro&&(x.matches('h3,.pelak-pro-item,.hint')));
  intro.after(section);legacy.forEach(x=>x.remove());append(page);
  more.addEventListener('click',async()=>{if(busy||!live()||!cursor)return;busy=true;more.disabled=true;note.textContent='';try{const next=await api(cursor);if(!live())return;if(!next||!Array.isArray(next.items))throw Error('unavailable');append(next)}catch(_){if(live())note.textContent=t[5]}finally{busy=false;more.disabled=false}});
- return {dispose(){disposed=true;thumbs?.disconnect();section.remove()}};
+ return {dispose(){disposed=true;for(const e of galleryControllers.values())e.controller.dispose();galleryControllers.clear();section.remove()}};
 }
 window.PelakShowroomInventory={mount};
 })();
