@@ -3,8 +3,6 @@ on:
   push:
     branches: ['qa/android-redesign-20261225']
     paths: ['android-native/**', '.github/workflows/android-redesign-qa.yml']
-  pull_request:
-    paths: ['.github/workflows/android-redesign-qa.yml', 'android-native/**']
 permissions:
   contents: read
 concurrency:

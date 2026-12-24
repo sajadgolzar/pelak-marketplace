@@ -46,7 +46,10 @@ internal fun shareNativeListing(context: android.content.Context, car: Car) {
 internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, saved: Boolean, favoriteBusy: Boolean,
     onFavorite: (() -> Unit)?, social: NativeSocialState?, onLogin: () -> Unit, onComments: () -> Unit, onOpen: () -> Unit,
     coverWarmup: ListingPhotoWarmup<androidx.compose.ui.graphics.ImageBitmap>? = null,
-    onCoverReady: () -> Unit = {}
+    onCoverReady: () -> Unit = {},
+    marketMedia: (@Composable () -> Unit)? = null,
+    marketShare: (() -> Unit)? = null,
+    marketDetailLabel: String = "مشاهده آگهی کامل"
 ) {
     val context = LocalContext.current
     val navy = Color(0xFF10233F)
@@ -59,7 +62,8 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
         }
         val count = car.imagePaths.size
         Box(Modifier.fillMaxWidth().aspectRatio(if (count > 0) 4f / 3f else 2f).background(Color(0xFFEDF1F5))) {
-            if (count > 0) {
+            if (marketMedia != null) marketMedia()
+            else if (count > 0) {
                 val pager = rememberPagerState(pageCount = { count })
                 val displayed = remember(car.imagePaths) { mutableStateMapOf<String, Boolean>() }
                 val warm = if (!cached) PrefetchAdjacentListingPhoto(car.imagePaths, pager.settledPage, displayed.keys, null, ListingPhotoSize.CARD) else null
@@ -89,11 +93,11 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
                 Spacer(Modifier.weight(1f))
                 listingPublicationLabel(car)?.let { Text(it,fontSize = 11.sp,color = muted,maxLines = 1,overflow = TextOverflow.Ellipsis) }
             }
-            if (!cached) TextButton(onClick = onOpen,modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("open-listing-"+car.id),shape = RoundedCornerShape(9.dp),colors = ButtonDefaults.textButtonColors(containerColor = Color(0xFFEDF2F7),contentColor = navy)) { Text("مشاهده آگهی کامل",fontSize = 13.sp,fontWeight = FontWeight.SemiBold) }
+            if (!cached) TextButton(onClick = onOpen,modifier = Modifier.fillMaxWidth().heightIn(min = 44.dp).testTag("open-listing-"+car.id),shape = RoundedCornerShape(9.dp),colors = ButtonDefaults.textButtonColors(containerColor = Color(0xFFEDF2F7),contentColor = navy)) { Text(marketDetailLabel,fontSize = 13.sp,fontWeight = FontWeight.SemiBold) }
         }
         if (!cached) {
             HorizontalDivider(color = Color(0xFFE0E7EF), modifier = Modifier.padding(horizontal = 10.dp))
-            val share: () -> Unit = { shareNativeListing(context, car) }
+            val share: () -> Unit = marketShare ?: { shareNativeListing(context, car) }
             if (social != null) NativeSocialBar(social, car, session, onLogin, onComments, share, onFavorite, saved, favoriteBusy)
             else androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {

@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -243,6 +244,56 @@ internal class PelakApi {
                 filters.parameters() + "&limit=" + pageSize.coerceIn(1,100) +
                 "&offset=" + offset.coerceAtLeast(0)))
         }
+    // Only the existing public projections are used. No new database policy,
+    // service-role credential, user write, or API provider is introduced.
+    suspend fun publicMarketPage(destination: MarketplaceDestination, text: String, city: String,
+        cursor: NativeMarketCursor?): List<NativeMarketRow> = withContext(Dispatchers.IO) {
+        kotlinx.coroutines.coroutineScope {
+            val word = marketSearchTerm(text)
+            val town = marketSearchTerm(city)
+            val expires = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",java.util.Locale.US)
+                .apply {timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
+            val base = "&or=(expires_at.is.null,expires_at.gt." + Uri.encode(expires) + ")" +
+                (if (town.isBlank()) "" else "&city=ilike.*" + Uri.encode(town) + "*") +
+                (cursor?.parameters() ?: "") + "&order=published_at.desc.nullslast,id.desc&limit=18"
+            val cars = async {
+                if (destination != MarketplaceDestination.ALL) emptyList() else {
+                    val search = if (word.isBlank()) "" else "&or=(" +
+                        listOf("title","make","model","trim","city").joinToString(","){it+".ilike.*"+Uri.encode(word)+"*"} + ")"
+                    parseCars(perform("/rest/v1/listings?select=" + carFields + "&listing_status=eq.published" + base + search))
+                }
+            }
+            val ads = async {
+                val categories = marketCategoryFilter(destination)
+                if (categories.isEmpty()) emptyList() else {
+                    val search = if (word.isBlank()) "" else "&or=(" +
+                        listOf("title","city","details").joinToString(","){it+".ilike.*"+Uri.encode(word)+"*"} + ")"
+                    parsePublicMarketAds(perform("/rest/v1/pelak_category_public_listings?select=id,category,title,city,details,intent,amount_toman,photo_paths,published_at" +
+                        "&category=in.(" + categories.joinToString(",") + ")" + base + search))
+                }
+            }
+            mergeMarketRows(cars.await(),ads.await())
+        }
+    }
+
+    suspend fun publicCategoryPhoto(id: String, path: String): String? = withContext(Dispatchers.IO) {
+        require(marketPhotoPath(id,path))
+        val response = JSONObject(perform("/storage/v1/object/sign/pelak-category-photos/" + Uri.encode(path,"/"),
+            "POST",JSONObject().put("expiresIn",300).put("transform",JSONObject().put("width",640).put("quality",68).put("resize","contain"))))
+        val signed = response.optString("signedURL")
+        val url = when {
+            signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
+            signed.startsWith("/object/sign/") || signed.startsWith("/render/image/sign/") -> PelakConfig.API_ROOT + "/storage/v1" + signed
+            signed.startsWith(PelakConfig.API_ROOT + "/storage/v1/") -> signed
+            else -> return@withContext null
+        }
+        val uri = Uri.parse(url)
+        val trusted = uri.scheme == "https" && uri.host == Uri.parse(PelakConfig.API_ROOT).host &&
+            (uri.path?.startsWith("/storage/v1/object/sign/pelak-category-photos/") == true ||
+                uri.path?.startsWith("/storage/v1/render/image/sign/pelak-category-photos/") == true)
+        url.takeIf {trusted}
+    }
+
     private fun radarOwner(session: PelakSession) = "&user_id=eq." + Uri.encode(session.userId)
     suspend fun radarRules(session: PelakSession): List<RadarRule> = withContext(Dispatchers.IO) {
         val rows = JSONArray(perform("/rest/v1/pelak_radar_rules?select=id,slot,make,model,city,max_budget_toman,active,notify_new,notify_price_drop,notify_device&order=slot&limit=20" + radarOwner(session), jwt=session.accessToken))

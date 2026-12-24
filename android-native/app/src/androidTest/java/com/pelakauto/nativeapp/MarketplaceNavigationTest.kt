@@ -44,4 +44,17 @@ class MarketplaceNavigationTest {
         compose.onNodeWithTag("register-web-categories").performClick()
         compose.runOnIdle { check(route == 2) }
     }
+    @Test fun categoryCardReusesReferenceCardWithoutVehicleOnlyActions() {
+        val listing = NativeMarketAd("12345678-1234-4234-8234-123456789abc","services","نقاشی سیاه قلم",
+            "رشت",emptyMap(),null,"offer",emptyList(),null)
+        var opened = false
+        compose.setContent { MaterialTheme {
+            NativeFeedCard(listing.cardPresentation(),null,false,false,false,null,null,{}, {},{opened=true},
+                marketMedia = { NativeCategoryGallery(listing,PelakApi()) {opened=true} },
+                marketShare = {}, marketDetailLabel = "مشاهده آگهی کامل · وب")
+        } }
+        compose.onNodeWithTag("feed-card-"+listing.id).assertIsDisplayed()
+        compose.onNodeWithTag("open-listing-"+listing.id).performClick()
+        compose.runOnIdle {check(opened)}
+    }
 }

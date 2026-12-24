@@ -377,6 +377,14 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var registrationChosen by rememberSaveable { mutableStateOf(false) }
+    var selectedMarket by rememberSaveable { mutableStateOf(MarketplaceDestination.AUTO.name) }
+    fun chooseMarket(destination: MarketplaceDestination) {
+        when (destination) {
+            MarketplaceDestination.AUTO -> { selectedMarket = destination.name; tab = 0 }
+            MarketplaceDestination.PAYMENT -> openMarketplaceDestination(context,destination)
+            else -> { selectedMarket = destination.name; tab = 11 }
+        }
+    }
     var returnAfterLogin by rememberSaveable { mutableIntStateOf(-1) }
     val publicShowrooms = rememberPublicShowrooms(api, active = tab == 0)
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
@@ -757,6 +765,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
 
     BackHandler(enabled = tab != 0 && selected == null && expandedPhoto == null) {
         if (tab == 4) returnAfterLogin = -1
+        if (tab == 11) selectedMarket = MarketplaceDestination.AUTO.name
         if (tab == 2 && registrationChosen && editing == null && editingRevision == null) registrationChosen = false
         else tab = if (tab == 10) 9 else if (tab in listOf(3, 6, 7, 8)) 4 else 0
     }
@@ -810,11 +819,12 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             (tab == 1 && item.third == 0) ||
                             (tab == 3 && item.third == 4) ||
                             (tab in listOf(5, 7, 8) && item.third == 4) ||
-                            (tab == 10 && item.third == 9),
+                            (tab == 10 && item.third == 9) ||
+                            (tab == 11 && item.third == 0),
                         onClick = {
                             if (item.third == 2 && tab != 2) { editing = null; editingRevision = null; registrationChosen = false }
                             if (item.third != 4) returnAfterLogin = -1
-                            tab = item.third
+                            tab = if (item.third == 0 && selectedMarket != MarketplaceDestination.AUTO.name) 11 else item.third
                         },
                         icon = { PelakGlyph(item.second, Navy, Modifier.size(24.dp)) },
                         label = { Text(item.first, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -899,7 +909,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         onSelect = { selected = it },
                         onPost = { editing = null; editingRevision = null; registrationChosen = false; tab = 2 },
                         browseHeader = if (tab == 0) ({ MarketplaceCategoryGrid { destination ->
-                            if (destination != MarketplaceDestination.AUTO) openMarketplaceDestination(context, destination)
+                            chooseMarket(destination)
                         } }) else null
                     )
                 }
@@ -1003,6 +1013,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 )
                 9 -> MarketplaceDiscoverHub(onNativeDiscover = { tab = 10 }, onRadar = { tab = 8 },
                     onOpen = { openMarketplaceDestination(context, it) })
+                11 -> NativeCategoryBrowse(MarketplaceDestination.valueOf(selectedMarket),api,session,social,favoriteIds,favoriteBusy,
+                    ::toggleListingFavorite,{tab=4},{commentsCar=it},{selected=it},::chooseMarket)
                 10 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
                 8 -> {
                     val current = session
