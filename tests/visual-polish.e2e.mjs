@@ -299,11 +299,8 @@ async function testNews(width) {
     await page.route('**/*', route => new URL(route.request().url()).hostname === '127.0.0.1' ? route.continue() : route.abort());
     await page.goto('http://127.0.0.1:8765/', { waitUntil: 'domcontentloaded' });
     const news = page.locator('.pelak-news-banner');
-    await news.waitFor({state:'visible', timeout:12000});
-    assert.ok(await news.isVisible());
-    assert.ok((await news.boundingBox()).width <= width);
-    assert.ok(await news.locator('li a').count());
-    assert.ok(await news.locator('time[datetime]').count());
+    assert.equal(await news.count(), 0, 'home must contain no news banner');
+    assert.ok(await page.locator('a[href="/news/"]').evaluateAll(links => links.length > 0 && links.every(link => !!link.closest('#pelakDrawer'))), 'news link exists only inside the menu');
     await page.locator('#pelakMenuTrigger').click();
     const group = page.locator('#pelakMenuItems [data-pelak-menu-group="knowledge"]');
     if (await group.getAttribute('aria-expanded') === 'false') await group.click();
@@ -316,11 +313,12 @@ async function testNews(width) {
     assert.equal(await page.locator('link[rel="canonical"]').getAttribute('href'), 'https://pelakauto.ir/news/');
     assert.ok(await page.locator('article time[datetime]').count());
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
-    await page.goto('http://127.0.0.1:8765/', { waitUntil: 'domcontentloaded' });
-    await news.locator('li a').first().click();
+    const slug = await page.locator('article[id]').first().getAttribute('id');
+    assert.ok(slug);
+    await page.goto('http://127.0.0.1:8765/news/#'+slug, { waitUntil: 'domcontentloaded' });
     await page.waitForURL('**/news/#*');
     assert.equal(await page.locator('article:target a[href^="https://"]').count(), 1);
-    console.log(width + 'px PELAK news menu, banner, source and deep-link passed.');
+    console.log(width + 'px PELAK news menu-only, archive, source and deep-link passed.');
   } finally { await page.close(); }
 }
 

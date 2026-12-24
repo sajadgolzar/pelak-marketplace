@@ -1,4 +1,4 @@
-"""Render the news archive and homepage banner from reviewed news/entries.json."""
+"""Render the dedicated news archive from reviewed news/entries.json. The homepage is menu-only."""
 import html
 import json
 import re
@@ -7,7 +7,6 @@ from pathlib import Path
 from urllib.parse import urlparse
 
 ROOT = Path(__file__).resolve().parents[1]
-START, END = '<!--PELAK_NEWS_START-->', '<!--PELAK_NEWS_END-->'
 TITLE = 'آخرین اخبار خودرویی'
 e = html.escape
 
@@ -65,9 +64,6 @@ def render(raw):
         by_slug.add(slug)
     entries.sort(key=lambda i:datetime.fromisoformat(i['date']), reverse=True)
     date, fa_date = entries[0]['date'], e(entries[0]['faDate'])
-    newest = [i for i in entries if i['date'][:10] == date[:10]][:3]
-    links = ''.join(f'<li><a href="/news/#{e(i["slug"])}">{e(i["title"])}</a></li>' for i in newest)
-    banner = f'<aside class="pelak-news-banner" aria-labelledby="pelak-news-label" dir="rtl" lang="fa"><div><h2 id="pelak-news-label">مرور خبرهای خودرو</h2><time datetime="{e(date[:10])}">{fa_date}</time></div><ul>{links}</ul><a class="pelak-news-all" href="/news/">{TITLE} <span aria-hidden="true">←</span></a></aside>'
     cards = ''.join(f'<article class="news-card" id="{e(i["slug"])}"><p class="news-meta">{e(i["category"])} · <time datetime="{e(i["date"])}">{e(i["faDate"])}</time></p><h2>{e(i["title"])}</h2>{summary_html(i)}<a href="{e(i["url"])}">{source_label(i)}</a>{related_html(i)}</article>' for i in entries)
     archive = f'''<!doctype html>
 <html lang="fa" dir="rtl">
@@ -84,11 +80,11 @@ def render(raw):
 {cards}</main><footer><a href="/">بازگشت به پلاک</a></footer></body>
 </html>
 '''
-    return banner, archive, date[:10]
+    return archive, date[:10]
 
 def build(root=ROOT):
     raw = (root/'news/entries.json').read_text(encoding='utf-8')
-    banner, archive, lastmod = render(raw)
+    archive, lastmod = render(raw)
     items = json.loads(raw)
     targets = {link['url'] for item in items for link in reviewed_links(item)}
     if targets:
@@ -100,15 +96,6 @@ def build(root=ROOT):
                 raise ValueError('Unknown related registration campaign: ' + fragment)
             if path.startswith('/prices/') and not (root/path.strip('/')/'index.html').is_file():
                 raise ValueError('Missing related price page: ' + path)
-    home = root/'index.html'
-    old = home.read_text(encoding='utf-8')
-    if old.count(START)!=1 or old.count(END)!=1:
-        raise ValueError('Missing or duplicated news banner markers')
-    before, remainder = old.split(START)
-    _, after = remainder.split(END)
-    new = before+START+banner+END+after
-    if new!=old:
-        home.write_text(new,encoding='utf-8')
     (root/'news/index.html').write_text(archive,encoding='utf-8')
     return lastmod
 

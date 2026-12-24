@@ -53,7 +53,7 @@ def render(raw):
 <title>تقویم ثبت‌نام خودرو | پلاک</title>
 <meta name="description" content="زمان‌بندی اعلام‌شدهٔ طرح‌های فروش خودرو با مهلت، وضعیت و لینک رسمی ثبت‌نام.">
 <link rel="canonical" href="https://pelakauto.ir/registration/"><link rel="icon" href="/pelak-icon-192.png"><link rel="stylesheet" href="/pelak-font.css?v=1"><link rel="stylesheet" href="/news/news.css"><link rel="stylesheet" href="/registration/calendar.css"><script type="module" src="/registration/calendar.mjs"></script>
-</head><body class="pelak-news-page"><header><a href="/">پلاک</a><nav aria-label="دسترسی سریع"><a href="/news/">اخبار خودرویی</a><a href="/prices/">قیمت روز خودرو</a></nav></header>
+</head><body class="pelak-news-page"><header><a href="/">پلاک</a><nav aria-label="دسترسی سریع"><a href="/prices/">قیمت روز خودرو</a></nav></header>
 <main><p class="news-meta">پلاک / طرح‌های فروش</p><h1>تقویم ثبت‌نام خودرو</h1><p>زمان شروع، آخرین مهلت اعلام‌شده و لینک رسمی طرح‌های فروش. همهٔ ساعت‌ها به وقت تهران‌اند. زمان‌بندی، باز بودن سامانه یا باقی ماندن ظرفیت را تضمین نمی‌کند.</p>
 <section aria-label="طرح‌های فروش خودرو">{''.join(cards) or '<p>هنوز طرحی برای نمایش ثبت نشده است.</p>'}</section></main>
 <footer><a href="/">بازگشت به پلاک</a></footer></body></html>
