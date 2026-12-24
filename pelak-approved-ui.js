@@ -46,7 +46,7 @@ if(lang){const holder=document.createElement('label');holder.className='pelak-ui
 const importLink=document.createElement('a');importLink.href='/import-cost/';importLink.dataset.pelakUserText='1';importLink.innerHTML=icon('calc')+'<span></span>';const compareEntry=menu.querySelector('button[data-target="compare"]');if(compareEntry){compareEntry.after(importLink);if(compareEntry.hasAttribute('data-pv-group-collapsed'))importLink.setAttribute('data-pv-group-collapsed','true');}else menu.append(importLink);
 if(!mobile){const auth=document.querySelector('.pelak-control-auth');if(auth)menu.before(auth);}
 function updateLabels(){trigger.setAttribute('aria-label',tr(0));paintAccountLabel();submit.setAttribute('aria-label',tr(2));chipButtons.forEach(b=>{b.innerHTML=(b.dataset.status==='filter'?icon('filter'):'')+tr(Number(b.dataset.labelIndex))});heading.textContent=tr(8);toolLinks.forEach(a=>a.querySelector('span').textContent=tr(Number(a.dataset.labelIndex)));if(languageLabel){languageLabel.textContent=tr(13);languageSelect.setAttribute('aria-label',tr(13));languageSelect.value=lang.value;}importLink.querySelector('span').textContent=tr(14);paintChips()}
-function addMenuIcons(){const map={listings:'car',sell:'plus',search:'search',mine:'user',messages:'chat',compare:'compare',support:'help',dealer:'car',apps:'plus',brands:'car',journal:'book',about:'help',admin:'user'};for(const b of menu.querySelectorAll('button[data-target]')){const k=map[b.dataset.target];if(!k||b.querySelector('.pelak-ui-menu-icon'))continue;const span=document.createElement('span');span.className='pelak-ui-menu-icon';span.setAttribute('aria-hidden','true');span.innerHTML=icon(k);b.prepend(span)}}
+function addMenuIcons(){const map={listings:'car',sell:'plus',search:'search',mine:'user',garage:'car',messages:'chat',compare:'compare',support:'help',dealer:'car',apps:'plus',brands:'car',journal:'book',about:'help',admin:'user'};for(const b of menu.querySelectorAll('button[data-target]')){const k=map[b.dataset.target];if(!k||b.querySelector('.pelak-ui-menu-icon'))continue;const span=document.createElement('span');span.className='pelak-ui-menu-icon';span.setAttribute('aria-hidden','true');span.innerHTML=icon(k);b.prepend(span)}}
 function organizeApprovedMenu(){
  const titles=[...menu.querySelectorAll(':scope > [data-pelak-menu-group]')];
  const groups=new Map(titles.map(t=>[t.dataset.pelakMenuGroup,t]));
@@ -94,7 +94,7 @@ function load(){
  if(window.PelakListingSocial)return Promise.resolve(window.PelakListingSocial);
  if(loadPromise)return loadPromise;
  loadPromise=new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='/pelak-listing-social.js?v=33';s.async=true;
+  const s=document.createElement('script');s.src='/pelak-listing-social.js?v=34';s.async=true;
   s.onload=()=>window.PelakListingSocial?resolve(window.PelakListingSocial):reject(Error('social_missing'));
   s.onerror=()=>{s.remove();reject(Error('social_load_failed'))};document.head.append(s);
  }).catch(e=>{loadPromise=null;throw e});

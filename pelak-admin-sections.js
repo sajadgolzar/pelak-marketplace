@@ -71,6 +71,9 @@
   document.head.append(draftStyle);
   panes.listings.append(listingTabs,draftArea,stats,pendingEdits,filter,listing);
   panes.access.append(owner);
+  const garageStats=document.createElement('details');garageStats.className='panel';garageStats.id='pelakAdminGarageStats';const garageLabel=document.createElement('summary');garageLabel.textContent='آمار غیرشخصی گاراژ من';const garageBody=document.createElement('div');garageBody.setAttribute('role','status');garageStats.append(garageLabel,garageBody);panes.stats.append(garageStats);
+  garageStats.addEventListener('toggle',async()=>{if(!garageStats.open)return;garageBody.textContent='در حال دریافت آمار…';const actor=typeof user!=='undefined'?user?.id:null;try{const {data,error}=await db.rpc('pelak_garage_report_v1');if(error)throw error;if(!garageStats.open||typeof user==='undefined'||user?.id!==actor||owner.classList.contains('hidden')){garageBody.replaceChildren();return;}if(data?.enabled!==true){garageBody.textContent='گاراژ هنوز فعال نشده است.';return;}const content=document.createElement('ul');for(const [key,label] of Object.entries({users:'کاربران دارای خودرو',vehicles:'تعداد خودروهای خصوصی',active30:'کاربران فعال ۳۰ روز (باز کردن گاراژ یا اعلان‌ها)',reminders:'یادآوری فعال',services:'سوابق سرویس',converted:'آگهی ایجادشده از گاراژ (ذخیره موفق)',errors30:'روز-کاربر-نوع خطای ثبت‌شده در ۳۰ روز'})){const item=document.createElement('li');item.textContent=label+': '+(Number.isSafeInteger(data[key])?data[key].toLocaleString('fa-IR'):'نامشخص');content.append(item)}garageBody.replaceChildren(content);}catch(_){garageBody.textContent='آمار گاراژ در دسترس نیست یا دسترسی کافی ندارید.'}});
+  window.addEventListener('pelak:admin-role',()=>{garageStats.open=false;garageBody.replaceChildren()});
 
   // Owner-only showroom management; every RPC repeats the super_admin check.
   const showroomTabLabel=document.createElement('span');
