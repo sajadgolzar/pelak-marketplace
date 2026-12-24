@@ -166,6 +166,15 @@ def main():
         snapshot.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
         tables.write_text(html,encoding="utf-8")
         sitemap.write_text(checked_sitemap,encoding="utf-8")
+        # Extend the same verified daily workflow; history must never block the existing price update.
+        try:
+            import build_price_history as price_history
+            appended = price_history.append_day(base,data,html,str(args.date))
+            hs = price_history.build(base)
+            report["price_history"] = {"status":"updated" if appended else "already-archived", "lastDay":hs["lastDay"],"dateCount":hs["dateCount"],"seriesCount":hs["seriesCount"],"pendingIssues":hs["pendingIssues"]}
+        except Exception as exc:
+            report["price_history"] = {"status":"held-for-review", "reason": str(exc)[:180]}
+
     print(json.dumps(report,ensure_ascii=False))
 
 if __name__ == "__main__":

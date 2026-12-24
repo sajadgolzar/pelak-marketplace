@@ -1,0 +1,42 @@
+name: PELAK stage 7.4 price history QA
+on:
+  pull_request:
+    paths: ['prices/history/**','price-history-archive/**','scripts/build_price_history.py','scripts/import_price_history.py','scripts/price-history-template.html','scripts/test_price_history.py','scripts/qa-price-history.cjs','tests/price-history.test.mjs','staging/price-history/**','scripts/sync_daily_price_tables.py','.github/workflows/pelak-price-history-stage74-qa.yml']
+permissions:
+  contents: read
+jobs:
+  data-and-db:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python scripts/test_price_history.py
+      - run: python scripts/build_price_history.py >/dev/null && git diff --exit-code -- prices/history
+      - run: node --test tests/price-history.test.mjs
+      - run: npm install --no-save --no-audit @electric-sql/pglite@0.6.4
+      - run: node staging/price-history/qa-stage74-db.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit playwright@1.62.1
+      - run: npx playwright install --with-deps ${{matrix.engine}}
+      - run: node scripts/qa-price-history.cjs
+        env:
+          PELAK_HISTORY_ENGINE: ${{matrix.engine}}
+          PELAK_HISTORY_QA_OUTPUT: /tmp/pelak-history-preview
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: history-preview-${{matrix.engine}}
+          path: /tmp/pelak-history-preview/*.png
