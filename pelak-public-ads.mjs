@@ -1,3 +1,4 @@
+export async function headOf(responsePromise){const response=await responsePromise;return new Response(null,{status:response.status,statusText:response.statusText,headers:response.headers});}
 import {listingShareTitle} from "./pelak-listing-share-title.mjs";
 import {listingShareCover, publicListingPreview} from "./pelak-listing-preview.mjs";
 import {detailBreadcrumbs} from "./pelak-detail-seo.mjs";

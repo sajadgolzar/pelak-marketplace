@@ -1,5 +1,6 @@
 import {tradeById,normalizeTrade} from './pelak-trade-taxonomy.mjs';
 export const marketSubgroups=Object.freeze({
+ all:'همه آگهی‌های این دسته',
  services:'ارائه و درخواست خدمات',
  goods:'فروش کالا و محصولات',
  business:'معرفی کسب‌وکارها و فروشگاه‌های مجازی',
@@ -18,7 +19,7 @@ export function marketGroupFromRoute(category,params){
  if(Object.hasOwn(marketSubgroups,section))return section;
  if(category==='parts')return 'parts';
  if(params?.get?.('store')||params?.get?.('stores')==='1'||params?.get?.('mode')==='stores')return 'business';
- return category==='business'?'business':'services';
+ return category==='business'?'business':'all';
 }
 export function matchesPartsCompatibility(row,brand='',model=''){
  const match=normalizeTrade(details(row)['سازگار با چه خودرویی؟']);

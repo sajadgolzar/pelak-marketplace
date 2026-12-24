@@ -4,3 +4,6 @@ export const onRequestGet=({request,params})=>{
   const index=raw.length===0?0:raw.length===1&&/^[1-8]$/.test(raw[0])?Number(raw[0])-1:-1;
   return listingCover(params.id,undefined,undefined,index);
 };
+
+// The checked cover handler already returns an empty redirect or error response.
+export const onRequestHead=onRequestGet;
