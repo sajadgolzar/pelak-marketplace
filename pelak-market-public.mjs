@@ -103,8 +103,8 @@ export async function marketCover(rawId,fetcher=defaultFetch,now=Date.now(),phot
   if(!validAd(row,now,shop)||NOINDEX.has(row.category)||!clean(row.title)||!clean(row.city))return reply(404);
   const path=categoryCoverPath(row,photoIndex);
   if(!path)return reply(404);
-  const photo=await publicListingPreview([path],fetcher,{bucket:'pelak-category-photos',thumbnail:true})||await publicListingPreview([path],fetcher,{bucket:'pelak-category-photos',originalExpiresIn:120});
-  if(!photo)return reply(503);
+  const photo=(!relay&&await publicListingPreview([path],fetcher,{bucket:'pelak-category-photos',thumbnail:true}))||await publicListingPreview([path],fetcher,{bucket:'pelak-category-photos',originalExpiresIn:120});
+  if(!photo)return relay?new Response(null,{status:503,headers:{...headers,'X-Pelak-Photo-Result':'signing-unavailable'}}):reply(503);
   return relay?relayPublicListingPhoto(photo,fetcher):new Response(null,{status:307,headers:{...headers,Location:photo}});
  }catch{return reply(503);}
 }

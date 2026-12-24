@@ -65,8 +65,8 @@ export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...arg
   const row=rows.find(x=>isPublic(x,now)&&Object.hasOwn(x,'expires_at')&&x.id.toLowerCase()===canonicalId);
   if(!row||!Array.isArray(row.image_paths)||!row.image_paths[photoIndex])return reply(404);
   const paths=[row.image_paths[photoIndex]];
-  const photo=await publicListingPreview(paths,fetcher,{thumbnail:true})||await publicListingPreview(paths,fetcher,{originalExpiresIn:120});
-  if(!photo)return reply(503);
+  const photo=(!relay&&await publicListingPreview(paths,fetcher,{thumbnail:true}))||await publicListingPreview(paths,fetcher,{originalExpiresIn:120});
+  if(!photo)return relay?new Response(null,{status:503,headers:{...headers,'X-Pelak-Photo-Result':'signing-unavailable'}}):reply(503);
   return relay?relayPublicListingPhoto(photo,fetcher):new Response(null,{status:307,headers:{...headers,Location:photo}});
  }catch{return reply(503);}
 }
