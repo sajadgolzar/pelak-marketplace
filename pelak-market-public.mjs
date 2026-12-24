@@ -1,4 +1,5 @@
 import {marketGroupForRow} from './staging/category-listings/pelak-market-groups.mjs';
+import {storefrontPublicCategory} from './staging/category-listings/pelak-storefront-routing.mjs';
 /* Anonymous read-only SSR and sitemap for approved marketplace projections. */
 import {detailBreadcrumbs} from "./pelak-detail-seo.mjs";
 import {publicListingPreview,relayPublicListingPhoto} from "./pelak-listing-preview.mjs";
@@ -24,7 +25,7 @@ const SHOP_CATEGORIES=new Set(['business','motor','parts','property']);
 const AD_CATEGORIES=new Set(Object.keys(META).filter(k=>k!=='business'));
 const PAPER_SECTIONS=new Set(['jobs','lost_items','lost_documents','roommates']);
 const TABLES={ad:'pelak_category_public_listings',shop:'pelak_public_category_storefronts'};
-const META_FIELDS={ad:'id,category,intent,storefront_id,published_at,expires_at',shop:'id,category,published_at'};
+const META_FIELDS={ad:'id,category,intent,storefront_id,published_at,expires_at',shop:'id,category,published_at,trade_key'};
 const DISPLAY_FIELDS={ad:'title,city,details,amount_toman,photo_paths',shop:'name,city,neighborhood,description'};
 const HTML_HEADERS={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
@@ -44,7 +45,7 @@ function validAd(r,now,shop){
 function browseURL(kind,row){
  const search=new URLSearchParams(kind==='shop'?{store:row.id}:{ad:row.id});
  if(PAPER_SECTIONS.has(row.category))search.set('section',row.category);
- return META[row.category][1]+'?'+search;
+ return META[kind==='shop'?storefrontPublicCategory(row):row.category][1]+'?'+search;
 }
 function sharedBrowseURL(kind,row){return '/all/?focus='+kind+':'+row.id;}
 const defaultFetch=(...args)=>globalThis.fetch(...args);
@@ -122,7 +123,7 @@ export async function marketDetail(request,kind,rawId,fetcher=defaultFetch,now=D
   const incoming=new URL(request.url);
   // Only redirect after proving this ID still has a public object.
   if(incoming.pathname!==path)return new Response(null,{status:308,headers:{Location:SITE+path,'Cache-Control':'no-store'}});
-  const [category,categoryPath]=META[row.category];const displayCategory=kind==='ad'&&row.category==='services'&&marketGroupForRow(row)==='goods'?'کالا و محصولات':category;
+  const [category,categoryPath]=META[kind==='shop'?storefrontPublicCategory(row):row.category];const displayCategory=kind==='ad'&&row.category==='services'&&marketGroupForRow(row)==='goods'?'کالا و محصولات':category;
   const facts=[['دسته',displayCategory],['شهر',city]];if(kind==='ad'&&row.category==='property')facts.push(['وضعیت مالکیت','مالکیت ملک توسط پلاک استعلام نشده است.']);
   if(kind==='shop'){
    const area=clean(row.neighborhood,80),details=clean(row.description,900);
@@ -165,15 +166,16 @@ const categoryOf=(kind,p)=>[...(kind==='ad'?AD_CATEGORIES:SHOP_CATEGORIES)].filt
 const searchableAd=(r,now,shop)=>r&&!NOINDEX.has(r.category)&&validAd(r,now,shop)&&clean(r.title)&&clean(r.city);
 // Only a bounded, meaningful first page, ordered identically to the sitemap's page sample.
 function landingRows(path,ads,shops,now,active){
- const eligible=(kind,rows)=>rows.filter(r=>categoryOf(kind,path).includes(r.category)).slice(0,LANDING_LIMIT);
+ const eligible=(kind,rows)=>rows.filter(r=>categoryOf(kind,path).includes(kind==='shop'?storefrontPublicCategory(r):r.category)).slice(0,LANDING_LIMIT);
  return [...eligible('ad',ads).filter(r=>searchableAd(r,now,active.get(String(r.storefront_id).toLowerCase()))).map(r=>({kind:'ad',row:r})),...eligible('shop',shops).filter(r=>searchableShop(r,now)).map(r=>({kind:'shop',row:r}))];
 }
 async function landingSample(kind,path,fetcher,abort,now){
  const categories=categoryOf(kind,path);
  if(!categories.length)return [];
  const select=META_FIELDS[kind]+(kind==='ad'?',title,city':',name,city');
- const rows=await query(kind,{select,category:'in.('+categories.join(',')+')',published_at:'lte.'+utcTime(now),order:'id.asc',limit:String(LANDING_LIMIT),...(kind==='ad'?{or:'(expires_at.is.null,expires_at.gt.'+utcTime(now)+')'}:{})},fetcher,abort);
- return rows.filter(r=>categories.includes(r.category)).slice(0,LANDING_LIMIT);
+ const scope=kind==='shop'&&path==='/property/'?{or:'(category.eq.property,and(category.eq.business,trade_key.eq.realestate))'}:kind==='shop'&&path==='/businesses/'?{category:'eq.business',or:'(trade_key.is.null,trade_key.neq.realestate)'}:{category:'in.('+categories.join(',')+')'};
+ const rows=await query(kind,{select,...scope,published_at:'lte.'+utcTime(now),order:'id.asc',limit:String(LANDING_LIMIT),...(kind==='ad'?{or:'(expires_at.is.null,expires_at.gt.'+utcTime(now)+')'}:{})},fetcher,abort);
+ return rows.filter(r=>categories.includes(kind==='shop'?storefrontPublicCategory(r):r.category)).slice(0,LANDING_LIMIT);
 }
 export async function categoryLanding(request,next,fetcher=defaultFetch,now=Date.now()){
  const {pathname,search}=new URL(request.url);
@@ -200,7 +202,7 @@ export async function categoryLanding(request,next,fetcher=defaultFetch,now=Date
   const robot=/<meta name="robots" content="noindex,follow">/;
   const loading=/<p data-loading role="status">[^<]*<\/p>/;
   if(!robot.test(html)||!loading.test(html)||!html.includes('rel="canonical" href="'+SITE+pathname+'"'))return page;
-  const links=rows.map(({kind,row})=>'<li><a href="'+pathFor(kind,row.id)+'">'+escape(clean(kind==='shop'?row.name:row.title,120))+'</a> · '+escape(clean(row.city,80))+' · '+escape(META[row.category][0])+'</li>').join('');
+  const links=rows.map(({kind,row})=>'<li><a href="'+pathFor(kind,row.id)+'">'+escape(clean(kind==='shop'?row.name:row.title,120))+'</a> · '+escape(clean(row.city,80))+' · '+escape(META[kind==='shop'?storefrontPublicCategory(row):row.category][0])+'</li>').join('');
   const content='<section aria-label="آگهی‌های منتشرشده"><h2>'+escape(LANDINGS[pathname])+'</h2><p>برای مشاهدهٔ جزئیات و شرایط هر آگهی یا فروشگاه، پیوند آن را باز کنید.</p><ul>'+links+'</ul></section>';
   html=html.replace(robot,'').replace(loading,()=>content);
   const headers=new Headers(page.headers);
