@@ -1,0 +1,41 @@
+name: PELAK Web49 desktop layout diagnostics
+on:
+  pull_request:
+    paths:
+      - '.github/workflows/pelak-web49-cls-diagnostic.yml'
+      - 'index.html'
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 8
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
+      options: --ipc=host
+    env:
+      HOME: /root
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 1
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Record layout shifts and their elements for the current release and candidate
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git fetch --no-tags --depth=1 origin 27de84324e8b5ae03f2e47d91d7c6f535fbd0216
+          mkdir -p /tmp/cls-base
+          git archive FETCH_HEAD index.html pelak-category-live.js pelak-listing-social.js pelak-platform-downloads.js pelak-geography-map.mjs pelak-discovery-entry.js | tar -x -C /tmp/cls-base
+          npm install --no-save --no-package-lock playwright@1.56.1
+          node <<'JS'
+          const fs=require('fs');const file='scripts/qa-stage2-startup.cjs';let s=fs.readFileSync(file,'utf8');
+          s=s.replace("if(process.env.PELAK_ENGINE&&", "if(label!=='chromium-desktop')continue; if(process.env.PELAK_ENGINE&&");
+          s=s.replace('if(!e.hadRecentInput)qa.cls+=e.value', `if(!e.hadRecentInput){qa.cls+=e.value;(qa.shifts||=[]).push({at:Math.round(e.startTime),value:e.value,sources:e.sources.map(a=>({node:(a.node?.tagName||'')+'#'+(a.node?.id||'')+'.'+String(a.node?.className||'').slice(0,160),parent:(a.node?.parentElement?.tagName||'')+'#'+(a.node?.parentElement?.id||'')+'.'+String(a.node?.parentElement?.className||'').slice(0,100),prev:a.previousRect.toJSON(),current:a.currentRect.toJSON()}))})}`);
+          fs.writeFileSync(file,s);
+          JS
+          PELAK_BASELINE_DIR=/tmp/cls-base PELAK_BASELINE_HTML=/tmp/cls-base/index.html PELAK_ENGINE=chromium node scripts/qa-stage2-startup.cjs
