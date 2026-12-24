@@ -21,10 +21,10 @@ export async function activateHome(db){if(!db?.auth?.getUser)return null;checkSa
 export async function activateStandalone(root,db,path){
  if(!root||!db?.auth?.getUser)return;mountStandaloneCategoryShell(root.ownerDocument,path);checkSafety(db);
  const status=root.querySelector('[data-loading]'),params=new URLSearchParams(location.search);let stop=null,compactStop=null,owner=false,capabilities=baseCapabilities;
- const openLogin=()=>location.assign('/?pelakView=auth');
+ const openLogin=intent=>{if(intent?.route==='category'){try{sessionStorage.setItem('pelak_after_login_view',JSON.stringify({...intent,t:Date.now()}));}catch{}}location.assign('/?pelakView=auth');};
  const showOwner=(category,intent='offer',panel='listing',marketGroup='')=>{
   owner=true;compactStop?.();compactStop=null;stop?.();root.replaceChildren();const back=document.createElement('a');back.href=path;back.textContent='بازگشت به آگهی‌ها';const pane=document.createElement('section');root.append(back,pane);
-  stop=mountLiveCategoryEntry(pane,db,{view:'owner',capabilities,params:new URLSearchParams({category,panel,mode:'register',marketGroup}),initialIntent:intent,openLogin});
+  stop=mountLiveCategoryEntry(pane,db,{view:'owner',capabilities,params:new URLSearchParams({category,panel,mode:'register',marketGroup}),initialIntent:intent,openLogin:()=>openLogin({route:'category',category,panel,initialIntent:intent,marketGroup})});
  };
  const browse=()=>{if(owner)return;const initialTerm=path==='/all/'?root.querySelector('.pelak-all-search-input')?.value??'':'',initialFilters=captureBrowseFilters(root);compactStop?.();compactStop=null;stop?.();const geography=window.PelakLocation?.get();
   if(path==='/all/'){stop=mountAllCategorySearch(root,db,{capabilities,location:geography,initialTerm,onOpenCategory:k=>{const dest={auto:'/',motor:'/motorcycles/',parts:'/parts/',property:'/property/',services:'/services/',car_wanted:'/wanted-cars/',business:'/businesses/',newspaper:'/newspaper/',jobs:'/newspaper/?section=jobs',lost_items:'/newspaper/?section=lost_items',lost_documents:'/newspaper/?section=lost_documents',roommates:'/newspaper/?section=roommates'}[k];if(dest)location.assign(dest)},onOpenStore:(k,id)=>location.assign((k==='business'?'/businesses/':k==='motor'?'/motorcycles/':k==='property'?'/property/':'/parts/')+'?store='+encodeURIComponent(id))});compactStop=mountCompactCategory(root);return;}

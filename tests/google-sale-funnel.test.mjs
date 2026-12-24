@@ -65,3 +65,18 @@ test('the sell-car CTA survives the sign-in redirect',()=>{
  assert.ok(routeBlock.includes("go==='sell'"));
  assert.ok(routeBlock.includes("sessionStorage.setItem('pelak_after_login_view'"));
 });
+
+test('homepage signup resumes seller or exact category only; normal login stays home',()=>{
+ const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
+ const block=html.slice(html.indexOf('let pelakListingLoginIntent=null;'),html.indexOf(' function pelakFinishLogin'));
+ const run=(intent,{deny=false,sell=false,category=false,cancel=false}={})=>{
+  const routes=[],resumed=[];let stored=null;const sessionStorage={setItem(k,v){if(deny)throw Error('blocked');stored=v},getItem(){if(deny)throw Error('blocked');return stored},removeItem(){if(deny)throw Error('blocked');stored=null}};
+  const window={pelakNavigate:r=>routes.push(r),scrollTo:()=>{},...(category?{pelakResumeCategoryAfterLogin:x=>{resumed.push(x.category);return true}}:{})};
+  const document={getElementById:()=>sell?{classList:{contains:k=>k==='pelak-mode-sell'}}:null};
+  Function('window','document','sessionStorage','intent','cancel','let pelakAfterLoginDealer="";function pelakRememberDealerLogin(){};'+block+';if(intent)pelakRememberListingLogin(intent);if(cancel)pelakRememberListingLogin(null);pelakReturnHomeAfterLogin();')(window,document,sessionStorage,intent,cancel);
+  return {routes,resumed,stored};
+ };
+ assert.deepEqual(run({route:'sell'}).routes,['sell']);assert.deepEqual(run({route:'sell'},{deny:true}).routes,['sell']);assert.deepEqual(run(null,{sell:true}).routes,['sell']);assert.deepEqual(run(null).routes,['listings']);assert.deepEqual(run({route:'sell'},{cancel:true}).routes,['listings']);
+ const cat=run({route:'category',category:'property',panel:'listing',initialIntent:'offer',marketGroup:''},{category:true});assert.deepEqual(cat.resumed,['property']);assert.equal(cat.stored,null);
+ assert.match(html,/if\(view==='sell'&&[^\n]+pelakRememberListingLogin\(\{route:'sell'\}\)/);
+});

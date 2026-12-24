@@ -2439,17 +2439,29 @@ function pelakRememberDealerLogin(route){
  pelakAfterLoginDealer=route;
  try{if(route)sessionStorage.setItem('pelak_dealer_login',JSON.stringify({route,t:Date.now()}));else sessionStorage.removeItem('pelak_dealer_login');}catch{}
 }
+let pelakListingLoginIntent=null;
+function pelakRememberListingLogin(intent){
+ pelakListingLoginIntent=intent?{...intent,t:Date.now()}:null;
+ try{if(pelakListingLoginIntent)sessionStorage.setItem('pelak_after_login_view',JSON.stringify(pelakListingLoginIntent));else sessionStorage.removeItem('pelak_after_login_view');}catch{}
+}
+window.pelakRememberListingLogin=pelakRememberListingLogin;
 function pelakReturnHomeAfterLogin(){
- // Keep the seller's intended destination when authentication is required.
- let dealer=pelakAfterLoginDealer,returnView='';
+ // Resume the explicit listing intent once, even when storage is disabled.
+ let dealer=pelakAfterLoginDealer,returnView='',categoryIntent=null,intent=pelakListingLoginIntent;
  try{
   if(!dealer){const saved=JSON.parse(sessionStorage.getItem('pelak_dealer_login')||'null');if(saved&&Date.now()-saved.t<3600000&&['dealer-register','dealer-manage'].includes(saved.route))dealer=saved.route;}
-  const intent=JSON.parse(sessionStorage.getItem('pelak_after_login_view')||'null');
-  const age=Date.now()-Number(intent?.t);
-  if(!dealer&&intent?.route==='sell'&&Number.isFinite(age)&&age>=0&&age<1800000)returnView='sell';
+  if(!intent)intent=JSON.parse(sessionStorage.getItem('pelak_after_login_view')||'null');
  }catch{}
- try{sessionStorage.removeItem('pelak_after_login_view');}catch{}
+ const age=Date.now()-Number(intent?.t),recent=Number.isFinite(age)&&age>=0&&age<1800000;
+ if(!dealer&&recent&&intent.route==='category')categoryIntent=intent;
+ const sell=typeof document!=='undefined'?document.getElementById('sell'):null;
+ if(!dealer&&!categoryIntent&&((recent&&intent.route==='sell')||(sell&&!sell.classList.contains('hidden')&&sell.classList.contains('pelak-mode-sell'))))returnView='sell';
+ pelakRememberListingLogin(null);
  pelakRememberDealerLogin('');
+ if(categoryIntent){
+  if(typeof window.pelakResumeCategoryAfterLogin==='function'){if(window.pelakResumeCategoryAfterLogin(categoryIntent))return;}
+  else window.pelakDeferredCategoryLogin=categoryIntent;
+ }
  const target=dealer||returnView||'listings';
  if(typeof window.pelakNavigate==='function')window.pelakNavigate(target,{noHistory:true,scroll:!!(dealer||returnView)});
  if(!dealer&&!returnView)window.scrollTo(0,0);
@@ -3806,6 +3818,9 @@ function show(view, options={}){
  if(!visible[view]||(view==='admin'&&!adminAllowed)||(view==='account'&&!document.documentElement.classList.contains('pelak-pwa-mode')))return false;
  if(view==='mine'&&(typeof user==='undefined'||!user))view='auth';
  if(view==='auth'&&typeof user!=='undefined'&&user&&!window.pelakPasswordRecoveryPending)view='listings';
+ // All entry points (homepage, drawer, PWA and deep link) preserve seller intent.
+ if(view==='sell'&&!(typeof user!=='undefined'&&user))pelakRememberListingLogin({route:'sell'});
+ else if(view!=='auth'&&view!=='sell'&&options.noHistory!==true){pelakRememberListingLogin(null);delete window.pelakDeferredCategoryLogin;}
  // Refresh review reasons and status when opening My Listings.
  if(view==='mine' && typeof user!=='undefined' && user && typeof loadMine==='function'){
   setTimeout(()=>{if(!document.getElementById('pelakMineSection')?.classList.contains('hidden'))loadMine();},30);
@@ -3847,7 +3862,7 @@ function show(view, options={}){
  window.pelakListingHelp?.onView(view);
  return true;
 }
-function back(){const prior=history.length?history.pop():'listings';show(prior,{noHistory:true});}
+function back(){const prior=history.length?history.pop():'listings';if(['auth','sell'].includes(viewNow)&&!['auth','sell'].includes(prior)){pelakRememberListingLogin(null);delete window.pelakDeferredCategoryLogin;}show(prior,{noHistory:true});}
 window.pelakNavigate=show;window.pelakGoBack=back;$('pelakMyShowroomEntry')?.addEventListener('click',()=>show('dealer'));
 routes.forEach(([name,view])=>{const externalHref=({social:'/social/',news:'/news/',registration:'/registration/'})[view];const b=document.createElement(externalHref?'a':'button');if(externalHref){b.href=externalHref;b.className='pelak-drawer-social-link';}else b.type='button';b.textContent=name;b.dataset.target=view;if(view==='admin'){b.id='pelakAdminMenuItem';b.hidden=true;}b.addEventListener('click',()=>{if(externalHref){closeDrawer();return;}show(view);if(name==='آگهی‌های فروش'||name==='صفحه اصلی')window.pelakResetPublicFilters?.();});items.appendChild(b);});
 
@@ -7346,7 +7361,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=6" defer></script>
-<script src="/pelak-category-live.js?v=21" defer></script>
+<script src="/pelak-category-live.js?v=22" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

@@ -17,7 +17,7 @@ const server=createServer(async(req,res)=>{try{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 const browser=await PW[engine].launch({...(engine==='chromium'&&process.env.PELAK_CHROME?{executablePath:process.env.PELAK_CHROME}:{}),...(engine==='chromium'?{args:['--no-sandbox','--disable-dev-shm-usage']}:{} )});
 try{
- for(const width of [320,390,1365]){
+ for(const [width,entryMode] of [[320,'home'],[390,'home'],[1365,'home'],[390,'direct'],[390,'category']]){
   const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',hasTouch:width<600});const p=await ctx.newPage();const errors=[],auth=[],writes=[],cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS,PATCH,DELETE','access-control-allow-headers':'*'};p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);
   await p.route('**/*',async r=>{const req=r.request(),u=new URL(req.url()),n=u.pathname,m=req.method();
    if(n==='/api/public-feed')return r.fulfill({json:{v:1,snapshot:'2026-12-23T00:00:00Z',rows:[car],hasMore:false}});
@@ -36,11 +36,19 @@ try{
    if(n==='/rest/v1/listings'&&m!=='GET')writes.push(n);
    return r.fulfill({json,headers:cors});
   });
-  let t=Date.now();await p.goto(origin+'/?pelakView=sell&slow=1',{waitUntil:'domcontentloaded'});
-  await p.locator('#authPanel #phoneNumber').waitFor({state:'visible'});const entry=Date.now()-t,ready=await p.evaluate(()=>document.readyState);console.log(JSON.stringify({engine,width,entryMs:entry,ready,baseline:!!baseline}));
-  if(!baseline){assert.notEqual(ready,'complete','seller entry should display before slow image completes');assert.equal(await p.locator('#sell').evaluate(e=>e.classList.contains('pelak-mode-sell')),true);}
+  let t=Date.now();
+  if(entryMode==='direct')await p.goto(origin+'/?pelakView=sell&slow=1',{waitUntil:'domcontentloaded'});
+  else{await p.goto(origin+'/',{waitUntil:'domcontentloaded'});await p.locator('#pelakHomeFreeListing').waitFor({state:'visible'});await p.locator('#pelakRealCategoryTabs').waitFor({state:'visible'});await p.locator('#pelakHomeFreeListing').click();
+   const choose=p.locator('dialog.pelak-real-category-dialog[open] .pelak-category-registration-options');await choose.waitFor({state:'visible'});await choose.getByRole('button',{name:entryMode==='category'?'ثبت آگهی ملک':'فروش خودرو',exact:true}).click();
+   if(entryMode==='category')await p.locator('dialog[open] .pelak-owner-shell__signin').click();t=Date.now();
+  }
+  await p.locator('#authPanel #phoneNumber').waitFor({state:'visible'});const entry=Date.now()-t,ready=await p.evaluate(()=>document.readyState);console.log(JSON.stringify({engine,width,entryMode,entryMs:entry,ready,baseline:!!baseline}));
+  if(!baseline&&entryMode==='direct')assert.notEqual(ready,'complete','seller entry should display before slow image completes');if(entryMode!=='category')assert.equal(await p.locator('#sell').evaluate(e=>e.classList.contains('pelak-mode-sell')),true);
   await p.locator('#phoneNumber').fill('09120000011');await p.locator('#sendOtpBtn').click();await p.locator('#otpCode').waitFor({state:'visible'});await p.locator('#otpCode').fill('123456');await p.locator('#verifyOtpBtn').click();
-  await p.locator('#listingForm [data-pelak-step="0"]').waitFor({state:'visible'});await p.locator('#pelakStepNext').waitFor({state:'visible'});
+  if(entryMode==='category'){
+   const restored=p.locator('dialog.pelak-real-category-dialog--register[open] .pelak-owner-shell');await restored.waitFor({state:'visible'});await restored.locator('.pelak-ad-editor').waitFor({state:'visible'});assert.equal(await p.locator('#authPanel').isVisible(),false);assert.equal(await p.evaluate(()=>sessionStorage.getItem('pelak_after_login_view')),null);assert.deepEqual(auth,['otp','verify']);assert.deepEqual(writes,[]);assert.deepEqual(errors,[]);console.log('PASS',engine,width,'category property registration resumed after SMS mock');await ctx.close();continue;
+  }
+  await p.locator('#listingForm [data-pelak-step="0"]').waitFor({state:'visible'});await p.locator('#pelakStepNext').waitFor({state:'visible'});assert.equal(await p.locator('#authPanel').isVisible(),false);assert.equal(await p.evaluate(()=>sessionStorage.getItem('pelak_after_login_view')),null);
   assert.deepEqual(auth,['otp','verify']);if(!baseline){assert.match(await p.locator('#pelakPhotoRequirement').textContent(),/حداقل یک عکس سالم/);assert.match(await p.locator('#pelakStepIntro').textContent(),/پیش‌نویس/);assert.match(await p.locator('#pelakStepNext').textContent(),/مشخصات خودرو/);}
   await p.locator('#pelakStepNext').click();await p.locator('#listingForm [data-pelak-step="1"]').waitFor({state:'visible'});await p.locator('#pelakStepBack').click();await p.locator('#listingForm [data-pelak-step="0"]').waitFor({state:'visible'});
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);assert.deepEqual(writes,[],'no storage or listing writes without selected photo or submit');
