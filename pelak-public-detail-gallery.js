@@ -12,7 +12,7 @@ for(const a of links){try{const u=new URL(a.href,location.href);if(allowed(u)&&!
 if(paths.length<2)return;
 const expires=media.dataset.pelakExpiry?Date.parse(media.dataset.pelakExpiry):Infinity,until=Date.now()+120000;
 const active=()=>Number.isFinite(expires)?Date.now()<expires:expires===Infinity;
-const signer={scope:()=>active()&&Date.now()<until?0:null,sign:p=>active()&&paths.includes(p)?Promise.resolve(p):Promise.reject(Error('listing unavailable')),invalidate(){}};
+const signer={scope:()=>active()&&Date.now()<until?0:null,sign:p=>active()&&paths.includes(p)?Promise.resolve(p):Promise.reject(Error('listing unavailable')),invalidate(){},relay(p){if(!active()||!paths.includes(p)||!['pelakauto.ir','www.pelakauto.ir','pelakauto.com','www.pelakauto.com'].includes(location.hostname))return '';const u=new URL(p);u.host='pelakauto.ir';u.protocol='https:';u.searchParams.set('relay','1');return u.href;}};
 const retry=document.createElement('button');retry.type='button';retry.textContent='تلاش مجدد';retry.className='button secondary';retry.style.cssText='position:absolute;bottom:32px;left:8px;z-index:5';retry.hidden=true;media.append(retry);counter.hidden=false;
 const originalStyle=image.getAttribute('style')||'display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain';
 const ctl=api.mountGallery({media,paths,signer,full:true,prime:true,adoptInitial:true,image,counter,retry,makeImage(){const im=document.createElement('img');im.width=640;im.height=480;im.style.cssText=originalStyle;return im;}});
