@@ -5,6 +5,7 @@ import {mountLiveCategoryEntry,publicRoutes,categoryViews} from './pelak-categor
 import {mountAllCategorySearch} from './pelak-all-category-search.mjs';
 import {mountCategoryCatalog} from './pelak-category-catalog.mjs';
 import {categoryDirectoryLoaders} from './pelak-category-directory-loaders.mjs';
+import {mountStorefrontStrip} from './pelak-storefront-strip.mjs';
 
 // Host receives PELAK's actual initialized authenticated db. No synthetic data or
 // new auth client. A release must supply an explicit capability allowlist.
@@ -19,10 +20,10 @@ export function attachPelakCategoryHome({db,capabilities={},doc=document,win=win
  installCategoryShellStyles(doc);const descriptors=categoryShellDescriptors;
  const routes=Object.fromEntries(Object.entries(publicRoutes).map(([p,k])=>[k,p]));
  const live=Object.keys(descriptors).filter(k=>k==='all'||k==='auto'||k==='payments'||capabilities.public.includes(k)||capabilities.privateDrafts?.includes(k));
- const byCategory={},selectedViews={};const vehicleTabs=doc.getElementById('pelakVehicleSubtabs');let current='auto',activeView='ads',marketSection='all',newspaperSection='newspaper',stop=null,compactStop=null,version=0,closed=false,carouselTimer=null,loadingStores=false,bannerVersion=0;
+ const byCategory={},selectedViews={};const vehicleTabs=doc.getElementById('pelakVehicleSubtabs');let current='auto',activeView='ads',marketSection='all',newspaperSection='newspaper',stop=null,compactStop=null,version=0,closed=false,stripStop=null,loadingStores=false;
  const nav=win.pelakNavigate;const getLocation=()=>win.PelakLocation?.get();const payment=doc.getElementById('pelakPaymentServices'),originalPaymentHidden=payment?.hidden??false;if(payment)payment.hidden=true;
  const loaders=categoryDirectoryLoaders(db);
- function close(){++version;clearInterval(carouselTimer);carouselTimer=null;compactStop?.();compactStop=null;stop?.();stop=null;contents.replaceChildren();banner.replaceChildren();host.hidden=true;doc.documentElement.classList.remove('pelak-real-category-active','pelak-payments-active');if(payment)payment.hidden=true;current='auto';paint();}
+ function close(){++version;stripStop?.();stripStop=null;compactStop?.();compactStop=null;stop?.();stop=null;contents.replaceChildren();banner.replaceChildren();host.hidden=true;doc.documentElement.classList.remove('pelak-real-category-active','pelak-payments-active');if(payment)payment.hidden=true;current='auto';paint();}
  function paint(){for(const [k,b] of Object.entries(byCategory))b.setAttribute('aria-pressed',String(k===(current==='car_wanted'?'auto':current)));if(vehicleTabs)vehicleTabs.hidden=current!=='auto'||tabs.hidden;}
  function modal(view,category='motor',initialIntent='offer',panel='listing',registrationOnly=false,marketGroup=''){
   if(view==='owner'&&!capabilities.owner||view==='admin'&&!capabilities.review)return;
@@ -42,21 +43,9 @@ export function attachPelakCategoryHome({db,capabilities={},doc=document,win=win
  };
  win.pelakResumeCategoryAfterLogin=resumeAfterLogin;
  if(win.pelakDeferredCategoryLogin){const intent=win.pelakDeferredCategoryLogin;delete win.pelakDeferredCategoryLogin;queueMicrotask(()=>resumeAfterLogin(intent));}
- async function showStores(k,v){
-  const request=++bannerVersion;clearInterval(carouselTimer);banner.replaceChildren();
-  if(!['motor','parts','business','services','property'].includes(k)||!loaders[k==='services'?'business':k])return;
-  try{const rows=(await loaders[k==='services'?'business':k](getLocation())).filter(x=>x.approved===true&&x.category===(k==='services'?'business':k));if(closed||v!==version||request!==bannerVersion||!rows.length)return;
-   let i=0,paintedPath='',desiredPath='',display=0;const cache=new Map(),name=make('button'),label=make('span'),avatar=make('span'),photo=make('img');name.type='button';name.className='pelak-real-store-pill';avatar.className='pelak-real-store-avatar';avatar.setAttribute('aria-hidden','true');photo.alt='';photo.width=28;photo.height=28;photo.decoding='async';photo.hidden=true;
-   const glyph=doc.createElementNS('http://www.w3.org/2000/svg','svg'),stroke=doc.createElementNS(glyph.namespaceURI,'path');glyph.setAttribute('viewBox','0 0 24 24');stroke.setAttribute('d',descriptors[k==='parts'?'services':k]?.[1]||descriptors.services[1]);glyph.append(stroke);avatar.append(glyph,photo);name.append(avatar,label);
-   name.onclick=()=>{if(current!==k&&!(current==='services'&&k==='parts'))return;void showShop(k==='services'?'business':k,rows[i].id);};
-   const active=()=>!closed&&v===version&&request===bannerVersion&&name.isConnected;
-   function fallback(){photo.hidden=true;glyph.style.display='';paintedPath='';photo.removeAttribute('src');}
-   async function loadAvatar(row,ticket){const path=row.avatar_path;if(!path)return;let entry=cache.get(path);if(!entry||entry.until<=Date.now()){entry={until:Date.now()+100000,promise:Promise.resolve(loaders.avatarURL(row)).catch(()=> '')};cache.set(path,entry);if(cache.size>25)cache.delete(cache.keys().next().value);}const url=await entry.promise;if(!active()||ticket!==display||desiredPath!==path)return;if(!url){entry.until=Date.now()+25000;fallback();return;}if(paintedPath===path&&photo.naturalWidth&&!photo.hidden)return;
-    const ready=()=>{if(active()&&ticket===display&&desiredPath===path&&photo.naturalWidth){photo.hidden=false;glyph.style.display='none';paintedPath=path;}};photo.onload=ready;photo.onerror=()=>{if(active()&&ticket===display&&desiredPath===path){fallback();entry.promise=Promise.resolve('');entry.until=Date.now()+25000;}};if(photo.getAttribute('src')!==url)photo.src=url;else if(photo.complete)ready();
-   }
-   function draw(){const row=rows[i];label.textContent=row.name+(row.city?' · '+row.city:'');if(desiredPath!==(row.avatar_path||'')){desiredPath=row.avatar_path||'';fallback();}const ticket=++display;if(desiredPath&&(!paintedPath||photo.hidden))void loadAvatar(row,ticket);if(!matchMedia('(prefers-reduced-motion: reduce)').matches)name.animate?.([{opacity:.55,transform:'rotateX(15deg)'},{opacity:1,transform:'rotateX(0)'}],{duration:420});}banner.append(name);draw();
-   carouselTimer=setInterval(()=>{if(!doc.hidden){i=(i+1)%rows.length;draw();}},6500);
-  }catch{}
+ function showStores(k,v){
+  stripStop?.();stripStop=null;if(v!==version||closed)return;
+  stripStop=mountStorefrontStrip(banner,db,{kind:k==='services'?'business':k,location:getLocation(),loaders,onOpen:showShop});
  }
  function showShop(k,id){
   if(!['motor','parts','business','property'].includes(k)||!/^([a-f0-9-]{36})$/i.test(id))return;
@@ -92,13 +81,12 @@ export function attachPelakCategoryHome({db,capabilities={},doc=document,win=win
  const watcher=new MutationObserver(()=>{if(cars.classList.contains('hidden')){close();tabs.hidden=true;}else tabs.hidden=false;paint();});watcher.observe(cars,{attributes:true,attributeFilter:['class']});
  const onRoute=e=>{const show=e.detail?.view==='listings';const locationBar=doc.getElementById('pelakLocationBar');if(locationBar)locationBar.hidden=!show;if(!show){close();tabs.hidden=true;}else tabs.hidden=false;paint();};win.addEventListener('pelak:pwa-route',onRoute);const onLocation=()=>{if(current!=='auto'&&current!=='payments')select(current,null,current==='newspaper'?newspaperSection:current==='services'?marketSection:null,current==='all'?contents.querySelector('.pelak-all-search-input')?.value??'':'',captureBrowseFilters(contents));};win.addEventListener('pelak:location-change',onLocation);
  if(win.location?.hash==='#pelakPaymentServices')queueMicrotask(()=>select('payments'));
- const businessRegister=doc.getElementById('pelakHomeBusinessRegister');
- const openBusinessRegistration=e=>{if(!capabilities.owner)return;e.preventDefault();modal('owner','business','offer','store',true);};businessRegister?.addEventListener('click',openBusinessRegistration);
+
  const linkedNav=new URLSearchParams(win.location?.search||'').get('pelakCategoryNav');
  if(['account','favorites'].includes(linkedNav))queueMicrotask(()=>{const target=doc.querySelector('#pelakPwaBottomNav [data-route="'+linkedNav+'"]');if(target)target.click();else if(linkedNav==='favorites')doc.querySelector('.pelak-shortcuts .pelak-fav-launch')?.click();else nav?.('mine');});
  function chooseRegistration(onlyAuto=false){const dialog=make('dialog');dialog.className='pelak-real-category-dialog';const closeButton=make('button','بستن');closeButton.type='button';closeButton.onclick=()=>dialog.close();dialog.append(make('h2','نوع آگهی را انتخاب کن'),closeButton);const options=make('div');options.className='pelak-category-registration-options';for(const [k,text,panel,g] of [['auto','فروش خودرو','listing'],['car_wanted','درخواست خرید خودرو','listing'],['property','ثبت آگهی ملک','listing'],['motor','موتورسیکلت','listing'],['parts','لوازم یدکی','listing'],['services','ارائه و درخواست خدمات','listing','services'],['services','فروش کالا و محصولات','listing','goods'],['newspaper','آگهی روزنامه‌ای','listing'],['business','ثبت کسب‌وکار','store']]){if(onlyAuto&&!['auto','car_wanted'].includes(k))continue;if(k!=='auto'&&!capabilities.public.includes(k)&&!capabilities.privateDrafts?.includes(k))continue;const b=make('button',text);b.type='button';b.onclick=()=>{dialog.close();if(k==='auto'){close();nav?.('sell');}else modal('owner',k,k==='car_wanted'?'wanted':'offer',panel,true,g);};options.append(b);}dialog.append(options);doc.body.append(dialog);dialog.addEventListener('close',()=>dialog.remove(),{once:true});dialog.showModal();}
  if(linkedNav==='register')queueMicrotask(()=>chooseRegistration());
  const click=e=>{const target=e.target.closest?.('[data-route="sell"],[data-pelak-view="sell"],[data-target="sell"]');if(capabilities.owner&&target&&current==='auto'&&target.id==='pelakHomeFreeListing'){e.preventDefault();e.stopImmediatePropagation();chooseRegistration();return;}if(capabilities.owner&&target&&current==='auto'&&target.matches('[data-route="sell"]')){e.preventDefault();e.stopImmediatePropagation();chooseRegistration(true);return;}if(capabilities.owner&&current!=='auto'&&target){e.preventDefault();e.stopImmediatePropagation();if(['all','payments'].includes(current)||current==='services'&&marketSection==='all')chooseRegistration();else if(current==='services'&&marketSection==='parts')modal('owner','parts','offer',activeView==='stores'?'store':'listing',true);else if(categoryViews[current]&&activeView==='stores')modal('owner',categoryViews[current].store,'offer','store',true);else if(current==='services')modal('owner','services','offer','listing',true,marketSection);else{const k=current==='newspaper'?(contents.querySelector('[data-newspaper-category][aria-pressed="true"]')?.dataset.newspaperCategory||'newspaper'):current;modal('owner',k,k==='car_wanted'?'wanted':'offer','listing',true);}return;}if(current!=='auto'&&e.target.closest?.('[data-target],[data-route]')&&!tabs.contains(e.target))close();};doc.addEventListener('click',click,true);
- return ()=>{businessRegister?.removeEventListener('click',openBusinessRegistration);closed=true;if(win.pelakResumeCategoryAfterLogin===resumeAfterLogin)delete win.pelakResumeCategoryAfterLogin;close();ob.disconnect();watcher.disconnect();doc.removeEventListener('click',click,true);win.removeEventListener('pelak:pwa-route',onRoute);win.removeEventListener('pelak:location-change',onLocation);accountBtn.remove();legacyReviewBtn.remove();wantedBtn.remove();tabs.remove();host.remove();style.remove();if(payment)payment.hidden=originalPaymentHidden;};
+ return ()=>{closed=true;if(win.pelakResumeCategoryAfterLogin===resumeAfterLogin)delete win.pelakResumeCategoryAfterLogin;close();ob.disconnect();watcher.disconnect();doc.removeEventListener('click',click,true);win.removeEventListener('pelak:pwa-route',onRoute);win.removeEventListener('pelak:location-change',onLocation);accountBtn.remove();legacyReviewBtn.remove();wantedBtn.remove();tabs.remove();host.remove();style.remove();if(payment)payment.hidden=originalPaymentHidden;};
 }
 

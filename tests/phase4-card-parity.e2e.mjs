@@ -59,10 +59,10 @@ try{
   const a=await geometry(car,'.car-photo');assert.equal(a.overflow,false);
   if(width<760){assert.ok(Math.abs(a.mediaWidth/(a.width-18)-.4)<.02);assert.equal(Math.round(a.mediaHeight),width<=350?126:133);}
   const ccount=car.locator('.pelak-photo-count');await ccount.waitFor({state:'visible'});assert.match(await ccount.textContent(),/۱ از ۳/);
-  assert.equal(await car.locator('.pelak-gallery-controls button').count(),0);await car.locator('.car-photo').press('ArrowRight');await p.waitForTimeout(100);assert.match(await ccount.textContent(),/۱ از ۳/);await car.locator('.car-photo').press('ArrowLeft');
+  assert.equal(await car.locator('.pelak-gallery-controls button').count(),0);await car.locator('.car-photo').press('ArrowRight');await ccount.filter({hasText:'۳ از ۳'}).waitFor();await car.locator('.car-photo').press('ArrowLeft');await ccount.filter({hasText:'۱ از ۳'}).waitFor();await car.locator('.car-photo').press('ArrowLeft');
   await p.waitForFunction(()=>document.querySelector('#carsGrid .car-card .pelak-photo-count')?.textContent.includes('۲ از ۳'));
   await p.waitForFunction(()=>document.querySelector('#carsGrid .car-card .car-photo img')?.dataset.pelakLoadedPhoto?.endsWith('/two.jpg'));
-  await car.locator('.car-photo').press('ArrowLeft');await ccount.filter({hasText:'۳ از ۳'}).waitFor();await car.locator('.car-photo').press('ArrowLeft');await p.waitForTimeout(100);assert.match(await ccount.textContent(),/۳ از ۳/);await car.locator('.car-photo').press('ArrowRight');await ccount.filter({hasText:'۲ از ۳'}).waitFor();
+  await car.locator('.car-photo').press('ArrowLeft');await ccount.filter({hasText:'۳ از ۳'}).waitFor();await car.locator('.car-photo').press('ArrowLeft');await ccount.filter({hasText:'۱ از ۳'}).waitFor();await car.locator('.car-photo').press('ArrowRight');await ccount.filter({hasText:'۳ از ۳'}).waitFor();await car.locator('.car-photo').press('ArrowRight');await ccount.filter({hasText:'۲ از ۳'}).waitFor();
   const carSwipe=async forward=>car.locator('.car-photo').evaluate((el,f)=>{const b=el.getBoundingClientRect(),base={bubbles:true,pointerType:'touch',pointerId:45,isPrimary:true,button:0,clientY:b.y+b.height*.45};el.dispatchEvent(new PointerEvent('pointerdown',{...base,clientX:b.x+b.width*(f?.90:.15)}));el.dispatchEvent(new PointerEvent('pointermove',{...base,clientX:b.x+b.width*.5}));el.dispatchEvent(new PointerEvent('pointerup',{...base,clientX:b.x+b.width*(f?.15:.90)}));},forward);
   await carSwipe(true);await ccount.filter({hasText:'۳ از ۳'}).waitFor();await carSwipe(false);await ccount.filter({hasText:'۲ از ۳'}).waitFor();
   // iOS may cancel the PointerEvent path while actual touch events continue.
@@ -114,7 +114,7 @@ try{
    await swipe(true);await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();
    await swipe(false);await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();
   }
-  await media.press('ArrowRight');await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();await touchSwipe(media,true);await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();await touchSwipe(media,false);await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();
+  await media.press('ArrowRight');await cat.locator('.pelak-card-count').filter({hasText:'۳ از ۳'}).waitFor();await media.press('ArrowLeft');await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();await touchSwipe(media,true);await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();await touchSwipe(media,false);await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();
   if(process.env.PELAK_PREVIEW_DIR)await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/post5-cards-'+engine+'-'+width+(pwa?'-pwa':'')+'.png'});
   await cat.getByRole('button',{name:/مشاهده آگهی کامل/}).click();const cd=p.locator('dialog.pelak-category-dialog');await cd.waitFor();await cd.locator('.pelak-category-contact summary').click();assert.equal(await cd.locator('a[href^="tel:"]').getAttribute('href'),'tel:'+art.contact_phone);assert.equal(await cd.locator('a[href^="sms:"]').getAttribute('href'),'sms:'+art.contact_phone);
   await cd.locator('.pelak-category-detail-close').click();

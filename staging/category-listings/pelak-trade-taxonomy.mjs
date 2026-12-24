@@ -40,8 +40,9 @@ const alias=Object.freeze({
  'بنکدار':'wholesale','خدماتکامپیوتر':'it','تورگردان':'guide','مامایی':'clinic','نجار':'carpenter'
 });
 export function normalizeTrade(v){return String(v??'').normalize('NFKC').replace(/ي|ى/g,'ی').replace(/ك/g,'ک').replace(/[آأإ]/g,'ا').replace(/[\u064b-\u065f]/g,'').replace(/[\s\u200c\u200d،./-]+/g,'').toLowerCase();}
+const searchAliases=Object.freeze({craftshop:['نقاشی','نقاشی هنری','سیاه قلم','طراحی چهره','تابلو نقاشی'],art:['آموزش نقاشی','آموزش طراحی چهره'],decor:['نقاشی ساختمان','رنگ آمیزی دیوار']});
 export function findTrades(value,group=''){
  const query=normalizeTrade(value);
  const picked=alias[query];
- return tradeGroups.filter(g=>!group||g.id===group).flatMap(g=>g.trades.filter(t=>!query||t.id===picked||normalizeTrade(g.label).includes(query)||normalizeTrade(t.label).includes(query)).map(t=>({...t,group:g.id})));
+ return tradeGroups.filter(g=>!group||g.id===group).flatMap(g=>g.trades.filter(t=>!query||t.id===picked||normalizeTrade(g.label).includes(query)||normalizeTrade(t.label).includes(query)||(searchAliases[t.id]||[]).some(a=>normalizeTrade(a).includes(query))).map(t=>({...t,group:g.id})));
 }

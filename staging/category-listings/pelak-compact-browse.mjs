@@ -4,13 +4,13 @@ const icons={filter:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2"/><ci
 export function mountCompactCategory(root,{home=false}={}){
  const doc=root.ownerDocument,win=doc.defaultView;if(home&&!doc.getElementById('pelakSharedSearchToolbar')||!home&&!doc.getElementById('pelakStandaloneToolbar'))return ()=>{};const make=(tag,txt)=>{const a=doc.createElement(tag);if(txt!==undefined)a.textContent=txt;return a;};
  root.classList.add('pelak-compact-category-root');if(home)root.setAttribute('data-pelak-compact-home','');
- let currentSearch=null,expanded=false,dead=false,queued=false,observer=null,locationSub=null,toolbar=null,oldLocationParent=null,oldLocationNext=null;
+ let currentSearch=null,expanded=false,dead=false,queued=false,observer=null,locationSub=null,toolbar=null,oldLocationParent=null,oldLocationNext=null,registrationShortcut=null;
  const head=make('div'),foot=make('div'),title=make('h3','فیلترها و دسته‌بندی'),clear=make('button','پاک کردن همه فیلترها'),apply=make('button','نمایش آگهی‌ها');head.className='pelak-compact-panel-head';foot.className='pelak-compact-panel-foot';clear.type=apply.type='button';head.append(title,clear);foot.append(apply);
  let toggle=home?doc.getElementById('pelakCompactFilterToggle'):null,proxy=home?doc.getElementById('pelakQuickQuery'):null,submit=home?doc.getElementById('pelakQuickSubmit'):null;
  if(!home){
   toolbar=doc.getElementById('pelakStandaloneToolbar');toolbar.hidden=false;
   proxy=toolbar.querySelector('input[type=search]');toggle=toolbar.querySelector('.pelak-compact-filter-toggle');submit=toolbar.querySelector('[data-pelak-compact-submit]');
-  const reg=toolbar.querySelector('[data-pelak-standalone-register]');if(reg)reg.onclick=()=>{const candidate=root.querySelector('[data-category-register],.pelak-storefront-register,[data-pelak-public-register]');if(candidate)candidate.click();else win.location.assign('/?pelakCategoryNav=register');};
+  const reg=registrationShortcut=toolbar.querySelector('[data-pelak-standalone-register]');if(reg)reg.onclick=()=>{const candidate=root.querySelector('[data-category-register],.pelak-storefront-register,[data-pelak-public-register]');if(candidate)candidate.click();else win.location.assign('/?pelakCategoryNav=register');};
  }
  if(!toggle||!proxy)return ()=>{};
  const prior={placeholder:proxy.placeholder,label:proxy.getAttribute('aria-label'),value:proxy.value};
@@ -29,6 +29,7 @@ export function mountCompactCategory(root,{home=false}={}){
   for(const n of fields)n.setAttribute('data-pelak-compact-source-search','');
   for(const n of root.querySelectorAll('.pelak-all-search-controls button'))n.setAttribute('data-pelak-compact-source-clear','');
   proxy.placeholder='جست‌وجو';proxy.setAttribute('aria-label',field?.getAttribute('aria-label')||'جست‌وجو در همین بخش');proxy.disabled=!field;toggle.disabled=false;
+  if(registrationShortcut){const store=root.querySelector('.pelak-storefront-register');registrationShortcut.textContent=store?store.textContent:'＋ ثبت آگهی';registrationShortcut.classList.toggle('pelak-storefront-register-shortcut',!!store);if(store)store.setAttribute('data-pelak-register-proxied','');}
   root.classList.toggle('pelak-compact-expanded',expanded);paint();
  }
  function queue(){if(!queued){queued=true;queueMicrotask(refresh);}}

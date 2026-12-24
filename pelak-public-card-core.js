@@ -60,7 +60,7 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
 function publishLabel(r){const raw=r.published_at||null,date=new Date(raw||r.created_at||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':number(days)+' روز پیش');}
 function previewOptions({full=false,narrow=false,connection}={}){if(full)return undefined;const small=narrow||connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:{width:small?480:640,quality:small?58:68,resize:'contain'}};}
 // Physical direction is independent of page RTL and category: drag left = next; right = previous.
-function bindGesture(media,step){
+function bindGesture(media,step,feedback=()=>{}){
  media.tabIndex=0;media.setAttribute('role','group');media.setAttribute('aria-label','عکس‌های آگهی؛ با کشیدن تصویر یا کلیدهای جهت‌دار ورق بزنید');media.classList.add('pelak-gallery-gesture');
  // Keep vertical scrolling and pinch zoom enabled. Some iOS/WebView versions
  // cancel pointer events before pointerup, so track the actual touch separately.
@@ -68,31 +68,31 @@ function bindGesture(media,step){
  let start=null,touch=null,suppress=false;
  const vertical=(dx,dy)=>Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx);
  const horizontal=(dx,dy)=>Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.25;
- const finish=(dx,dy)=>{if(horizontal(dx,dy)){suppress=true;step(dx<0?1:-1);}};
+ const finish=(dx,dy)=>{feedback(0);if(horizontal(dx,dy)){suppress=true;step(dx<0?1:-1);}};
  media.addEventListener('dragstart',e=>{if(e.target.tagName==='IMG')e.preventDefault();});
  media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.pointerType==='mouse'){e.preventDefault();media.focus({preventScroll:true});}try{media.setPointerCapture(e.pointerId);}catch{}});
- media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(vertical(dx,dy))start=null;});
+ media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(vertical(dx,dy)){start=null;feedback(0);}else if(e.pointerType!=='touch'||!touch){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.25)feedback(dx);}});
  media.addEventListener('pointerup',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(e.pointerType==='touch'&&touch)return;finish(dx,dy);});
- media.addEventListener('pointercancel',()=>{start=null;});
+ media.addEventListener('pointercancel',()=>{start=null;if(!touch)feedback(0);});
  media.addEventListener('touchstart',e=>{
-  if(e.touches.length!==1||control(e)){touch=null;start=null;return;}
+  if(e.touches.length!==1||control(e)){touch=null;start=null;feedback(0);return;}
   const t=e.changedTouches[0];if(!t)return;suppress=false;touch={id:t.identifier,x:t.clientX,y:t.clientY,axis:null};
  },{passive:true});
  media.addEventListener('touchmove',e=>{
-  if(!touch)return;if(e.touches.length!==1){touch=null;start=null;return;}
+  if(!touch)return;if(e.touches.length!==1){touch=null;start=null;feedback(0);return;}
   const t=Array.from(e.touches).find(x=>x.identifier===touch.id);if(!t)return;
   const dx=t.clientX-touch.x,dy=t.clientY-touch.y;
   if(!touch.axis){if(vertical(dx,dy)){touch.axis='vertical';start=null;}else if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.25)touch.axis='horizontal';}
-  if(touch.axis==='horizontal'&&e.cancelable)e.preventDefault();
+  if(touch.axis==='horizontal'){if(e.cancelable)e.preventDefault();feedback(dx);}
  },{passive:false});
  media.addEventListener('touchend',e=>{
   if(!touch)return;const t=Array.from(e.changedTouches).find(x=>x.identifier===touch.id);if(!t)return;
-  const previous=touch;touch=null;start=null;if(previous.axis==='vertical'||e.touches.length)return;
+  const previous=touch;touch=null;start=null;if(previous.axis==='vertical'||e.touches.length){feedback(0);return;}
   const dx=t.clientX-previous.x,dy=t.clientY-previous.y;if(horizontal(dx,dy)&&e.cancelable)e.preventDefault();finish(dx,dy);
  },{passive:false});
- media.addEventListener('touchcancel',()=>{touch=null;start=null;},{passive:true});
+ media.addEventListener('touchcancel',()=>{touch=null;start=null;feedback(0);},{passive:true});
  media.addEventListener('click',e=>{if(suppress&&!control(e)){suppress=false;e.preventDefault();e.stopImmediatePropagation();}},true);
- media.addEventListener('keydown',e=>{if(e.target!==media||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();step(e.key==='ArrowLeft'?1:-1);});
+ media.addEventListener('keydown',e=>{if(e.target!==media||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();feedback(0);step(e.key==='ArrowLeft'?1:-1);});
 }
 // Two observers per document, not two per card. Each gallery owns only its subscription.
 function watch(doc,media,kind,fn){const win=doc.defaultView;if(typeof win.IntersectionObserver!=='function')return null;let state=watchers.get(doc);if(!state){state={};for(const k of ['view','near']){const targets=new Map();const observer=new win.IntersectionObserver(entries=>{for(const e of entries)targets.get(e.target)?.(e);},{threshold:0,rootMargin:k==='near'?'180px 0px':'0px'});state[k]={targets,observer};}watchers.set(doc,state);}const s=state[kind];s.targets.set(media,fn);s.observer.observe(media);return {disconnect(){if(s.targets.get(media)===fn){s.targets.delete(media);s.observer.unobserve(media);}}};}
@@ -105,12 +105,13 @@ function pump(){while(warming<1&&warmQueue.length&&!visiblePending.size){const j
 function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>waitVisibleCover(media),initialPriority='auto',warm=true,adoptInitial=false,primeOriginals=false}){
  if(galleries.has(media))return galleries.get(media);
  let dead=false,seq=0,current=0,displayed=-1,view=false,started=false,firstObserver,viewObserver,loadedScope=null,lastUser=0,clock=0,signAhead=null,gestureBound=false,initialAvailable=adoptInitial&&!!image;
- const entries=new Map();const doc=media.ownerDocument,win=doc.defaultView;
+ const entries=new Map();const doc=media.ownerDocument,win=doc.defaultView;let drag=null,coverRetry=false;
+ const wrap=i=>(i+paths.length)%paths.length;
  const active=()=>!dead&&connected(media)&&visible();const inView=()=>viewObserver?view:viewport(media);
  const opts=()=>previewOptions({full,narrow:win.matchMedia?.('(max-width: 720px)').matches,connection:win.navigator?.connection});
  const scope=()=>signer.scope();
  const valid=e=>e&&e.scope!==null&&scope()===e.scope&&Date.now()-e.time<120000;
- function evict(i){const e=entries.get(i);if(!e)return;prepared.delete(e);entries.delete(i);e.cancel=true;if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;}
+ function evict(i){const e=entries.get(i);if(!e)return;if(drag?.neighbor===e.img)feedback(0);prepared.delete(e);entries.delete(i);e.cancel=true;if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;}
  function trim(){for(const [i,e] of entries)if(i!==displayed&&i!==current)evict(i);}
  function clearWarm(){clock++;for(const i of [...entries.keys()])if(i!==displayed&&i!==current)evict(i);}
  function build(i,priority,force=false){
@@ -140,22 +141,33 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   return e;
  }
  function schedule(i){
-  if(!active()||!warm||paths.length<2||i>=paths.length-1||!canWarm(media,inView())||scope()===null)return;
-  const next=i+1;if(valid(entries.get(next)))return;
+  if(!active()||!warm||paths.length<2||!canWarm(media,inView())||scope()===null)return;
+  const next=wrap(i+1);if(valid(entries.get(next)))return;
   const ticket=++clock;
   if(warmQueue.length>=40)warmQueue.splice(0,warmQueue.length-39);warmQueue.push({valid:()=>active()&&ticket===clock&&displayed===i&&canWarm(media,inView()),work:async()=>{if(!active()||displayed!==i||ticket!==clock||!canWarm(media,inView()))return;const e=build(next,'low');reserve(e);await e.task;if(!e.cancel&&active()&&e.ready&&entries.get(next)===e&&next!==displayed)media.dataset.pelakPreparedFrame=String(next);}});
   pump();
  }
+ function feedback(dx){
+  if(!dx||!active()||displayed<0||!image?.isConnected||paths.length<2){
+   if(drag){drag.image.style.transform=drag.transform;drag.image.style.transition=drag.transition;if(drag.neighbor){drag.neighbor.remove();drag.neighbor.style.cssText=drag.neighborStyle;drag.neighbor.removeAttribute('aria-hidden');}drag=null;}return;
+  }
+  const width=media.getBoundingClientRect().width;if(!width)return;
+  const target=wrap(displayed+(dx<0?1:-1)),e=entries.get(target),neighbor=valid(e)&&e.ready&&e.img?.complete&&e.img.naturalWidth?e.img:null;
+  if(!drag||drag.image!==image||drag.neighbor!==neighbor){feedback(0);drag={image,transform:image.style.transform,transition:image.style.transition,neighbor,neighborStyle:neighbor?.style.cssText};if(neighbor){const r=image.getBoundingClientRect(),b=media.getBoundingClientRect(),fit=win.getComputedStyle(image).objectFit;neighbor.style.cssText='position:absolute;pointer-events:none;left:'+(r.left-b.left)+'px;top:'+(r.top-b.top)+'px;width:'+r.width+'px;height:'+r.height+'px;max-width:none;max-height:none;object-fit:'+fit+';z-index:1;transition:none;';neighbor.setAttribute('aria-hidden','true');neighbor.hidden=false;media.append(neighbor);}}
+  const shift=Math.sign(dx)*Math.min(Math.abs(dx),neighbor?width:Math.min(width*.3,40));
+  image.style.transition='none';image.style.transform='translate3d('+shift+'px,0,0)';
+  if(neighbor)neighbor.style.transform='translate3d('+(shift+(dx<0?width:-width))+'px,0,0)';
+ }
  function paint(i,candidate,e,n){
   if(!active()||n!==seq||e.cancel||e.scope!==null&&e.scope!==scope())return;
-  const old=displayed,oldEntry=entries.get(old);candidate.hidden=false;candidate.alt='عکس '+number(i+1)+' از '+number(paths.length)+' آگهی';
+  feedback(0);const old=displayed,oldEntry=entries.get(old);candidate.hidden=false;candidate.alt='عکس '+number(i+1)+' از '+number(paths.length)+' آگهی';
   candidate.dataset.pelakLoadedPhoto=paths[i];candidate.dataset.pelakFrame=String(i);
   if(image?.parentNode===media&&image!==candidate)image.replaceWith(candidate);else if(!candidate.isConnected)media.prepend(candidate);
   image=candidate;displayed=i;loadedScope=e.scope;releaseCover(media);prepared.delete(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;if(counter)counter.textContent=number(i+1)+' از '+number(paths.length);
   if(retry)retry.hidden=true;media.classList.remove('pelak-image-waiting');onPaint(candidate,i,old);
   // One previous frame (bounded globally) makes reverse swipe instant. No duplicate download.
   if(oldEntry&&old!==i&&valid(oldEntry))reserve(oldEntry);
-  for(const [j] of entries)if(j!==i&&j!==old&&j!==i+1)evict(j);
+  for(const [j] of entries)if(j!==i&&j!==old&&j!==wrap(i+1))evict(j);
   schedule(i);
  }
  async function choose(next,force=false,manual=true){
@@ -167,21 +179,21 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   // Cached decoded image is swapped synchronously, including its counter.
   if(!force&&valid(old)&&old.img?.complete&&old.img.naturalWidth&&old.ready){paint(i,old.img,old,n);return;}
   onLoading(i,displayed);if(displayed<0&&inView())visiblePending.add(media);const priority=manual||inView()||full?'high':initialPriority==='high'?'high':'low';const e=build(i,priority,force);
-  if(full&&i<paths.length-1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=i+1;if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
+  if(full&&paths.length>1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=wrap(i+1);if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
   try{const img=await e.task;e.ready=true;paint(i,img,e,n);}catch{if(active()&&n===seq){releaseCover(media);if(retry)retry.hidden=false;onError(i,displayed);}}
  }
- function step(delta){if(paths.length<2)return;const next=Math.max(0,Math.min(paths.length-1,current+delta));if(next!==current)void choose(next,false,true);}
- function dispose(){if(dead)return;dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
- function authChanged(){seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);}}
- function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));if(counter){counter.hidden=paths.length<2;counter.textContent=number(Math.max(0,displayed)+1)+' از '+number(paths.length);}if(paths.length>1&&!gestureBound){bindGesture(media,step);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
+ function step(delta){if(paths.length<2)return;if(displayed<0){if(!entries.has(0))void choose(0,true,true);return;}const next=wrap(current+delta);if(next!==current)void choose(next,false,true);}
+ function dispose(){if(dead)return;feedback(0);dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
+ function authChanged(){feedback(0);coverRetry=false;seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);if(scope()!==null&&inView())void choose(current,false,false);}}
+ function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));if(counter){counter.hidden=paths.length<2;counter.textContent=number(Math.max(0,displayed)+1)+' از '+number(paths.length);}if(paths.length>1&&!gestureBound){bindGesture(media,step,feedback);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
  const ctl={choose,step,dispose,authChanged,updatePaths,scope:()=>loadedScope,loaded:()=>displayed,image:()=>image};const unsubscribe=signer.subscribe?.(ctl);
  galleries.set(media,ctl);gallerySet.add(ctl);ctl.media=media;
  if(retry)retry.onclick=()=>void choose(current,true,true);
- if(paths.length>1){bindGesture(media,step);gestureBound=true;}
+ if(paths.length>1){bindGesture(media,step,feedback);gestureBound=true;}
  function start(entry){if(started||!active()||!media.getClientRects().length)return;started=true;view=viewport(media);if(image)image.fetchPriority=view?'high':'low';onStart(entry);void choose(0,false,false);}
  if(paths.length){
   if(typeof win.IntersectionObserver==='function'){
-   viewObserver=watch(doc,media,'view',x=>{view=x.isIntersecting;if(view){if(!started)start(x);else if(displayed>=0)schedule(displayed);else if(entries.get(current)&&!entries.get(current).ready)visiblePending.add(media);const pending=entries.get(current);if(pending){pending.priority='high';if(pending.img)pending.img.fetchPriority='high';}coverWaits.get(media)?.();}else{releaseCover(media);clearWarm();}});
+   viewObserver=watch(doc,media,'view',x=>{view=x.isIntersecting;if(view){if(!started)start(x);else if(displayed>=0)schedule(displayed);else if(entries.get(current)&&!entries.get(current).ready)visiblePending.add(media);else if(!entries.has(current)&&!coverRetry&&scope()!==null){coverRetry=true;void choose(current,false,false);}const pending=entries.get(current);if(pending){pending.priority='high';if(pending.img)pending.img.fetchPriority='high';}coverWaits.get(media)?.();}else{releaseCover(media);clearWarm();}});
    if(full||prime)queueMicrotask(()=>start());else firstObserver=watch(doc,media,'near',e=>{if(e.isIntersecting){firstObserver?.disconnect();start(e);}});
   }else queueMicrotask(()=>start());
  }
