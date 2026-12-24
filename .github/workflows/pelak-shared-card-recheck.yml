@@ -33,7 +33,7 @@ jobs:
       - run: node tests/seo-seller-entry.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
-      - run: node tests/category-card-matrix.e2e.mjs && node tests/phase4-card-parity.e2e.mjs && node scripts/qa-shared-link-gallery.mjs && node tests/public-photo-relay.e2e.mjs && node tests/web53-gallery-strip.e2e.mjs
+      - run: node tests/category-card-matrix.e2e.mjs && node tests/phase4-card-parity.e2e.mjs && node scripts/qa-shared-link-gallery.mjs && node tests/public-photo-relay.e2e.mjs && node tests/web53-gallery-strip.e2e.mjs && node tests/web55-swipe-wait.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
       - run: node scripts/qa-shared-card-scale.cjs

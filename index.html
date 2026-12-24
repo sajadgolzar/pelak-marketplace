@@ -1128,7 +1128,7 @@ html:not(.pelak-real-category-active) #pelakShowroomStrip[hidden][data-pelak-str
 #pelakShowroomTrack bdi,#pelakShowroomTrack small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #pelakShowroomStrip :focus-visible{outline:2px solid #1d5baa;outline-offset:-2px}
 </style>
-<script src="/pelak-showroom-strip.js?v=6" defer></script>
+<script src="/pelak-showroom-strip.js?v=7" defer></script>
 <style id="pelak-payment-services-style">
 #pelakPaymentServices{box-sizing:border-box;width:min(1120px,calc(100% - 32px));margin:12px auto 16px;border:1px solid #dfe6ef;border-radius:14px;background:#fff;color:#172a43}
 #pelakPaymentServices summary{box-sizing:border-box;cursor:pointer;min-height:44px;padding:8px 14px;list-style:none;display:flex;align-items:center;justify-content:space-between;font-weight:800}
@@ -1807,12 +1807,13 @@ function bindGesture(media,step,feedback=()=>{}){
  // cancel pointer events before pointerup, so track the actual touch separately.
  const control=e=>{const el=e.target.closest?.('button,a,input,select,textarea,summary');return !!el&&media.contains(el);};
  let start=null,touch=null,suppress=false;
- const vertical=(dx,dy)=>Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx);
- const horizontal=(dx,dy)=>Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.25;
+ const threshold=()=>Math.min(35,Math.max(18,Math.round((media.getBoundingClientRect?.().width||150)*.18)));
+ const vertical=(dx,dy)=>Math.abs(dy)>14&&Math.abs(dy)>Math.abs(dx)*1.1;
+ const horizontal=(dx,dy)=>Math.abs(dx)>=threshold()&&Math.abs(dx)>Math.abs(dy)*1.18;
  const finish=(dx,dy)=>{feedback(0);if(horizontal(dx,dy)){suppress=true;step(dx<0?1:-1);}};
  media.addEventListener('dragstart',e=>{if(e.target.tagName==='IMG')e.preventDefault();});
  media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.pointerType==='mouse'){e.preventDefault();media.focus({preventScroll:true});}try{media.setPointerCapture(e.pointerId);}catch{}});
- media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(vertical(dx,dy)){start=null;feedback(0);}else if(e.pointerType!=='touch'||!touch){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.25)feedback(dx);}});
+ media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(vertical(dx,dy)){start=null;feedback(0);}else if(e.pointerType!=='touch'||!touch){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.18)feedback(dx);}});
  media.addEventListener('pointerup',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(e.pointerType==='touch'&&touch)return;finish(dx,dy);});
  media.addEventListener('pointercancel',()=>{start=null;if(!touch)feedback(0);});
  media.addEventListener('touchstart',e=>{
@@ -1823,7 +1824,7 @@ function bindGesture(media,step,feedback=()=>{}){
   if(!touch)return;if(e.touches.length!==1){touch=null;start=null;feedback(0);return;}
   const t=Array.from(e.touches).find(x=>x.identifier===touch.id);if(!t)return;
   const dx=t.clientX-touch.x,dy=t.clientY-touch.y;
-  if(!touch.axis){if(vertical(dx,dy)){touch.axis='vertical';start=null;}else if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.25)touch.axis='horizontal';}
+  if(!touch.axis){if(vertical(dx,dy)){touch.axis='vertical';start=null;}else if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.18)touch.axis='horizontal';}
   if(touch.axis==='horizontal'){if(e.cancelable)e.preventDefault();feedback(dx);}
  },{passive:false});
  media.addEventListener('touchend',e=>{
@@ -1846,11 +1847,20 @@ function pump(){while(warming<1&&warmQueue.length&&!visiblePending.size){const j
 function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>waitVisibleCover(media),initialPriority='auto',warm=true,adoptInitial=false,primeOriginals=false}){
  if(galleries.has(media))return galleries.get(media);
  let dead=false,seq=0,current=0,displayed=-1,view=false,started=false,firstObserver,viewObserver,loadedScope=null,lastUser=0,clock=0,signAhead=null,gestureBound=false,initialAvailable=adoptInitial&&!!image;
- const entries=new Map();const doc=media.ownerDocument,win=doc.defaultView;let drag=null,coverRetry=false;
+ const entries=new Map();const doc=media.ownerDocument,win=doc.defaultView;let drag=null,coverRetry=false,queuedStep=0,waiting=null;
  const wrap=i=>(i+paths.length)%paths.length;
  const active=()=>!dead&&connected(media)&&visible();const inView=()=>viewObserver?view:viewport(media);
  const opts=()=>previewOptions({full,narrow:win.matchMedia?.('(max-width: 720px)').matches,connection:win.navigator?.connection});
  const scope=()=>signer.scope();
+ function setWait(i){
+  if(!waiting){
+   if(!doc.getElementById('pelak-gallery-wait-style')){const style=doc.createElement('style');style.id='pelak-gallery-wait-style';style.textContent='.pelak-gallery-next-wait{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:4px;max-width:96%;min-height:23px;padding:4px 6px;box-sizing:border-box;border-radius:8px;background:#10233fe6;color:#fff;font-size:10px;font-weight:700;line-height:1.55;text-align:center;pointer-events:none;white-space:normal}.pelak-gallery-next-wait[hidden]{display:none!important}.pelak-gallery-next-wait::before{content:"";flex:0 0 11px;width:11px;height:11px;border:2px solid #ffffff66;border-top-color:#fff;border-radius:50%;animation:pelak-photo-wait .8s linear infinite}@keyframes pelak-photo-wait{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.pelak-gallery-next-wait::before{animation:none}}';doc.head.append(style);}
+   waiting=doc.createElement('span');waiting.className='pelak-gallery-next-wait';waiting.setAttribute('role','status');waiting.setAttribute('aria-live','polite');waiting.setAttribute('aria-atomic','true');media.append(waiting);
+  }
+  waiting.textContent='در حال دریافت عکس '+number(i+1)+'…';waiting.hidden=false;media.setAttribute('aria-busy','true');
+ }
+ function clearWait(){if(waiting)waiting.hidden=true;media.removeAttribute('aria-busy');}
+
  const valid=e=>e&&e.scope!==null&&scope()===e.scope&&Date.now()-e.time<120000;
  function evict(i){const e=entries.get(i);if(!e)return;if(drag?.neighbor===e.img)feedback(0);prepared.delete(e);entries.delete(i);e.cancel=true;if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;}
  function trim(){for(const [i,e] of entries)if(i!==displayed&&i!==current)evict(i);}
@@ -1904,12 +1914,12 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   feedback(0);const old=displayed,oldEntry=entries.get(old);candidate.hidden=false;candidate.alt='عکس '+number(i+1)+' از '+number(paths.length)+' آگهی';
   candidate.dataset.pelakLoadedPhoto=paths[i];candidate.dataset.pelakFrame=String(i);
   if(image?.parentNode===media&&image!==candidate)image.replaceWith(candidate);else if(!candidate.isConnected)media.prepend(candidate);
-  image=candidate;displayed=i;loadedScope=e.scope;releaseCover(media);prepared.delete(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;if(counter)counter.textContent=number(i+1)+' از '+number(paths.length);
+  image=candidate;displayed=i;loadedScope=e.scope;clearWait();releaseCover(media);prepared.delete(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;if(counter)counter.textContent=number(i+1)+' از '+number(paths.length);
   if(retry)retry.hidden=true;media.classList.remove('pelak-image-waiting');onPaint(candidate,i,old);
   // One previous frame (bounded globally) makes reverse swipe instant. No duplicate download.
   if(oldEntry&&old!==i&&valid(oldEntry))reserve(oldEntry);
   for(const [j] of entries)if(j!==i&&j!==old&&j!==wrap(i+1))evict(j);
-  schedule(i);
+  schedule(i);if(queuedStep){const delta=queuedStep;queuedStep=0;queueMicrotask(()=>step(delta));}
  }
  async function choose(next,force=false,manual=true){
   if(!active()||!paths.length)return;
@@ -1919,13 +1929,18 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   const old=entries.get(i);
   // Cached decoded image is swapped synchronously, including its counter.
   if(!force&&valid(old)&&old.img?.complete&&old.img.naturalWidth&&old.ready){paint(i,old.img,old,n);return;}
-  onLoading(i,displayed);if(displayed<0&&inView())visiblePending.add(media);const priority=manual||inView()||full?'high':initialPriority==='high'?'high':'low';const e=build(i,priority,force);
+  if(manual)setWait(i);onLoading(i,displayed);if(displayed<0&&inView())visiblePending.add(media);const priority=manual||inView()||full?'high':initialPriority==='high'?'high':'low';const e=build(i,priority,force);
   if(full&&paths.length>1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=wrap(i+1);if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
-  try{const img=await e.task;e.ready=true;paint(i,img,e,n);}catch{if(active()&&n===seq){releaseCover(media);if(retry)retry.hidden=false;onError(i,displayed);}}
+  try{const img=await e.task;e.ready=true;paint(i,img,e,n);}catch{if(active()&&n===seq){queuedStep=0;clearWait();releaseCover(media);if(retry)retry.hidden=false;onError(i,displayed);}}
  }
- function step(delta){if(paths.length<2)return;if(displayed<0){if(!entries.has(0))void choose(0,true,true);return;}const next=wrap(current+delta);if(next!==current)void choose(next,false,true);}
- function dispose(){if(dead)return;feedback(0);dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
- function authChanged(){feedback(0);coverRetry=false;seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);if(scope()!==null&&inView())void choose(current,false,false);}}
+ function step(delta){if(paths.length<2)return;
+  if(displayed<0){queuedStep=delta;setWait(current);if(!entries.has(current))void choose(current,true,true);return;}
+  // Repeated swipes while a photo is in flight do not silently jump over another frame.
+  const next=wrap(displayed+delta);if(next===current&&displayed!==current&&entries.has(next))return;
+  if(next!==displayed)void choose(next,false,true);
+ }
+ function dispose(){if(dead)return;feedback(0);clearWait();queuedStep=0;dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
+ function authChanged(){feedback(0);clearWait();queuedStep=0;coverRetry=false;seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);if(scope()!==null&&inView())void choose(current,false,false);}}
  function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));if(counter){counter.hidden=paths.length<2;counter.textContent=number(Math.max(0,displayed)+1)+' از '+number(paths.length);}if(paths.length>1&&!gestureBound){bindGesture(media,step,feedback);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
  const ctl={choose,step,dispose,authChanged,updatePaths,scope:()=>loadedScope,loaded:()=>displayed,image:()=>image};const unsubscribe=signer.subscribe?.(ctl);
  galleries.set(media,ctl);gallerySet.add(ctl);ctl.media=media;
@@ -6792,8 +6807,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 54;</script>
-<script src="./pelak-platform-downloads.js?v=54" defer></script>
+<script>window.pelakLoadedWebBuild = 55;</script>
+<script src="./pelak-platform-downloads.js?v=55" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=35">
 <style id="pelak-footer-social-style">
@@ -6803,7 +6818,7 @@ footer.foot .pelak-footer-social a:focus-visible{outline:2px solid currentColor;
 </style>
 <script src="./pelak-visual-polish.js?v=37" defer></script>
 <script src="./pelak-price-entry.js?v=20261217-1" defer></script>
-<script src="./pelak-discovery-entry.js?v=54" defer></script>
+<script src="./pelak-discovery-entry.js?v=55" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
@@ -7419,7 +7434,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=6" defer></script>
-<script src="/pelak-category-live.js?v=28" defer></script>
+<script src="/pelak-category-live.js?v=29" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>
