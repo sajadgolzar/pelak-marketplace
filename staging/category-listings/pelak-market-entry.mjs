@@ -2,7 +2,7 @@ import {marketSubgroups,marketGroupForRow,marketGroupFromRoute} from './pelak-ma
 import {mountCategoryCatalog} from './pelak-category-catalog.mjs';
 import {mountStorefrontDirectory} from './pelak-storefronts.mjs';
 
-export function mountMarketEntry(root,db,{category,params,capabilities,initialFilters,geography,onOpenOwner,onMarketSectionChange}){
+export function mountMarketEntry(root,db,{category,params,capabilities,initialFilters,geography,onOpenOwner,onOpenStore,onMarketSectionChange}){
  const d=root.ownerDocument,nav=d.createElement('nav'),partNav=d.createElement('nav'),pane=d.createElement('section');
  nav.className='pelak-category-switch pelak-market-subgroups';nav.setAttribute('aria-label','زیرمجموعه‌های خدمات و کسب‌وکارها');
  partNav.className='pelak-category-switch';partNav.setAttribute('aria-label','نوع نمایش لوازم یدکی');
@@ -13,7 +13,7 @@ export function mountMarketEntry(root,db,{category,params,capabilities,initialFi
   for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.marketSubgroup===group));
   partNav.hidden=group!=='parts';for(const b of partNav.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
   const options={location:geography,initialFilters:initial?initialFilters:{},initialId:initial?params?.get?.('ad')??null:null,initialStoreId:initial?params?.get?.('store')??null:null};
-  if(group==='business'||mode==='stores')current=mountStorefrontDirectory(pane,db,{...options,category:group==='parts'?'parts':'business',heading:group==='parts'?'فروشگاه‌های لوازم یدکی':'کسب‌وکارها و فروشگاه‌های مجازی'});
+  if(group==='business'||mode==='stores')current=mountStorefrontDirectory(pane,db,{...options,category:group==='parts'?'parts':'business',heading:group==='parts'?'فروشگاه‌های لوازم یدکی':'کسب‌وکارها و فروشگاه‌های مجازی',onRegister:category==='business'&&group==='business'?onOpenStore:undefined});
   else current=mountCategoryCatalog(pane,db,{...options,category:group==='parts'?'parts':'services',marketGroup:group==='parts'?'':group,onRegister:capabilities.owner===true&&group!=='all'?onOpenOwner:undefined});
   initial=false;onMarketSectionChange?.(group,mode);
  };

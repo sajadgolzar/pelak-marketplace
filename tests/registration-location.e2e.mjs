@@ -92,7 +92,7 @@ try{for(const width of [320,390,1365]){
  for(const group of ['services','goods','business','parts']){
   const tab=market.locator('[data-market-subgroup='+group+']');await tab.click();
   assert.equal(await tab.getAttribute('aria-pressed'),'true');
-  if(group==='business')await p.getByRole('button',{name:'ثبت کسب‌وکار',exact:true}).waitFor();
+  if(group==='business')await p.getByRole('button',{name:'ثبت کسب‌وکار جدید',exact:true}).waitFor();
   else if(group==='parts'){
    const partPair=p.locator('#pelakRealCategoryHost .pelak-category-switch:not(.pelak-market-subgroups)');
    const ads=partPair.getByRole('button',{name:'آگهی‌های لوازم یدکی',exact:true}),stores=partPair.getByRole('button',{name:'فروشگاه‌های لوازم یدکی',exact:true});
