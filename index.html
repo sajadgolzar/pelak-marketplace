@@ -1772,7 +1772,11 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   const k=key(path,opts),generation=s.generation,cacheable=scope()!==null,now=Date.now();
   if(force)s.cache.delete(k);
   for(const [x,v] of s.cache)if(v.until<=now)s.cache.delete(x);
-  const known=cacheable&&s.cache.get(k);if(known)return known.task;
+  const known=cacheable&&s.cache.get(k);if(known){
+   if(!known.batch)return known.task;
+   if(!known.fallback)known.fallback=known.task.catch(()=>{if(scope()!==generation)throw Error('session changed');if(s.cache.get(k)===known)s.cache.delete(k);return sign(path,opts);});
+   return known.fallback;
+  }
   const request=()=>Promise.resolve().then(()=>db.storage.from(bucket).createSignedUrl(path,store?120:600,opts)).then(r=>{if(r?.error||!r?.data?.signedUrl)throw Error('photo unavailable');return r.data.signedUrl;});
   let pending=null;const early=G.pelakEarlyPublicCover;
   if(!force&&cacheable&&category==='auto'&&!store&&opts?.transform&&early?.until>now&&early.id===row.id&&early.path===path&&JSON.stringify(early.transform)===JSON.stringify(opts.transform)){G.pelakEarlyPublicCover=null;early.claimed=true;claimed={path,opts,task:early.imageTask};pending=early.task.catch(()=>request());}
@@ -1780,8 +1784,15 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   if(cacheable){while(s.cache.size>=120)s.cache.delete(s.cache.keys().next().value);s.cache.set(k,{task,until:Math.min(now+120000,expires)});task.catch(()=>{if(s.cache.get(k)?.task===task)s.cache.delete(k);});}
   return task;
  }
+ function primeOriginals(paths){
+  const generation=scope();if(generation===null||store)return;const api=db.storage.from(bucket);if(typeof api.createSignedUrls!=='function')return;
+  const now=Date.now(),selected=[...new Set(paths)].filter(validate).slice(0,8).filter(p=>{const e=s.cache.get(key(p,undefined));return !e||e.until<=now});if(!selected.length)return;
+  // Only short-lived authorization URLs are batched. No image bytes are fetched.
+  const batch=Promise.resolve().then(()=>api.createSignedUrls(selected,600)).then(r=>{if(r?.error||!Array.isArray(r?.data)||generation!==scope())throw Error('batch unavailable');return new Map(r.data.filter(x=>x?.path&&x?.signedUrl&&!x.error).map(x=>[x.path,x.signedUrl]));});
+  for(const p of selected){const k=key(p,undefined),task=batch.then(m=>{const url=m.get(p);if(!url)throw Error('photo unavailable');return url;});while(s.cache.size>=120)s.cache.delete(s.cache.keys().next().value);s.cache.set(k,{task,batch:true,until:Math.min(now+120000,expires)});task.catch(()=>{});}
+ }
  function invalidate(path,opts){s.cache.delete(key(path,opts));}
- return {sign,scope,invalidate,takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
+ return {sign,scope,invalidate,primeOriginals,takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
 }
 function publishLabel(r){const raw=r.published_at||null,date=new Date(raw||r.created_at||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':number(days)+' روز پیش');}
 function previewOptions({full=false,narrow=false,connection}={}){if(full)return undefined;const small=narrow||connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:{width:small?480:640,quality:small?58:68,resize:'contain'}};}
@@ -1803,7 +1814,7 @@ function viewport(media){const b=media.getBoundingClientRect();const w=media.own
 function canWarm(media,inView){const c=media.ownerDocument.defaultView.navigator?.connection;return (inView??viewport(media))&&!c?.saveData&&!['2g','slow-2g'].includes(c?.effectiveType)&&media.ownerDocument.visibilityState!=='hidden';}
 function reserve(entry){prepared.delete(entry);prepared.add(entry);while(prepared.size>6){const first=prepared.values().next().value;prepared.delete(first);first.evict();}}
 function pump(){while(warming<1&&warmQueue.length&&!visiblePending.size){const job=warmQueue.shift();if(!job.valid())continue;warming++;Promise.resolve().then(job.work).catch(()=>{}).finally(()=>{warming--;pump()});}}
-function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>{},initialPriority='auto',warm=true,adoptInitial=false}){
+function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>{},initialPriority='auto',warm=true,adoptInitial=false,primeOriginals=false}){
  if(galleries.has(media))return galleries.get(media);
  let dead=false,seq=0,current=0,displayed=-1,view=false,started=false,firstObserver,viewObserver,loadedScope=null,lastUser=0,clock=0,signAhead=null,gestureBound=false,initialAvailable=adoptInitial&&!!image;
  const entries=new Map();const doc=media.ownerDocument,win=doc.defaultView;
@@ -1860,7 +1871,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
  }
  async function choose(next,force=false,manual=true){
   if(!active()||!paths.length)return;
-  started=true;firstObserver?.disconnect();current=(next+paths.length)%paths.length;const n=++seq,i=current;
+  started=true;firstObserver?.disconnect();if(primeOriginals&&seq===0)signer.primeOriginals?.(paths);current=(next+paths.length)%paths.length;const n=++seq,i=current;
   if(manual){lastUser=Date.now();clock++;}
   if(retry)retry.hidden=true;
   const old=entries.get(i);
