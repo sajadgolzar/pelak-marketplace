@@ -1796,6 +1796,7 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
 }
 function publishLabel(r){const raw=r.published_at||null,date=new Date(raw||r.created_at||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':number(days)+' روز پیش');}
 function previewOptions({full=false,narrow=false,connection}={}){if(full)return undefined;const small=narrow||connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:{width:small?480:640,quality:small?58:68,resize:'contain'}};}
+// Physical direction is independent of page RTL and category: drag left = next; right = previous.
 function bindGesture(media,step){
  media.tabIndex=0;media.setAttribute('role','group');media.setAttribute('aria-label','عکس‌های آگهی؛ با کشیدن تصویر یا کلیدهای جهت‌دار ورق بزنید');media.classList.add('pelak-gallery-gesture');
  const control=e=>e.target.closest?.('button,a,input,select,textarea,summary');
@@ -1853,8 +1854,8 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   return e;
  }
  function schedule(i){
-  if(!active()||!warm||paths.length<2||!canWarm(media,inView())||scope()===null)return;
-  const next=(i+1)%paths.length;if(valid(entries.get(next)))return;
+  if(!active()||!warm||paths.length<2||i>=paths.length-1||!canWarm(media,inView())||scope()===null)return;
+  const next=i+1;if(valid(entries.get(next)))return;
   const ticket=++clock;
   if(warmQueue.length>=40)warmQueue.splice(0,warmQueue.length-39);warmQueue.push({valid:()=>active()&&ticket===clock&&displayed===i&&canWarm(media,inView()),work:async()=>{if(!active()||displayed!==i||ticket!==clock||!canWarm(media,inView()))return;const e=build(next,'low');reserve(e);await e.task;if(!e.cancel&&active()&&e.ready&&entries.get(next)===e&&next!==displayed)media.dataset.pelakPreparedFrame=String(next);}});
   pump();
@@ -1868,22 +1869,22 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   if(retry)retry.hidden=true;media.classList.remove('pelak-image-waiting');onPaint(candidate,i,old);
   // One previous frame (bounded globally) makes reverse swipe instant. No duplicate download.
   if(oldEntry&&old!==i&&valid(oldEntry))reserve(oldEntry);
-  for(const [j] of entries)if(j!==i&&j!==old&&j!==(i+1)%paths.length)evict(j);
+  for(const [j] of entries)if(j!==i&&j!==old&&j!==i+1)evict(j);
   schedule(i);
  }
  async function choose(next,force=false,manual=true){
   if(!active()||!paths.length)return;
-  started=true;firstObserver?.disconnect();if(primeOriginals&&seq===0)signer.primeOriginals?.(paths);current=(next+paths.length)%paths.length;const n=++seq,i=current;
+  started=true;firstObserver?.disconnect();if(primeOriginals&&seq===0)signer.primeOriginals?.(paths);current=Math.max(0,Math.min(paths.length-1,next));const n=++seq,i=current;
   if(manual){lastUser=Date.now();clock++;}
   if(retry)retry.hidden=true;
   const old=entries.get(i);
   // Cached decoded image is swapped synchronously, including its counter.
   if(!force&&valid(old)&&old.img?.complete&&old.img.naturalWidth&&old.ready){paint(i,old.img,old,n);return;}
   onLoading(i,displayed);if(displayed<0&&inView())visiblePending.add(media);const priority=manual||inView()||full?'high':initialPriority==='high'?'high':'low';const e=build(i,priority,force);
-  if(full&&paths.length>1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=(i+1)%paths.length;if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
+  if(full&&i<paths.length-1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=i+1;if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
   try{const img=await e.task;e.ready=true;paint(i,img,e,n);}catch{if(active()&&n===seq){releaseCover(media);if(retry)retry.hidden=false;onError(i,displayed);}}
  }
- function step(delta){if(paths.length>1)void choose(current+delta,false,true);}
+ function step(delta){if(paths.length<2)return;const next=Math.max(0,Math.min(paths.length-1,current+delta));if(next!==current)void choose(next,false,true);}
  function dispose(){if(dead)return;dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
  function authChanged(){seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);}}
  function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));if(counter){counter.hidden=paths.length<2;counter.textContent=number(Math.max(0,displayed)+1)+' از '+number(paths.length);}if(paths.length>1&&!gestureBound){bindGesture(media,step);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
@@ -7361,7 +7362,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=6" defer></script>
-<script src="/pelak-category-live.js?v=22" defer></script>
+<script src="/pelak-category-live.js?v=23" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>
