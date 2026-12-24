@@ -5490,7 +5490,7 @@ body.pelak-quick-edit-open{overflow:hidden}
  <div class="pelak-profile-location-field"><label for="pelakProfileCity">شهر فعالیت *</label><input id="pelakProfileCity" required minlength="2" maxlength="80" placeholder="مثلاً رشت"></div>
  <label>شماره کاری (اختیاری، عمومی)<input id="pelakProfilePhone" maxlength="22" inputmode="tel" placeholder="شماره تماس نمایشگاه"></label>
  <label class="wide">درباره نمایشگاه<textarea id="pelakProfileBio" maxlength="700" placeholder="معرفی کوتاه (اختیاری)"></textarea></label>
- <label class="pelak-showroom-upload">لوگو یا عکس پروفایل <span id="pelakProfileAvatarRequired" class="pelak-required-star" style="color:#c62828" aria-hidden="true">*</span><span class="pelak-showroom-upload-box"><input id="pelakProfileAvatarFile" type="file" accept="image/*,.heic,.heif" aria-required="true"><span class="pelak-showroom-upload-action" aria-hidden="true">انتخاب عکس</span><span id="pelakProfileAvatarFileName" class="pelak-showroom-file-name" aria-hidden="true"></span></span></label>
+ <label class="pelak-showroom-upload"><span>لوگو یا عکس پروفایل <span id="pelakProfileAvatarRequired" class="pelak-required-star" style="color:#c62828;display:inline" aria-hidden="true">*</span></span><span class="pelak-showroom-upload-box"><input id="pelakProfileAvatarFile" type="file" accept="image/*,.heic,.heif" aria-required="true"><span class="pelak-showroom-upload-action" aria-hidden="true">انتخاب عکس</span><span id="pelakProfileAvatarFileName" class="pelak-showroom-file-name" aria-hidden="true"></span></span></label>
  <div id="pelakProfileAvatarCrop" class="wide" hidden></div>
  <label class="pelak-showroom-upload">عکس کاور<span class="pelak-showroom-upload-box"><input id="pelakProfileCoverFile" type="file" accept="image/*"><span class="pelak-showroom-upload-action" aria-hidden="true">انتخاب عکس</span><span id="pelakProfileCoverFileName" class="pelak-showroom-file-name" aria-hidden="true"></span></span></label>
  <div class="wide"><button class="btn primary" type="submit" id="pelakProfileSave">ثبت نمایشگاه</button></div>
@@ -5514,7 +5514,7 @@ body.pelak-quick-edit-open{overflow:hidden}
   const existing=!!lastProfile, manage=pelakDealerIntent==='manage', header=$('pelakDealerSignupCta'), notice=$('pelakDealerModeNotice');
   header.textContent=user?(existing?'مدیریت نمایشگاه':'ثبت نمایشگاه'):(manage?'ورود برای مدیریت نمایشگاه':'ثبت نمایشگاه');
   $('pelakProfileSave').textContent=existing?'ذخیره تغییرات':'ثبت نمایشگاه';
-  $('pelakProfileAvatarRequired').hidden=existing;$('pelakProfileAvatarRequired').style.display=existing?'none':'';$('pelakProfileAvatarFile').setAttribute('aria-required',String(!existing));
+  $('pelakProfileAvatarRequired').hidden=existing;$('pelakProfileAvatarRequired').style.display=existing?'none':'inline';$('pelakProfileAvatarFile').setAttribute('aria-required',String(!existing));
   profileEl.hidden=!(user&&profileKnown&&(!manage||existing));
   notice.hidden=true;
   if(user&&!profileKnown){notice.textContent='در حال بررسی وضعیت نمایشگاه…';notice.hidden=false;}

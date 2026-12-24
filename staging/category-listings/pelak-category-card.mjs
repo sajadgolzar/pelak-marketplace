@@ -173,7 +173,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  if(source.length>1){counter.textContent='۱ از '+source.length.toLocaleString('fa-IR');media.append(counter);}
  const gallery=source.length&&db?.storage?.from?PublicCard.mountGallery({media,paths:source,signer,full,prime,primeOriginals:full&&!store,image,makeImage,counter:source.length>1?counter:null,retry:status,onAuthChanged(){discardPoster();fallback.hidden=false;},visible:()=>card.isConnected&&!closed, onPaint(candidate,i){image=candidate;loadedPath=source[i];loadedScope=signer.scope();fallback.hidden=true;discardPoster();status.hidden=true;},onLoading(i,shown){if(shown<0&&!poster)fallback.hidden=false;}}):null;
 
- const copy=el('div');copy.className='pelak-category-card-copy';const title=el('h3',row.title??row.name??'');title.dir='auto';copy.append(title);if(category!=='auto'){
+ const copy=el('div');copy.className='pelak-category-card-copy';const title=el('h3',row.title??row.name??'');title.dir='auto';if(category==='auto'&&!full&&idPattern.test(String(row.id))){const a=el('a',title.textContent);a.href='https://pelakauto.ir/ads/'+String(row.id).toLowerCase()+'/';a.style.color='inherit';a.style.textDecoration='none';title.replaceChildren(a);}copy.append(title);if(category!=='auto'){
   if(full||store)copy.append(el('p',[row.city,categoryName,row.intent==='wanted'?wantedName:null].filter(Boolean).join(' · ')));
   else{const chips=el('div');chips.className='pelak-category-chips';for(const value of [categoryName,row.city,row.intent==='wanted'?wantedName:null].filter(Boolean))chips.append(el('span',value));copy.append(chips);}
  }
@@ -214,10 +214,10 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  card.append(actions);if(shareBar?.children.length)card.append(shareBar);
  if(preview)PublicCard.assemble({card,media,body:copy,actions,social:shareBar});
  let social=null;
- if(!store&&category!=='auto'){
+ if(!store){
   const host=el('div');host.className='pelak-category-social-host';host.hidden=true;
   if(full)card.insertBefore(host,actions);else{shareBar.prepend(host);if(!shareBar.parentNode)card.append(shareBar);}
-  const bindSocial=()=>{if(!closed&&card.isConnected&&!social&&window.PelakCategorySocial?.bind)social=window.PelakCategorySocial.bind({db,listing:row,host,compact:!full});};
+  const bindSocial=()=>{const bind=category==='auto'?window.PelakCategorySocial?.bindVehicle:window.PelakCategorySocial?.bind;if(!closed&&card.isConnected&&!social&&bind)social=bind({db,listing:row,host,compact:!full});};
   queueMicrotask(bindSocial);window.addEventListener('pelak:category-social-ready',bindSocial);
   card.__pelakReleaseCategorySocial=()=>{window.removeEventListener('pelak:category-social-ready',bindSocial);social?.dispose?.();};
  }

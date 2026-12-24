@@ -43,6 +43,11 @@ jobs:
         env:
           PELAK_HISTORY_ENGINE: ${{matrix.engine}}
           PELAK_HISTORY_QA_OUTPUT: /tmp/pelak-stage76-history
+      - name: Free tools actual browser regression
+        run: node scripts/qa-tools-stage73.cjs
+        env:
+          PELAK_TOOL_ENGINE: ${{matrix.engine}}
+          PELAK_QA_OUTPUT: /tmp/pelak-stage76-tools
       - uses: actions/upload-artifact@v4
         if: always()
         with:
@@ -50,3 +55,4 @@ jobs:
           path: |
             /tmp/pelak-stage76-history/*.png
             /tmp/pelak-stage76-showroom/*.png
+            /tmp/pelak-stage76-tools/*.png
