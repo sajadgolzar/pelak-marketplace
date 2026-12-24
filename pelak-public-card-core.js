@@ -48,7 +48,14 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   for(const p of selected){const k=key(p,undefined),task=batch.then(m=>{const url=m.get(p);if(!url)throw Error('photo unavailable');return url;});while(s.cache.size>=120)s.cache.delete(s.cache.keys().next().value);s.cache.set(k,{task,batch:true,until:Math.min(now+120000,expires)});task.catch(()=>{});}
  }
  function invalidate(path,opts){s.cache.delete(key(path,opts));}
- return {sign,scope,invalidate,primeOriginals,takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
+ function relay(path){
+  if(!eligible||scope()===null||store||!validate(path)||!['auto','motor','parts','services','property','car_wanted','newspaper','jobs'].includes(category)||!/^([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(row.id||''))return '';
+  const list=category==='auto'?row.image_paths:row.photo_paths,i=Array.isArray(list)?list.indexOf(path):-1;
+  if(i<0||i>7)return '';const origin=G.location?.hostname==='pelakauto.com'||G.location?.hostname==='www.pelakauto.com'?'https://pelakauto.ir':G.location?.hostname==='pelakauto.ir'||G.location?.hostname==='www.pelakauto.ir'?'':'';
+  if(!origin&&!['pelakauto.ir','www.pelakauto.ir'].includes(G.location?.hostname))return '';
+  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'');
+ }
+ return {sign,scope,invalidate,primeOriginals,relay,takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
 }
 function publishLabel(r){const raw=r.published_at||null,date=new Date(raw||r.created_at||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':number(days)+' روز پیش');}
 function previewOptions({full=false,narrow=false,connection}={}){if(full)return undefined;const small=narrow||connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:{width:small?480:640,quality:small?58:68,resize:'contain'}};}
@@ -89,18 +96,19 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   if(e)evict(i);
   e={scope:scope(),time:Date.now(),img:null,cancel:false,priority};entries.set(i,e);
   e.evict=()=>{if(entries.get(i)===e&&i!==displayed&&i!==current)evict(i);};
-  const fetchImage=async(original)=>{
+  const bounded=(task,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('image connection timeout')),ms);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},err=>{clearTimeout(timer);reject(err);});});
+  const fetchImage=async(original,useRelay=false)=>{
    const o=original?undefined:opts();let url;
-   try{const signature=signer.sign(paths[i],o,force),earlyImage=signer.takeEarlyImage?.(paths[i],o);url=await signature;if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
+   try{const signature=useRelay?Promise.resolve(signer.relay?.(paths[i])):signer.sign(paths[i],o,force),earlyImage=useRelay?null:signer.takeEarlyImage?.(paths[i],o);url=await (signer.relay?.(paths[i])?bounded(signature,5000):signature);if(!url)throw Error('photo unavailable');if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
     if(i===0&&e.priority!=='high')await waitForTransfer();
     if(e.cancel||!active())throw Error('gallery inactive');
     if(earlyImage){try{const warmed=await earlyImage;if(warmed?.naturalWidth&&warmed.src===url&&!e.cancel&&active()&&(e.scope===null||e.scope===scope())){e.img=warmed;return warmed;}}catch{}}
     const candidate=makeImage?makeImage():doc.createElement('img');e.img=candidate;candidate.loading='eager';candidate.decoding='async';candidate.draggable=false;candidate.fetchPriority=e.priority;
-    await new Promise((resolve,reject)=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;candidate.onload=candidate.onerror=null;ok?resolve():reject(Error('image load'));};candidate.onload=()=>finish(true);candidate.onerror=()=>finish(false);candidate.src=url;if(candidate.complete&&candidate.naturalWidth)finish(true);});
+    await new Promise((resolve,reject)=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);candidate.onload=candidate.onerror=null;if(ok)resolve();else{candidate.removeAttribute('src');reject(Error('image load'));}};const timer=signer.relay?.(paths[i])?setTimeout(()=>finish(false),useRelay?12000:6000):null;candidate.onload=()=>finish(true);candidate.onerror=()=>finish(false);candidate.src=url;if(candidate.complete&&candidate.naturalWidth)finish(true);});
     if(candidate.decode)try{await candidate.decode()}catch{if(!candidate.naturalWidth)throw Error('image decode');}
     if(e.cancel||!active()||e.scope!==null&&e.scope!==scope()||!candidate.naturalWidth)throw Error('gallery inactive');
     return candidate;
-   }catch(err){if(!e.cancel&&active())signer.invalidate(paths[i],o);if(!original&&!e.cancel&&active())return fetchImage(true);throw err;}
+   }catch(err){if(!e.cancel&&active())signer.invalidate(paths[i],o);if(!e.cancel&&active()){if(!useRelay&&signer.relay?.(paths[i])){try{return await fetchImage(original,true);}catch{}}if(!original&&!useRelay)return fetchImage(true);}throw err;}
   };
   if(initialAvailable&&i===0&&!force&&image?.getAttribute('src')){
    initialAvailable=false;e.img=image;

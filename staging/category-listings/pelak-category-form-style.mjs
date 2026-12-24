@@ -2,6 +2,18 @@ export function installCategoryFormStyle(doc){
  if(doc.getElementById('pelak-category-owner-form-style'))return;
  const style=doc.createElement('style');style.id='pelak-category-owner-form-style';
  style.textContent=`
+.pelak-storefront-map{grid-column:1/-1;border:1px solid #d5e0ec;background:linear-gradient(145deg,#f9fbfe,#edf4fa);padding:12px;border-radius:16px;display:grid;gap:8px;min-width:0}
+.pelak-storefront-map>p{margin:0;color:#526b84;font-size:13px;font-weight:600}
+.pelak-storefront-map .pelak-map-launch{background:#10233f!important;color:#fff!important;border-radius:12px;min-height:44px;font-weight:800}
+.pelak-storefront-map .pelak-geo-map{display:block;width:100%;height:auto;max-height:360px;background:#e8f4f4;border-radius:14px;border:1px solid #bcd4d7}
+.pelak-storefront-map .pelak-geo-panel{display:grid;gap:9px;min-width:0}
+.pelak-storefront-map .pelak-geo-map-controls{display:flex;gap:7px;flex-wrap:wrap}
+.pelak-storefront-map .pelak-geo-map-controls button{flex:1}
+.pelak-storefront-map [hidden],.pelak-storefront-progress[hidden]{display:none!important}
+.pelak-storefront-progress{display:flex;justify-content:center;align-items:center;gap:10px;padding:12px;margin:6px 0;background:#e9f2fb;border-radius:12px;color:#163d67;font-weight:800;min-height:48px}
+.pelak-storefront-spinner{width:20px;height:20px;flex:0 0 20px;border:2px solid #b8d0e7;border-top-color:#173d66;border-radius:50%;animation:pelak-storefront-spin .75s linear infinite}
+@keyframes pelak-storefront-spin{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.pelak-storefront-spinner{animation:none}}
+
 .pelak-real-category-dialog.pelak-real-category-dialog--register{width:min(94vw,760px);box-sizing:border-box}
 .pelak-owner-shell,.pelak-ad-editor{direction:rtl;min-width:0;width:100%;max-width:760px;margin-inline:auto;box-sizing:border-box;color:#10233f;font:inherit;--p-line:#dae4ee;--p-green:#17683f;--p-muted:#54667c}
 .pelak-owner-shell *,.pelak-ad-editor *{box-sizing:border-box;min-width:0}

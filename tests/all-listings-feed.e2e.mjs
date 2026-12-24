@@ -39,9 +39,9 @@ function fixture(){
    }
    list.sort(sort);return {data:list.slice(offset,offset+limit),error:null};
   }
-  q.then=(yes,no)=>new Promise(resolve=>setTimeout(()=>resolve(run()),40)).then(yes,no);return q;
+  q.maybeSingle=async()=>{const r=run();return {...r,data:r.data?.[0]??null};};q.then=(yes,no)=>new Promise(resolve=>setTimeout(()=>resolve(run()),40)).then(yes,no);return q;
  }
- const db={auth:{getUser:async()=>({data:{user:null}})},from:t=>query(t==='pelak_category_public_listings'?'catalog':'shops'),rpc:(n,p)=>n==='pelak_search_public_v1'?query('car',p.p_filters):Promise.resolve({data:n==='pelak_property_market_ready_v1'?true:[],error:null})};
+ const db={auth:{getUser:async()=>({data:{user:null}})},from:t=>query(t==='pelak_category_public_listings'?'catalog':t==='listings'?'car':'shops'),rpc:(n,p)=>n==='pelak_search_public_v1'?query('car',p.p_filters):Promise.resolve({data:n==='pelak_property_market_ready_v1'?true:[],error:null})};
  window.db=db;
 }
 const server=createServer(async(req,res)=>{
@@ -88,4 +88,16 @@ try{
   console.log(JSON.stringify({engine,width,entry,all:132,search:subset.length,city:city.length,province:province.length,nearEnd:true,stableCursor:true,retry:true,errors:0}));
   await p.close();
  }
+ // Shared links open the specific ad in All, without applying the saved browsing location.
+ const targetPage=await browser.newPage({viewport:{width:390,height:844}});
+ await targetPage.route(/^https?:\/\//,r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ for(const [kind,id,mark] of [['car','11111111-2222-4333-8444-000000000001','car:11111111-2222-4333-8444-000000000001'],['ad','11111111-2222-4333-8444-000000000002','catalog:11111111-2222-4333-8444-000000000002']]){
+  await targetPage.goto(origin+'/fixture?standalone&focus='+kind+':'+id);
+  await targetPage.locator('[data-pelak-shared-focus="1"]').waitFor();assert.equal(await targetPage.locator('[data-pelak-shared-focus="1"]').getAttribute('data-pelak-all-id'),mark);
+  await targetPage.waitForFunction(()=>document.querySelectorAll('.pelak-unified-ad-feed [data-pelak-all-id]').length>=12);
+  assert.equal(await targetPage.locator('.pelak-all-search-input').inputValue(),'');
+  assert.equal(await targetPage.locator('[data-pelak-all-id="'+mark+'"]').count(),1);
+  assert.equal(await targetPage.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
+ }
+ console.log(JSON.stringify({sharedFocus:['car','category'],unfiltered:true,otherAds:true}));await targetPage.close();
 }finally{await browser.close();server.close();}

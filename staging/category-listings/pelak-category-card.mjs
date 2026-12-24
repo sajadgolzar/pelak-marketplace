@@ -184,7 +184,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  const actions=el('div');actions.className='pelak-category-card-actions';
  const url=publicAdURL(row,{store});
  // Use canonical .ir links only for sharing new categories; preserve the gallery click paths.
- const shareUrl=url&&row.category!=='auto'?'https://pelakauto.ir/market/'+(store?'shop':'ad')+'/'+String(row.id).toLowerCase()+'/':url;
+ const shareUrl=url&&row.category!=='auto'?'https://pelakauto.ir/market/'+(store?'shop':'ad')+'/'+String(row.id).toLowerCase()+'/#share':url;
  if(!full&&onOpen)actions.append(btn(store?'مشاهدهٔ فروشگاه':'مشاهده آگهی کامل ←',()=>onOpen(card)));
  else if(!full&&!store&&category!=='auto')actions.append(btn('مشاهده آگهی کامل ←',()=>openCategoryDetail(row,{db,sourceCard:card})));
  else if(!full&&url){const a=el('a',store?'مشاهدهٔ فروشگاه':'مشاهده آگهی کامل ←');a.href=url;actions.append(a);}
