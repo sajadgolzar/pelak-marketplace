@@ -83,7 +83,7 @@ try{for(const width of [320,390,1365]){
  await motorStores.click();await p.getByRole('button',{name:'ثبت فروشگاه',exact:true}).waitFor();await motorAds.click();await p.getByRole('button',{name:'＋ ثبت آگهی'}).waitFor();
  await p.locator('#pelakRealCategoryTabs button[data-category=services]').click();
  const market=p.locator('#pelakRealCategoryHost .pelak-market-subgroups');
- assert.equal(await market.getByRole('button').count(),4);
+ assert.equal(await market.getByRole('button').count(),5);assert.equal(await market.locator('[data-market-subgroup=all]').getAttribute('aria-pressed'),'true');
  for(const group of ['services','goods','business','parts']){
   const tab=market.locator('[data-market-subgroup='+group+']');await tab.click();
   assert.equal(await tab.getAttribute('aria-pressed'),'true');

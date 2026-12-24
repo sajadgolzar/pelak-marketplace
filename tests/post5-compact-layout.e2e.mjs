@@ -8,6 +8,7 @@ const service={...art,id:id(10),title:'خدمت آزمایشی',details:JSON.str
 const part={...art,id:id(11),category:'parts',title:'قطعه آزمایشی',details:JSON.stringify({'سازگار با چه خودرویی؟':'پژو ۲۰۶'}),published_at:'2026-12-10T00:00:00Z',photo_paths:[]};
 const wanted={...art,id:id(12),intent:'wanted',title:'درخواست آزمایشی',published_at:'2026-12-09T00:00:00Z',photo_paths:[]};
 const combinedRows=[art,service,part,wanted];
+const shop={id:id(21),category:'business',name:'فروشگاه آزمایشی',city:'رشت',neighborhood:'گلسار',description:'فروشگاه آزمایشی با عکس',trade_key:'craftshop',contact_phone:'+989888888888',published_at:art.published_at,avatar_path:id(21)+'/'+id(22)+'.jpg'};
 const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://127.0.0.1'),relative=u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname,f=path.resolve(root,'.'+relative);
  if(!f.startsWith(root+'/'))throw Error();
@@ -20,10 +21,10 @@ try{
  const configs=engine==='chromium'?[[320,false],[390,false],[390,true],[1280,false]]:engine==='webkit'?[[390,true],[1280,false]]:[[390,false],[1280,false]];
  for(const [width,pwa] of configs){
   const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',hasTouch:width<600});
-  const p=await ctx.newPage(),errors=[],writes=[],cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'};
+  let legacyShop=false;const p=await ctx.newPage(),errors=[],writes=[],avatarSigns=[],cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'};
   p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);
   await p.addInitScript(pwa=>{if(pwa)Object.defineProperty(navigator,'standalone',{value:true});
-    window.qaShared=[];Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>window.qaShared.push(payload)});
+    window.qaShared=[];window.qaStoreTicks=0;const nativeAnimate=Element.prototype.animate;Element.prototype.animate=function(...args){if(this.classList.contains('pelak-real-store-pill'))window.qaStoreTicks++;return nativeAnimate.apply(this,args);};Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>window.qaShared.push(payload)});
   },pwa);
   await p.route('**/*',async r=>{
    const req=r.request(),u=new URL(req.url()),n=u.pathname,b=req.postDataJSON?.();
@@ -32,7 +33,7 @@ try{
    if(!u.hostname.endsWith('supabase.co'))return r.abort();
    if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
    if(n.startsWith('/storage/v1/object/sign/')&&req.method()==='POST'){
-    const signed=n.replace('/storage/v1','').replace('/object/sign/',b?.transform?'/render/image/sign/':'/object/sign/')+'?token=qa';
+    if(n.includes('/pelak-storefront-avatars/'))avatarSigns.push(n);const signed=n.replace('/storage/v1','').replace('/object/sign/',b?.transform?'/render/image/sign/':'/object/sign/')+'?token=qa';
     return r.fulfill({json:{signedURL:signed},headers:cors});
    }
    if(process.env.PELAK_PREVIEW_DIR&&n.startsWith('/storage/v1/')&&req.method()==='GET'){const img=n.includes('/'+art.id+'/')?process.env.PELAK_PREVIEW_ART:root+'/pelak-sclass-hero.webp';if(img)return r.fulfill({path:img,contentType:img.endsWith('.jpg')?'image/jpeg':'image/webp',headers:cors});}
@@ -43,6 +44,9 @@ try{
     if(req.headers()['accept']?.includes('vnd.pgrst.object')&&json.length===1)json=json[0];
    } else if(n.endsWith('/pelak_category_public_listings')){const group=u.searchParams.get('category'),intent=u.searchParams.get('intent');if(group?.replaceAll(String.fromCharCode(34),'')==='in.(services,parts)'){json=combinedRows.filter(x=>!intent||intent==='eq.'+x.intent).sort((a,b)=>b.published_at.localeCompare(a.published_at));}else if(group==='eq.services')json=combinedRows.filter(x=>x.category==='services'&&(!intent||intent==='eq.'+x.intent));else if(group==='eq.parts')json=[part];else json=[art];}
    else if(n.endsWith('/pelak_public_showroom_directory'))json=[{verified:true,slug:'showroom-demo-1234',name:'نمایشگاه خودرو نمونه',city:'رشت'}];
+   else if(n.endsWith('/pelak_storefront_avatar_ready_v1'))json=true;
+   else if(n.endsWith('/pelak_public_category_storefronts')){const group=u.searchParams.get('category'),byId=u.searchParams.get('id');json=(!group||group.includes('business'))&&(!byId||byId==='eq.'+shop.id)?[{...shop,avatar_path:legacyShop?null:shop.avatar_path}]:[];if(req.headers()['accept']?.includes('vnd.pgrst.object')&&json.length===1)json=json[0];}
+   else if(n.endsWith('/pelak_search_storefronts_v1'))json=[{...shop,avatar_path:legacyShop?null:shop.avatar_path}];
    else if(n.endsWith('/pelak_property_market_ready_v1')||n.endsWith('/pelak_category_safety_ready_v1'))json=true;
    else if(n.endsWith('/pelak_category_social_api_v1')){
     if(b?.p_action==='status')json={enabled:process.env.PELAK_PREVIEW_SOCIAL==='1'};
@@ -84,7 +88,9 @@ try{
   assert.equal(await all.locator('[data-pelak-all-id]').count()>0,true);
   assert.equal(await p.locator('.pelak-all-search-input').inputValue(),'نقاشی');assert.equal(await p.locator('.pelak-all-search-input').isVisible(),false);
   await p.locator('#pelakRealCategoryTabs [data-category=services]').click();
-  const defaultMarket=p.locator('#pelakRealCategoryHost');await defaultMarket.getByText('نقاشی آزمایشی',{exact:true}).waitFor();assert.equal(await defaultMarket.getByText('نقاشی آزمایشی',{exact:true}).count(),1);assert.equal(await defaultMarket.locator('.pelak-category-card--listing').count(),4);for(const row of combinedRows)assert.equal(await defaultMarket.getByText(row.title,{exact:true}).count(),1);assert.deepEqual(await defaultMarket.locator('.pelak-category-card--listing h3').allTextContents(),combinedRows.map(row=>row.title));await saveShot('stage76-market-default');assert.equal(await defaultMarket.locator('[data-market-subgroup=all]').getAttribute('aria-pressed'),'true');await toggle.click();
+  const defaultMarket=p.locator('#pelakRealCategoryHost');await defaultMarket.getByText('نقاشی آزمایشی',{exact:true}).waitFor();assert.equal(await defaultMarket.getByText('نقاشی آزمایشی',{exact:true}).count(),1);assert.equal(await defaultMarket.locator('.pelak-category-card--listing').count(),4);for(const row of combinedRows)assert.equal(await defaultMarket.getByText(row.title,{exact:true}).count(),1);assert.deepEqual(await defaultMarket.locator('.pelak-category-card--listing h3').allTextContents(),combinedRows.map(row=>row.title));await saveShot('stage76-market-default');assert.equal(await defaultMarket.locator('[data-market-subgroup=all]').getAttribute('aria-pressed'),'true');
+  if(width===390&&!pwa){const pill=defaultMarket.locator('.pelak-real-store-pill'),image=pill.locator('img');await image.waitFor({state:'visible'});assert.match(await image.getAttribute('src'),/pelak-storefront-avatars/);assert.ok((await image.getAttribute('src')).includes(shop.id));assert.equal(await pill.count(),1);const before=await p.evaluate(()=>qaStoreTicks),signs=avatarSigns.length;await p.waitForFunction(n=>qaStoreTicks>n,before,{timeout:8500});assert.equal(avatarSigns.length,signs,'single merchant keeps rotating without another avatar signing request');assert.equal(await image.isVisible(),true);await saveShot('stage76-merchant-avatar-ticker');}
+  await toggle.click();
   const goods=p.locator('[data-market-subgroup=goods]');await goods.waitFor({state:'visible'});await goods.click();await defaultMarket.getByText('نقاشی آزمایشی',{exact:true}).waitFor();assert.equal(await defaultMarket.locator('.pelak-category-card--listing').count(),1);assert.equal(await defaultMarket.getByText('خدمت آزمایشی',{exact:true}).count(),0);assert.equal(await defaultMarket.getByText('قطعه آزمایشی',{exact:true}).count(),0);
   await saveShot('post5-category-filters');await p.locator('.pelak-compact-panel-foot button').click();
   assert.equal(await goods.isVisible(),false);await p.locator('#pelakRealCategoryHost .pelak-category-card--listing').first().scrollIntoViewIfNeeded();
@@ -92,6 +98,8 @@ try{
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
   if(width===390&&!pwa){
+   const pill=defaultMarket.locator('.pelak-real-store-pill');const pathBefore=await pill.locator('img').getAttribute('src');await pill.click();const profilePhoto=defaultMarket.locator('img.pelak-storefront-avatar');await profilePhoto.waitFor({state:'visible'});assert.equal(new URL(await profilePhoto.getAttribute('src')).pathname,new URL(pathBefore).pathname,'same profile photo in ticker and storefront');await saveShot('stage76-merchant-avatar-profile');
+   legacyShop=true;await p.locator('#pelakRealCategoryTabs [data-category=services]').click();await defaultMarket.locator('.pelak-real-store-pill').waitFor({state:'visible'});assert.match(await defaultMarket.locator('.pelak-real-store-pill').innerText(),/فروشگاه آزمایشی/);assert.equal(await defaultMarket.locator('.pelak-real-store-pill img').isVisible(),false);assert.equal(await defaultMarket.locator('.pelak-real-store-pill svg').isVisible(),true);legacyShop=false;
    await p.goto(origin+'/services/?section=goods',{waitUntil:'domcontentloaded'});
    const stand=p.locator('#pelakStandaloneToolbar');await stand.locator('input').waitFor();
    await p.locator('#category-content .pelak-category-card--listing').first().waitFor();
