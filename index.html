@@ -1578,11 +1578,11 @@ watchdog=setTimeout(close,1650);
     <span class="pelak-step-tab" data-step-indicator="4" role="listitem"><b>4</b><span>تماس و توضیحات</span></span>
     <span class="pelak-step-tab" data-step-indicator="5" role="listitem"><b>5</b><span>ذخیره</span></span>
   </div>
-  <p class="pelak-step-intro" id="pelakStepIntro">عکس‌های خودرو را انتخاب کنید؛ ارسال خصوصی هم‌زمان با تکمیل اطلاعات انجام می‌شود.</p>
+  <p class="pelak-step-intro" id="pelakStepIntro">عکس‌ها هم‌زمان با تکمیل اطلاعات، خصوصی بارگذاری می‌شوند. اگر فعلاً عکس نداری، مشخصات را تکمیل و پیش‌نویس را ذخیره کن.</p>
 </div>
 <section class="pelak-listing-step is-active" data-pelak-step="0" aria-label="مرحله اول: عکس خودرو">
   <h4 class="pelak-step-title span-all">📷 عکس خودرو</h4>
-  <div class="field"><label class="pelak-gallery-picker" for="photos">＋ انتخاب عکس از گالری<input accept="image/*,.heic,.heif" id="photos" multiple="" type="file" aria-describedby="guide-photos"/></label><small class="pelak-field-guide" id="guide-photos">تصاویر واضح و واقعی، اعتماد بیشتری ایجاد می‌کنند.</small><div aria-live="polite" class="pelak-upload-status" id="pelakPhotoStatus" role="status">0 از 8</div><div id="pelakSavedPhotoGrid" class="pelak-saved-photo-grid" hidden></div><div id="pelakEarlyPhotoGrid" class="pelak-early-photo-grid"></div><button id="pelakGallerySkipRejected" type="button" class="btn outline mini" hidden>ادامه بدون عکس</button><small class="hint">عکس‌ها پیش از ارسال برای موبایل کم‌حجم می‌شوند. در صورت قطع اتصال، پیش‌نویس و عکس‌های ذخیره‌شده حفظ می‌شوند؛ لازم نیست آگهی را دوباره بسازی.</small><small class="hint pelak-draft-photo-note">تصاویر از زمان انتخاب به‌صورت خصوصی ارسال و پس از ثبت به پیش‌نویس متصل می‌شوند و تنها پس از بازبینی و تأیید مدیر، نسخهٔ قابل انتشار آماده خواهد شد.</small></div>
+  <div class="field"><label class="pelak-gallery-picker" for="photos">＋ انتخاب عکس از گالری<input accept="image/*,.heic,.heif" id="photos" multiple="" type="file" aria-describedby="guide-photos"/></label><small class="pelak-field-guide" id="guide-photos">تصاویر واضح و واقعی، اعتماد بیشتری ایجاد می‌کنند.</small><small class="hint" id="pelakPhotoRequirement">تا ۸ عکس، هر کدام حداکثر ۱۰ مگابایت؛ برای ارسال جهت بررسی حداقل یک عکس سالم لازم است.</small><div aria-live="polite" class="pelak-upload-status" id="pelakPhotoStatus" role="status">0 از 8</div><div id="pelakSavedPhotoGrid" class="pelak-saved-photo-grid" hidden></div><div id="pelakEarlyPhotoGrid" class="pelak-early-photo-grid"></div><button id="pelakGallerySkipRejected" type="button" class="btn outline mini" hidden>ادامه بدون عکس</button><small class="hint">عکس‌ها پیش از ارسال برای موبایل کم‌حجم می‌شوند. در صورت قطع اتصال، پیش‌نویس و عکس‌های ذخیره‌شده حفظ می‌شوند؛ لازم نیست آگهی را دوباره بسازی.</small><small class="hint pelak-draft-photo-note">تصاویر از زمان انتخاب به‌صورت خصوصی ارسال و پس از ثبت به پیش‌نویس متصل می‌شوند و تنها پس از بازبینی و تأیید مدیر، نسخهٔ قابل انتشار آماده خواهد شد.</small></div>
 </section>
 <section class="pelak-listing-step" data-pelak-step="1" aria-label="مرحله دوم: مشخصات خودرو" hidden>
   <h4 class="pelak-step-title span-all">🚘 مشخصات خودرو</h4>
@@ -1624,7 +1624,7 @@ watchdog=setTimeout(close,1650);
 </section>
 <div class="pelak-step-navigation span-all">
   <button class="btn outline" type="button" id="pelakStepBack" hidden>→ مرحله قبل</button>
-  <button class="btn primary" type="button" id="pelakStepNext">مرحله بعد ←</button>
+  <button class="btn primary" type="button" id="pelakStepNext">ادامه به مشخصات خودرو ←</button>
   <p class="pelak-step-error" id="pelakStepError" role="status" aria-live="polite"></p>
 </div>
 </form><div class="notice hidden" id="sellerMessage" role="status"></div></div></div></section>
@@ -1990,6 +1990,13 @@ function pelakMakePublicContact(row){
 
 function pelakPublicPublishLabel(r){return window.PelakPublicCard.publishLabel(r);}
 function pelakPublicCardShell(item,row){
+ // Real, crawlable links for current public vehicle ads: regular clicks retain
+ // the existing in-page detail, while open-in-new-tab has a canonical URL.
+ const heading=item.querySelector('.card-body h3');
+ if(heading&&row.listing_status==='published'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(row.id||'')&&(row.expires_at==null||Date.parse(row.expires_at)>Date.now())){
+  const link=document.createElement('a');link.href='https://pelakauto.ir/ads/'+row.id.toLowerCase()+'/';link.className='pelak-public-title-link';link.style.cssText='color:inherit;text-decoration:none';link.textContent=heading.textContent;heading.replaceChildren(link);
+  link.addEventListener('click',event=>{event.stopPropagation();if(event.button!==0||event.ctrlKey||event.metaKey||event.shiftKey||event.altKey||typeof window.pelakOpenDetails!=='function')return;event.preventDefault();window.pelakOpenDetails(row,{admin:false,publicCard:item});});
+ }
  const time=document.createElement('div');time.className='pelak-publish-time';time.textContent=pelakPublicPublishLabel(row);item.querySelector('.card-body').append(time);
  const bottom=document.createElement('div');bottom.className='pelak-card-bottom card-actions';const open=document.createElement('button');open.type='button';open.className='pelak-card-open';open.textContent='مشاهده آگهی کامل';open.dataset.pelakDetailPending='1';open.disabled=true;bottom.append(open);item.append(bottom);
  const host=document.createElement('div');host.className='pelak-feed-social';host.dataset.pelakFeedPlaceholder='1';host.dataset.pelakUserText='1';const slot=document.createElement('div');slot.className='pelak-feed-social-slot';const skeleton=document.createElement('span');skeleton.className='pelak-social-skeleton';skeleton.setAttribute('aria-hidden','true');skeleton.innerHTML='<i></i><i></i><i></i>';slot.append(skeleton);host.append(slot);window.PelakPublicCard.assemble({card:item,media:item.querySelector('.car-photo'),body:item.querySelector('.card-body'),actions:bottom,social:host});
@@ -2444,7 +2451,7 @@ function pelakReturnHomeAfterLogin(){
  try{sessionStorage.removeItem('pelak_after_login_view');}catch{}
  pelakRememberDealerLogin('');
  const target=dealer||returnView||'listings';
- if(typeof window.pelakNavigate==='function')window.pelakNavigate(target,{noHistory:true,scroll:!!dealer});
+ if(typeof window.pelakNavigate==='function')window.pelakNavigate(target,{noHistory:true,scroll:!!(dealer||returnView)});
  if(!dealer&&!returnView)window.scrollTo(0,0);
 }
  function pelakFinishLogin(u,verified=false){user=u;pelakEmailCloseCode();$('password').value='';updateAuth();msg('sellerMessage',verified?'✅ ایمیلت تأیید شد و وارد پلاک شدی. خوش آمدی!':'✅ با موفقیت وارد پلاک شدی.','success');pelakReturnHomeAfterLogin();}
@@ -4994,9 +5001,9 @@ window.pelakOpenVipAssistant=pelakOpenVipLazily;
  function check(s){const invalid=firstInvalid(s);if(!invalid){notice('');return true;}notice(invalid[1]);const el=invalid[0];el?.focus?.({preventScroll:true});return false;}
  function show(s){step=Math.max(0,Math.min(4,s));parts.forEach((p)=>{const on=Number(p.dataset.pelakStep)===step;p.hidden=!on;p.classList.toggle('is-active',on)});
   form.querySelectorAll('[data-step-indicator]').forEach((el,i)=>{el.classList.toggle('is-active',i===step);el.classList.toggle('is-done',i<step);if(i===step)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});
-  back.hidden=step===0;next.hidden=step===4;
+  back.hidden=step===0;next.hidden=step===4;next.textContent=step===0?'ادامه به مشخصات خودرو ←':'مرحله بعد ←';
   if(step===4)pelakShowSellerContact();
-  $('pelakStepIntro').textContent=['عکس‌های خودرو را انتخاب کنید؛ ارسال خصوصی هم‌زمان با تکمیل اطلاعات انجام می‌شود.','اطلاعات اصلی خودرو را وارد کنید.','قیمت، کشور و وضعیت خودرو را مشخص کنید.','توضیحات آگهی را بررسی کنید.',(window.pelakPublishedRevisionPaths?.($('editingId').value)?'تغییرات را برای بررسی ارسال کنید.':'پیش‌نویس را ذخیره کنید.')][step];
+  $('pelakStepIntro').textContent=['عکس‌ها هم‌زمان با تکمیل اطلاعات، خصوصی بارگذاری می‌شوند. اگر فعلاً عکس نداری، مشخصات را تکمیل و پیش‌نویس را ذخیره کن.','اطلاعات اصلی خودرو را وارد کنید.','قیمت، کشور و وضعیت خودرو را مشخص کنید.','توضیحات آگهی را بررسی کنید.',(window.pelakPublishedRevisionPaths?.($('editingId').value)?'تغییرات را برای بررسی ارسال کنید.':'پیش‌نویس را ذخیره کنید.')][step];
   $('pelakTomanNote').innerHTML=$('currency').value==='IRR'?'برای قیمت‌های ایران مبلغ را به <strong>تومان</strong> وارد کنید. قیمت توافقی هم امکان‌پذیر است.':'قیمت با ارز انتخابی ثبت می‌شود. تبدیل ارز به تومان فقط با نرخ روز معتبر امکان‌پذیر است.';
   if(step===3){const price=$('priceNegotiable').checked?'توافقی':$('price').value+' '+($('currency').value==='IRR'?'تومان':$('currency').value);
    $('pelakListingSummary').textContent='خلاصه: '+[$('make').value,$('model').value,$('trim').value,window.pelakModelYearText($('year').value,$('make').value)].filter(Boolean).join(' ')+' | قیمت: '+price+' | '+$('country').value;}
@@ -5946,7 +5953,7 @@ function loadDictionary(){
  if(dictionaryLoaded)return Promise.resolve(true);
  if(dictionaryPending)return dictionaryPending;
  const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),6000);
- dictionaryPending=fetch('/pelak-site-language-dictionary.json?v=1',{signal:controller.signal,cache:'force-cache'}).then(async response=>{
+ dictionaryPending=fetch('/pelak-site-language-dictionary.json?v=2',{signal:controller.signal,cache:'force-cache'}).then(async response=>{
    if(!response.ok)throw Error('dictionary unavailable');const data=await response.json();
    if(!data||typeof data.d!=='object'||!data.d||typeof data.attrs!=='object'||!data.attrs)throw Error('dictionary invalid');
    d=data.d;attrs=data.attrs;dictionaryLoaded=true;return true;
@@ -6267,6 +6274,15 @@ html body #pelakDrawer #pelakPushToggle{box-sizing:border-box;display:flex;align
  }
  watchAuth();
  setInterval(()=>{if(!document.hidden)refresh().catch(()=>{});},15000);
+ function openSellEntryWhenReady(){
+  const url=new URL(location.href);
+  if(url.searchParams.get('pelakView')!=='sell'||typeof window.pelakNavigate!=='function')return;
+  if(!(typeof user!=='undefined'&&user)){try{sessionStorage.setItem('pelak_after_login_view',JSON.stringify({route:'sell',t:Date.now()}));}catch{}}
+  if(window.pelakNavigate('sell')!==true)return;
+  url.searchParams.delete('pelakView');history.replaceState(null,'',url.pathname+url.search+url.hash);
+ }
+ // Seller-intent navigation must not wait for images, optional assets or load.
+ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',openSellEntryWhenReady,{once:true});else openSellEntryWhenReady();
  window.addEventListener('load',()=>{
   warmUpWorker();
   refresh().catch(()=>{});

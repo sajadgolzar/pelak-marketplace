@@ -1,0 +1,52 @@
+import assert from 'node:assert/strict';
+import {readFile} from 'node:fs/promises';import {createServer} from 'node:http';import path from 'node:path';import {createRequire} from 'node:module';
+const PW=createRequire(import.meta.url)('playwright'),engine=process.env.PELAK_ENGINE||'chromium',root=process.cwd(),baseline=process.env.PELAK_SELLER_BASELINE;
+const id='11111111-2222-4333-8444-555555555555',uid='11111111-2222-4333-8444-555555555556',phone='+989120000011';
+const car={id,user_id:uid,listing_status:'published',expires_at:'2099-01-01T00:00:00Z',created_at:'2026-12-10T00:00:00Z',published_at:'2026-12-10T00:00:00Z',title:'خودرو آزمایشی',make:'BMW',model:'320',trim:'',year:2022,price:200000000,currency:'IRR',city:'رشت',country:'ایران',vehicle_status:'ready',image_paths:[]};
+const person={id:uid,aud:'authenticated',role:'authenticated',phone:phone.slice(1),phone_confirmed_at:'2026-12-01T00:00:00Z',created_at:'2026-12-01T00:00:00Z',app_metadata:{},user_metadata:{},identities:[]};
+const enc=x=>Buffer.from(JSON.stringify(x)).toString('base64url'),token=enc({alg:'HS256',typ:'JWT'})+'.'+enc({sub:uid,role:'authenticated',aud:'authenticated',exp:Math.floor(Date.now()/1000)+3600})+'.synthetic';
+const session={access_token:token,token_type:'bearer',expires_in:3600,refresh_token:'synthetic-local-only',user:person};
+const png=Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+aPI0AAAAASUVORK5CYII=','base64');
+const server=createServer(async(req,res)=>{try{
+ const u=new URL(req.url,'http://127.0.0.1'),relative=u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname,f=path.resolve(root,'.'+relative);
+ if(!f.startsWith(root+'/'))throw Error();
+ if(u.pathname==='/qa-slow-image.png'){await new Promise(r=>setTimeout(r,5000));res.setHeader('content-type','image/png');return res.end(png);}
+ const ext=path.extname(f),type={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'}[ext]||'application/octet-stream';
+ res.setHeader('content-type',type);let data=await readFile(baseline&&u.pathname==='/'?baseline:f);if(u.pathname==='/'&&u.searchParams.get('slow')==='1')data=Buffer.from(data.toString().replace('</body>','<img src="/qa-slow-image.png" width="1" height="1" alt="" style="position:fixed;bottom:0;left:0"></body>'));res.end(data);
+}catch{res.statusCode=404;res.end();}});
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+const browser=await PW[engine].launch({...(engine==='chromium'&&process.env.PELAK_CHROME?{executablePath:process.env.PELAK_CHROME}:{}),...(engine==='chromium'?{args:['--no-sandbox','--disable-dev-shm-usage']}:{} )});
+try{
+ for(const width of [320,390,1365]){
+  const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',hasTouch:width<600});const p=await ctx.newPage();const errors=[],auth=[],writes=[],cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS,PATCH,DELETE','access-control-allow-headers':'*'};p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);
+  await p.route('**/*',async r=>{const req=r.request(),u=new URL(req.url()),n=u.pathname,m=req.method();
+   if(n==='/api/public-feed')return r.fulfill({json:{v:1,snapshot:'2026-12-23T00:00:00Z',rows:[car],hasMore:false}});
+   if(u.origin===origin)return r.continue();
+   if(!u.hostname.endsWith('supabase.co'))return r.abort();
+   if(m==='OPTIONS')return r.fulfill({status:204,headers:cors});
+   let json=[];
+   if(n==='/auth/v1/otp'){auth.push('otp');assert.equal(req.postDataJSON().phone,phone);json={};}
+   else if(n==='/auth/v1/verify'){auth.push('verify');assert.equal(req.postDataJSON().token,'123456');json=session;}
+   else if(n==='/auth/v1/user')json=person;
+   else if(n==='/rest/v1/listings'||n.endsWith('/pelak_search_public_v1')){json=u.searchParams.get('user_id')?.startsWith('eq.')?[]:[car];if(req.headers()['accept']?.includes('vnd.pgrst.object')&&json.length===1)json=json[0];}
+   else if(n.endsWith('/pelak_property_market_ready_v1')||n.endsWith('/pelak_category_safety_ready_v1'))json=true;
+   else if(n.endsWith('/pelak_my_admin_role'))json=null;
+   else if(n.endsWith('/pelak_social_api_v1'))json={enabled:false};
+   if(n.startsWith('/storage/v1/')&&m==='POST')writes.push(n);
+   if(n==='/rest/v1/listings'&&m!=='GET')writes.push(n);
+   return r.fulfill({json,headers:cors});
+  });
+  let t=Date.now();await p.goto(origin+'/?pelakView=sell&slow=1',{waitUntil:'domcontentloaded'});
+  await p.locator('#authPanel #phoneNumber').waitFor({state:'visible'});const entry=Date.now()-t,ready=await p.evaluate(()=>document.readyState);console.log(JSON.stringify({engine,width,entryMs:entry,ready,baseline:!!baseline}));
+  if(!baseline){assert.notEqual(ready,'complete','seller entry should display before slow image completes');assert.equal(await p.locator('#sell').evaluate(e=>e.classList.contains('pelak-mode-sell')),true);}
+  await p.locator('#phoneNumber').fill('09120000011');await p.locator('#sendOtpBtn').click();await p.locator('#otpCode').waitFor({state:'visible'});await p.locator('#otpCode').fill('123456');await p.locator('#verifyOtpBtn').click();
+  await p.locator('#listingForm [data-pelak-step="0"]').waitFor({state:'visible'});await p.locator('#pelakStepNext').waitFor({state:'visible'});
+  assert.deepEqual(auth,['otp','verify']);if(!baseline){assert.match(await p.locator('#pelakPhotoRequirement').textContent(),/حداقل یک عکس سالم/);assert.match(await p.locator('#pelakStepIntro').textContent(),/پیش‌نویس/);assert.match(await p.locator('#pelakStepNext').textContent(),/مشخصات خودرو/);}
+  await p.locator('#pelakStepNext').click();await p.locator('#listingForm [data-pelak-step="1"]').waitFor({state:'visible'});await p.locator('#pelakStepBack').click();await p.locator('#listingForm [data-pelak-step="0"]').waitFor({state:'visible'});
+  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);assert.deepEqual(writes,[],'no storage or listing writes without selected photo or submit');
+  // Public card title is a genuine canonical link, ordinary clicks keep the modal.
+  await p.goto(origin+'/',{waitUntil:'domcontentloaded'});const card=p.locator('#carsGrid .car-card').first();await card.waitFor({state:'visible'});
+  if(!baseline){const title=card.locator('h3 a.pelak-public-title-link');assert.equal(await title.getAttribute('href'),'https://pelakauto.ir/ads/'+id+'/');await title.click();await p.locator('.pelak-detail-backdrop:not([hidden])').waitFor({state:'visible'});assert.equal(new URL(p.url()).origin,origin);await p.locator('.pelak-detail-close').click();}
+  assert.deepEqual(errors,[]);console.log('PASS',engine,width,'phone mock, first step, back, public card, no writes');await ctx.close();
+ }
+}finally{await browser.close();server.close();}
