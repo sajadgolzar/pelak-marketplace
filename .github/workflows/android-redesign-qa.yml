@@ -67,8 +67,12 @@ jobs:
           disable-animations: true
           script: |
             gradle -p android-native :app:connectedDebugAndroidTest --no-daemon -Pandroid.testInstrumentationRunnerArguments.class=com.pelakauto.nativeapp.MarketplaceNavigationTest,com.pelakauto.nativeapp.ListingPhotoSwipeWarmupTest,com.pelakauto.nativeapp.NativeSocialBarRegressionTest,com.pelakauto.nativeapp.RedesignGalleryParityTest,com.pelakauto.nativeapp.PublicShowroomTickerUiTest
+            adb install -r android-native/app/build/outputs/apk/debug/app-debug.apk
+            adb install -r android-native/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+            adb shell am instrument -w -r -e class com.pelakauto.nativeapp.RedesignGalleryParityTest com.pelakauto.nativepreview.redesignqa.test/androidx.test.runner.AndroidJUnitRunner > "$GITHUB_WORKSPACE/redesign-screenshot-tests.log" && cat "$GITHUB_WORKSPACE/redesign-screenshot-tests.log" && grep -F 'OK (4 tests)' "$GITHUB_WORKSPACE/redesign-screenshot-tests.log"
             mkdir -p "$GITHUB_WORKSPACE/redesign-screenshots"
             for name in redesign-vehicle-card redesign-category-card redesign-category-grid redesign-discover; do adb exec-out run-as com.pelakauto.nativepreview.redesignqa cat "files/$name.png" > "$GITHUB_WORKSPACE/redesign-screenshots/$name.png" && test -s "$GITHUB_WORKSPACE/redesign-screenshots/$name.png" || exit 1; done
+            python -c 'import pathlib,struct; f=list(pathlib.Path("redesign-screenshots").glob("*.png")); assert len(f)==4; assert all(p.read_bytes()[:8].hex()=="89504e470d0a1a0a" and min(struct.unpack(">II",p.read_bytes()[16:24]))>=100 for p in f)'
       - uses: actions/upload-artifact@v4
         with:
           name: pelak-redesign-emulator-screenshots
