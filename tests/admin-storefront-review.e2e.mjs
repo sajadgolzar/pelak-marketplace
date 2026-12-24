@@ -95,7 +95,8 @@ try {
   await page.waitForFunction(()=>fixture.rows.find(r=>r.id==='manual').status==='returned');
   await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('approved');
   await panel.getByText('فروشگاه هنر آزمایشی',{exact:true}).waitFor();
-  assert.ok(await panel.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
+  assert.ok(await art.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
+  assert.ok(await real.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
   await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('draft');
   await panel.getByText('پیش‌نویس آزمایشی',{exact:true}).waitFor();
   assert.equal(await panel.locator('article button').count(),0);
