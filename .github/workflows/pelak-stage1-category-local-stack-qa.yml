@@ -4,6 +4,7 @@ on:
     paths:
       - 'staging/category-listings/pelak-category-reservation-v2-STAGING.sql'
       - 'tests/category-reservation-local-stack.*'
+      - 'staging/stage76/**'
       - '.github/workflows/pelak-stage1-category-local-stack-qa.yml'
 permissions:
   contents: read
@@ -62,3 +63,10 @@ jobs:
           mkdir "$RUNNER_TEMP/pelak-stage1-qa-jpeg"
           ffmpeg -y -loglevel error -f lavfi -i 'color=c=white:size=128x96' -frames:v 1 -threads 1 "$RUNNER_TEMP/pelak-stage1-qa-jpeg/raw.jpg"
           QA_LOCAL_STATUS="$RUNNER_TEMP/supabase-stage1-local.json" QA_MEDIA="$RUNNER_TEMP/pelak-stage1-qa-jpeg" node tests/category-reservation-local-stack.mjs
+      - name: Stage 7.6 real isolated profile media and atomic registration
+        run: |
+          if [[ ! -f staging/stage76/profile-photo-web.sql ]]; then exit 0; fi
+          qa_db="$(jq -er .DB_URL "$RUNNER_TEMP/supabase-stage1-local.json")"
+          [[ "$qa_db" == postgresql://*@127.0.0.1:54322/postgres ]]
+          psql "$qa_db" -v ON_ERROR_STOP=1 -f staging/category-listings/pelak-storefront-avatar-release.sql -f staging/stage76/profile-photo-real-fixture.sql -f staging/stage76/profile-photo-fixture-functions.sql -f staging/stage76/profile-photo-web.sql -c "NOTIFY pgrst, 'reload schema';"
+          QA_LOCAL_STATUS="$RUNNER_TEMP/supabase-stage1-local.json" QA_MEDIA="$RUNNER_TEMP/pelak-stage1-qa-jpeg" node staging/stage76/qa-profile-photo-real.mjs
