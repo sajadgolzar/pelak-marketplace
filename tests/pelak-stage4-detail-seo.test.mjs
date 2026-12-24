@@ -37,3 +37,20 @@ test('category secondary slots remain row-bound, noindex-protected and request-f
  row={...row,category:'lost_documents'};assert.equal((await marketCover(ID,fetcher,now,1)).status,404);
  row={...ad,photo_paths:[path]};let single=await (await marketDetail(req,'ad',ID,fetcher,now)).text();assert.doesNotMatch(single,/data-pelak-public-count|data-pelak-public-gallery/);
 });
+
+test('category rescue fetch uses only the approved selected original, no thumbnail sign or upstream redirect',async()=>{
+ const calls=[];const fixture=async(input,opts)=>{
+  const u=new URL(input);calls.push([u.pathname,opts.method]);
+  if(u.pathname.startsWith('/rest/'))return Response.json([ad]);
+  if(opts.method==='POST'){
+   assert.deepEqual(JSON.parse(opts.body),{expiresIn:120});
+   return Response.json({signedURL:'/object/sign/pelak-category-photos/'+path+'?token=synthetic'});
+  }
+  assert.equal(u.pathname,'/storage/v1/object/sign/pelak-category-photos/'+path);assert.equal(opts.redirect,'manual');
+  return new Response(new Uint8Array([255,216,255,217]),{headers:{'Content-Type':'image/jpeg'}});
+ };
+ let out=await marketCover(ID,fixture,now,0,true);
+ assert.equal(out.status,200);assert.equal(calls.length,3);assert.equal(out.headers.get('Cache-Control'),'no-store');assert.equal(out.headers.get('Location'),null);
+ calls.length=0;out=await marketCover(ID,async(input,opts)=>new URL(input).pathname.startsWith('/rest/')?Response.json([{...ad,category:'lost_documents'}]):fixture(input,opts),now,0,true);
+ assert.equal(out.status,404);assert.equal(calls.length,0);
+});

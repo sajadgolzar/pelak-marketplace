@@ -44,3 +44,14 @@ test('relay fallback is limited to one attempt for the current high-priority fra
  assert.match(core,/!useRelay&&!e\.relayAttempted&&e\.priority==='high'&&i===current&&signer\.relay/);
  assert.match(core,/e\.relayAttempted=true;try\{return await fetchImage\(original,true\)/);
 });
+
+test('rescue failures reveal only bounded generic result, never forward an upstream redirect',async()=>{
+ const url='https://wzhnkciopeqdbnbknwun.supabase.co/storage/v1/object/sign/car-images/example?token=x';let calls=0;
+ const r=await relayPublicListingPhoto(url,async(u,opts)=>{calls++;assert.equal(opts.redirect,'manual');return new Response(null,{status:302,headers:{Location:'https://example.com/secret'}});});
+ assert.equal(r.status,503);assert.equal(r.headers.get('X-Pelak-Photo-Result'),'upstream-redirect');assert.equal(r.headers.get('Location'),null);assert.equal(calls,1);
+ for(const [status,label] of [[403,'upstream-4xx'],[503,'upstream-5xx']]){
+  const out=await relayPublicListingPhoto(url,async()=>new Response(null,{status}));assert.equal(out.headers.get('X-Pelak-Photo-Result'),label);
+ }
+ const err=await relayPublicListingPhoto(url,async()=>{throw new Error('private upstream token not to be returned')});
+ assert.equal(err.headers.get('X-Pelak-Photo-Result'),'fetch-error');assert.equal(await err.text(),'');
+});

@@ -186,3 +186,19 @@ test('Pages routes register bodyless HEAD handlers for vehicle ads, directory, c
  }
  const route=await import('../functions/ads/[id].js');const result=await route.onRequestHead({request:new Request('https://pelakauto.ir/ads/bad/',{method:'HEAD'}),params:{id:'bad'}});assert.equal(result.status,404);assert.equal(await result.text(),'');
 });
+
+test('rescue fetch signs only the original approved attachment and never follows upstream redirects',async()=>{
+ const row={...r,image_paths:['photos/front.jpg']},calls=[];
+ const res=await listingCover(id,async(url,opts)=>{
+  const u=new URL(url);calls.push([u.pathname,opts.method]);
+  if(u.pathname.startsWith('/rest/'))return Response.json([row]);
+  if(opts.method==='POST'){
+   assert.deepEqual(JSON.parse(opts.body),{expiresIn:120});
+   return Response.json({signedURL:'/object/sign/car-images/photos/front.jpg?token=fixture'});
+  }
+  assert.equal(u.pathname,'/storage/v1/object/sign/car-images/photos/front.jpg');
+  assert.equal(opts.redirect,'manual');
+  return new Response(new Uint8Array([255,216,255,217]),{headers:{'Content-Type':'image/jpeg'}});
+ },now,0,true);
+ assert.equal(res.status,200);assert.equal(calls.length,3);assert.equal(res.headers.get('Cache-Control'),'no-store');assert.equal(res.headers.get('Location'),null);
+});

@@ -50,17 +50,20 @@ export async function publicListingPreview(paths, fetcher, {thumbnail=false,orig
 // Optional same-origin fallback for a verified public listing photo. It never accepts a caller URL
 // or storage path. The endpoint must revalidate the listing and sign its selected attachment first.
 export async function relayPublicListingPhoto(signedURL,fetcher){
- const reject=()=>new Response(null,{status:503,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ const reject=reason=>new Response(null,{status:503,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Pelak-Photo-Result':reason}});
  try{
   const url=new URL(signedURL);
-  if(url.origin!==origin||!/^\/storage\/v1\/(?:render\/image\/sign|object\/sign)\/(?:car-images|pelak-category-photos)\//.test(url.pathname)||!url.searchParams.get('token'))return reject();
-  const response=await fetcher(url.href,{method:'GET',redirect:'error',signal:AbortSignal.timeout(6000)});
+  if(url.origin!==origin||!/^\/storage\/v1\/(?:render\/image\/sign|object\/sign)\/(?:car-images|pelak-category-photos)\//.test(url.pathname)||!url.searchParams.get('token'))return reject('invalid-source');
+  const response=await fetcher(url.href,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(6000)});
   const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase(),limit=6*1024*1024;
-  if(!response.ok||!['image/jpeg','image/webp','image/png','image/avif'].includes(type)||Number(response.headers.get('content-length'))>limit||!response.body)return reject();
+  if(!response.ok)return reject(response.status>=300&&response.status<400?'upstream-redirect':response.status>=500?'upstream-5xx':'upstream-4xx');
+  if(!['image/jpeg','image/webp','image/png','image/avif'].includes(type))return reject('invalid-media');
+  if(Number(response.headers.get('content-length'))>limit)return reject('too-large');
+  if(!response.body)return reject('empty');
   const reader=response.body.getReader(),parts=[];let total=0;
-  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit){await reader.cancel();return reject();}parts.push(value);}}finally{reader.releaseLock();}
-  if(total===0)return reject();
+  try{for(;;){const {done,value}=await reader.read();if(done)break;total+=value.byteLength;if(total>limit){await reader.cancel();return reject('too-large');}parts.push(value);}}finally{reader.releaseLock();}
+  if(total===0)return reject('empty');
   const bytes=new Uint8Array(total);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.byteLength;}
   return new Response(bytes,{headers:{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'cross-origin'}});
- }catch{return reject();}
+ }catch(e){return reject(e?.name==='TimeoutError'||e?.name==='AbortError'?'upstream-timeout':'fetch-error');}
 }
