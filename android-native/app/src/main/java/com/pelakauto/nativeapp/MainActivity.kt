@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -174,8 +177,20 @@ private fun ListingClose(onClose: () -> Unit, light: Boolean = false) {
 
 @Composable
 internal fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modifier) {
-    if (count > 1) Box(modifier.background(Color(0xD910233F), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-        Text("\u2066${index + 1}/$count\u2069", color = Color.White, fontSize = 12.sp)
+    if (count > 1) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Row(modifier.background(Color(0xB310233F), RoundedCornerShape(20.dp))
+            .padding(horizontal = 8.dp, vertical = 5.dp).testTag("gallery-dots"),
+            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            repeat(count) { i ->
+                Box(Modifier.size(7.dp).clip(CircleShape)
+                    .background(if (i == index) Color(0xFF23B873) else Color.Transparent)
+                    .border(1.dp, if (i == index) Color(0xFF23B873) else Color.White.copy(alpha = .8f), CircleShape)
+                    .testTag("gallery-dot-" + i).semantics {
+                        selected = i == index
+                        contentDescription = "تصویر ${i + 1} از $count"
+                    })
+            }
+        }
     }
 }
 
@@ -186,7 +201,7 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, pre
     val displayed = remember(paths, jwt) { mutableStateMapOf<String, Boolean>() }
     val warm = PrefetchAdjacentListingPhoto(paths, galleryLogicalIndex(pager.settledPage,paths.size), displayed.keys, jwt, ListingPhotoSize.GALLERY, enabled = preloadEnabled, cyclic = true)
     Box(Modifier.fillMaxWidth().aspectRatio(1.12f).clip(RoundedCornerShape(16.dp)).background(ListingTint)) {
-        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { physical ->
             val page = galleryLogicalIndex(physical,paths.size)
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
@@ -197,7 +212,7 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, pre
         Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
             Text("نمایش کامل عکس", color = Color.White, fontSize = 11.sp, modifier = Modifier.clickable { onOpen(galleryLogicalIndex(pager.currentPage,paths.size)) }.padding(9.dp))
         }
-        ListingPhotoCount(galleryLogicalIndex(pager.currentPage,paths.size), paths.size, Modifier.align(Alignment.BottomEnd).padding(10.dp))
+        ListingPhotoCount(galleryLogicalIndex(pager.currentPage,paths.size), paths.size, Modifier.align(Alignment.BottomCenter).padding(10.dp))
     }
 }
 
@@ -218,7 +233,7 @@ internal fun ListingDetailGalleryActions(
 
 internal fun swipePhotoPage(page: Int, count: Int, dx: Float, dy: Float, threshold: Float): Int {
     if (count < 1 || kotlin.math.abs(dx) < threshold || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.4f) return page
-    return galleryAdvance(page,count,if (dx < 0) 1 else -1)
+    return galleryAdvance(page,count,if (dx > 0) 1 else -1)
 }
 
 @Composable
@@ -2480,8 +2495,6 @@ internal fun CarPhoto(
 
 @Composable
 internal fun ListingPhotoWaiting() {
-    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
-        CircularProgressIndicator(Modifier.size(24.dp))
-        Text("در حال دریافت عکس…",fontSize=11.sp,color=Navy)
-    }
+    CircularProgressIndicator(Modifier.size(22.dp).testTag("gallery-photo-wait")
+        .semantics { contentDescription = "در حال دریافت عکس" }, color = Color(0xFF16834E), strokeWidth = 2.dp)
 }

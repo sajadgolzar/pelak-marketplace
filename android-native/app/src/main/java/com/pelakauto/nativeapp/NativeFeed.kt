@@ -67,7 +67,7 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
                 val pager = rememberCycleGalleryPager(count)
                 val displayed = remember(car.imagePaths) { mutableStateMapOf<String, Boolean>() }
                 val warm = if (!cached) PrefetchAdjacentListingPhoto(car.imagePaths, galleryLogicalIndex(pager.settledPage,count), displayed.keys, null, ListingPhotoSize.CARD, cyclic = true) else null
-                CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
                 HorizontalPager(state = pager,modifier = Modifier.fillMaxSize().testTag("feed-gallery-"+car.id),beyondViewportPageCount = 0) { physical ->
                     val i = galleryLogicalIndex(physical,count)
                     CarPhoto(car.imagePaths.getOrNull(i),car.title,null,
@@ -80,7 +80,7 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
                         })
                 }
                 }
-                ListingPhotoCount(galleryLogicalIndex(pager.currentPage,count),count,Modifier.align(Alignment.BottomEnd).padding(8.dp))
+                ListingPhotoCount(galleryLogicalIndex(pager.currentPage,count),count,Modifier.align(Alignment.BottomCenter).padding(8.dp))
             } else CarPhoto(null,car.title,null,Modifier.fillMaxSize())
         }
         HorizontalDivider()

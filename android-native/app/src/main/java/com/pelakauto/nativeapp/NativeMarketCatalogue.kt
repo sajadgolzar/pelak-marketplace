@@ -37,7 +37,7 @@ import java.math.BigDecimal
 
 internal val publicMarketCategories = setOf("property", "motor", "services", "parts", "car_wanted",
     "newspaper", "jobs", "lost_items", "lost_documents", "roommates")
-private val marketUuid = Regex("^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$", RegexOption.IGNORE_CASE)
+internal val marketUuid = Regex("^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$", RegexOption.IGNORE_CASE)
 private val marketTime = Regex("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$")
 internal fun marketPhotoPath(id: String, path: String): Boolean =
     marketUuid.matches(id) && path.startsWith("$id/") && path.endsWith(".jpg") &&
@@ -124,7 +124,7 @@ internal fun openOfficialMarketAd(context: Context, ad: NativeMarketAd, share: B
 
 @Composable
 internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
-    photoLoader: suspend (String) -> String? = { api.publicCategoryPhoto(ad.id,it) }, onOpen: () -> Unit) {
+    photoLoader: suspend (String) -> String? = { api.publicCategoryPhoto(ad.id,it) }, full: Boolean = false, onOpen: () -> Unit) {
     val count = ad.photos.size
     if (count == 0) {
         Box(Modifier.fillMaxSize().background(Color(0xFFEDF1F5)).clickable(onClick = onOpen), contentAlignment = Alignment.Center) {
@@ -136,7 +136,7 @@ internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
     val scope = rememberCoroutineScope()
     val urls = remember(ad.id,ad.photos) { mutableMapOf<String,Pair<Long,Deferred<String?>>>() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().testTag("category-gallery-" + ad.id),
             beyondViewportPageCount = if (count > 1) 1 else 0) { page ->
             val path = ad.photos[galleryLogicalIndex(page,count)]
@@ -162,7 +162,7 @@ internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
                         .diskCachePolicy(CachePolicy.DISABLED).memoryCacheKey("market-public:" + path)
                         .crossfade(false).build() }
                     AsyncImage(request, ad.title, Modifier.fillMaxSize().clickable(onClick = onOpen),
-                        contentScale = if (ad.category == "services") ContentScale.Fit else ContentScale.Crop,
+                        contentScale = if (full || ad.category == "services") ContentScale.Fit else ContentScale.Crop,
                         onSuccess = { loaded = true; failed = false },
                         onError = { failed = true })
                 }
@@ -171,7 +171,7 @@ internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
             }
         }
         }
-        ListingPhotoCount(galleryLogicalIndex(pager.currentPage,count),count,Modifier.align(Alignment.BottomEnd).padding(8.dp))
+        ListingPhotoCount(galleryLogicalIndex(pager.currentPage,count),count,Modifier.align(Alignment.BottomCenter).padding(8.dp))
     }
 }
 
@@ -181,6 +181,8 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
     onFavorite: (Car) -> Unit, onLogin: () -> Unit, onComments: (Car) -> Unit, onOpenCar: (Car) -> Unit,
     onChoose: (MarketplaceDestination) -> Unit) {
     val context = LocalContext.current
+    var selectedAd by remember(destination) { mutableStateOf<NativeMarketAd?>(null) }
+    selectedAd?.let { ad -> NativeMarketDetail(ad, api, onClose = { selectedAd = null }) }
     var query by rememberSaveable(destination.name) { mutableStateOf("") }
     var city by rememberSaveable(destination.name) { mutableStateOf("") }
     var revision by rememberSaveable(destination.name) { mutableIntStateOf(0) }
@@ -225,8 +227,8 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
                 if (car != null) NativeFeedCard(car,session,false,car.id in favoriteIds,favoriteBusy,
                     { onFavorite(car) },social,onLogin,{onComments(car)},{onOpenCar(car)})
                 else if (ad != null) NativeFeedCard(ad.cardPresentation(),null,false,false,false,null,null,{}, {},
-                    {openOfficialMarketAd(context,ad)},marketMedia = { NativeCategoryGallery(ad,api) {openOfficialMarketAd(context,ad)} },
-                    marketShare = {openOfficialMarketAd(context,ad,true)},marketDetailLabel = "مشاهده آگهی کامل · وب")
+                    {selectedAd=ad},marketMedia = { NativeCategoryGallery(ad,api) {selectedAd=ad} },
+                    marketShare = {openOfficialMarketAd(context,ad,true)},marketDetailLabel = "مشاهده آگهی کامل")
             }
         }
         item("market-footer") {

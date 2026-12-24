@@ -276,6 +276,16 @@ internal class PelakApi {
         }
     }
 
+    suspend fun publicMarketContact(ad: NativeMarketAd): String? = withContext(Dispatchers.IO) {
+        require(marketUuid.matches(ad.id) && ad.category in publicMarketCategories)
+        val expires = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",java.util.Locale.US)
+            .apply {timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
+        val rows=JSONArray(perform("/rest/v1/pelak_category_public_listings?select=contact_phone" +
+            "&id=eq." + ad.id + "&category=eq." + ad.category +
+            "&or=(expires_at.is.null,expires_at.gt." + Uri.encode(expires) + ")&limit=1"))
+        rows.optJSONObject(0)?.optString("contact_phone")?.takeIf(::marketContactValid)
+    }
+
     suspend fun publicCategoryPhoto(id: String, path: String): String? = withContext(Dispatchers.IO) {
         require(marketPhotoPath(id,path))
         val response = JSONObject(perform("/storage/v1/object/sign/pelak-category-photos/" + Uri.encode(path,"/"),

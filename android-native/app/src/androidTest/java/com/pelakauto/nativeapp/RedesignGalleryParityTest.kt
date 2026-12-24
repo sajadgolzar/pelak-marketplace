@@ -29,10 +29,10 @@ class RedesignGalleryParityTest {
     }
     private fun car(paths:List<String>)=Car("vehicle-fixture","","خودرو نمونه آزمایشی","پژو","۲۰۷","",1403,15000,"5500000000",false,"IRR","ایران","رشت","","ready","published",paths,"")
     @Test fun vehicleWrapsBothWaysInActualRtlAppAndRetainsControls() {
-        val paths=listOf("fixture/purple","fixture/green")
+        val paths=listOf("fixture/purple","fixture/green","fixture/blue")
         val cache=checkNotNull(context.imageLoader.memoryCache)
         val keys=paths.map{MemoryCache.Key(listingPhotoMemoryKey(it,null,ListingPhotoSize.CARD))}
-        keys.zip(listOf(android.graphics.Color.rgb(49,92,136),android.graphics.Color.rgb(20,130,80))).forEach{(key,color)->
+        keys.zip(listOf(android.graphics.Color.rgb(49,92,136),android.graphics.Color.rgb(20,130,80),android.graphics.Color.BLUE)).forEach{(key,color)->
             cache[key]=MemoryCache.Value(Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888).apply {eraseColor(color)})
         }
         try {
@@ -44,13 +44,16 @@ class RedesignGalleryParityTest {
                 }
             }
             val gallery=compose.onNodeWithTag("feed-gallery-vehicle-fixture")
-            compose.onNodeWithText("\u20661/2\u2069").assertIsDisplayed()
-            gallery.performTouchInput {swipeLeft()}
-            compose.onNodeWithText("\u20662/2\u2069").assertIsDisplayed()
-            gallery.performTouchInput {swipeLeft()}
-            compose.onNodeWithText("\u20661/2\u2069").assertIsDisplayed()
+            compose.onNodeWithTag("gallery-dot-0").assertIsSelected().assertIsDisplayed()
+            check(compose.onNodeWithTag("gallery-dot-0").fetchSemanticsNode().boundsInRoot.left > compose.onNodeWithTag("gallery-dot-1").fetchSemanticsNode().boundsInRoot.left)
             gallery.performTouchInput {swipeRight()}
-            compose.onNodeWithText("\u20662/2\u2069").assertIsDisplayed()
+            compose.onNodeWithTag("gallery-dot-1").assertIsSelected().assertIsDisplayed()
+            gallery.performTouchInput {swipeRight()}
+            compose.onNodeWithTag("gallery-dot-2").assertIsSelected().assertIsDisplayed()
+            gallery.performTouchInput {swipeRight()}
+            compose.onNodeWithTag("gallery-dot-0").assertIsSelected().assertIsDisplayed()
+            gallery.performTouchInput {swipeLeft()}
+            compose.onNodeWithTag("gallery-dot-2").assertIsSelected().assertIsDisplayed()
             compose.onNodeWithContentDescription("اشتراک‌گذاری").assertExists()
             compose.onNodeWithTag("open-listing-vehicle-fixture").assertIsDisplayed()
             capture("redesign-vehicle-card.png")
@@ -74,19 +77,19 @@ class RedesignGalleryParityTest {
             }
         }
         val gallery=compose.onNodeWithTag("category-gallery-$id")
-        compose.onNodeWithText("\u20661/2\u2069").assertIsDisplayed()
-        gallery.performTouchInput {swipeLeft()}
-        compose.onNodeWithText("\u20662/2\u2069").assertIsDisplayed()
-        gallery.performTouchInput {swipeLeft()}
-        compose.onNodeWithText("\u20661/2\u2069").assertIsDisplayed()
+        compose.onNodeWithTag("gallery-dot-0").assertIsSelected().assertIsDisplayed()
         gallery.performTouchInput {swipeRight()}
-        compose.onNodeWithText("\u20662/2\u2069").assertIsDisplayed()
+        compose.onNodeWithTag("gallery-dot-1").assertIsSelected().assertIsDisplayed()
+        gallery.performTouchInput {swipeRight()}
+        compose.onNodeWithTag("gallery-dot-0").assertIsSelected().assertIsDisplayed()
+        gallery.performTouchInput {swipeLeft()}
+        compose.onNodeWithTag("gallery-dot-1").assertIsSelected().assertIsDisplayed()
         compose.waitUntil(7_000){compose.onAllNodesWithContentDescription(ad.title).fetchSemanticsNodes().isNotEmpty()}
         capture("redesign-category-card.png")
     }
     @Test fun singleImageDoesNotPretendThereAreMorePhotos(){
         compose.setContent {MaterialTheme { ListingPhotoCount(0,1) }}
-        compose.onNodeWithText("\u20661/1\u2069").assertDoesNotExist()
+        compose.onNodeWithTag("gallery-dots").assertDoesNotExist()
     }
     @Test fun categoryAndDiscoverScreensAreCapturedAsRealComposeFixtures(){
         var showDiscover by mutableStateOf(false)

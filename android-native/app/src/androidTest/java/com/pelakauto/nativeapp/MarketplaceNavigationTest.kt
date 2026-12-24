@@ -57,4 +57,16 @@ class MarketplaceNavigationTest {
         compose.onNodeWithTag("open-listing-"+listing.id).performClick()
         compose.runOnIdle {check(opened)}
     }
+    @Test fun categoryNativeDetailUsesOnlyValidatedPublicContact() {
+        val listing=NativeMarketAd("12345678-1234-4234-8234-123456789abc","property","ملک آزمایشی",
+            "رشت",mapOf("نوع ملک" to "آپارتمان","private_number" to "do-not-show"),"1500000000","offer",emptyList(),null)
+        var contact:Pair<String,Boolean>?=null
+        compose.setContent { MaterialTheme {NativeMarketDetail(listing,PelakApi(),{},contactLoader={"+989000000001"},onDial={phone,sms->contact=phone to sms})} }
+        compose.onNodeWithTag("market-native-detail").assertIsDisplayed()
+        compose.onNodeWithTag("market-contact-dial").performClick()
+        compose.runOnIdle {check(contact==("+989000000001" to false)); check(marketDetailFacts(listing).single().first=="نوع ملک")}
+        compose.onNodeWithTag("market-contact-sms").performClick()
+        compose.runOnIdle {check(contact==("+989000000001" to true))}
+    }
+
 }

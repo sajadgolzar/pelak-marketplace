@@ -42,7 +42,8 @@ class ListingPhotoSwipeWarmupTest {
         }
         compose.runOnIdle { check(requests == 1); frame = true }
         compose.onNodeWithText("دریافت دوبارهٔ عکس").assertDoesNotExist()
-        compose.onNodeWithText("در حال دریافت عکس…").assertIsDisplayed()
+        compose.onNodeWithText("در حال دریافت عکس…").assertDoesNotExist()
+        compose.onNodeWithTag("gallery-photo-wait").assertIsDisplayed()
         compose.runOnIdle { check(!ready); release.complete(ImageBitmap(32, 32)) }
         compose.onNodeWithContentDescription("عکس بعدی آزمایشی").assertIsDisplayed()
         compose.runOnIdle { check(ready && requests == 1) }
