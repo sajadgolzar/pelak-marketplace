@@ -1,0 +1,41 @@
+name: PELAK stage8 metrics multi-client test only
+'on':
+  push:
+    branches:
+    - qa/stage8-20261224-isolated
+    paths:
+    - .github/workflows/pelak-stage8-metrics-concurrency-qa.yml
+permissions:
+  contents: read
+jobs:
+  metrics-concurrency:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    services:
+      postgres:
+        image: postgres:17.2
+        env:
+          POSTGRES_DB: pelak_metrics_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: pelak-fixture
+        ports:
+        - 5432:5432
+        options: --health-cmd="pg_isready -U postgres -d pelak_metrics_test" --health-interval=5s
+          --health-timeout=3s --health-retries=15
+    steps:
+    - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      with:
+        persist-credentials: false
+    - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+      with:
+        node-version: '22'
+    - name: Single-session behavior/ACL synthetic checks
+      run: 'npm install --prefix staging/stage8-metrics --no-save --ignore-scripts
+        --no-audit --no-fund @electric-sql/pglite@0.3.14
+
+        node staging/stage8-metrics/qa-metrics-cap.mjs'
+    - name: Multi-client localhost PostgreSQL rate-limit and duplicate tests
+      run: 'command -v psql || { sudo apt-get -qq update; sudo apt-get -qq install
+        -y --no-install-recommends postgresql-client; }
+
+        python3 staging/stage8-metrics/qa-metrics-concurrency.py'
