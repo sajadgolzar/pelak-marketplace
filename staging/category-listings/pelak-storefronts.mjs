@@ -46,6 +46,9 @@ export function storefrontAPI(db){
  
  return {
   account,
+  async revisionReady(){try{const r=await db.rpc('pelak_storefront_revision_ready_v1');return !r.error&&r.data===true;}catch{return false;}},
+  async publicCopy(id){if(!uuid.test(id??''))return null;return unpack(await db.from(pub).select('id,avatar_path').eq('id',id).maybeSingle());},
+  async beginRevision(id){await actor();if(!uuid.test(id??''))throw Error('شناسهٔ کسب‌وکار نامعتبر است.');return unpack(await db.rpc('pelak_storefront_begin_revision_v1',{p_id:id}));},
   async mine(k,verifiedOwner=null){const id=verifiedOwner||await actor();return unpack(await db.from(table).select(cols(await storefrontAvatarReady(db))).eq('category',key(k)).eq('owner_id',id).maybeSingle());},
   async save(k,p,id,expectedOwner=null){
    const u=await actor();if(expectedOwner&&u!==expectedOwner)throw Error('حساب کاربری تغییر کرده است.');k=key(k);const columns=cols(await storefrontAvatarReady(db));
@@ -57,8 +60,14 @@ export function storefrontAPI(db){
   },
   async avatar(k,row,file,owner){
    if(!await storefrontAvatarReady(db)||!uuid.test(row?.id??'')||!['draft','returned'].includes(row.status))throw Error('ویرایش عکس در دسترس نیست.');
-   const bucket=db.storage.from(avatarBucket);
-   const previous=row.avatar_path??null;let path=null;
+   await sameOwner(owner);const bucket=db.storage.from(avatarBucket);
+   const previous=row.avatar_path??null;let path=null;const published=row.status==='returned'&&await this.revisionReady()?await this.publicCopy(row.id):null;
+   // The former public avatar is recorded on approval; do not touch any
+   // untracked in-flight or still referenced image. Existing Storage RLS checks ownership.
+   if(file&&published){
+    const retired=unpack(await db.from(table).select('retired_avatar_path').eq('id',row.id).eq('owner_id',owner).maybeSingle())?.retired_avatar_path;
+    if(validAvatar(retired,row.id)&&retired!==previous&&retired!==published.avatar_path){await sameOwner(owner);await bucket.remove([retired]);}
+   }
    if(file){const jpeg=await prepareListingJpeg(file,{maxBytes:12*1024*1024,maxEdge:720,quality:.82,maxPixels:50_000_000,maxOutputBytes:1024*1024});await sameOwner(owner);path=row.id+'/'+crypto.randomUUID()+'.jpg';const result=await bucket.upload(path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false});if(result.error)throw Error('بارگذاری عکس ناموفق بود. دوباره تلاش کن.');}
    try{await sameOwner(owner);
    let q=db.from(table).update({avatar_path:path}).eq('id',row.id).eq('owner_id',owner).eq('category',key(k)).in('status',['draft','returned']);
@@ -66,7 +75,7 @@ export function storefrontAPI(db){
    const result=await q.select(cols(true)).maybeSingle();
    if(result.error||!result.data){throw Error('ذخیره عکس تأیید نشد. فرم محفوظ است؛ دوباره تلاش کن.');}
    let cleanupWarning=false;
-   if(validAvatar(previous,row.id)&&previous!==path){try{await sameOwner(owner);const removed=await bucket.remove([previous]);if(removed.error)cleanupWarning=true;else if(!Array.isArray(removed.data)||!removed.data.length){const check=await bucket.createSignedUrl(previous,1);cleanupWarning=!check.error&&Boolean(check.data?.signedUrl);}}catch{cleanupWarning=true;}}
+   if(validAvatar(previous,row.id)&&previous!==path&&previous!==published?.avatar_path){try{await sameOwner(owner);const removed=await bucket.remove([previous]);if(removed.error)cleanupWarning=true;else if(!Array.isArray(removed.data)||!removed.data.length){const check=await bucket.createSignedUrl(previous,1);cleanupWarning=!check.error&&Boolean(check.data?.signedUrl);}}catch{cleanupWarning=true;}}
    return {...result.data,...(cleanupWarning?{_avatarCleanupWarning:true}:{})};}catch(e){if(path){try{await sameOwner(owner);await bucket.remove([path]);}catch{}}throw e;}
   },
   async avatarURL(path,id){if(!validAvatar(path,id))return '';const r=await db.storage.from(avatarBucket).createSignedUrl(path,120);return !r.error?r.data?.signedUrl??'':'';},
@@ -185,12 +194,12 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
  try{await checkOwner();const target=pendingPhone;const r=await db.auth.verifyOtp({phone:target,token,type:'phone_change'});if(r.error)throw Error('کد تأیید نشد. دوباره امتحان کن.');const u=await checkOwner();if(!verifiedStorePhone(u)||'+'+String(u.phone).replace(/^\+/,'')!==target)throw Error('تأیید شماره در حساب ثبت نشد.');pendingPhone='';code.value='';phoneBox.hidden=true;status.textContent='شماره تأیید شد. حالا ارسال برای بررسی را بزن.';status.dataset.state='success';
  }catch(e){if(active)phoneMessage.textContent=e.message;}finally{phoneBusy=false;requestCode.disabled=verifyCode.disabled=false;}});
  verifyCode.hidden=true;phoneBox.append(phoneText,phoneNumber,requestCode,code,verifyCode,phoneMessage);
- let submitted=false;
+ let submitted=false,hasPublishedRevision=false;
  function progress(text){status.textContent=text;progressText.textContent=text;}
  async function persistStore(send){progress('در حال آماده‌سازی اطلاعات…');const cropped=photoFile?await crop.file():null;
   if(!active)return;progress('در حال ذخیره مشخصات…');row=await api.save(k,payload(send),row?.id,owner);if(!active)return;
   if(photoReady&&(cropped||photoRemove)){progress('در حال بارگذاری و ذخیره عکس…');row=await api.avatar(k,row,cropped,owner);avatarCleanupWarning=Boolean(row._avatarCleanupWarning);photoFile=null;photoRemove=false;crop.reset();}
-  if(send){if(!validAvatar(row.avatar_path,row.id))throw Error('عکس پروفایل ذخیره نشده است؛ بدون عکس درخواست ارسال نمی‌شود.');progress('در حال ارسال درخواست برای مدیریت…');await api.send(row.id,owner);submitted=true;if(active){row={...row,status:'pending'};form.hidden=true;phoneBox.hidden=true;status.dataset.state='success';status.textContent='درخواست ارسال شد و در انتظار تأیید مدیریت است.';}}
+  if(send){if(!validAvatar(row.avatar_path,row.id))throw Error('عکس پروفایل ذخیره نشده است؛ بدون عکس درخواست ارسال نمی‌شود.');progress('در حال ارسال درخواست برای مدیریت…');await api.send(row.id,owner);submitted=true;if(active){row={...row,status:'pending'};form.hidden=true;phoneBox.hidden=true;status.dataset.state='success';status.textContent=hasPublishedRevision?'درخواست ویرایش در انتظار تأیید مدیریت است؛ نسخهٔ قبلی همچنان نمایش داده می‌شود.':'درخواست ارسال شد و در انتظار تأیید مدیریت است.';controls.replaceChildren();}}
  }
  const save=el('button','ذخیرهٔ پیش‌نویس');save.type='submit';
  const actions=el('div');actions.className='pelak-ad-editor__actions pelak-storefront-actions';
@@ -211,7 +220,10 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
  }
  async function refresh(){
   const u=await api.account();if(owner&&owner!==u.id)throw Error('حساب کاربری تغییر کرده است.');owner=u.id;
-  row=await api.mine(k,u.id);photoReady=await storefrontAvatarReady(db);if(!active)return;
+  row=await api.mine(k,u.id);photoReady=await storefrontAvatarReady(db);let revisionReady=false,published=null;
+  if(row&&!registrationOnly&&k!=='stay'){revisionReady=await api.revisionReady();if(revisionReady)published=await api.publicCopy(row.id);}
+  hasPublishedRevision=Boolean(published);
+  if(!active)return;
   photoBox.hidden=!photoReady;photoBox.inert=!!row&&!['draft','returned'].includes(row.status);
   if(!photoFile){clearPreview();photo.hidden=true;removePhoto.hidden=!row?.avatar_path;if(photoReady&&row?.avatar_path){const path=row.avatar_path;void api.avatarURL(path,row.id).then(url=>{if(active&&!photoFile&&!photoRemove&&row?.avatar_path===path&&url){photo.src=url;photo.hidden=false;}}).catch(()=>{});}}
   phoneBox.hidden=k==='stay'||(!!row&&!['draft','returned'].includes(row.status))||verifiedStorePhone(u);
@@ -221,8 +233,14 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
   if(k==='business'){fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن',row?.trade_key??(Object.hasOwn(tradeById,initialTrade)?initialTrade:''));}
   form.hidden=!!row&&!['draft','returned'].includes(row.status);
   status.dataset.state='success';status.textContent=row?({draft:'پیش‌نویس ذخیره شد؛ هنوز ارسال نشده است.',pending:'درخواست ارسال شد و در انتظار تأیید مدیریت است.',returned:'برگشت برای اصلاح',approved:'نمایش عمومی فعال است',archived:'درخواست توسط مدیریت بایگانی شده است؛ برای درخواست بررسی مجدد با پشتیبانی تماس بگیر.'}[row.status]??''):'';
+  if(published&&row?.status==='returned'){heading.textContent='ویرایش '+(k==='business'?'کسب‌وکار':'فروشگاه');status.textContent='نسخهٔ تأییدشده همچنان نمایش داده می‌شود. تغییرات را برای بررسی مدیریت ارسال کن.';}
+  if(published&&row?.status==='pending')status.textContent='درخواست ویرایش در انتظار تأیید مدیریت است؛ نسخهٔ قبلی همچنان نمایش داده می‌شود.';
+  if(published&&row?.status==='archived')status.textContent='درخواست ویرایش بایگانی شده است؛ نسخهٔ قبلی همچنان نمایش داده می‌شود.';
   controls.replaceChildren();
-  if(row?.status==='approved'&&!registrationOnly)controls.append(btn('توقف نمایش عمومی',()=>void doAction(()=>api.publish(row.id,false))));
+  if(row?.status==='approved'&&!registrationOnly){
+   if(revisionReady&&published){const edit=btn('ویرایش کسب‌وکار و عکس',()=>void doAction(()=>api.beginRevision(row.id)));edit.className='pelak-ad-editor__primary';controls.append(edit);}
+   controls.append(btn('توقف نمایش عمومی',()=>void doAction(()=>api.publish(row.id,false))));
+  }
  }
  form.onsubmit=e=>{e.preventDefault();if(!validate())return;void doAction(async()=>{await persistStore(false);});};
  const heading=el('h2',k==='property'?'ثبت دفتر مشاور املاک':k==='business'?'ثبت کسب‌وکار':k==='stay'?'ثبت اقامتگاه':'ثبت فروشگاه');
@@ -256,5 +274,3 @@ export function mountStorefrontReview(root,db){
  const listener=db.auth.onAuthStateChange?.(()=>{++epoch;list.replaceChildren();for(const [a,b] of Object.entries(controls))b.textContent=labels[a];setTimeout(()=>{if(root.contains(nav))void render();},0);});
  void render();return ()=>{++epoch;listener?.data?.subscription?.unsubscribe?.();root.replaceChildren();};
 }
-
-

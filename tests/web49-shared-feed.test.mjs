@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
 import {parseSharedFocus,fetchSharedFocus} from '../staging/category-listings/pelak-all-category-search.mjs';
 import {storefrontPublicCategory,storefrontPublicScope} from '../staging/category-listings/pelak-storefront-routing.mjs';
 import {relayPublicListingPhoto} from '../pelak-listing-preview.mjs';
@@ -34,4 +35,12 @@ test('image relay rejects unknown origin, nonimage response and oversized conten
  let r=await relayPublicListingPhoto(url,async()=>new Response('not image',{headers:{'Content-Type':'text/html'}}));assert.equal(r.status,503);
  r=await relayPublicListingPhoto(url,async()=>new Response(new Uint8Array([1]),{headers:{'Content-Type':'image/png','Content-Length':'7000000'}}));assert.equal(r.status,503);
  r=await relayPublicListingPhoto(url,async()=>new Response(new Uint8Array([1,2]),{headers:{'Content-Type':'image/png'}}));assert.equal(r.status,200);assert.equal(r.headers.get('Cache-Control'),'no-store');assert.equal((await r.arrayBuffer()).byteLength,2);
+});
+
+// Public relay is a rescue path, not a second download for background photo preparation.
+test('relay fallback is limited to one attempt for the current high-priority frame',()=>{
+ const core=readFileSync('pelak-public-card-core.js','utf8');
+ assert.match(core,/relayAttempted:false/);
+ assert.match(core,/!useRelay&&!e\.relayAttempted&&e\.priority==='high'&&i===current&&signer\.relay/);
+ assert.match(core,/e\.relayAttempted=true;try\{return await fetchImage\(original,true\)/);
 });

@@ -62,13 +62,35 @@ function previewOptions({full=false,narrow=false,connection}={}){if(full)return 
 // Physical direction is independent of page RTL and category: drag left = next; right = previous.
 function bindGesture(media,step){
  media.tabIndex=0;media.setAttribute('role','group');media.setAttribute('aria-label','عکس‌های آگهی؛ با کشیدن تصویر یا کلیدهای جهت‌دار ورق بزنید');media.classList.add('pelak-gallery-gesture');
- const control=e=>e.target.closest?.('button,a,input,select,textarea,summary');
- let start=null,suppress=false;
+ // Keep vertical scrolling and pinch zoom enabled. Some iOS/WebView versions
+ // cancel pointer events before pointerup, so track the actual touch separately.
+ const control=e=>{const el=e.target.closest?.('button,a,input,select,textarea,summary');return !!el&&media.contains(el);};
+ let start=null,touch=null,suppress=false;
+ const vertical=(dx,dy)=>Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx);
+ const horizontal=(dx,dy)=>Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.25;
+ const finish=(dx,dy)=>{if(horizontal(dx,dy)){suppress=true;step(dx<0?1:-1);}};
  media.addEventListener('dragstart',e=>{if(e.target.tagName==='IMG')e.preventDefault();});
- media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.pointerType==='mouse'){e.preventDefault();media.focus({preventScroll:true});try{media.setPointerCapture(e.pointerId);}catch{}}});
- media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(Math.abs(dy)>18&&Math.abs(dy)>Math.abs(dx)){start=null;return;}if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.25&&e.pointerType!=='touch'){try{media.setPointerCapture(e.pointerId);}catch{}}});
- media.addEventListener('pointerup',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(Math.abs(dx)>=35&&Math.abs(dx)>Math.abs(dy)*1.25){suppress=true;step(dx<0?1:-1);}});
+ media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.pointerType==='mouse'){e.preventDefault();media.focus({preventScroll:true});}try{media.setPointerCapture(e.pointerId);}catch{}});
+ media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(vertical(dx,dy))start=null;});
+ media.addEventListener('pointerup',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(e.pointerType==='touch'&&touch)return;finish(dx,dy);});
  media.addEventListener('pointercancel',()=>{start=null;});
+ media.addEventListener('touchstart',e=>{
+  if(e.touches.length!==1||control(e)){touch=null;start=null;return;}
+  const t=e.changedTouches[0];if(!t)return;suppress=false;touch={id:t.identifier,x:t.clientX,y:t.clientY,axis:null};
+ },{passive:true});
+ media.addEventListener('touchmove',e=>{
+  if(!touch)return;if(e.touches.length!==1){touch=null;start=null;return;}
+  const t=Array.from(e.touches).find(x=>x.identifier===touch.id);if(!t)return;
+  const dx=t.clientX-touch.x,dy=t.clientY-touch.y;
+  if(!touch.axis){if(vertical(dx,dy)){touch.axis='vertical';start=null;}else if(Math.abs(dx)>12&&Math.abs(dx)>Math.abs(dy)*1.25)touch.axis='horizontal';}
+  if(touch.axis==='horizontal'&&e.cancelable)e.preventDefault();
+ },{passive:false});
+ media.addEventListener('touchend',e=>{
+  if(!touch)return;const t=Array.from(e.changedTouches).find(x=>x.identifier===touch.id);if(!t)return;
+  const previous=touch;touch=null;start=null;if(previous.axis==='vertical'||e.touches.length)return;
+  const dx=t.clientX-previous.x,dy=t.clientY-previous.y;if(horizontal(dx,dy)&&e.cancelable)e.preventDefault();finish(dx,dy);
+ },{passive:false});
+ media.addEventListener('touchcancel',()=>{touch=null;start=null;},{passive:true});
  media.addEventListener('click',e=>{if(suppress&&!control(e)){suppress=false;e.preventDefault();e.stopImmediatePropagation();}},true);
  media.addEventListener('keydown',e=>{if(e.target!==media||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();step(e.key==='ArrowLeft'?1:-1);});
 }
@@ -94,7 +116,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
  function build(i,priority,force=false){
   let e=entries.get(i);if(!force&&valid(e)){e.priority=priority;if(e.img)e.img.fetchPriority=priority;return e;}
   if(e)evict(i);
-  e={scope:scope(),time:Date.now(),img:null,cancel:false,priority};entries.set(i,e);
+  e={scope:scope(),time:Date.now(),img:null,cancel:false,priority,relayAttempted:false};entries.set(i,e);
   e.evict=()=>{if(entries.get(i)===e&&i!==displayed&&i!==current)evict(i);};
   const bounded=(task,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('image connection timeout')),ms);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},err=>{clearTimeout(timer);reject(err);});});
   const fetchImage=async(original,useRelay=false)=>{
@@ -108,7 +130,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
     if(candidate.decode)try{await candidate.decode()}catch{if(!candidate.naturalWidth)throw Error('image decode');}
     if(e.cancel||!active()||e.scope!==null&&e.scope!==scope()||!candidate.naturalWidth)throw Error('gallery inactive');
     return candidate;
-   }catch(err){if(!e.cancel&&active())signer.invalidate(paths[i],o);if(!e.cancel&&active()){if(!useRelay&&signer.relay?.(paths[i])){try{return await fetchImage(original,true);}catch{}}if(!original&&!useRelay)return fetchImage(true);}throw err;}
+   }catch(err){if(!e.cancel&&active())signer.invalidate(paths[i],o);if(!e.cancel&&active()){if(!useRelay&&!e.relayAttempted&&e.priority==='high'&&i===current&&signer.relay?.(paths[i])){e.relayAttempted=true;try{return await fetchImage(original,true);}catch{}}if(!original&&!useRelay)return fetchImage(true);}throw err;}
   };
   if(initialAvailable&&i===0&&!force&&image?.getAttribute('src')){
    initialAvailable=false;e.img=image;

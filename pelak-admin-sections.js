@@ -331,7 +331,7 @@
     if(key==='property'){try{const ready=await db.rpc('pelak_property_market_ready_v1');if(!storeCurrent(epoch,actor))return;propertyReady=!ready.error&&ready.data===true;}catch{if(!storeCurrent(epoch,actor))return;propertyReady=false;}}
     // Fetch the private avatar pointer only when the feature is present. A transient failure
     // must not be interpreted as a known no-photo row or bypass the review gate.
-    let avatarReady=false;const [cap,moderation]=await Promise.all([db.rpc('pelak_storefront_avatar_ready_v1'),Promise.resolve(db.rpc('pelak_storefront_moderation_ready_v1')).catch(()=>null)]);if(!storeCurrent(epoch,actor))return;
+    let avatarReady=false;const [cap,moderation,revision]=await Promise.all([db.rpc('pelak_storefront_avatar_ready_v1'),Promise.resolve(db.rpc('pelak_storefront_moderation_ready_v1')).catch(()=>null),Promise.resolve(db.rpc('pelak_storefront_revision_ready_v1')).catch(()=>null)]);if(!storeCurrent(epoch,actor))return;
     const moderationReady=moderation?.data===true&&!moderation.error;
     storeStatus.querySelector('option[value="archived"]').hidden=!moderationReady;
     if(status==='archived'&&!moderationReady){storeStatus.value='pending';storePage=0;return void loadStorePage();}
@@ -342,11 +342,14 @@
     if(!storeCurrent(epoch,actor))return;
     if(error||!Array.isArray(data)||data.some(r=>r.category!==key||r.status!==status||(avatarReady&&!Object.hasOwn(r,'avatar_path'))))throw Error('پاسخ فهرست معتبر نیست.');
     if(!data.length&&storePage>0){storePage--;return void loadStorePage();}
-    const rows=data.slice(0,30);
+    const rows=data.slice(0,30);let revisionIds=new Set();
+    if(revision?.data===true&&!revision.error&&status!=='approved'&&rows.length){try{const published=await db.from('pelak_public_category_storefronts').select('id').in('id',rows.map(r=>r.id));if(!storeCurrent(epoch,actor))return;if(!published.error&&Array.isArray(published.data))revisionIds=new Set(published.data.map(r=>r.id));}catch{if(!storeCurrent(epoch,actor))return;}}
+
     storeNotice.textContent=rows.length?'صفحه '+(storePage+1).toLocaleString('fa-IR')+' · '+rows.length.toLocaleString('fa-IR')+' درخواست':'درخواست با این وضعیت پیدا نشد.';
     storeRows.replaceChildren(...rows.map(row=>{
      const card=storeEl('article',undefined,'pelak-admin-showroom-card');
      card.append(storeEl('strong',row.name),storeEl('p',[row.city,row.neighborhood,storefrontTrades[row.trade_key]?.[0]].filter(Boolean).join(' · ')),storeEl('p',row.description),storeEl('p',storeStates[row.status],'hint'));
+     if(revisionIds.has(row.id))card.append(storeEl('p','ویرایش شده • نسخهٔ قبلی فعال است','hint'));
      const actions=storeEl('div',undefined,'pelak-admin-showroom-manage-actions');
      const action=(caption,rpc,args,photoGate=null)=>{
       const b=storeEl('button',caption,'btn outline mini');b.type='button';

@@ -2,7 +2,7 @@
 self.addEventListener('install', () => self.skipWaiting());
 
 // Only cache public site assets. Never cache Supabase API, private photos or auth.
-const PELAK_CACHE = 'pelak-public-shell-v25';
+const PELAK_CACHE = 'pelak-public-shell-v27';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
@@ -170,4 +170,3 @@ self.addEventListener('notificationclick', event => {
     return clients.openWindow(url.href);
   })());
 });
-

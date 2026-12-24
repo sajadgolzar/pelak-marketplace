@@ -65,9 +65,17 @@ try{
   await car.locator('.car-photo').press('ArrowLeft');await ccount.filter({hasText:'۳ از ۳'}).waitFor();await car.locator('.car-photo').press('ArrowLeft');await p.waitForTimeout(100);assert.match(await ccount.textContent(),/۳ از ۳/);await car.locator('.car-photo').press('ArrowRight');await ccount.filter({hasText:'۲ از ۳'}).waitFor();
   const carSwipe=async forward=>car.locator('.car-photo').evaluate((el,f)=>{const b=el.getBoundingClientRect(),base={bubbles:true,pointerType:'touch',pointerId:45,isPrimary:true,button:0,clientY:b.y+b.height*.45};el.dispatchEvent(new PointerEvent('pointerdown',{...base,clientX:b.x+b.width*(f?.90:.15)}));el.dispatchEvent(new PointerEvent('pointermove',{...base,clientX:b.x+b.width*.5}));el.dispatchEvent(new PointerEvent('pointerup',{...base,clientX:b.x+b.width*(f?.15:.90)}));},forward);
   await carSwipe(true);await ccount.filter({hasText:'۳ از ۳'}).waitFor();await carSwipe(false);await ccount.filter({hasText:'۲ از ۳'}).waitFor();
+  // iOS may cancel the PointerEvent path while actual touch events continue.
+  const touchSwipe=async(locator,forward)=>locator.evaluate((el,f)=>{const b=el.getBoundingClientRect(),y=b.y+b.height*.45,x=b.x+b.width*(f?.90:.15),end=b.x+b.width*(f?.15:.90),p={bubbles:true,pointerType:'touch',pointerId:56,isPrimary:true,button:0,clientY:y};const point=x=>({identifier:56,clientX:x,clientY:y});const event=(type,pts,changed)=>{const ev=new Event(type,{bubbles:true,cancelable:true});Object.defineProperties(ev,{touches:{value:pts},changedTouches:{value:changed}});el.dispatchEvent(ev);};el.dispatchEvent(new PointerEvent('pointerdown',{...p,clientX:x}));event('touchstart',[point(x)],[point(x)]);el.dispatchEvent(new PointerEvent('pointercancel',{...p,clientX:x}));event('touchmove',[point((x+end)/2)],[point((x+end)/2)]);event('touchend',[],[point(end)]);},forward);
+  await touchSwipe(car.locator('.car-photo'),true);await ccount.filter({hasText:'۳ از ۳'}).waitFor();await touchSwipe(car.locator('.car-photo'),false);await ccount.filter({hasText:'۲ از ۳'}).waitFor();
   assert.equal(await second.locator('.pelak-photo-count').count(),0);assert.equal(await second.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);
   // Real vehicle public card opens the existing detail. Phone disclosure honors consent.
   await car.locator('.pelak-card-open').click();const detail=p.locator('.pelak-detail-backdrop:not([hidden])');await detail.waitFor();
+  const thumb=detail.locator('.pelak-gallery-thumb').first();
+  await thumb.locator('canvas:not([hidden])').waitFor();
+  const thumbGeometry=await thumb.evaluate(b=>{const c=b.querySelector('canvas'),s=getComputedStyle(c),r=c.getBoundingClientRect(),a=b.getBoundingClientRect();return {contains:s.objectFit==='contain',full:r.top>=a.top&&r.left>=a.left&&r.bottom<=a.bottom+1&&r.right<=a.right+1&&r.height>=a.height-6,position:s.position,number:b.querySelector('.pelak-thumb-number')?.textContent};});
+  assert.deepEqual(thumbGeometry,{contains:true,full:true,position:'absolute',number:'۱'});
+  await detail.locator('.pelak-gallery-thumb').nth(1).click();await detail.locator('.pelak-gallery-thumb').nth(1).locator('canvas:not([hidden])').waitFor();
   await detail.locator('.pelak-detail-contact-group summary').click();assert.equal(await detail.locator('a[href^="tel:"]').getAttribute('href'),'tel:+989999999999');assert.equal(await detail.locator('a[href^="sms:"]').first().getAttribute('href'),'sms:+989999999999');
   await detail.locator('.pelak-detail-close').click();await second.locator('.pelak-card-open').click();await detail.waitFor();assert.equal(await detail.locator('a[href^="tel:"]').count(),0);await detail.locator('.pelak-detail-close').click();
   // Existing social stats/comments and native share are real controls, not placeholders.
@@ -106,6 +114,7 @@ try{
    await swipe(true);await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();
    await swipe(false);await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();
   }
+  await media.press('ArrowRight');await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();await touchSwipe(media,true);await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();await touchSwipe(media,false);await cat.locator('.pelak-card-count').filter({hasText:'۱ از ۳'}).waitFor();
   if(process.env.PELAK_PREVIEW_DIR)await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/post5-cards-'+engine+'-'+width+(pwa?'-pwa':'')+'.png'});
   await cat.getByRole('button',{name:/مشاهده آگهی کامل/}).click();const cd=p.locator('dialog.pelak-category-dialog');await cd.waitFor();await cd.locator('.pelak-category-contact summary').click();assert.equal(await cd.locator('a[href^="tel:"]').getAttribute('href'),'tel:'+art.contact_phone);assert.equal(await cd.locator('a[href^="sms:"]').getAttribute('href'),'sms:'+art.contact_phone);
   await cd.locator('.pelak-category-detail-close').click();
