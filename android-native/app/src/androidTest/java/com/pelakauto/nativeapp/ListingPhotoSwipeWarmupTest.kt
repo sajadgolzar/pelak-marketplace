@@ -36,12 +36,13 @@ class ListingPhotoSwipeWarmupTest {
             MaterialTheme {
                 Box(Modifier.size(220.dp)) {
                     if (frame) CarPhoto(path, "عکس بعدی آزمایشی", null, Modifier.size(200.dp),
-                        galleryPreview = true, warmup = warm, onPhotoReady = { ready = true })
+                        galleryPreview = true, warmup = warm, showWait = true, onPhotoReady = { ready = true })
                 }
             }
         }
         compose.runOnIdle { check(requests == 1); frame = true }
         compose.onNodeWithText("دریافت دوبارهٔ عکس").assertDoesNotExist()
+        compose.onNodeWithText("در حال دریافت عکس…").assertIsDisplayed()
         compose.runOnIdle { check(!ready); release.complete(ImageBitmap(32, 32)) }
         compose.onNodeWithContentDescription("عکس بعدی آزمایشی").assertIsDisplayed()
         compose.runOnIdle { check(ready && requests == 1) }

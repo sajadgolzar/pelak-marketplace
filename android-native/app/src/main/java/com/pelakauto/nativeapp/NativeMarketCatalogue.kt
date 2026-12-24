@@ -29,6 +29,8 @@ import coil.request.CachePolicy
 import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.async
+import kotlinx.coroutines.Deferred
 import org.json.JSONArray
 import org.json.JSONObject
 import java.math.BigDecimal
@@ -121,7 +123,8 @@ internal fun openOfficialMarketAd(context: Context, ad: NativeMarketAd, share: B
 }
 
 @Composable
-internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi, onOpen: () -> Unit) {
+internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
+    photoLoader: suspend (String) -> String? = { api.publicCategoryPhoto(ad.id,it) }, onOpen: () -> Unit) {
     val count = ad.photos.size
     if (count == 0) {
         Box(Modifier.fillMaxSize().background(Color(0xFFEDF1F5)).clickable(onClick = onOpen), contentAlignment = Alignment.Center) {
@@ -129,22 +132,29 @@ internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi, onOpen: ()
         }
         return
     }
-    val repeat = if (count > 1) 100_000 * count else 1
-    val initial = if (count > 1) repeat / 2 else 0
-    val pager = rememberPagerState(initialPage = initial, pageCount = { repeat })
+    val pager = rememberCycleGalleryPager(count)
+    val scope = rememberCoroutineScope()
+    val urls = remember(ad.id,ad.photos) { mutableMapOf<String,Pair<Long,Deferred<String?>>>() }
     Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().testTag("category-gallery-" + ad.id),
             beyondViewportPageCount = if (count > 1) 1 else 0) { page ->
-            val path = ad.photos[page % count]
+            val path = ad.photos[galleryLogicalIndex(page,count)]
             val context = LocalContext.current
             var retry by remember(path) { mutableIntStateOf(0) }
             var failed by remember(path,retry) { mutableStateOf(false) }
             var loaded by remember(path,retry) { mutableStateOf(false) }
             val url by produceState<String?>(null, path, retry) {
-                value = try { api.publicCategoryPhoto(ad.id, path) }
-                catch (cancel: CancellationException) { throw cancel }
-                catch (_: Exception) { null }
-                failed = value == null
+                value = null
+                val now=android.os.SystemClock.elapsedRealtime()
+                val pending=synchronized(urls) {
+                    val previous=urls[path]
+                    if (retry==0 && previous!=null && previous.first>now) previous.second
+                    else scope.async { photoLoader(path) }.also { urls[path]=(now+120_000L) to it }
+                }
+                value=try {pending.await()} catch(cancel:CancellationException){throw cancel} catch(_:Exception){null}
+                failed=value==null
+                if(failed) synchronized(urls){if(urls[path]?.second===pending) urls.remove(path)}
             }
             Box(Modifier.fillMaxSize().background(Color(0xFFEDF1F5)), contentAlignment = Alignment.Center) {
                 if (url != null) {
@@ -157,13 +167,11 @@ internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi, onOpen: ()
                         onError = { failed = true })
                 }
                 if (failed) TextButton(onClick = { retry++ }) { Text("تلاش مجدد برای عکس") }
-                else if (!loaded) Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    CircularProgressIndicator(Modifier.size(24.dp))
-                    Text("در حال دریافت عکس…", fontSize = 11.sp)
-                }
+                else if (!loaded) ListingPhotoWaiting()
             }
         }
-        if (count > 1) ListingPhotoCount(pager.currentPage % count,count,Modifier.align(Alignment.BottomEnd).padding(8.dp))
+        }
+        ListingPhotoCount(galleryLogicalIndex(pager.currentPage,count),count,Modifier.align(Alignment.BottomEnd).padding(8.dp))
     }
 }
 

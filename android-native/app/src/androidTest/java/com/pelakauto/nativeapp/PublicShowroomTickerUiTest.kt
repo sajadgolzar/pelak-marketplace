@@ -18,7 +18,7 @@ class PublicShowroomTickerUiTest {
         var opened: String? = null
         compose.setContent {
             MaterialTheme {
-                PublicShowroomTicker(listOf(PublicShowroomCard("one-approved", "نمایشگاه نمونه", "رشت"))) {
+                PublicShowroomTicker(listOf(PublicShowroomCard("one-approved", "نمایشگاه نمونه", "رشت")), motionAllowedForTest = true) {
                     opened = publicShowroomPage(it.slug)
                 }
             }
@@ -27,7 +27,9 @@ class PublicShowroomTickerUiTest {
         compose.onNodeWithTag("showroom-avatar-slot", useUnmergedTree = true).assertExists()
         compose.onNodeWithText("نمایشگاه نمونه · رشت").performClick()
         compose.runOnIdle { assertEquals("https://pelakauto.ir/?showroom=one-approved", opened) }
-        compose.onNodeWithContentDescription("توقف حرکت").assertDoesNotExist()
+        compose.onNodeWithContentDescription("توقف حرکت").assertExists()
+        compose.onNodeWithContentDescription("توقف حرکت").performClick()
+        compose.onNodeWithContentDescription("ادامه حرکت").assertExists()
     }
 
     @Test fun populatedStripDoesNotHaveLegacySideLabels() {
@@ -51,7 +53,7 @@ class PublicShowroomTickerUiTest {
                     PublicShowroomCard("one-approved", "نمایشگاه اول"),
                     PublicShowroomCard("two-approved", "نمایشگاه دوم"),
                     PublicShowroomCard("three-approved", "نمایشگاه سوم")
-                )) {}
+                ), motionAllowedForTest = true) {}
             }
         }
         fun waitFor(name: String) {

@@ -174,7 +174,7 @@ private fun ListingClose(onClose: () -> Unit, light: Boolean = false) {
 
 @Composable
 internal fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modifier) {
-    if (count > 0) Box(modifier.background(Color(0xD910233F), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
+    if (count > 1) Box(modifier.background(Color(0xD910233F), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
         Text("\u2066${index + 1}/$count\u2069", color = Color.White, fontSize = 12.sp)
     }
 }
@@ -182,19 +182,22 @@ internal fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modi
 @Composable
 private fun ListingGallery(paths: List<String>, title: String, jwt: String?, preloadEnabled: Boolean, onOpen: (Int) -> Unit) {
     if (paths.isEmpty()) return
-    val pager = rememberPagerState(pageCount = { paths.size })
+    val pager = rememberCycleGalleryPager(paths.size)
     val displayed = remember(paths, jwt) { mutableStateMapOf<String, Boolean>() }
-    val warm = PrefetchAdjacentListingPhoto(paths, pager.settledPage, displayed.keys, jwt, ListingPhotoSize.GALLERY, enabled = preloadEnabled)
+    val warm = PrefetchAdjacentListingPhoto(paths, galleryLogicalIndex(pager.settledPage,paths.size), displayed.keys, jwt, ListingPhotoSize.GALLERY, enabled = preloadEnabled, cyclic = true)
     Box(Modifier.fillMaxWidth().aspectRatio(1.12f).clip(RoundedCornerShape(16.dp)).background(ListingTint)) {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Ltr) {
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { physical ->
+            val page = galleryLogicalIndex(physical,paths.size)
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true, warmup = warm,
                 onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
         }
-        Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
-            Text("نمایش کامل عکس", color = Color.White, fontSize = 11.sp, modifier = Modifier.clickable { onOpen(pager.currentPage) }.padding(9.dp))
         }
-        ListingPhotoCount(pager.currentPage, paths.size, Modifier.align(Alignment.BottomEnd).padding(10.dp))
+        Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
+            Text("نمایش کامل عکس", color = Color.White, fontSize = 11.sp, modifier = Modifier.clickable { onOpen(galleryLogicalIndex(pager.currentPage,paths.size)) }.padding(9.dp))
+        }
+        ListingPhotoCount(galleryLogicalIndex(pager.currentPage,paths.size), paths.size, Modifier.align(Alignment.BottomEnd).padding(10.dp))
     }
 }
 
@@ -215,7 +218,7 @@ internal fun ListingDetailGalleryActions(
 
 internal fun swipePhotoPage(page: Int, count: Int, dx: Float, dy: Float, threshold: Float): Int {
     if (count < 1 || kotlin.math.abs(dx) < threshold || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.4f) return page
-    return (page + if (dx < 0) 1 else -1).coerceIn(0, count - 1)
+    return galleryAdvance(page,count,if (dx < 0) 1 else -1)
 }
 
 @Composable
@@ -223,7 +226,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
     var page by remember(car.id, initial) { mutableIntStateOf(initial.coerceIn(0, (car.imagePaths.size - 1).coerceAtLeast(0))) }
     val displayed = remember(car.imagePaths, jwt) { mutableStateMapOf<String, Boolean>() }
     val path = car.imagePaths.getOrNull(page)
-    val warm = PrefetchAdjacentListingPhoto(car.imagePaths, page, displayed.keys, jwt, ListingPhotoSize.FULL)
+    val warm = PrefetchAdjacentListingPhoto(car.imagePaths, page, displayed.keys, jwt, ListingPhotoSize.FULL, cyclic = true)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color(0xFF101722)).systemBarsPadding().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -269,7 +272,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
                                 }
                             } while (event.changes.any { it.pressed })
                             if (!cancelled && !transformed) {
-                                val threshold = maxOf(viewConfiguration.touchSlop * 3, widthPx * 0.14f)
+                                val threshold = maxOf(viewConfiguration.touchSlop * 1.5f, widthPx * 0.045f)
                                 page = swipePhotoPage(page, car.imagePaths.size, dx, dy, threshold)
                             }
                         }
@@ -283,10 +286,10 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(enabled = page > 0, onClick = { page-- }) { Text("قبلی", color = if (page > 0) Color.White else Color.Gray) }
-                ListingPhotoCount(page, car.imagePaths.size)
-                TextButton(enabled = page < car.imagePaths.lastIndex, onClick = { page++ }) {
-                    Text("بعدی", color = if (page < car.imagePaths.lastIndex) Color.White else Color.Gray)
+                if (car.imagePaths.size > 1) {
+                    TextButton(onClick = { page = galleryAdvance(page,car.imagePaths.size,-1) }) { Text("قبلی", color = Color.White) }
+                    ListingPhotoCount(page, car.imagePaths.size)
+                    TextButton(onClick = { page = galleryAdvance(page,car.imagePaths.size,1) }) { Text("بعدی", color = Color.White) }
                 }
             }
             Text("برای ورق‌زدن بکشید؛ برای بزرگ‌نمایی از دو انگشت استفاده کنید.", color = Color(0xFFD8E1ED), fontSize = 12.sp)
@@ -387,6 +390,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
     var returnAfterLogin by rememberSaveable { mutableIntStateOf(-1) }
     val publicShowrooms = rememberPublicShowrooms(api, active = tab == 0)
+    val marketStores = rememberMarketStorefronts(api,MarketplaceDestination.valueOf(selectedMarket),active=tab==11)
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
     var mine by remember { mutableStateOf<List<Car>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -805,6 +809,16 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
                             catch (_: ActivityNotFoundException) {
                                 Toast.makeText(context, "برای باز کردن نمایشگاه، مرورگر در دسترس نیست.", Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
+                if (tab == 11 && selected == null && !showReauth && !keyboardVisible) {
+                    PublicShowroomTicker(marketStores,avatarLoader={api.publicMarketStorefrontAvatar(it)}) { entry ->
+                        marketStorefrontUrl(entry)?.let { url ->
+                            try { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }
+                            catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context,"مرورگر در دسترس نیست.",Toast.LENGTH_SHORT).show()
                             }
                         }
                     }
@@ -2352,6 +2366,7 @@ internal fun CarPhoto(
     cacheOnly: Boolean = false,
     galleryPreview: Boolean = false,
     warmup: ListingPhotoWarmup<androidx.compose.ui.graphics.ImageBitmap>? = null,
+    showWait: Boolean = false,
     onPhotoReady: () -> Unit = {}
 ) {
     val photoSize = when {
@@ -2401,6 +2416,7 @@ internal fun CarPhoto(
     if (pending != null && joined?.first !== pending && retry == 0) {
         Box(modifier.background(Pale, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
             if (quickPreview != null) androidx.compose.foundation.Image(quickPreview, title, Modifier.fillMaxSize(), contentScale = contentScale)
+            else if (showWait) ListingPhotoWaiting()
             else if (!thumbnail) CircularProgressIndicator(Modifier.size(24.dp))
             else Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(ListingLine))
         }
@@ -2456,7 +2472,16 @@ internal fun CarPhoto(
             TextButton(onClick = { retry++ }, modifier = Modifier.align(Alignment.BottomCenter),
                 colors = ButtonDefaults.textButtonColors(containerColor = Pale)) { Text("دریافت دوبارهٔ عکس") }
         }
+        else if (!loaded && quickPreview == null && showWait && !cacheOnly) ListingPhotoWaiting()
         else if (!loaded && quickPreview == null && !thumbnail) CircularProgressIndicator(Modifier.size(24.dp))
         else if (!loaded && quickPreview == null && thumbnail) Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(ListingLine))
+    }
+}
+
+@Composable
+internal fun ListingPhotoWaiting() {
+    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        CircularProgressIndicator(Modifier.size(24.dp))
+        Text("در حال دریافت عکس…",fontSize=11.sp,color=Navy)
     }
 }

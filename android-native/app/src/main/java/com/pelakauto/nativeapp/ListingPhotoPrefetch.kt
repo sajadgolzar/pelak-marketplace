@@ -148,13 +148,14 @@ internal fun rememberFeedCoverWarmup(paths: List<String>): ListingPhotoWarmup<Im
 @Composable
 internal fun PrefetchAdjacentListingPhoto(
     paths: List<String>, current: Int, displayed: Set<String>, jwt: String?, size: ListingPhotoSize,
-    enabled: Boolean = true
+    enabled: Boolean = true, cyclic: Boolean = false
 ): ListingPhotoWarmup<ImageBitmap> {
     val context = LocalContext.current
     val api = remember { PelakApi() }
     val warm = rememberListingPhotoWarmup(paths, jwt, size)
     val shown = paths.getOrNull(current)
-    val next = listingPhotoNeighbor(current, paths.size)?.let(paths::getOrNull)?.takeUnless { it == shown }
+    val nextIndex = if (cyclic && paths.size > 1 && current in paths.indices) galleryAdvance(current,paths.size,1) else listingPhotoNeighbor(current,paths.size)
+    val next = nextIndex?.let(paths::getOrNull)?.takeUnless { it == shown }
     val ready = shown != null && shown in displayed
     val useBatch = jwt == null && size != ListingPhotoSize.CARD
     // Resolve public gallery URLs in one request, without delaying the visible

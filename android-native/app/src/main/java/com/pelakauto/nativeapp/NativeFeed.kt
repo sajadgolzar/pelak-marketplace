@@ -64,19 +64,23 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
         Box(Modifier.fillMaxWidth().aspectRatio(if (count > 0) 4f / 3f else 2f).background(Color(0xFFEDF1F5))) {
             if (marketMedia != null) marketMedia()
             else if (count > 0) {
-                val pager = rememberPagerState(pageCount = { count })
+                val pager = rememberCycleGalleryPager(count)
                 val displayed = remember(car.imagePaths) { mutableStateMapOf<String, Boolean>() }
-                val warm = if (!cached) PrefetchAdjacentListingPhoto(car.imagePaths, pager.settledPage, displayed.keys, null, ListingPhotoSize.CARD) else null
-                HorizontalPager(state = pager,modifier = Modifier.fillMaxSize().testTag("feed-gallery-"+car.id),beyondViewportPageCount = 0) { i ->
+                val warm = if (!cached) PrefetchAdjacentListingPhoto(car.imagePaths, galleryLogicalIndex(pager.settledPage,count), displayed.keys, null, ListingPhotoSize.CARD, cyclic = true) else null
+                CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
+                HorizontalPager(state = pager,modifier = Modifier.fillMaxSize().testTag("feed-gallery-"+car.id),beyondViewportPageCount = 0) { physical ->
+                    val i = galleryLogicalIndex(physical,count)
                     CarPhoto(car.imagePaths.getOrNull(i),car.title,null,
                         Modifier.fillMaxSize().then(if (cached) Modifier else Modifier.clickable(onClick = onOpen)),
                         thumbnail = true, cacheOnly = cached, warmup = if (i == 0) coverWarmup ?: warm else warm,
+                        showWait = !cached && physical != galleryCycleInitial(count),
                         onPhotoReady = {
                             car.imagePaths.getOrNull(i)?.let { displayed[it] = true }
                             if (i == 0) onCoverReady()
                         })
                 }
-                ListingPhotoCount(pager.currentPage,count,Modifier.align(Alignment.BottomEnd).padding(8.dp))
+                }
+                ListingPhotoCount(galleryLogicalIndex(pager.currentPage,count),count,Modifier.align(Alignment.BottomEnd).padding(8.dp))
             } else CarPhoto(null,car.title,null,Modifier.fillMaxSize())
         }
         HorizontalDivider()

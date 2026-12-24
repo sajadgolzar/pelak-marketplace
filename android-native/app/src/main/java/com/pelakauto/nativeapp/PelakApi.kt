@@ -294,6 +294,37 @@ internal class PelakApi {
         url.takeIf {trusted}
     }
 
+    suspend fun publicMarketStorefronts(destination: MarketplaceDestination): List<PublicShowroomCard> = withContext(Dispatchers.IO) {
+        val scope = marketStorefrontScope(destination)
+        if(scope.isEmpty()) return@withContext emptyList()
+        val filter = when(destination) {
+            MarketplaceDestination.PROPERTY -> "&or=(category.eq.property,and(category.eq.business,trade_key.eq.realestate))"
+            MarketplaceDestination.MOTOR -> "&category=eq.motor"
+            MarketplaceDestination.MARKET -> "&or=(category.eq.parts,and(category.eq.business,or(trade_key.is.null,trade_key.neq.realestate)))"
+            else -> return@withContext emptyList()
+        }
+        parsePublicMarketStorefronts(perform("/rest/v1/pelak_public_category_storefronts?select=id,category,name,city,trade_key,avatar_path" +
+            filter + "&order=city.asc,name.asc,id.asc&limit=100"),scope)
+    }
+    suspend fun publicMarketStorefrontAvatar(entry: PublicShowroomCard): String? = withContext(Dispatchers.IO) {
+        val path=entry.avatarPath ?: return@withContext null
+        if(!marketPhotoPath(entry.slug,path)) return@withContext null
+        val response=JSONObject(perform("/storage/v1/object/sign/pelak-storefront-avatars/" + Uri.encode(path,"/"),
+            "POST",JSONObject().put("expiresIn",120).put("transform",JSONObject().put("width",64).put("height",64).put("quality",68).put("resize","cover"))))
+        val signed=response.optString("signedURL")
+        val url=when {
+            signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
+            signed.startsWith("/object/sign/") || signed.startsWith("/render/image/sign/") -> PelakConfig.API_ROOT + "/storage/v1" + signed
+            signed.startsWith(PelakConfig.API_ROOT + "/storage/v1/") -> signed
+            else -> return@withContext null
+        }
+        val uri=Uri.parse(url)
+        val trusted=uri.scheme=="https" && uri.host==Uri.parse(PelakConfig.API_ROOT).host &&
+            (uri.path?.startsWith("/storage/v1/object/sign/pelak-storefront-avatars/")==true ||
+                uri.path?.startsWith("/storage/v1/render/image/sign/pelak-storefront-avatars/")==true)
+        url.takeIf {trusted}
+    }
+
     private fun radarOwner(session: PelakSession) = "&user_id=eq." + Uri.encode(session.userId)
     suspend fun radarRules(session: PelakSession): List<RadarRule> = withContext(Dispatchers.IO) {
         val rows = JSONArray(perform("/rest/v1/pelak_radar_rules?select=id,slot,make,model,city,max_budget_toman,active,notify_new,notify_price_drop,notify_device&order=slot&limit=20" + radarOwner(session), jwt=session.accessToken))
