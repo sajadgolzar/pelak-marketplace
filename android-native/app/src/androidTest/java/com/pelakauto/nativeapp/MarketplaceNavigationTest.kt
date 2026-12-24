@@ -1,0 +1,47 @@
+package com.pelakauto.nativeapp
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithTag
+import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollToNode
+import androidx.compose.ui.test.hasTestTag
+import org.junit.Rule
+import org.junit.Test
+
+class MarketplaceNavigationTest {
+    @get:Rule val compose = createComposeRule()
+
+    @Test fun categoriesAreVisibleAndSelectRealDestination() {
+        var selected: MarketplaceDestination? = null
+        compose.setContent { MaterialTheme { MarketplaceCategoryGrid { selected = it } } }
+        marketplaceCategories.forEach { destination ->
+            compose.onNodeWithTag("market-" + destination.name).assertIsDisplayed()
+        }
+        compose.onNodeWithTag("market-PROPERTY").performClick()
+        compose.runOnIdle { check(selected == MarketplaceDestination.PROPERTY) }
+    }
+
+    @Test fun toolsAreGroupedAndRouteToActualFeatures() {
+        var destination: MarketplaceDestination? = null
+        var native = false
+        compose.setContent { MaterialTheme {
+            MarketplaceDiscoverHub({ native = true }, {}, { destination = it })
+        } }
+        compose.onNodeWithTag("discover-native").performClick()
+        compose.runOnIdle { check(native) }
+        compose.onNodeWithTag("market-discover-hub").performScrollToNode(hasTestTag("discover-GARAGE"))
+        compose.onNodeWithTag("discover-GARAGE").performClick()
+        compose.runOnIdle { check(destination == MarketplaceDestination.GARAGE) }
+    }
+
+    @Test fun registrationDoesNotConfuseVehicleAndOtherForms() {
+        var route = 0
+        compose.setContent { MaterialTheme { MarketplaceRegistrationChooser({ route = 1 }, { route = 2 }) } }
+        compose.onNodeWithTag("register-native-vehicle").performClick()
+        compose.runOnIdle { check(route == 1) }
+        compose.onNodeWithTag("register-web-categories").performClick()
+        compose.runOnIdle { check(route == 2) }
+    }
+}

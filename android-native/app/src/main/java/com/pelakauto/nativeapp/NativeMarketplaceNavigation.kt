@@ -1,0 +1,184 @@
+package com.pelakauto.nativeapp
+
+import android.content.ActivityNotFoundException
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.widget.Toast
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.outlined.*
+import androidx.compose.material3.*
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+
+// Fixed same-origin destinations only. No account credentials or session tokens
+// are included in these links. Web-backed entries are explicitly identified
+// until their native implementation has been integrated and independently tested.
+internal enum class MarketplaceDestination(val title: String, val path: String, val icon: ImageVector) {
+    ALL("همه", "/all/", Icons.Outlined.GridView),
+    AUTO("خودرو", "/ads/", Icons.Outlined.DirectionsCar),
+    PROPERTY("املاک", "/property/", Icons.Outlined.Home),
+    MOTOR("موتورسیکلت", "/motorcycles/", Icons.Outlined.TwoWheeler),
+    MARKET("خدمات و کسب‌وکارها", "/services/", Icons.Outlined.Storefront),
+    NEWS("روزنامه", "/newspaper/", Icons.Outlined.Article),
+    PAYMENT("خدمات پرداخت", "/#pelakPaymentServices", Icons.Outlined.Payment),
+    PRICES("قیمت روز خودرو", "/prices/", Icons.Outlined.TrendingUp),
+    ESTIMATE("تخمین قیمت", "/car-price.html", Icons.Outlined.Calculate),
+    COMPARE("مقایسه خودرو", "/comparisons/", Icons.Outlined.CompareArrows),
+    HISTORY("تاریخچه قیمت", "/prices/history/", Icons.Outlined.ShowChart),
+    TOOLS("ابزارهای رایگان", "/tools/", Icons.Outlined.Build),
+    SHOWROOMS("نمایشگاه‌های مجازی", "/showrooms/", Icons.Outlined.DirectionsCar),
+    BUSINESSES("کسب‌وکارهای مجازی", "/businesses/", Icons.Outlined.Storefront),
+    GARAGE("گاراژ من", "/?pelakView=garage", Icons.Outlined.DirectionsCar),
+    REGISTER("ثبت سایر آگهی‌ها", "/?pelakCategoryNav=register", Icons.Outlined.AddCircleOutline),
+    MANAGE("مدیریت سایر آگهی‌ها", "/?pelakCategoryNav=account", Icons.Outlined.ListAlt),
+    CAR_NEWS("اخبار خودرویی", "/news/", Icons.Outlined.Article),
+    ABOUT("با پلاک بیشتر آشنا شوید", "/about/", Icons.Outlined.Info);
+
+    val url: String get() = "https://pelakauto.ir" + path
+}
+
+// No horizontal category scrolling; the visible grouping matches the website.
+internal val marketplaceCategories = listOf(
+    MarketplaceDestination.ALL, MarketplaceDestination.AUTO,
+    MarketplaceDestination.PROPERTY, MarketplaceDestination.MOTOR,
+    MarketplaceDestination.MARKET, MarketplaceDestination.NEWS,
+    MarketplaceDestination.PAYMENT
+)
+
+internal fun openMarketplaceDestination(context: Context, destination: MarketplaceDestination) {
+    try {
+        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(destination.url)))
+    } catch (_: ActivityNotFoundException) {
+        Toast.makeText(context, "مرورگر برای باز کردن این بخش در دسترس نیست.", Toast.LENGTH_SHORT).show()
+    }
+}
+
+private val MarketNavy = Color(0xFF11243D)
+private val MarketGreen = Color(0xFF16834E)
+
+@Composable
+internal fun MarketplaceCategoryGrid(
+    selected: MarketplaceDestination = MarketplaceDestination.AUTO,
+    onSelect: (MarketplaceDestination) -> Unit
+) {
+    Column(Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)
+        .testTag("market-category-grid"), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        marketplaceCategories.chunked(3).forEach { group ->
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                group.forEach { destination ->
+                    val active = selected == destination
+                    OutlinedCard(
+                        onClick = { onSelect(destination) }, modifier = Modifier.weight(1f)
+                            .heightIn(min = 70.dp).testTag("market-" + destination.name),
+                        shape = RoundedCornerShape(12.dp),
+                        colors = CardDefaults.outlinedCardColors(
+                            containerColor = if (active) Color(0xFFE2F5E9) else Color(0xFFF3F5F7),
+                            contentColor = if (active) MarketGreen else MarketNavy
+                        ),
+                        border = BorderStroke(1.dp, if (active) MarketGreen else Color(0xFFDFE5EB))
+                    ) {
+                        Column(Modifier.fillMaxWidth().padding(horizontal = 3.dp, vertical = 7.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(3.dp)) {
+                            Icon(destination.icon, null, Modifier.size(22.dp))
+                            Text(destination.title, fontSize = 11.sp, textAlign = TextAlign.Center,
+                                fontWeight = if (active) FontWeight.Bold else FontWeight.Medium,
+                                maxLines = 2)
+                        }
+                    }
+                }
+                repeat(3 - group.size) { Spacer(Modifier.weight(1f)) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun MarketplaceFeatureCard(
+    title: String, subtitle: String, icon: ImageVector, tint: Color,
+    modifier: Modifier = Modifier, onClick: () -> Unit
+) {
+    OutlinedCard(onClick = onClick, modifier = modifier.heightIn(min = 98.dp),
+        shape = RoundedCornerShape(12.dp),
+        colors = CardDefaults.outlinedCardColors(containerColor = tint, contentColor = MarketNavy),
+        border = BorderStroke(1.dp, tint.copy(alpha = 0.8f))) {
+        Column(Modifier.fillMaxWidth().padding(11.dp), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+            Icon(icon, null, Modifier.size(27.dp), tint = MarketNavy)
+            Text(title, fontSize = 13.sp, fontWeight = FontWeight.Bold, maxLines = 2)
+            Text(subtitle, fontSize = 11.sp, color = Color(0xFF53657A), maxLines = 2)
+        }
+    }
+}
+
+@Composable
+internal fun MarketplaceDiscoverHub(onNativeDiscover: () -> Unit, onRadar: () -> Unit,
+    onOpen: (MarketplaceDestination) -> Unit) {
+    val sections = listOf(
+        "بازار خودرو" to listOf(MarketplaceDestination.PRICES, MarketplaceDestination.ESTIMATE,
+            MarketplaceDestination.COMPARE, MarketplaceDestination.HISTORY),
+        "ابزارها و فروشگاه‌ها" to listOf(MarketplaceDestination.TOOLS, MarketplaceDestination.SHOWROOMS,
+            MarketplaceDestination.BUSINESSES, MarketplaceDestination.GARAGE),
+        "راهنما و خدمات" to listOf(MarketplaceDestination.CAR_NEWS, MarketplaceDestination.PAYMENT,
+            MarketplaceDestination.ABOUT)
+    )
+    val tones = listOf(Color(0xFFE8F0FE), Color(0xFFE8F5E9), Color(0xFFFFF3E0), Color(0xFFF3E8FF))
+    LazyColumn(Modifier.fillMaxSize().testTag("market-discover-hub"),
+        contentPadding = PaddingValues(12.dp), verticalArrangement = Arrangement.spacedBy(11.dp)) {
+        item("discover-heading") {
+            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("کشف پلاک", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MarketNavy)
+                Text("ابزارها و خدمات موردنیازت در یک جا", color = Color(0xFF53657A), fontSize = 13.sp)
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    MarketplaceFeatureCard("تازه‌ترین آگهی‌ها", "در اپ پلاک", Icons.Outlined.StarBorder,
+                        Color(0xFFE8F5E9), Modifier.weight(1f).testTag("discover-native"), onNativeDiscover)
+                    MarketplaceFeatureCard("رادار خودرو", "در اپ پلاک", Icons.Outlined.Search,
+                        Color(0xFFE0F5F5), Modifier.weight(1f).testTag("discover-radar"), onRadar)
+                }
+            }
+        }
+        sections.forEachIndexed { index, (title, items) ->
+            item("section-$index") {
+                Text(title, fontWeight = FontWeight.Bold, color = MarketNavy, fontSize = 15.sp)
+            }
+            items.chunked(2).forEachIndexed { rowIndex, row ->
+                item("section-$index-row-$rowIndex") {
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        row.forEachIndexed { n, destination ->
+                            MarketplaceFeatureCard(destination.title, "نسخهٔ وب", destination.icon,
+                                tones[(rowIndex * 2 + n) % tones.size],
+                                Modifier.weight(1f).testTag("discover-" + destination.name)) { onOpen(destination) }
+                        }
+                        if (row.size == 1) Spacer(Modifier.weight(1f))
+                    }
+                }
+            }
+        }
+    }
+}
+
+@Composable
+internal fun MarketplaceRegistrationChooser(onVehicle: () -> Unit, onOther: () -> Unit) {
+    Column(Modifier.fillMaxWidth().padding(16.dp).testTag("market-registration-chooser"),
+        verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        Text("ثبت آگهی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MarketNavy)
+        Text("نوع آگهی را انتخاب کن. ثبت آگهی رایگان است.", color = Color(0xFF53657A), fontSize = 13.sp)
+        MarketplaceFeatureCard("ثبت آگهی خودرو", "فرم فعلی پلاک · در اپ", Icons.Outlined.DirectionsCar,
+            Color(0xFFE8F5E9), Modifier.fillMaxWidth().testTag("register-native-vehicle"), onVehicle)
+        MarketplaceFeatureCard("املاک، موتور و سایر آگهی‌ها", "فرم‌های واقعی فعلی · نسخهٔ وب", Icons.Outlined.GridView,
+            Color(0xFFE8F0FE), Modifier.fillMaxWidth().testTag("register-web-categories"), onOther)
+    }
+}

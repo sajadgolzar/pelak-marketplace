@@ -376,6 +376,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var registrationChosen by rememberSaveable { mutableStateOf(false) }
+    var returnAfterLogin by rememberSaveable { mutableIntStateOf(-1) }
     val publicShowrooms = rememberPublicShowrooms(api, active = tab == 0)
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
     var mine by remember { mutableStateOf<List<Car>>(emptyList()) }
@@ -754,7 +756,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
 
     BackHandler(enabled = tab != 0 && selected == null && expandedPhoto == null) {
-        tab = if (tab in listOf(3, 6, 7, 8)) 4 else 0
+        if (tab == 4) returnAfterLogin = -1
+        if (tab == 2 && registrationChosen && editing == null && editingRevision == null) registrationChosen = false
+        else tab = if (tab == 10) 9 else if (tab in listOf(3, 6, 7, 8)) 4 else 0
     }
 
     // Keep the actual home screen composed and its original loading effects active.
@@ -805,9 +809,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         selected = tab == item.third ||
                             (tab == 1 && item.third == 0) ||
                             (tab == 3 && item.third == 4) ||
-                            (tab in listOf(5, 7, 8) && item.third == 4),
+                            (tab in listOf(5, 7, 8) && item.third == 4) ||
+                            (tab == 10 && item.third == 9),
                         onClick = {
-                            if (item.third == 2 && tab != 2) { editing = null; editingRevision = null }
+                            if (item.third == 2 && tab != 2) { editing = null; editingRevision = null; registrationChosen = false }
+                            if (item.third != 4) returnAfterLogin = -1
                             tab = item.third
                         },
                         icon = { PelakGlyph(item.second, Navy, Modifier.size(24.dp)) },
@@ -891,12 +897,19 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             }
                         },
                         onSelect = { selected = it },
-                        onPost = { editing = null; editingRevision = null; tab = 2 }
+                        onPost = { editing = null; editingRevision = null; registrationChosen = false; tab = 2 },
+                        browseHeader = if (tab == 0) ({ MarketplaceCategoryGrid { destination ->
+                            if (destination != MarketplaceDestination.AUTO) openMarketplaceDestination(context, destination)
+                        } }) else null
                     )
                 }
                 2 -> {
                     val current = session
-                    if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
+                    if (editing == null && editingRevision == null && !registrationChosen) {
+                        MarketplaceRegistrationChooser(
+                            onVehicle = { registrationChosen = true },
+                            onOther = { openMarketplaceDestination(context, MarketplaceDestination.REGISTER) })
+                    } else if (current == null) LoginRequired(onGoToLogin = { returnAfterLogin = 2; tab = 4 })
                     else key(current.userId, editing?.id, editingRevision?.id) {
                         DraftPanel(api = api, session = current, editing = editing,
                             startAtReview = editing?.id?.let { it == openReviewFor } == true, revision = editingRevision, onSaved = {
@@ -969,7 +982,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 4 -> AccountPanel(
                     api = api,
                     session = session,
-                    onLogin = { completeSignIn(it); tab = 4 },
+                    onLogin = { completeSignIn(it); tab = if (returnAfterLogin == 2) 2 else 4; returnAfterLogin = -1 },
                     sessionRecovery = sessionRecovery,
                     onNavigate = { tab = it },
                     supportMessage = supportMessage,
@@ -988,7 +1001,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         }
                     }
                 )
-                9 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
+                9 -> MarketplaceDiscoverHub(onNativeDiscover = { tab = 10 }, onRadar = { tab = 8 },
+                    onOpen = { openMarketplaceDestination(context, it) })
+                10 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
                 8 -> {
                     val current = session
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
@@ -1339,7 +1354,8 @@ private fun ListingsPanel(
     onComments: (Car) -> Unit = {},
     fullWidth: Boolean = false,
     ownerCategory: OwnerListingCategory? = null,
-    onOwnerCategory: (OwnerListingCategory) -> Unit = {}
+    onOwnerCategory: (OwnerListingCategory) -> Unit = {},
+    browseHeader: (@Composable () -> Unit)? = null
 ) {
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var brandFilter by rememberSaveable { mutableStateOf("") }
@@ -1433,6 +1449,7 @@ private fun ListingsPanel(
     }
     LazyColumn(Modifier.fillMaxSize(), state = feedState, contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item(key = "listing-controls") { Column(Modifier.fillMaxWidth()) {
+        browseHeader?.invoke()
         if (!searching && title == "جدیدترین آگهی‌های خودرو") {
             OutlinedButton(onClick = onOpenSearch,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
