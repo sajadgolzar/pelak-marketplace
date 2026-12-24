@@ -38,7 +38,7 @@ test('refreshed 207 and Dena price pages keep one live price table, the source, 
   assert.ok(html.includes('id="price-model-notes"'));
   assert.ok(html.includes('https://www.hamrah-mechanic.com/carprice/'));
   assert.equal((html.match(/<!--MARKET_START-->/g)||[]).length,1);
-  assert.ok(sitemap.includes('<loc>'+canonical+'</loc><lastmod>2026-12-17</lastmod>'));
+  assert.ok(sitemap.includes('<loc>'+canonical+'</loc><lastmod>2026-12-25</lastmod>'));
  }
  assert.ok(!(await read('prices/tara/index.html')).includes('id="price-model-notes"'));
 });
@@ -55,4 +55,26 @@ test('seller-intent links use one canonical destination before the actual regist
  assert.match(sell,/id="seller-example"/);
  assert.match(sell,/pelak-google-sale-funnel\.js/);
  assert.equal((sitemap.match(/<loc>https:\/\/pelakauto\.ir\/sell-car\/<\/loc>/g)||[]).length,1);
+});
+
+
+test('price guides disclose source, offer authentic listing entry and do not deny existing history',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const {MODELS}=await import('../pelak-market-view.mjs');
+ const manifest=JSON.parse(await read('discovery-content.json'));
+ const sitemap=await read('sitemap.xml');
+ for(const [slug] of MODELS){
+  const html=await read('prices/'+slug+'/index.html');
+  const canonical='https://pelakauto.ir/prices/'+slug+'/';
+  assert.ok(html.includes('rel="canonical" href="'+canonical+'"'),slug);
+  assert.ok(html.includes('https://www.hamrah-mechanic.com/carprice/'),slug);
+  assert.ok(html.includes('href="/sell-car/"'),slug);
+  assert.ok(html.includes('href="/prices/history/?q='),slug);
+  assert.ok(!html.includes('در این بخش پیش‌بینی قیمت یا نمودار تاریخی ارائه نمی‌شود.'),slug);
+  assert.ok(sitemap.includes('<loc>'+canonical+'</loc>'),slug);
+  assert.equal((html.match(/<!--MARKET_START-->/g)||[]).length,1,slug);
+  const model=manifest.models.find(m=>m.slug===slug);
+  if(model) assert.ok(html.includes('href="/prices/history/?q='+encodeURIComponent(model.query)+'">نمودار تاریخچه همین مدل</a>'),slug);
+ }
 });
