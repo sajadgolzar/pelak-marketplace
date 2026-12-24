@@ -241,7 +241,7 @@
   // storefront RPCs/RLS and showroom actions remain authoritative.
   const storefrontLabels=Object.freeze({business:'کسب‌وکارها',property:'مشاوران املاک',motor:'فروشگاه موتور',parts:'فروشگاه قطعات',stay:'اقامتگاه‌ها'});
   // Snapshot of the existing trade taxonomy. Unknown/manual-review trades
-  // cannot be approved by this UI; the server additionally enforces its catalogue.
+  // remain blocked except the explicit, server-gated real-estate review path.
   const storefrontTrades=Object.freeze({"grocery":["سوپرمارکت و خواربار",false],"clothes":["پوشاک، کیف و کفش",false],"homegoods":["لوازم خانه و آشپزخانه",false],"furniture":["مبلمان و دکوراسیون",false],"jewelry":["طلا، جواهر و ساعت",true],"electronics":["موبایل و لوازم دیجیتال",false],"stationery":["کتاب و نوشت‌افزار",false],"flowers":["گل و گیاه",false],"wholesale":["عمده‌فروشی و پخش",false],"onlineshop":["فروشگاه اینترنتی",false],"restaurant":["رستوران و کترینگ",false],"cafe":["کافه و نوشیدنی",false],"bakery":["نانوایی و شیرینی‌فروشی",false],"localfood":["محصولات غذایی و محلی",false],"butcher":["پروتئینی و قصابی",false],"fruit":["میوه و تره‌بار",false],"contractor":["ساخت‌وساز و پیمانکاری",false],"decor":["نقاشی و دکوراسیون داخلی",false],"plumber":["لوله‌کشی و تأسیسات",false],"electrician":["برق‌کاری و روشنایی",false],"hvac":["سرمایش و گرمایش",false],"locksmith":["کلیدسازی",false],"carpenter":["نجاری و کابینت",false],"cleaning":["نظافت و شست‌وشو",false],"appliance":["تعمیر لوازم خانگی",false],"gardening":["باغبانی و فضای سبز",false],"autocare":["تعمیرگاه و خدمات خودرو",false],"inspection":["کارشناسی خودرو",false],"carwash":["کارواش و دیتیلینگ",false],"tire":["لاستیک و سرویس چرخ",false],"logistics":["باربری و پیک",false],"courier":["حمل اثاث و بسته‌بندی",false],"parking":["پارکینگ و خدمات توقف",false],"rental":["اجاره خودرو و تجهیزات",true],"salon":["آرایشگاه و پیرایش",false],"tailor":["خیاطی و تعمیر پوشاک",false],"laundry":["خشکشویی و اتوشویی",false],"petcare":["نگهداری و خدمات حیوانات خانگی",false],"personalcare":["مراقبت و خدمات زیبایی",true],"homecare":["مراقبت خانگی و سالمندان",true],"language":["آموزش زبان",false],"tutoring":["تدریس خصوصی",false],"skills":["آموزش مهارتی و فنی",false],"driving":["آموزش رانندگی",true],"kids":["آموزش کودک",true],"music":["آموزش موسیقی",false],"art":["آموزش هنر و صنایع دستی",false],"handicrafts":["تولید و فروش صنایع دستی",false],"handwoven":["قالیبافی، گلیم و بافته‌های حصیری",false],"pottery":["سفالگری و سرامیک هنری",false],"woodcraft":["منبت، معرق و صنایع چوبی هنری",false],"localcraft":["دوخت سنتی و هنرهای بومی",false],"craftshop":["فروشگاه محصولات هنری",false],"web":["طراحی سایت و نرم‌افزار",false],"it":["پشتیبانی رایانه و شبکه",false],"graphic":["طراحی گرافیک و تبلیغات",false],"photography":["عکاسی و فیلم‌برداری",false],"print":["چاپ و بسته‌بندی",false],"content":["تولید محتوا و تدوین",false],"clinic":["پزشکی و درمانگاه",true],"dental":["دندان‌پزشکی",true],"pharmacy":["داروخانه",true],"rehab":["فیزیوتراپی و توان‌بخشی",true],"therapy":["روان‌شناسی و مشاوره",true],"vet":["دام‌پزشکی",true],"gym":["باشگاه و مربیگری ورزش",true],"legal":["وکالت و خدمات حقوقی",true],"accounting":["حسابداری و مالیات",false],"insurance":["بیمه",true],"finance":["خدمات مالی و صرافی",true],"translation":["ترجمه و ویراستاری",false],"consulting":["مشاوره و خدمات کسب‌وکار",false],"engineering":["طراحی و مهندسی",false],"agency":["آژانس و خدمات سفر",true],"guide":["راهنمای گردشگری",true],"event":["برگزاری مراسم",false],"venue":["تالار و سالن پذیرایی",true],"recreation":["تفریح و سرگرمی",false],"metal":["فلزکاری و جوشکاری",false],"machinery":["ماشین‌آلات و ابزار صنعتی",false],"manufacturing":["تولید و ساخت سفارشی",false],"textile":["نساجی و تولید پوشاک",false],"wood":["صنایع چوب و مصنوعات",false],"agriculture":["کشاورزی و باغداری",false],"greenhouse":["گلخانه و نهالستان",false],"livestock":["دام و طیور",true],"fishery":["شیلات و آبزی‌پروری",true],"agritools":["خدمات و تجهیزات کشاورزی",false],"realestate":["مشاور املاک",true],"propertymanage":["مدیریت ساختمان و مجتمع",false],"survey":["نقشه‌برداری و خدمات ملک",true],"homefood":["تولید خوراکی خانگی",false],"homecraft":["تولید محصولات خانگی",false],"freelance":["فریلنسری و خدمات پروژه‌ای",false],"repair-home":["تعمیرات خانگی",false],"cooperative":["تعاونی و انجمن",true],"repair-other":["تعمیرات سایر کالاها",false],"other":["سایر / درخواست افزودن رسته",true]});
   const storeKeys=Object.keys(storefrontLabels);
   let businessCategory='showroom',storeCounts=null,storeCountActor=null,storeCountEpoch=0,storeCountBusy=false,storeCountAgain=false,storeCheckedAt=0;
@@ -250,12 +250,12 @@
   function clearStorePhotos(){for(const url of storePhotoUrls)URL.revokeObjectURL(url);storePhotoUrls.clear();storePhotoGates.clear();}
   function syncStoreButtons(){for(const b of storeRows.querySelectorAll('button'))b.disabled=storeBusy||(storePhotoGates.has(b)&&!storePhotoGates.get(b)());}
   const storeTabButtons={};
-  const storeStates={pending:'در انتظار تأیید',draft:'پیش‌نویس',returned:'برگشت برای اصلاح',approved:'منتشرشده'};
+  const storeStates={pending:'در انتظار تأیید',draft:'پیش‌نویس',returned:'برگشت برای اصلاح',approved:'منتشرشده',archived:'بایگانی‌شده'};
   function storeEl(tag,caption,cls){const node=document.createElement(tag);if(caption!==undefined)node.textContent=caption;if(cls)node.className=cls;return node;}
   const storeHeading=storeEl('h3','مدیریت فروشگاه‌ها');
   const storeControls=storeEl('div',undefined,'pelak-admin-showroom-controls');
   const storeStatus=storeEl('select');storeStatus.setAttribute('aria-label','وضعیت درخواست فروشگاه');
-  for(const [key,label] of Object.entries(storeStates)){const o=storeEl('option',label);o.value=key;storeStatus.append(o);}
+  for(const [key,label] of Object.entries(storeStates)){const o=storeEl('option',label);o.value=key;if(key==='archived')o.hidden=true;storeStatus.append(o);}
   const storeRefresh=storeEl('button','🔄 به‌روزرسانی','btn outline mini');storeRefresh.type='button';
   storeControls.append(storeStatus,storeRefresh);
   const storeNotice=storeEl('p','','hint');storeNotice.setAttribute('role','status');
@@ -331,7 +331,10 @@
     if(key==='property'){try{const ready=await db.rpc('pelak_property_market_ready_v1');if(!storeCurrent(epoch,actor))return;propertyReady=!ready.error&&ready.data===true;}catch{if(!storeCurrent(epoch,actor))return;propertyReady=false;}}
     // Fetch the private avatar pointer only when the feature is present. A transient failure
     // must not be interpreted as a known no-photo row or bypass the review gate.
-    let avatarReady=false;const cap=await db.rpc('pelak_storefront_avatar_ready_v1');if(!storeCurrent(epoch,actor))return;
+    let avatarReady=false;const [cap,moderation]=await Promise.all([db.rpc('pelak_storefront_avatar_ready_v1'),Promise.resolve(db.rpc('pelak_storefront_moderation_ready_v1')).catch(()=>null)]);if(!storeCurrent(epoch,actor))return;
+    const moderationReady=moderation?.data===true&&!moderation.error;
+    storeStatus.querySelector('option[value="archived"]').hidden=!moderationReady;
+    if(status==='archived'&&!moderationReady){storeStatus.value='pending';storePage=0;return void loadStorePage();}
     if(cap?.error){if(cap.error.code!=='PGRST202'&&cap.error.code!=='42883')throw Error('وضعیت بررسی تصویر مشخص نیست.');}
     else if(cap?.data===true)avatarReady=true;else if(cap?.data!==false)throw Error('وضعیت بررسی تصویر مشخص نیست.');
     // Query only fields needed for moderation, behind existing RLS.
@@ -368,9 +371,13 @@
       const manual=key==='business'&&(!Object.hasOwn(storefrontTrades,row.trade_key)||storefrontTrades[row.trade_key][1]);
       // Property publication depends on the existing server capability. No new
       // eligibility is conferred by this console, and stay remains review-only.
-      if(key!=='stay'&&!manual&&(key!=='property'||propertyReady)){
+      const realEstateReview=moderationReady&&avatarReady&&key==='business'&&row.trade_key==='realestate';
+       if(key!=='stay'&&(!manual||realEstateReview)&&(key!=='property'||propertyReady)){
        let photoReady=!row.avatar_path;const gate=()=>photoReady;
-       const approve=action('✅ تأیید و نمایش عمومی','pelak_storefront_publish',{p_id:row.id,p_publish:true},gate);actions.append(approve);
+       const approve=realEstateReview
+         ?action('✅ تأیید پس از بررسی و نمایش عمومی','pelak_storefront_approve_realestate_v1',{p_id:row.id,p_reviewed:true},gate)
+         :action('✅ تأیید و نمایش عمومی','pelak_storefront_publish',{p_id:row.id,p_publish:true},gate);actions.append(approve);
+        if(realEstateReview)card.append(storeEl('p','تأیید فقط پس از بررسی دستی اطلاعات و تصویر؛ به معنی احراز رسمی مجوز نیست.','hint'));
        if(row.avatar_path){
         const msg=storeEl('p','در حال دریافت عکس پروفایل…','hint'),img=storeEl('img');img.alt='عکس پروفایل در انتظار بررسی';img.width=120;img.hidden=true;card.append(img,msg);
         const current=()=>storeCurrent(epoch,actor)&&storeRows.contains(card);
@@ -390,8 +397,10 @@
       }
       else card.append(storeEl('p',manual?'این رسته نیاز به بررسی جداگانه دارد.':'انتشار عمومی این دسته هنوز تأیید نشده است.','hint'));
       actions.append(action('برگرداندن برای اصلاح','pelak_storefront_review',{p_id:row.id,p_return:true}));
+       if(moderationReady)actions.append(action('حذف از صف (بایگانی)','pelak_storefront_archive_v1',{p_id:row.id,p_restore:false}));
      }
      if(status==='approved')actions.append(action('توقف نمایش عمومی','pelak_storefront_publish',{p_id:row.id,p_publish:false}));
+      if(status==='archived'&&moderationReady)actions.append(action('بازگردانی برای اصلاح','pelak_storefront_archive_v1',{p_id:row.id,p_restore:true}));
      card.append(actions);return card;
     }));
     prevStore.disabled=storePage===0;nextStore.disabled=data.length<=30;

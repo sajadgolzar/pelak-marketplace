@@ -101,7 +101,7 @@ self.addEventListener('push', event => {
   if (data.kind === 'listing_message') return;
 
   const kind = [
-    'new_draft', 'new_showroom_review', 'listing_revision_request',
+    'new_draft', 'new_showroom_review', 'new_storefront_review', 'listing_revision_request',
     'support_message', 'radar_new_listing', 'radar_price_drop'
   ].includes(data.kind) ? data.kind : 'message';
 
@@ -110,6 +110,7 @@ self.addEventListener('push', event => {
     kind === 'radar_new_listing' ? 'پلاک | خودروی موردنظر پیدا شد' :
     kind === 'radar_price_drop' ? 'پلاک | کاهش قیمت خودرو' :
     kind === 'new_showroom_review' ? 'پلاک | نمایشگاه جدید' :
+    kind === 'new_storefront_review' ? 'پلاک | کسب‌وکار جدید' :
     kind === 'listing_revision_request' ? 'پلاک | درخواست ویرایش آگهی' :
     kind === 'new_draft'
       ? 'پلاک | آگهی جدید'
@@ -118,6 +119,7 @@ self.addEventListener('push', event => {
   const body =
     radar ? 'برای مشاهده جزئیات به رادار من مراجعه کنید.' :
     kind === 'new_showroom_review' ? 'یک نمایشگاه جدید در انتظار بررسی است.' :
+    kind === 'new_storefront_review' ? 'یک درخواست جدید ثبت کسب‌وکار در انتظار بررسی شماست.' :
     kind === 'listing_revision_request' ? 'یک آگهی منتشرشده درخواست ویرایش داده و در انتظار بررسی شماست.' :
     kind === 'new_draft'
       ? 'یک آگهی جدید در انتظار بررسی است.'
@@ -125,7 +127,7 @@ self.addEventListener('push', event => {
 
   const target =
     radar ? 'radar' :
-    (kind === 'new_draft' || kind === 'new_showroom_review' || kind === 'listing_revision_request')
+    (kind === 'new_draft' || kind === 'new_showroom_review' || kind === 'new_storefront_review' || kind === 'listing_revision_request')
       ? 'admin'
       : kind === 'support_message'
         ? 'support'
