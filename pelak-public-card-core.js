@@ -238,5 +238,12 @@ function assemble({card,media,body,actions,social}){
  if(actions)actions.classList.add('pelak-shared-card-actions');if(social)social.classList.add('pelak-shared-card-social');
  card.append(media,body);if(actions)card.append(actions);if(social)card.append(social);return card;
 }
-G.PelakPublicCard=Object.freeze({createSigner,previewOptions,publishLabel,bindGesture,mountGallery,assemble,prune,disposeFor:media=>galleries.get(media)?.dispose()});
+// All genuine telephone links share one compact, accessible action. The existing caller validates and sets href.
+function phoneButton(link,label='تماس تلفنی'){
+ if(!link||!/^tel:\+?[0-9]{3,15}$/.test(link.getAttribute('href')||''))return link;
+ const doc=link.ownerDocument,ns='http://www.w3.org/2000/svg';
+ if(!doc.getElementById('pelak-phone-button-style')){const style=doc.createElement('style');style.id='pelak-phone-button-style';style.textContent='html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;max-width:48px!important;flex:0 0 48px!important;padding:0!important;margin:0!important;border:0!important;border-radius:12px!important;background:#13853f!important;color:#fff!important;text-decoration:none!important;vertical-align:middle;line-height:1!important;box-shadow:none!important}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button:hover{background:#116b33!important}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button:focus-visible{outline:2px solid #142b43;outline-offset:3px}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button svg{width:26px!important;height:26px!important;display:block!important;fill:currentColor!important;stroke:none!important}';doc.head.append(style);}
+ const svg=doc.createElementNS(ns,'svg'),handset=doc.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');handset.setAttribute('d','M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z');svg.append(handset);link.classList.add('pelak-phone-button');link.setAttribute('aria-label',label);link.title=label;link.replaceChildren(svg);return link;
+}
+G.PelakPublicCard=Object.freeze({createSigner,previewOptions,publishLabel,bindGesture,mountGallery,assemble,phoneButton,prune,disposeFor:media=>galleries.get(media)?.dispose()});
 })(globalThis);

@@ -1979,7 +1979,14 @@ function assemble({card,media,body,actions,social}){
  if(actions)actions.classList.add('pelak-shared-card-actions');if(social)social.classList.add('pelak-shared-card-social');
  card.append(media,body);if(actions)card.append(actions);if(social)card.append(social);return card;
 }
-G.PelakPublicCard=Object.freeze({createSigner,previewOptions,publishLabel,bindGesture,mountGallery,assemble,prune,disposeFor:media=>galleries.get(media)?.dispose()});
+// All genuine telephone links share one compact, accessible action. The existing caller validates and sets href.
+function phoneButton(link,label='تماس تلفنی'){
+ if(!link||!/^tel:\+?[0-9]{3,15}$/.test(link.getAttribute('href')||''))return link;
+ const doc=link.ownerDocument,ns='http://www.w3.org/2000/svg';
+ if(!doc.getElementById('pelak-phone-button-style')){const style=doc.createElement('style');style.id='pelak-phone-button-style';style.textContent='html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;max-width:48px!important;flex:0 0 48px!important;padding:0!important;margin:0!important;border:0!important;border-radius:12px!important;background:#13853f!important;color:#fff!important;text-decoration:none!important;vertical-align:middle;line-height:1!important;box-shadow:none!important}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button:hover{background:#116b33!important}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button:focus-visible{outline:2px solid #142b43;outline-offset:3px}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button svg{width:26px!important;height:26px!important;display:block!important;fill:currentColor!important;stroke:none!important}';doc.head.append(style);}
+ const svg=doc.createElementNS(ns,'svg'),handset=doc.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');handset.setAttribute('d','M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z');svg.append(handset);link.classList.add('pelak-phone-button');link.setAttribute('aria-label',label);link.title=label;link.replaceChildren(svg);return link;
+}
+G.PelakPublicCard=Object.freeze({createSigner,previewOptions,publishLabel,bindGesture,mountGallery,assemble,phoneButton,prune,disposeFor:media=>galleries.get(media)?.dispose()});
 })(globalThis);
 </script>
 <!-- SDK is loaded asynchronously with a bounded retry for slow connections; do not block HTML parsing. -->
@@ -2020,7 +2027,7 @@ function pelakMakePublicContact(row){
  shown.textContent=valid?(raw.startsWith('+98')?'0'+raw.slice(3):raw):'شماره تماس ثبت نشده';content.append(shown);
  const acts=document.createElement('div');acts.className='pelak-contact-links';
  if(valid){
-  const tel=document.createElement('a');tel.className='btn primary';tel.href='tel:'+raw;tel.textContent='📞 تماس';acts.append(tel);
+  const tel=document.createElement('a');tel.className='btn primary';tel.href='tel:'+raw;window.PelakPublicCard.phoneButton(tel,'تماس تلفنی');acts.append(tel);
   const sms=document.createElement('a');sms.className='btn outline';sms.href='sms:'+raw;sms.textContent='✉️ ارسال پیامک';acts.append(sms);
  }else{acts.classList.add('pelak-contact-links-solo');}
  content.append(acts);
@@ -4483,7 +4490,7 @@ window.pelakBindListingGallery=bindListingGallery;
   if(!opts.admin&&r.listing_status==='published'){
    const phone=typeof r.seller_phone==='string'&&/^\+[1-9]\d{7,14}$/.test(r.seller_phone)&&(!Object.hasOwn(r,'seller_contact_consent')||r.seller_contact_consent===true)?r.seller_phone:null;
    if(phone){
-    const call=document.createElement('a');call.className='btn primary pelak-contact-action pelak-detail-call';call.href='tel:'+phone;call.textContent='📞 تماس با فروشنده';actions.append(call);
+    const call=document.createElement('a');call.className='btn primary pelak-contact-action pelak-detail-call';call.href='tel:'+phone;window.PelakPublicCard.phoneButton(call,'تماس تلفنی با فروشنده');actions.append(call);
     const sms=document.createElement('a');sms.className='btn outline pelak-contact-action';sms.href='sms:'+phone;sms.textContent='✉️ ارسال پیامک';actions.append(sms);
     if(r.seller_whatsapp===true){const wa=document.createElement('a');wa.className='btn outline pelak-contact-action';wa.href='https://wa.me/'+phone.slice(1);wa.rel='noopener noreferrer';wa.target='_blank';wa.textContent='💬 واتساپ فروشنده';actions.append(wa);}
     const shown=note('پیش از بررسی خودرو و مدارک، بیعانه پرداخت نکنید.');shown.classList.add('pelak-detail-safety');body.append(shown);
@@ -4877,7 +4884,7 @@ function resetPublicShowroom(){
    if(summary.childElementCount)intro.append(summary);
    const actions=document.createElement('div');actions.className='pelak-showroom-actions';
    const phone=String(p.phone||'').replace(/[^0-9+]/g,'');
-   if(/^\+?\d{3,15}$/.test(phone)){const contact=document.createElement('a');contact.className='btn outline';contact.textContent='تماس با نمایشگاه';contact.href='tel:'+phone;actions.append(contact);}
+   if(/^\+?\d{3,15}$/.test(phone)){const contact=document.createElement('a');contact.className='btn outline';contact.href='tel:'+phone;window.PelakPublicCard.phoneButton(contact,'تماس با نمایشگاه');actions.append(contact);}
    if(p.map&&/^https:\/\//i.test(p.map)){const link=document.createElement('a');link.className='btn outline';link.href=p.map;link.target='_blank';link.rel='noopener noreferrer';link.textContent='موقعیت روی نقشه';actions.append(link);}
    actions.append(button('کپی لینک نمایشگاه',()=>copy(base+'?showroom='+slug),'outline'));
    intro.append(actions);overlayBody.append(intro);
@@ -6785,8 +6792,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 53;</script>
-<script src="./pelak-platform-downloads.js?v=53" defer></script>
+<script>window.pelakLoadedWebBuild = 54;</script>
+<script src="./pelak-platform-downloads.js?v=54" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=35">
 <style id="pelak-footer-social-style">
@@ -6796,7 +6803,7 @@ footer.foot .pelak-footer-social a:focus-visible{outline:2px solid currentColor;
 </style>
 <script src="./pelak-visual-polish.js?v=37" defer></script>
 <script src="./pelak-price-entry.js?v=20261217-1" defer></script>
-<script src="./pelak-discovery-entry.js?v=53" defer></script>
+<script src="./pelak-discovery-entry.js?v=54" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
@@ -7412,7 +7419,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=6" defer></script>
-<script src="/pelak-category-live.js?v=27" defer></script>
+<script src="/pelak-category-live.js?v=28" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

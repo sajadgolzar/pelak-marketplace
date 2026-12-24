@@ -191,7 +191,8 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  if(full&&/^\+98[0-9]{10}$/.test(row.contact_phone??'')){
   const group=el('details'),summary=el('summary','تماس با آگهی‌دهنده'),choices=el('div'),a=el('a','تماس تلفنی'),sms=el('a','ارسال پیامک');
   group.className='pelak-category-contact';choices.className='pelak-category-contact-choices';a.href='tel:'+row.contact_phone;sms.href='sms:'+row.contact_phone;
-  for(const [link,d] of [[a,'M6 3H3v4c0 8 6 14 14 14h4v-3l-5-3-2 2c-4-2-5-3-7-7l2-2z'],[sms,'M4 4h16v13H9l-5 4zM8 9h8m-8 4h6']]){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',d);svg.append(path);link.prepend(svg);link.addEventListener('click',()=>{group.open=false;});}
+  PublicCard.phoneButton?.(a,'تماس تلفنی');a.addEventListener('click',()=>{group.open=false;});
+  for(const [link,d] of [[sms,'M4 4h16v13H9l-5 4zM8 9h8m-8 4h6']]){const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),path=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');path.setAttribute('d',d);svg.append(path);link.prepend(svg);link.addEventListener('click',()=>{group.open=false;});}
   choices.append(a,sms);group.append(summary,choices);actions.append(group);
  }
  const preview=!full&&!store;
