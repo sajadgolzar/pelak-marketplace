@@ -15,10 +15,11 @@ try {
   await page.setContent('<html lang="fa" dir="rtl"><head><style>'+css+'</style></head><body><section id="adminPanel"><div class="wrap"><div class="panel"><div><span id="adminTotal"></span></div><div id="adminReviewPagination"><input type="hidden" id="adminStatusFilter" value="pending"></div><div id="adminListings"></div><div id="adminOwnerTools"></div><button id="adminRefresh">به‌روزرسانی</button></div></div></section></body></html>');
   await page.evaluate(()=>{
    window.user={id:'owner-fixture'};
-   window.fixture={role:'super_admin',property:true,bad:false,avatar:true,ackFail:true,calls:[],rows:[
+   window.fixture={role:'super_admin',property:true,bad:false,avatar:true,moderation:true,ackFail:true,calls:[],rows:[
     {id:'11111111-2222-4333-8444-555555555555',avatar_path:'11111111-2222-4333-8444-555555555555/22222222-3333-4444-8555-666666666666.jpg',category:'business',trade_key:'craftshop',name:'فروشگاه هنر آزمایشی',status:'pending',city:'کرج',description:'تابلو'},
     {id:'11111111-2222-4333-8444-555555555556',avatar_path:'11111111-2222-4333-8444-555555555556/22222222-3333-4444-8555-666666666666.jpg',category:'business',trade_key:'craftshop',name:'عکس نامعتبر آزمایشی',status:'pending',city:'رشت'},
     {id:'manual',category:'business',trade_key:'clinic',name:'رسته نیازمند بررسی',status:'pending',city:'رشت'},
+    {id:'11111111-2222-4333-8444-555555555557',avatar_path:'11111111-2222-4333-8444-555555555557/22222222-3333-4444-8555-666666666666.jpg',category:'business',trade_key:'realestate',name:'مشاور املاک آزمایشی',status:'pending',city:'رشت'},
     {id:'office',category:'property',trade_key:null,name:'دفتر آزمایشی',status:'pending',city:'رشت'},
     {id:'stay',category:'stay',trade_key:null,name:'اقامتگاه آزمایشی',status:'pending'},
     {id:'draft',category:'business',trade_key:'craftshop',name:'پیش‌نویس آزمایشی',status:'draft'}
@@ -32,6 +33,9 @@ try {
     if(name==='pelak_admin_review_page_v1')return {data:{matching:0}};
     if(name==='pelak_category_review_counts')return {data:[]};
     if(name==='pelak_property_market_ready_v1')return {data:x.property};
+    if(name==='pelak_storefront_moderation_ready_v1')return x.moderation?{data:true}:{error:{code:'PGRST202'}};
+    if(name==='pelak_storefront_approve_realestate_v1'){const row=x.rows.find(r=>r.id===args.p_id);assertFixture(x.role==='super_admin'&&row?.trade_key==='realestate'&&row.status==='pending'&&args.p_reviewed===true);row.status='approved';return {data:null};}
+    if(name==='pelak_storefront_archive_v1'){const row=x.rows.find(r=>r.id===args.p_id);assertFixture(x.role==='super_admin'&&row?.status===(args.p_restore?'archived':'pending'));row.status=args.p_restore?'returned':'archived';return {data:null};}
     if(name==='pelak_storefront_avatar_ready_v1')return x.avatar?{data:true}:{error:{code:'PGRST202'}};
     if(name==='pelak_storefront_avatar_review_v1'){assertFixture(x.role==='super_admin');assertFixture(x.rows.some(r=>r.id===args.p_id&&r.avatar_path===args.p_path&&r.status==='pending'));return x.ackFail?{error:{message:'changed'}}:{data:true};}
     if(name==='pelak_storefront_review_count')return x.bad?{error:{message:'unavailable'}}:{data:['property','stay','motor','parts','business'].map(category=>({category,pending_count:x.rows.filter(r=>r.category===category&&r.status==='pending').length}))};
@@ -42,7 +46,7 @@ try {
       return {data:null};
     }
     throw Error('unexpected RPC '+name);
-   },storage:{from:bucket=>({createSignedUrl:async(path,ttl)=>{assertFixture(bucket==='pelak-storefront-avatars'&&ttl===120);return {data:{signedUrl:'https://fixture.invalid/'+(path.startsWith('11111111-2222-4333-8444-555555555555/')?'good':'bad')}};}})},from:(table)=>{
+   },storage:{from:bucket=>({createSignedUrl:async(path,ttl)=>{assertFixture(bucket==='pelak-storefront-avatars'&&ttl===120);return {data:{signedUrl:'https://fixture.invalid/'+((path.startsWith('11111111-2222-4333-8444-555555555555/')||path.startsWith('11111111-2222-4333-8444-555555555557/'))?'good':'bad')}};}})},from:(table)=>{
     if(table!=='pelak_storefront_drafts')throw Error('wrong table');
     const filters={};const q={select:()=>q,eq:(k,v)=>(filters[k]=v,q),order:()=>q,range:async(a,b)=>{
      assertFixture(window.fixture.role==='super_admin');
@@ -56,11 +60,11 @@ try {
   const main=page.locator('#pelakAdminButton-showrooms');
   const nav=page.locator('#pelakBusinessReviewTabs');
   const badge=main.locator('.pelak-admin-showroom-review-count');
-  await page.waitForFunction(()=>document.querySelector('#pelakAdminButton-showrooms .pelak-admin-showroom-review-count')?.textContent==='۶ در انتظار تأیید');
+  await page.waitForFunction(()=>document.querySelector('#pelakAdminButton-showrooms .pelak-admin-showroom-review-count')?.textContent==='۷ در انتظار تأیید');
   await main.click();
   assert.ok(await nav.getByRole('button',{name:'نمایشگاه خودرو · ۱',exact:true}).isVisible());
   assert.ok(await page.getByText('نمایشگاه خودرو آزمایشی',{exact:true}).isVisible());
-  await nav.getByRole('button',{name:'کسب‌وکارها · ۳',exact:true}).click();
+  await nav.getByRole('button',{name:'کسب‌وکارها · ۴',exact:true}).click();
   const panel=page.locator('#pelakAdminStorefrontReview');
   const art=panel.locator('article').filter({hasText:'فروشگاه هنر آزمایشی'});
   const manual=panel.locator('article').filter({hasText:'رسته نیازمند بررسی'});
@@ -76,10 +80,23 @@ try {
   assert.equal(await page.evaluate(()=>fixture.calls.filter(c=>c.name==='pelak_storefront_publish').length),0);
   await page.evaluate(()=>fixture.ackFail=false);await valid.click();
   await page.waitForFunction(()=>fixture.rows.find(r=>r.id==='11111111-2222-4333-8444-555555555555').status==='approved');
+  await nav.getByRole('button',{name:'کسب‌وکارها · ۳',exact:true}).waitFor();
+  const real=panel.locator('article').filter({hasText:'مشاور املاک آزمایشی'});
+  await real.getByText('عکس را قبل از تأیید بررسی کن.').waitFor();
+  const explicit=real.getByRole('button',{name:/تأیید پس از بررسی و نمایش عمومی/});
+  assert.ok(await explicit.isEnabled());await explicit.click();
+  await page.waitForFunction(()=>fixture.rows.find(r=>r.trade_key==='realestate').status==='approved');
   await nav.getByRole('button',{name:'کسب‌وکارها · ۲',exact:true}).waitFor();
+  await manual.getByRole('button',{name:/حذف از صف/}).click();
+  await page.waitForFunction(()=>fixture.rows.find(r=>r.id==='manual').status==='archived');
+  await nav.getByRole('button',{name:'کسب‌وکارها · ۱',exact:true}).waitFor();
+  await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('archived');
+  await manual.getByRole('button',{name:'بازگردانی برای اصلاح',exact:true}).click();
+  await page.waitForFunction(()=>fixture.rows.find(r=>r.id==='manual').status==='returned');
   await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('approved');
   await panel.getByText('فروشگاه هنر آزمایشی',{exact:true}).waitFor();
-  assert.ok(await panel.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
+  assert.ok(await art.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
+  assert.ok(await real.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
   await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('draft');
   await panel.getByText('پیش‌نویس آزمایشی',{exact:true}).waitFor();
   assert.equal(await panel.locator('article button').count(),0);
@@ -99,7 +116,7 @@ try {
   await nav.getByRole('button',{name:'کسب‌وکارها · —',exact:true}).waitFor();
   assert.match(await badge.innerText(),/حداقل ۱/);
   const calls=await page.evaluate(()=>fixture.calls);
-  assert.equal(calls.filter(x=>x.name==='pelak_storefront_avatar_review_v1').length,2);
+  assert.equal(calls.filter(x=>x.name==='pelak_storefront_avatar_review_v1').length,3);
   assert.deepEqual(calls.filter(x=>x.name==='pelak_storefront_publish'),[{name:'pelak_storefront_publish',args:{p_id:'11111111-2222-4333-8444-555555555555',p_publish:true}}]);
   await page.evaluate(()=>{fixture.role='admin';user=null;document.getElementById('adminOwnerTools').classList.add('hidden');window.dispatchEvent(new CustomEvent('pelak:admin-role',{detail:{role:null}}));});
   await main.waitFor({state:'hidden'});

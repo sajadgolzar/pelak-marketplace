@@ -26,4 +26,11 @@ test('the service worker sends showroom reviews to management, independently of 
  listeners.notificationclick({notification:{close(){},data:notifications[2][1].data},waitUntil:p=>{work=p}});
  await work;
  assert.equal(navigation[1],'https://pelakauto.ir/?pelakView=admin');
+ listeners.push({data:{json:()=>({id:'103',kind:'new_storefront_review'})},waitUntil:p=>{work=p}});
+ await work;
+ assert.match(notifications[3][0],/کسب‌وکار جدید/);
+ assert.equal(notifications[3][1].data.target,'admin');
+ listeners.notificationclick({notification:{close(){},data:notifications[3][1].data}, waitUntil:p=>{work=p}});
+ await work;
+ assert.equal(navigation[2],'https://pelakauto.ir/?pelakView=admin');
 });

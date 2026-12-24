@@ -177,7 +177,7 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
   location?.setCity(row?.city??'',fields.province.value);
   if(k==='business'){fillTradeSelect(fields.tradeKey,'','رسته را انتخاب کن',row?.trade_key??(Object.hasOwn(tradeById,initialTrade)?initialTrade:''));}
   form.hidden=!!row&&!['draft','returned'].includes(row.status);
-  status.dataset.state='success';status.textContent=row?({draft:'پیش‌نویس ذخیره شد؛ هنوز ارسال نشده است.',pending:'درخواست ارسال شد و در انتظار تأیید مدیریت است.',returned:'برگشت برای اصلاح',approved:'نمایش عمومی فعال است'}[row.status]??''):'';
+  status.dataset.state='success';status.textContent=row?({draft:'پیش‌نویس ذخیره شد؛ هنوز ارسال نشده است.',pending:'درخواست ارسال شد و در انتظار تأیید مدیریت است.',returned:'برگشت برای اصلاح',approved:'نمایش عمومی فعال است',archived:'درخواست توسط مدیریت بایگانی شده است؛ برای درخواست بررسی مجدد با پشتیبانی تماس بگیر.'}[row.status]??''):'';
   controls.replaceChildren();
   if(row?.status==='approved'&&!registrationOnly)controls.append(btn('توقف نمایش عمومی',()=>void doAction(()=>api.publish(row.id,false))));
  }
