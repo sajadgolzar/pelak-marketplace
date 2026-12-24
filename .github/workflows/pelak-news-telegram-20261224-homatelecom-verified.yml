@@ -1,0 +1,52 @@
+name: PELAK one-time Telegram news 3 Dey
+on:
+  push:
+    branches: [ops/news-telegram-20261224-homatelecom-verified]
+    paths: ['.github/workflows/pelak-news-telegram-20261224-homatelecom-verified.yml']
+permissions: {}
+concurrency:
+  group: pelak-news-telegram-homatelecom-1405-10-03
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'sajadgolzar/pelak-marketplace' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm channel and submit one silent news post
+        env:
+          BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error,datetime
+          text="📰 گزارش فروش دو تویوتای هیبریدی هماتلکام\n\nبه گزارش گجت‌نیوز، طرح کرولا الیت ۲۰۲۶ و کرولا کراس نیوفیس ۲۰۲۵ برای ۶ تا ۱۰ دی یا تکمیل ظرفیت اعلام شده؛ پیش‌پرداخت ۲ میلیارد تومان و تحویل ۹۰ روز کاری.\n\nپیش از واریز، مجوز عرضه و قرارداد را از سامانه رسمی شرکت بررسی کنید؛ ظرفیت فعلی تأیید نشده.\n\nجزئیات و منبع خبر در پلاک:\nhttps://pelakauto.ir/news/#homatelecom-toyota-hybrid-sale-1405-10-03"
+          now=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3,minutes=30)))
+          if now.date()!=datetime.date(2026,12,24) or now.hour>=21:raise SystemExit('Outside approved same-day posting window')
+          slug='homatelecom-toyota-hybrid-sale-1405-10-03'
+          for host in ('pelakauto.ir','pelakauto.com'):
+            try:
+              with urllib.request.urlopen(urllib.request.Request('https://'+host+'/news/',headers={'User-Agent':'Pelak publication check','Cache-Control':'no-cache'}),timeout=15) as r:page=r.read().decode()
+              assert 'id="'+slug+'"' in page and 'https://pelakauto.ir/news/' in page
+            except Exception:raise SystemExit('Live article not verified; no post attempted') from None
+          token=os.environ.get('BOT_TOKEN')
+          if not token:raise SystemExit('Telegram connection token unavailable')
+          endpoint='https://api.telegram.org/bot'+token+'/'
+          def call(method,data=None):
+            try:
+              req=urllib.request.Request(endpoint+method,data=json.dumps(data).encode() if data is not None else None,headers={'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=20) as r: j=json.load(r)
+              if not j.get('ok'):raise RuntimeError('API returned failure')
+              return j['result']
+            except urllib.error.HTTPError as e:raise SystemExit('Telegram '+method+' HTTP '+str(e.code)) from None
+            except Exception:raise SystemExit('Telegram '+method+' inconclusive; do not retry an uncertain send') from None
+          me=call('getMe')
+          if me.get('username','').lower()!='pelakautonewsbot' or me.get('is_bot') is not True:raise SystemExit('Bot identity mismatch; no post')
+          chat=call('getChat',{'chat_id':'@pelakauto'})
+          member=call('getChatMember',{'chat_id':'@pelakauto','user_id':me['id']})
+          if chat.get('username','').lower()!='pelakauto' or chat.get('type')!='channel' or member.get('status')!='administrator' or member.get('can_post_messages') is not True:raise SystemExit('Exact channel username, type or prior bot posting rights mismatch; no post')
+          print('Destination verified: exact @pelakauto public channel and approved bot administrator')
+          result=call('sendMessage',{'chat_id':'@pelakauto','text':text,'disable_notification':True,'link_preview_options':{'is_disabled':True}})
+          if result.get('chat',{}).get('username','').lower()!='pelakauto' or not isinstance(result.get('message_id'),int) or slug not in result.get('text',''):raise SystemExit('Receipt inconclusive; do not retry')
+          print('VERIFIED_TELEGRAM_POST https://t.me/pelakauto/'+str(result['message_id']))
+          PY
