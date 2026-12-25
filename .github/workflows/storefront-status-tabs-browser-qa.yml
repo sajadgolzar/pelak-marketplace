@@ -12,11 +12,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: 828c0e590711a8e1d65345d86604204968fb9790
+          ref: f44068945b97adc1d12f70d5e9f516901ef939e8
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
       - run: npm install --no-save --no-package-lock playwright@1.58.0
       - run: npx playwright install chromium --with-deps
+      - run: node --test tests/admin-pending-counts.test.mjs tests/admin-sections-lazy.test.mjs
       - run: node tests/admin-storefront-review.e2e.mjs
