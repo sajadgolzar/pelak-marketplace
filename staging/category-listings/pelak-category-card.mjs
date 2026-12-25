@@ -196,7 +196,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
   choices.append(a,sms);group.append(summary,choices);actions.append(group);
  }
  const preview=!full&&!store;
- if(preview)for(const action of actions.children)action.classList.add('pelak-category-open');
+ if(preview)for(const action of actions.children){action.classList.add('pelak-category-open','pelak-short-open');action.textContent='مشاهده آگهی';action.setAttribute('aria-label','مشاهده آگهی کامل ←');}
  const shareBar=preview?el('div'):null;if(shareBar)shareBar.className='pelak-category-share-bar';
  const menuActions=full&&detailMenu?detailMenu:shareBar||actions;
  if(share&&shareUrl){let field=null;const feedback=el('span');feedback.className='pelak-category-share-note';feedback.setAttribute('role','status');
@@ -213,7 +213,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  card.append(media,copy);
  if(full){const specs=el('dl'),desc=el('div');specs.className='pelak-category-specs';desc.className='pelak-category-description';for(const [key,val] of categoryDetailFacts(row)){if(/توضیحات|شرح|متن آگهی/.test(key)){desc.append(el('h3',key),el('p',val));}else{const item=el('div');item.append(el('dt',key),el('dd',val));specs.append(item);}}if(specs.children.length)card.append(specs);if(desc.children.length)card.append(desc);if(category==='property')card.append(el('p','مالکیت ملک توسط پلاک استعلام نشده است.'));}
  card.append(actions);if(shareBar?.children.length)card.append(shareBar);
- if(preview)PublicCard.assemble({card,media,body:copy,actions,social:shareBar});
+ if(preview||!full&&store){if(store)actions.firstElementChild?.classList.add('pelak-category-open');PublicCard.assemble({card,media,body:copy,actions,social:shareBar});}
  let social=null;
  if(!store){
   const host=el('div');host.className='pelak-category-social-host';host.hidden=true;
