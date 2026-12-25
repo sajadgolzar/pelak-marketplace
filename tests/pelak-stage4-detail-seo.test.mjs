@@ -54,3 +54,14 @@ test('category rescue fetch uses only the approved selected original, no thumbna
  calls.length=0;out=await marketCover(ID,async(input,opts)=>new URL(input).pathname.startsWith('/rest/')?Response.json([{...ad,category:'lost_documents'}]):fixture(input,opts),now,0,true);
  assert.equal(out.status,404);assert.equal(calls.length,0);
 });
+
+test('category card rescue verifies public ownership and selects bounded resized image; full detail unchanged',async()=>{
+ const calls=[];let row=ad;const fixture=async(input,opts)=>{
+  const u=new URL(input);if(u.pathname.startsWith('/rest/'))return Response.json(row?[row]:[]);
+  if(opts.method==='POST'){calls.push(JSON.parse(opts.body));return Response.json({signedURL:(calls.at(-1).transform?'/render/image/sign/':'/object/sign/')+'pelak-category-photos/'+path+'?token=fixture'});}
+  assert.equal(opts.redirect,'manual');return new Response(new Uint8Array(u.pathname.includes('/render/')?46464:535277),{headers:{'Content-Type':'image/jpeg'}});
+ };
+ let out=await marketCover(ID,fixture,now,0,true,480);assert.equal(out.status,200);assert.equal((await out.arrayBuffer()).byteLength,46464);assert.deepEqual(calls,[{expiresIn:120,transform:{width:480,quality:58,resize:'contain'}}]);assert.equal(out.headers.get('Cache-Control'),'no-store');
+ calls.length=0;out=await marketCover(ID,fixture,now,0,true);assert.equal((await out.arrayBuffer()).byteLength,535277);assert.deepEqual(calls,[{expiresIn:120}]);
+ for(const bad of [null,{...ad,category:'lost_documents'},{...ad,photo_paths:[OTHER+'/x.jpg']},{...ad,photo_paths:[]},{...ad,expires_at:published_at}]){row=bad;calls.length=0;assert.equal((await marketCover(ID,fixture,now,0,true,480)).status,404);assert.equal(calls.length,0);}
+});

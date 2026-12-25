@@ -48,12 +48,12 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   for(const p of selected){const k=key(p,undefined),task=batch.then(m=>{const url=m.get(p);if(!url)throw Error('photo unavailable');return url;});while(s.cache.size>=120)s.cache.delete(s.cache.keys().next().value);s.cache.set(k,{task,batch:true,until:Math.min(now+120000,expires)});task.catch(()=>{});}
  }
  function invalidate(path,opts){s.cache.delete(key(path,opts));}
- function relay(path){
+ function relay(path,opts){
   if(!eligible||scope()===null||store||!validate(path)||!['auto','motor','parts','services','property','car_wanted','newspaper','jobs'].includes(category)||!/^([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(row.id||''))return '';
   const list=category==='auto'?row.image_paths:row.photo_paths,i=Array.isArray(list)?list.indexOf(path):-1;
   if(i<0||i>7)return '';const origin=G.location?.hostname==='pelakauto.com'||G.location?.hostname==='www.pelakauto.com'?'https://pelakauto.ir':G.location?.hostname==='pelakauto.ir'||G.location?.hostname==='www.pelakauto.ir'?'':'';
   if(!origin&&!['pelakauto.ir','www.pelakauto.ir'].includes(G.location?.hostname))return '';
-  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'');
+  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'')+([480,640].includes(opts?.transform?.width)?'&preview='+opts.transform.width:'');
  }
  return {sign,scope,invalidate,primeOriginals,relay,takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
 }
@@ -79,31 +79,32 @@ function paintGalleryDots(counter,index,length){
  counter.lastElementChild.textContent=number(index+1)+' از '+number(count);
 }
 
-function bindGesture(media,step,feedback=()=>{}){
+function bindGesture(media,step,feedback=()=>{},anticipate=()=>{}){
  media.tabIndex=0;media.setAttribute('role','group');media.setAttribute('aria-label','عکس‌های آگهی؛ با کشیدن تصویر یا کلیدهای جهت‌دار ورق بزنید');media.classList.add('pelak-gallery-gesture');
  // Keep vertical scrolling and pinch zoom enabled. Some iOS/WebView versions
  // cancel pointer events before pointerup, so track the actual touch separately.
  const control=e=>{const el=e.target.closest?.('button,a,input,select,textarea,summary');return !!el&&media.contains(el);};
- let start=null,touch=null,suppress=false;
+ let start=null,touch=null,suppress=false,intentStarted=false;
  const threshold=()=>Math.min(35,Math.max(18,Math.round((media.getBoundingClientRect?.().width||150)*.18)));
  const vertical=(dx,dy)=>Math.abs(dy)>14&&Math.abs(dy)>Math.abs(dx)*1.1;
  const horizontal=(dx,dy)=>Math.abs(dx)>=threshold()&&Math.abs(dx)>Math.abs(dy)*1.18;
+ const prepare=(dx,dy)=>{if(!intentStarted&&horizontal(dx,dy)){intentStarted=true;anticipate(dx>0?1:-1);}};
  const finish=(dx,dy)=>{feedback(0);if(horizontal(dx,dy)){suppress=true;step(dx>0?1:-1);}};
  media.addEventListener('dragstart',e=>{if(e.target.tagName==='IMG')e.preventDefault();});
- media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.pointerType==='mouse'){e.preventDefault();media.focus({preventScroll:true});}try{media.setPointerCapture(e.pointerId);}catch{}});
- media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(vertical(dx,dy)){start=null;feedback(0);}else if(e.pointerType!=='touch'||!touch){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.18)feedback(dx);}});
+ media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;intentStarted=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.pointerType==='mouse'){e.preventDefault();media.focus({preventScroll:true});}try{media.setPointerCapture(e.pointerId);}catch{}});
+ media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(vertical(dx,dy)){start=null;feedback(0);}else if(e.pointerType!=='touch'||!touch){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.18){prepare(dx,dy);feedback(dx);}}});
  media.addEventListener('pointerup',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(e.pointerType==='touch'&&touch)return;finish(dx,dy);});
  media.addEventListener('pointercancel',()=>{start=null;if(!touch)feedback(0);});
  media.addEventListener('touchstart',e=>{
   if(e.touches.length!==1||control(e)){touch=null;start=null;feedback(0);return;}
-  const t=e.changedTouches[0];if(!t)return;suppress=false;touch={id:t.identifier,x:t.clientX,y:t.clientY,axis:null};
+  const t=e.changedTouches[0];if(!t)return;suppress=false;intentStarted=false;touch={id:t.identifier,x:t.clientX,y:t.clientY,axis:null};
  },{passive:true});
  media.addEventListener('touchmove',e=>{
   if(!touch)return;if(e.touches.length!==1){touch=null;start=null;feedback(0);return;}
   const t=Array.from(e.touches).find(x=>x.identifier===touch.id);if(!t)return;
   const dx=t.clientX-touch.x,dy=t.clientY-touch.y;
   if(!touch.axis){if(vertical(dx,dy)){touch.axis='vertical';start=null;}else if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.18)touch.axis='horizontal';}
-  if(touch.axis==='horizontal'){if(e.cancelable)e.preventDefault();feedback(dx);}
+  if(touch.axis==='horizontal'){if(e.cancelable)e.preventDefault();prepare(dx,dy);feedback(dx);}
  },{passive:false});
  media.addEventListener('touchend',e=>{
   if(!touch)return;const t=Array.from(e.changedTouches).find(x=>x.identifier===touch.id);if(!t)return;
@@ -164,7 +165,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   const bounded=(task,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('image connection timeout')),ms);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},err=>{clearTimeout(timer);reject(err);});});
   const fetchImage=async(original,useRelay=false)=>{
    const o=original?undefined:opts();let url;
-   try{const signature=useRelay?Promise.resolve(signer.relay?.(paths[i])):signer.sign(paths[i],o,force),earlyImage=useRelay?null:signer.takeEarlyImage?.(paths[i],o);url=await (signer.relay?.(paths[i])?bounded(signature,5000):signature);if(!url)throw Error('photo unavailable');if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
+   try{const signature=useRelay?Promise.resolve(signer.relay?.(paths[i],o)):signer.sign(paths[i],o,force),earlyImage=useRelay?null:signer.takeEarlyImage?.(paths[i],o);url=await (signer.relay?.(paths[i])?bounded(signature,5000):signature);if(!url)throw Error('photo unavailable');if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
     if(i===0&&e.priority!=='high')await waitForTransfer();
     if(e.cancel||!active())throw Error('gallery inactive');
     if(earlyImage){try{const warmed=await (signer.relay?.(paths[i])?bounded(earlyImage,6000):earlyImage);if(warmed?.naturalWidth&&warmed.src===url&&!e.cancel&&active()&&(e.scope===null||e.scope===scope())){e.img=warmed;return warmed;}}catch(err){if(!e.cancel&&active()&&e.priority==='high'&&i===current&&signer.relay?.(paths[i]))throw err;}}
@@ -211,7 +212,8 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   if(retry)retry.hidden=true;media.classList.remove('pelak-image-waiting');onPaint(candidate,i,old);
   // One previous frame (bounded globally) makes reverse swipe instant. No duplicate download.
   if(oldEntry&&old!==i&&valid(oldEntry))reserve(oldEntry);
-  for(const [j] of entries)if(j!==i&&j!==old&&j!==wrap(i+1))evict(j);
+  // Retain a recently viewed first frame within the same six-entry global prepared budget.
+  for(const [j] of entries)if(j!==0&&j!==i&&j!==old&&j!==wrap(i+1))evict(j);
   schedule(i);if(queuedStep){const delta=queuedStep;queuedStep=0;queueMicrotask(()=>step(delta));}
  }
  async function choose(next,force=false,manual=true,direction=0){
@@ -226,6 +228,13 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   if(full&&paths.length>1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=wrap(i+1);if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
   try{const img=await e.task;e.ready=true;paint(i,img,e,n,direction);}catch{if(active()&&n===seq){queuedStep=0;clearWait();releaseCover(media);if(retry)retry.hidden=false;onError(i,displayed);}}
  }
+ function anticipate(delta){
+  if(displayed<0||!active()||!canWarm(media,inView())||scope()===null||paths.length<2)return;
+  const target=wrap(displayed+delta);if(valid(entries.get(target)))return;
+  // A genuinely horizontal, threshold-sized gesture may start its intended photo
+  // before finger-up. No second direction, preload for all cards, or extra network on Save-Data.
+  const e=build(target,'high');reserve(e);
+ }
  function step(delta){if(paths.length<2)return;
   if(displayed<0){queuedStep=delta;setWait(current,delta);if(!entries.has(current))void choose(current,true,true);return;}
   // Repeated swipes while a photo is in flight do not silently jump over another frame.
@@ -234,12 +243,15 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
  }
  function dispose(){if(dead)return;feedback(0);clearWait();queuedStep=0;dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
  function authChanged(){feedback(0);clearWait();queuedStep=0;coverRetry=false;seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);if(scope()!==null&&inView())void choose(current,false,false);}}
- function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));paintGalleryDots(counter,Math.max(0,displayed),paths.length);if(paths.length>1&&!gestureBound){bindGesture(media,step,feedback);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
- const ctl={choose,step,dispose,authChanged,updatePaths,scope:()=>loadedScope,loaded:()=>displayed,image:()=>image};const unsubscribe=signer.subscribe?.(ctl);
+ function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));paintGalleryDots(counter,Math.max(0,displayed),paths.length);if(paths.length>1&&!gestureBound){bindGesture(media,step,feedback,anticipate);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
+ const ctl={choose,step,dispose,authChanged,updatePaths,scope:()=>loadedScope,loaded:()=>displayed,image:()=>image,cover(path){
+  // Only a still-authorized decoded first frame from this active public gallery.
+  const e=entries.get(0);return !dead&&active()&&path===paths[0]&&valid(e)&&e.ready&&e.img?.complete&&e.img.naturalWidth?e.img:null;
+ }};const unsubscribe=signer.subscribe?.(ctl);
  galleries.set(media,ctl);gallerySet.add(ctl);ctl.media=media;
  if(retry)retry.onclick=()=>void choose(current,true,true);
  paintGalleryDots(counter,0,paths.length);
- if(paths.length>1){bindGesture(media,step,feedback);gestureBound=true;}
+ if(paths.length>1){bindGesture(media,step,feedback,anticipate);gestureBound=true;}
  function start(entry){if(started||!active()||!media.getClientRects().length)return;started=true;view=viewport(media);if(image)image.fetchPriority=view?'high':'low';onStart(entry);void choose(0,false,false);}
  if(paths.length){
   if(typeof win.IntersectionObserver==='function'){
@@ -295,5 +307,5 @@ function phoneButton(link,label='تماس تلفنی'){
  if(!doc.getElementById('pelak-phone-button-style')){const style=doc.createElement('style');style.id='pelak-phone-button-style';style.textContent='html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;max-width:48px!important;flex:0 0 48px!important;padding:0!important;margin:0!important;border:0!important;border-radius:12px!important;background:#13853f!important;color:#fff!important;text-decoration:none!important;vertical-align:middle;line-height:1!important;box-shadow:none!important}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button:hover{background:#116b33!important}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button:focus-visible{outline:2px solid #142b43;outline-offset:3px}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button svg{width:26px!important;height:26px!important;display:block!important;fill:currentColor!important;stroke:none!important}';doc.head.append(style);}
  const svg=doc.createElementNS(ns,'svg'),handset=doc.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');handset.setAttribute('d','M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z');svg.append(handset);link.classList.add('pelak-phone-button');link.setAttribute('aria-label',label);link.title=label;link.replaceChildren(svg);return link;
 }
-G.PelakPublicCard=Object.freeze({createSigner,previewOptions,publishLabel,paintGalleryDots,bindGesture,mountGallery,assemble,phoneButton,prune,disposeFor:media=>galleries.get(media)?.dispose()});
+G.PelakPublicCard=Object.freeze({createSigner,previewOptions,publishLabel,paintGalleryDots,bindGesture,mountGallery,assemble,phoneButton,prune,coverFor:(media,path)=>galleries.get(media)?.cover(path)||null,disposeFor:media=>galleries.get(media)?.dispose()});
 })(globalThis);

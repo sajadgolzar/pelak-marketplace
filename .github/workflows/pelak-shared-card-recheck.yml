@@ -1,7 +1,7 @@
 name: PELAK shared card and gallery acceptance QA
 on:
   pull_request:
-    paths: ['index.html','pelak-public-card-core.js','pelak-category-live.js','pelak-showroom-inventory.js','pelak-public-detail-gallery.js','pelak-public-ads.mjs','pelak-market-public.mjs','staging/category-listings/**','scripts/qa-shared*','tests/shared-public-card.test.mjs','tests/seo-seller-entry.e2e.mjs','.github/workflows/pelak-shared-card-recheck.yml']
+    paths: ['index.html','pelak-public-card-core.js','pelak-category-live.js','pelak-showroom-inventory.js','pelak-public-detail-gallery.js','pelak-public-ads.mjs','pelak-market-public.mjs','staging/category-listings/**','scripts/qa-shared*','scripts/qa-photo-speed-rescue.mjs','tests/shared-public-card.test.mjs','tests/seo-seller-entry.e2e.mjs','.github/workflows/pelak-shared-card-recheck.yml']
 permissions:
   contents: read
 jobs:
@@ -33,7 +33,7 @@ jobs:
       - run: node tests/seo-seller-entry.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
-      - run: node tests/category-card-matrix.e2e.mjs && node tests/phase4-card-parity.e2e.mjs && node scripts/qa-shared-link-gallery.mjs && node tests/public-photo-relay.e2e.mjs && node tests/web53-gallery-strip.e2e.mjs && node tests/web55-swipe-wait.e2e.mjs
+      - run: node tests/category-card-matrix.e2e.mjs && node tests/phase4-card-parity.e2e.mjs && node scripts/qa-shared-link-gallery.mjs && node tests/public-photo-relay.e2e.mjs && node tests/web53-gallery-strip.e2e.mjs && node tests/web55-swipe-wait.e2e.mjs && node scripts/qa-photo-speed-rescue.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
       - run: node scripts/qa-shared-card-scale.cjs
