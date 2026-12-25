@@ -53,7 +53,7 @@ try{
   await p.locator('#pelakStepNext').click();await p.locator('#listingForm [data-pelak-step="1"]').waitFor({state:'visible'});await p.locator('#pelakStepBack').click();await p.locator('#listingForm [data-pelak-step="0"]').waitFor({state:'visible'});
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);assert.deepEqual(writes,[],'no storage or listing writes without selected photo or submit');
   // Public card title is a genuine canonical link, ordinary clicks keep the modal.
-  await p.goto(origin+'/',{waitUntil:'domcontentloaded'});const card=p.locator('#carsGrid .car-card').first();await card.waitFor({state:'visible'});
+  await p.goto(origin+'/?pelakCategory=auto',{waitUntil:'domcontentloaded'});const card=p.locator('#carsGrid .car-card').first();await card.waitFor({state:'visible'});
   if(!baseline){const title=card.locator('h3 a.pelak-public-title-link');assert.equal(await title.getAttribute('href'),'https://pelakauto.ir/ads/'+id+'/');await title.click();await p.locator('.pelak-detail-backdrop:not([hidden])').waitFor({state:'visible'});assert.equal(new URL(p.url()).origin,origin);await p.locator('.pelak-detail-close').click();}
   assert.deepEqual(errors,[]);console.log('PASS',engine,width,'phone mock, first step, back, public card, no writes');await ctx.close();
  }

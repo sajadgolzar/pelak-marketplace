@@ -33,7 +33,7 @@ async function run(browser,origin,label,net,{video=false,standalone=false,record
   else if(n.endsWith('/pelak_category_public_listings'))json=[art];else if(n.endsWith('/pelak_property_market_ready_v1')||n.endsWith('/pelak_category_safety_ready_v1'))json=true;else if(n.endsWith('/pelak_social_api_v1')||n.endsWith('/pelak_category_social_api_v1')){if(b?.p_action==='status')json={enabled:true};else if(b?.p_action==='stats')json={likes:2,dislikes:1,comments:0,my_vote:0,is_owner:false,bookmarked:false};}
   return r.fulfill({json,headers:cors});
  }catch(e){if(!String(e).includes('closed'))throw e;}});
- await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+ await p.goto(origin+'/?pelakCategory=auto',{waitUntil:'domcontentloaded'});
  const first=p.locator('#carsGrid .car-card').first();await first.waitFor();
  const frame=p.locator('#carsGrid .car-card').first().locator('.car-photo');
  await frame.scrollIntoViewIfNeeded();

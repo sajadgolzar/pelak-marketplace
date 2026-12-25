@@ -69,7 +69,7 @@ async function run(){
      return r.fulfill({json,headers:cors});
     }catch(e){if(!/closed|disposed/i.test(String(e)))throw e;}
    });
-   await page.goto(host+'/',{waitUntil:'domcontentloaded',timeout:45000});
+   await page.goto(host+'/?pelakCategory=auto',{waitUntil:'domcontentloaded',timeout:45000});
    await page.waitForFunction(()=>window.qa?.feed>0&&document.querySelector('#carsGrid .car-card'),null,{timeout:25000});
    await page.waitForTimeout(3000);
    const stats=await page.evaluate(()=>({dcl:performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd,fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,...qa,cards:document.querySelectorAll('#carsGrid .car-card').length,header:!!document.querySelector('header.nav'),tabs:document.querySelectorAll('#pelakRealCategoryTabs button').length,overflow:document.documentElement.scrollWidth>innerWidth}));
@@ -90,7 +90,7 @@ async function run(){
    await page.goto(host+'/?pelakView=support',{waitUntil:'domcontentloaded'});
    await page.locator('#s47Guest').waitFor({state:'visible'});
    assert.equal(supportRequests,3);
-   await page.goto(host+'/',{waitUntil:'domcontentloaded'});
+   await page.goto(host+'/?pelakCategory=auto',{waitUntil:'domcontentloaded'});
    assert.equal(supportRequests,3);
    await page.evaluate(()=>document.getElementById('adminPanel').classList.remove('hidden'));
    await page.locator('#s47AdminBox').waitFor({state:'attached'});
