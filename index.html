@@ -4661,7 +4661,7 @@ window.pelakBindListingGallery=bindListingGallery;
   }
 
   if(publicGallery){
-   const pointHost=document.createElement('section');pointHost.hidden=true;body.append(pointHost);
+   const pointHost=document.createElement('section');body.append(pointHost);
    void pelakLoadAutoPoint().then(mod=>{
     if(seq!==openSequence||!pointHost.isConnected||overlay.hidden)return;
     return mod.mountPublishedPoint(pointHost,{db,table:'listings',id,read:()=>({province:'',city:r.city||'',neighborhood:''})});
