@@ -263,42 +263,91 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
 }
 function prune(){for(const ctl of gallerySet)if(!connected(ctl.media))ctl.dispose();}
 const sharedCSS=`
-html body article.pelak-shared-public-card{box-sizing:border-box;min-width:0;border:1px solid #e1e7ee!important;border-radius:16px!important;box-shadow:none!important;overflow:hidden}
-html body article.pelak-shared-public-card .pelak-shared-card-media{position:relative;display:grid;place-items:center;overflow:hidden;background:#eaf0f6;aspect-ratio:16/10;max-height:280px;isolation:isolate}
-html body article.pelak-shared-public-card .pelak-shared-card-media>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-html body article.pelak-shared-public-card.pelak-category-card--art .pelak-shared-card-media>img{object-fit:contain}
-html body article.pelak-shared-public-card .pelak-shared-card-body{min-width:0;padding:10px 13px 8px!important}
-html body article.pelak-shared-public-card .pelak-shared-card-body h3{margin:0 0 2px!important;font-size:17px!important;font-weight:850!important;line-height:1.55!important;color:#10233f;overflow-wrap:anywhere}
-html body article.pelak-shared-public-card .pelak-shared-card-body :is(.price,strong){font-variant-numeric:tabular-nums;color:#0d3458!important;font-size:19px}
-html body article.pelak-shared-public-card .pelak-shared-card-actions{grid-column:1/-1;padding:5px 10px 8px!important;margin-top:auto;border-color:#e1e7ee;background:#f8fafc}
-html body article.pelak-shared-public-card .pelak-shared-card-actions :is(.pelak-card-open,.pelak-category-open){min-height:44px!important;width:100%;border:1px solid #dfe6ee!important;border-radius:10px!important;background:#edf2f7!important;font-size:13px!important;font-weight:800!important;color:#193450!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social{display:flex;direction:ltr;align-items:center;justify-content:flex-start;gap:1px;grid-column:1/-1;min-height:48px;padding:2px 6px;border-top:1px solid #e8edf3;order:99;background:white;color:#10233f}
-html body article.pelak-shared-public-card .pelak-shared-card-social :is(.pelak-feed-social-slot,.pelak-category-social-host:not([hidden])){min-width:0;flex:0 1 auto}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-feed-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:0!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social button{display:inline-flex!important;position:static!important;align-items:center;justify-content:center;gap:3px;min-height:44px!important;min-width:38px!important;width:auto!important;margin:0!important;padding:4px 5px!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:7px!important;color:#10233f!important;transform:none!important;line-height:1!important;backdrop-filter:none!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-action-count{font-size:clamp(10px,2.7vw,13px);font-weight:700;font-variant-numeric:tabular-nums}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:first-child{color:#e33c54!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:first-child svg{fill:currentColor}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:nth-child(2){color:#64748b!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-note:empty{display:none!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social :is(.pelak-bookmark,.pelak-category-bookmark-shared){margin-inline-start:auto!important;font-size:0!important;min-width:44px!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social .pelak-category-bookmark-shared[aria-pressed=true] svg{fill:currentColor}
-html body article.pelak-shared-public-card .pelak-shared-card-social button:focus-visible{outline:2px solid #173451;outline-offset:-2px}
-html body article.pelak-shared-public-card .pelak-shared-card-media :is(.pelak-photo-count,.pelak-card-count){position:absolute;bottom:8px;left:50%;transform:translateX(-50%);white-space:nowrap;line-height:1.4;padding:3px 7px!important;font-size:11px!important;z-index:4}
-@media(max-width:760px){html body article.pelak-shared-public-card{display:grid!important;grid-template-columns:minmax(0,40%) minmax(0,1fr)!important;align-items:start;gap:0!important;padding:8px!important;transform:none!important}html body article.pelak-shared-public-card .pelak-shared-card-media{grid-column:1;grid-row:1;width:100%!important;height:133px!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;border-radius:11px!important;margin:0!important}html body article.pelak-shared-public-card .pelak-shared-card-body{grid-column:2;grid-row:1;padding:0 9px!important;min-width:0}html body article.pelak-shared-public-card .pelak-shared-card-body h3{font-size:15px!important}html body article.pelak-shared-public-card .pelak-shared-card-body :is(.price,strong){font-size:16px!important;overflow-wrap:anywhere}html body article.pelak-shared-public-card .pelak-shared-card-actions{padding:5px 0 0!important;background:white}html body article.pelak-shared-public-card .pelak-shared-card-body :is(time,.pelak-publish-time){font-size:11px!important;line-height:1.4}}
-@media(max-width:350px){html body article.pelak-shared-public-card .pelak-shared-card-media{height:126px!important}}
+/* One compact shared card, including the approved right-side photo and combined action row.
+   Existing grid IDs in :is keep the canonical shell ahead of legacy card-specific rules. */
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card{
+ box-sizing:border-box;display:grid!important;grid-template-columns:minmax(0,42%) minmax(0,1fr)!important;align-items:start;gap:0!important;min-width:0;padding:8px!important;border:1px solid #dfe7ed!important;border-radius:16px!important;box-shadow:none!important;overflow:hidden;transform:none!important;background:#fff
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card>.pelak-shared-card-media{
+ grid-column:1;grid-row:1;position:relative;display:grid;place-items:center;overflow:hidden;background:#eaf0f2;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:1/1!important;border-radius:12px!important;margin:0!important;isolation:isolate
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-media>img{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:contain!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card>.pelak-shared-card-body{
+ grid-column:2;grid-row:1;min-width:0;padding:2px 0!important;padding-inline-start:10px!important;overflow:visible!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body h3{
+ margin:0 0 3px!important;font-size:clamp(14px,3.8vw,16px)!important;font-weight:850!important;line-height:1.55!important;color:#11243d!important;white-space:normal!important;overflow-wrap:anywhere;overflow:visible!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body :is(.price,strong){
+ font-variant-numeric:tabular-nums;color:#11243d!important;font-size:clamp(16px,4.6vw,19px)!important;line-height:1.45!important;white-space:normal!important;overflow-wrap:anywhere;overflow:visible!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body :is(p,.meta,time,.pelak-publish-time,.psr-meta,.pelak-fav-item-content small){
+ white-space:normal!important;overflow-wrap:anywhere;overflow:visible!important;text-overflow:clip!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body :is(time,.pelak-publish-time){font-size:11px!important;line-height:1.45!important;margin:4px 0 0!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body :is(.specs,.pelak-category-chips){display:flex;flex-wrap:wrap;gap:4px!important;min-width:0;padding:2px 0!important;margin:3px 0!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body :is(.specs,.pelak-category-chips) span{max-width:100%;white-space:normal!important;overflow-wrap:anywhere}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body .price-row{border:0!important;margin:4px 0!important;padding:0!important;min-width:0}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card>.pelak-shared-card-footer{
+ grid-column:1/-1;grid-row:2;display:flex!important;align-items:center;justify-content:space-between;flex-wrap:wrap;column-gap:4px;row-gap:2px;min-width:0;margin:8px 0 0!important;padding:5px 0 0!important;border-top:1px solid #e1e7ed;background:#fff;direction:inherit
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions{
+ display:flex!important;flex:1 1 100%;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:4px!important;min-width:0;max-width:100%;padding:0!important;margin:0!important;border:0!important;background:transparent!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-footer--social .pelak-shared-card-actions{
+ flex:0 1 auto
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions :is(.pelak-card-open,.pelak-category-open,.pelak-fav-details){
+ display:inline-flex!important;align-items:center;justify-content:center;flex:0 1 auto!important;min-height:44px!important;min-width:92px!important;max-width:100%;width:auto!important;margin:0!important;padding:5px 4px!important;border:1px solid #dcefe4!important;border-radius:10px!important;background:#e4f4eb!important;font-size:13px!important;font-weight:800!important;line-height:1.4!important;color:#0b7842!important;white-space:normal!important;overflow-wrap:anywhere;text-align:center
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions .pelak-short-open::after{content:'';display:block;width:6px;height:6px;flex:none;margin-inline-start:5px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+html[dir=ltr] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions .pelak-short-open::after{transform:rotate(225deg)}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions :is(.pelak-card-open,.pelak-category-open,.pelak-fav-details):hover{background:#d6efdf!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions :is(button,a):focus-visible{outline:2px solid #173451;outline-offset:-2px}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social{
+ display:flex!important;direction:ltr;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:0!important;flex:0 1 auto;min-width:0;max-width:100%;min-height:44px;padding:0!important;margin:0!important;border:0!important;order:0!important;background:white;color:#11243d
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social :is(.pelak-feed-social-slot,.pelak-category-social-host:not([hidden])){
+ min-width:0;max-width:100%;flex:0 1 auto
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social :is(.ps-feed-bar,.ps-bar){
+ display:flex;flex-wrap:wrap!important;align-items:center;gap:0!important;min-width:0
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social button{
+ display:inline-flex!important;position:static!important;align-items:center;justify-content:center;gap:2px!important;min-height:44px!important;min-width:44px!important;width:auto!important;margin:0!important;padding:4px 3px!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:7px!important;color:#11243d!important;transform:none!important;line-height:1!important;backdrop-filter:none!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-action-count{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:first-child{color:#e33c54!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:first-child svg{fill:currentColor}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:nth-child(2){color:#64748b!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-note:empty{display:none!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-note:not(:empty){white-space:normal!important;overflow-wrap:anywhere;max-width:100%!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social :is(.pelak-bookmark,.pelak-category-bookmark-shared){margin:0!important;font-size:0!important;min-width:44px!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .pelak-category-bookmark-shared[aria-pressed=true] svg{fill:currentColor}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social button:focus-visible{outline:2px solid #173451;outline-offset:-2px}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-media :is(.pelak-photo-count,.pelak-card-count){position:absolute;bottom:8px;left:50%;transform:translateX(-50%);white-space:nowrap;line-height:1.4;padding:3px 7px!important;font-size:11px!important;z-index:4}
+/* When the approved action row cannot fit on very narrow screens, use the whole row
+   for the primary action and then evenly distribute the actual five controls. */
+@media(max-width:350px){
+ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-footer--social .pelak-shared-card-actions{flex:1 1 100%;width:100%}
+ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-footer--social .pelak-shared-card-actions :is(.pelak-card-open,.pelak-category-open){flex:1 1 100%!important;width:100%!important}
+ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-footer--social .pelak-shared-card-social{flex:1 1 100%;width:100%;justify-content:space-between}
+ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social :is(.pelak-feed-social-slot,.pelak-category-social-host:not([hidden])){flex:3 1 0;min-width:132px}
+ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social :is(.ps-feed-bar,.ps-bar)>button,html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social>button{flex:1 1 0}
+}
 .pelak-shared-card-media.pelak-gallery-gesture{touch-action:pan-y pinch-zoom;cursor:grab;user-select:none;-webkit-user-select:none}
-html body article.pelak-shared-public-card:is(.pelak-fav-item,.psr-card){display:flex;flex-direction:column}
-html body article.pelak-shared-public-card:is(.pelak-fav-item,.psr-card) .pelak-shared-card-media{width:100%;height:auto;min-height:0}
-html body article.pelak-shared-public-card:is(.pelak-fav-item,.psr-card) .pelak-shared-card-body{flex:1}
-html body article.pelak-shared-public-card.psr-card .pelak-shared-card-body h3{margin:0}
 `;
 function installStyle(doc){if(doc.getElementById('pelak-shared-card-style'))return;const el=doc.createElement('style');el.id='pelak-shared-card-style';el.textContent=sharedCSS;doc.head.append(el);}
 function assemble({card,media,body,actions,social}){
- installStyle(card.ownerDocument);card.classList.add('pelak-shared-public-card');media.classList.add('pelak-shared-card-media');body.classList.add('pelak-shared-card-body');
+ installStyle(card.ownerDocument);card.classList.add('pelak-shared-public-card','pelak-compact-card');media.classList.add('pelak-shared-card-media');body.classList.add('pelak-shared-card-body');
  if(actions)actions.classList.add('pelak-shared-card-actions');if(social)social.classList.add('pelak-shared-card-social');
- card.append(media,body);if(actions)card.append(actions);if(social)card.append(social);return card;
+ card.append(media,body);
+ // Move only existing, genuine actions into one responsive row. No new social controls or requests.
+ if(actions||social){const footer=card.ownerDocument.createElement('div');footer.className='pelak-shared-card-footer'+(social?' pelak-shared-card-footer--social':'');if(actions)footer.append(actions);if(social)footer.append(social);card.append(footer);}
+ return card;
 }
 // All genuine telephone links share one compact, accessible action. The existing caller validates and sets href.
 function phoneButton(link,label='تماس تلفنی'){
