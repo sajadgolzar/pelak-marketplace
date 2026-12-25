@@ -1,4 +1,4 @@
-// Optional, explicitly public map location. Never saves device GPS or profile coordinates.
+// Optional public map point. Device location only suggests a marker; only confirmed rounded coordinates may be saved. No raw GPS or profile-coordinate storage.
 const cols='public_latitude,public_longitude';
 const allowed=new Set(['listings','pelak_category_listing_drafts','pelak_category_public_listings','pelak_storefront_drafts','pelak_public_category_storefronts']);
 const checks=new WeakMap();
@@ -41,20 +41,20 @@ export function publicPointFields(row={}){
 export function hasPublicPoint(row){return publicPointFields(row).public_latitude!==null;}
 export function mountPublicPointPicker(root,{read,onChange,value}={}){
  const doc=root.ownerDocument,el=(tag,text)=>{const a=doc.createElement(tag);if(text)a.textContent=text;return a;};
- const open=el('button','انتخاب موقعیت روی نقشه'),remove=el('button','حذف موقعیت'),summary=el('p'),panel=el('section');let p=publicPointFields(value),stop=null,dead=false,epoch=0;
- open.type=remove.type='button';open.className='pelak-map-launch';open.setAttribute('aria-expanded','false');remove.className='btn outline mini';panel.hidden=true;summary.setAttribute('role','status');root.classList.add('pelak-ad-editor__field--wide');
+ const open=el('button','انتخاب موقعیت روی نقشه'),remove=el('button','حذف موقعیت'),summary=el('p'),panel=el('dialog'),head=el('div'),heading=el('strong','انتخاب موقعیت'),closeBtn=el('button','بستن نقشه');let p=publicPointFields(value),stop=null,dead=false,epoch=0,mapHost=null;
+ open.type=remove.type='button';open.className='pelak-map-launch';open.setAttribute('aria-expanded','false');remove.className='btn outline mini';panel.className='pelak-point-dialog';closeBtn.type='button';closeBtn.className='btn outline mini';head.className='pelak-point-dialog-head';head.append(heading,closeBtn);panel.append(head);panel.setAttribute('aria-label','انتخاب موقعیت روی نقشه');summary.setAttribute('role','status');root.classList.add('pelak-ad-editor__field--wide');
  function render(){summary.textContent=hasPublicPoint(p)?'موقعیت انتخاب شد؛ پس از تأیید آگهی نمایش داده می‌شود.':'';remove.hidden=!hasPublicPoint(p);}
- function close(){epoch++;stop?.();stop=null;panel.hidden=true;open.setAttribute('aria-expanded','false');}
+ function close(){epoch++;stop?.();stop=null;mapHost?.remove();mapHost=null;if(panel.open)panel.close();open.setAttribute('aria-expanded','false');}
  function set(row){p=publicPointFields(row);close();render();}
  function commit(row){set(row);onChange?.({...p});}
- remove.onclick=()=>commit(null);
- open.onclick=async()=>{if(dead)return;if(!panel.hidden){close();return;}const scope=read?.()??{};
+ remove.onclick=()=>commit(null);closeBtn.onclick=close;panel.addEventListener('cancel',e=>{e.preventDefault();close();});
+ open.onclick=async()=>{if(dead)return;if(panel.open){close();return;}const scope=read?.()??{};
   if(!scope.province||!scope.city){summary.textContent='ابتدا استان و شهر را انتخاب کن.';return;}
-  const token=++epoch;panel.hidden=false;open.setAttribute('aria-expanded','true');panel.textContent='در حال آماده‌سازی نقشه…';
+  const token=++epoch;mapHost=el('section');const host=mapHost;panel.append(host);panel.showModal();open.setAttribute('aria-expanded','true');mapHost.textContent='در حال آماده‌سازی نقشه…';
   try{const source=await import('/pelak-geography-map.mjs?v=4');if(dead||token!==epoch)return;
-   const done=await source.mountGeographyMap(panel,{registration:true,read,onChoose:()=>{},pointSelection:commit,initialPoint:hasPublicPoint(p)?{latitude:p.public_latitude,longitude:p.public_longitude}:null,pointOnly:true});
+   const done=await source.mountGeographyMap(host,{registration:true,read,onChoose:()=>{},pointSelection:commit,initialPoint:hasPublicPoint(p)?{latitude:p.public_latitude,longitude:p.public_longitude}:null,pointOnly:true});
    if(dead||token!==epoch){done?.();return;}stop=done;
-  }catch{if(!dead&&token===epoch)panel.textContent='نقشه در دسترس نیست؛ بعداً دوباره امتحان کن.';}
+  }catch{if(!dead&&token===epoch)mapHost.textContent='نقشه در دسترس نیست؛ بعداً دوباره امتحان کن.';}
  };
  root.replaceChildren(open,summary,remove,panel);render();return {value:()=>({...p}),set,clear:()=>set(null),dispose(){dead=true;close();root.replaceChildren();}};
 }

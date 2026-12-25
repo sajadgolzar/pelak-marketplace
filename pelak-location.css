@@ -61,3 +61,7 @@
 
 .pelak-geo-point-confirm:not([hidden]){display:block;width:100%;margin-top:5px;background:#167345;color:#fff;font-weight:800}
 .pelak-geo-map:focus-visible{outline:2px solid #167345;outline-offset:2px}
+
+/* Isolated precise location dialog. Only public-point registration uses this viewport. */
+.pelak-point-dialog{box-sizing:border-box;width:min(94vw,700px);max-width:94vw;max-height:92dvh;padding:14px;border:1px solid #d5e0dc;border-radius:16px;background:#fff;color:#11243d;overflow:auto;overscroll-behavior:contain}.pelak-point-dialog::backdrop{background:#10233f80}.pelak-point-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl}.pelak-point-dialog-head button,.pelak-point-dialog .pelak-geo-map-controls button,.pelak-point-dialog .pelak-geo-point-confirm{min-height:44px;font:inherit;border:1px solid #d5e0dc;border-radius:10px;padding:8px}.pelak-point-dialog .pelak-street-picker{padding:8px}.pelak-point-dialog .pelak-location-note{line-height:1.55}.pelak-point-dialog .pelak-geo-point-confirm{background:#167345;color:#fff;font-weight:800}.pelak-point-dialog .pelak-street-map{height:min(58dvh,520px)!important;max-height:none;min-height:248px}
+@media(max-width:600px){.pelak-point-dialog{position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}.pelak-point-dialog .pelak-street-map{height:calc(100dvh - 260px)!important;min-height:240px}}
