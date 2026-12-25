@@ -1,11 +1,11 @@
 {
   "schema": 1,
   "android": {
-    "versionCode": 61,
-    "versionName": "0.4.54-native-preview",
-    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.54-preview.apk",
+    "versionCode": 62,
+    "versionName": "0.4.55",
+    "apkUrl": "https://pelakauto.ir/downloads/PELAK-Native-v0.4.55-preview.apk",
     "minimumVersionCode": 1,
-    "notes": "چرخش پیوستهٔ نمایشگاه‌های تأییدشده با امکان توقف و ادامه."
+    "notes": "دسته‌بندی‌ها، جستجو، گالری تصاویر، ثبت و بازیابی پیش‌نویس و هماهنگی امکانات پلاک."
   },
   "web": {
     "version": "2026-12-25.60",
