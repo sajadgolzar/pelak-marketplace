@@ -2712,7 +2712,7 @@ function pelakAutoPointLocationKey(){const x=pelakAutoPointLocation();return JSO
 function pelakAutoPointReconcile(state){
  if(pelakAutoPointEditor!==state)return;
  const key=pelakAutoPointLocationKey();
- if(key!==state.key){state.key=key;state.changed=true;state.point=null;state.ctrl?.clear();}
+ if(key!==state.key){state.key=key;state.changed=true;state.locationChanged=true;state.point=null;state.ctrl?.clear();}
  if(state.host)state.host.hidden=!state.ctrl||pelakAutoPointLocation().country!=='ایران';
 }
 function pelakAutoPointOpen(row=null){
@@ -2757,7 +2757,16 @@ async function pelakApplyAutoPoint(payload,owner,id){
  await state.hydrated;
  if(pelakAutoPointEditor!==state||user?.id!==owner||$('editingId').value!==id)throw Error('فرم آگهی تغییر کرده است.');
  pelakAutoPointReconcile(state);
- if(state.ready&&state.changed)Object.assign(payload,state.mod.publicPointFields(state.point||{}));
+ if(state.ready&&state.changed){Object.assign(payload,state.mod.publicPointFields(state.point||{}));return;}
+ if(!state.ready&&state.locationChanged&&id){
+  // An unavailable capability probe is not proof of an old schema. Do not retain a stale point.
+  const status=pelakPublishedRevision?.owner===owner&&pelakPublishedRevision?.id===id?'published':'draft';
+  const {data,error}=await db.from('listings').select('public_latitude,public_longitude').eq('id',id).eq('user_id',owner).eq('listing_status',status).maybeSingle();
+  if(pelakAutoPointEditor!==state||user?.id!==owner||$('editingId').value!==id)throw Error('فرم آگهی تغییر کرده است.');
+  if(error&&['42703','PGRST204'].includes(error.code))return;
+  if(error||!data)throw Error('وضعیت موقعیت قبلی بررسی نشد؛ تغییر مکان ذخیره نشد. دوباره تلاش کن.');
+  Object.assign(payload,{public_latitude:null,public_longitude:null});
+ }
 }
 function clearForm(){pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;pelakRevisionOpenSeq++;pelakPublishedRevision=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();$('listingForm').reset();$('pelakPhotoStatus').textContent='هنوز عکس جدیدی انتخاب نشده است.';if(window.pelakSellerReset)window.pelakSellerReset();$('editingId').value='';pelakAutoPointEditor?.ctrl?.dispose();pelakAutoPointEditor=null;if($('pelakAutoPublicPoint'))$('pelakAutoPublicPoint').hidden=true;queueMicrotask(pelakAutoPointStartIfNeeded);window.pelakRefreshSavedPhotos?.();$('saveBtn').textContent='ذخیرهٔ پیش‌نویس';$('sellerMessage').classList.add('hidden');}
 function editListing(id){
