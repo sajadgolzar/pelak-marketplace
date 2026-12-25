@@ -38,7 +38,10 @@ try{
     if(scope==='category'){const mod=await import('/staging/category-listings/pelak-category-social.mjs');window.qaBind=mod.bind(options);}
     else window.qaBind=await window.PelakListingSocial.mount(options);
    },{scope});
-   await page.getByRole('button',{name:'دیدگاه‌ها',exact:true}).click();
+   const comment=page.locator('#host .ps-bar button[data-action=comments]');
+   await comment.waitFor({state:'visible',timeout:10000}).catch(async e=>{console.error('composer mount diagnostic',scope,width,await page.evaluate(()=>({lang:document.documentElement.lang,hasUI:typeof window.PelakListingSocial?.mount,bound:!!window.qaBind,host:document.querySelector('#host')?.innerHTML,lastGateway:window.qa?.lastGateway})));throw e});
+   assert.equal(await comment.getAttribute('aria-label'),'دیدگاه‌ها');
+   await comment.click();
    const sheet=page.locator('dialog.ps-sheet[open]'),input=sheet.locator('.ps-compose input'),button=sheet.getByRole('button',{name:'ارسال دیدگاه',exact:true});
    await sheet.getByText('Synthetic comment',{exact:true}).waitFor();
    assert.equal(await input.getAttribute('placeholder'),null);
