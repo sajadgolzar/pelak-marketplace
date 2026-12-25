@@ -142,6 +142,31 @@ internal class PelakApi {
         result
     }
 
+    suspend fun categorySocial(action:String,data:JSONObject=JSONObject(),session:PelakSession?=null):Any =
+        withContext(Dispatchers.IO) {
+            validateCategorySocialRequest(action,data,session)
+            val raw=perform("/rest/v1/rpc/pelak_category_social_api_v1","POST",
+                JSONObject().put("p_action",action).put("p_data",data),session?.accessToken)
+            validateCategorySocialResponse(action,data,org.json.JSONTokener(raw).nextValue())
+        }
+
+    suspend fun reportCategoryListing(session:PelakSession,id:String,reason:String):Boolean=withContext(Dispatchers.IO) {
+        require(marketUuid.matches(id) && reason.trim().length in 8..500)
+        val raw=perform("/rest/v1/rpc/pelak_category_report_listing","POST",
+            JSONObject().put("p_listing",id).put("p_reason",reason.trim()),session.accessToken)
+        org.json.JSONTokener(raw).nextValue() as? Boolean ?: error("Report not acknowledged")
+    }
+
+    suspend fun publicMarketByIds(ids:List<String>):List<NativeMarketAd> = withContext(Dispatchers.IO) {
+        require(ids.size<=20 && ids.all(marketUuid::matches))
+        if(ids.isEmpty())return@withContext emptyList()
+        val expires=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",java.util.Locale.US)
+            .apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
+        parsePublicMarketAds(perform("/rest/v1/pelak_category_public_listings?select=id,category,title,city,details,intent,amount_toman,photo_paths,published_at"+
+            "&id=in.("+ids.distinct().joinToString(",")+")&or=(expires_at.is.null,expires_at.gt."+Uri.encode(expires)+")&limit=20"))
+            .filter{it.id in ids}
+    }
+
     suspend fun socialProfile(action: String, data: JSONObject = JSONObject(), session: PelakSession): Any = withContext(Dispatchers.IO) {
         require(action in setOf("avatar", "inbox", "mark_read"))
         val raw = perform("/rest/v1/rpc/pelak_social_profile_v1", "POST",
@@ -152,7 +177,7 @@ internal class PelakApi {
     }
 
     private fun checkedAvatarPath(path: String): String {
-        require(path.matches(Regex("[0-9a-fA-F-]{36}/avatar\\.jpg")))
+        require(path.substringAfterLast("/")=="avatar.jpg" && path.count{it=='/'}==1 && marketUuid.matches(path.substringBefore("/")))
         return path
     }
 

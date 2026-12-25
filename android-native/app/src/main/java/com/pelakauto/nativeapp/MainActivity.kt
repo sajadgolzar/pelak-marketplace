@@ -448,6 +448,19 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var reporting by remember { mutableStateOf<Car?>(null) }
     var session by remember { mutableStateOf<PelakSession?>(store.load()) }
     val social = remember(session?.userId) { NativeSocialState(api) }
+    val categorySocial=remember(session?.userId){categorySocialState(api)}
+    LaunchedEffect(categorySocial){try{categorySocial.activate()}catch(c:kotlinx.coroutines.CancellationException){throw c}catch(_:Exception){}}
+    var marketDetail by remember{mutableStateOf<NativeMarketAd?>(null)}
+    var marketComments by remember(session?.userId){mutableStateOf<NativeMarketAd?>(null)}
+    var returnMarketDetail by remember(session?.userId){mutableStateOf<NativeMarketAd?>(null)}
+    var pendingMarketLogin by remember{mutableStateOf<NativeMarketAd?>(null)}
+    var showCategoryBookmarks by rememberSaveable(session?.userId){mutableStateOf(false)}
+    var categoryBookmarkRevision by remember(session?.userId){mutableIntStateOf(0)}
+    fun categoryLogin(ad:NativeMarketAd) {
+        pendingMarketLogin=ad;marketDetail=null;marketComments=null;returnMarketDetail=null
+        returnAfterLogin=tab
+        tab=4
+    }
     var commentsCar by remember(session?.userId) { mutableStateOf<Car?>(null) }
     LaunchedEffect(social) { try { social.activate() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {} }
     var editing by remember { mutableStateOf<Car?>(null) }
@@ -784,7 +797,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
 
     BackHandler(enabled = tab != 0 && selected == null && expandedPhoto == null) {
-        if (tab == 4) returnAfterLogin = -1
+        if (tab == 4) {returnAfterLogin = -1;pendingMarketLogin=null}
         if (tab == 11) selectedMarket = MarketplaceDestination.AUTO.name
         if (tab == 2 && registrationChosen && editing == null && editingRevision == null) registrationChosen = false
         else tab = if (tab == 10) 9 else if (tab in listOf(3, 6, 7, 8)) 4 else 0
@@ -853,7 +866,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             (tab == 11 && item.third == 0),
                         onClick = {
                             if (item.third == 2 && tab != 2) { editing = null; editingRevision = null; registrationChosen = false }
-                            if (item.third != 4) returnAfterLogin = -1
+                            if (item.third != 4) {returnAfterLogin = -1;pendingMarketLogin=null}
                             tab = if (item.third == 0 && selectedMarket != MarketplaceDestination.AUTO.name) 11 else item.third
                         },
                         icon = { PelakGlyph(item.second, Navy, Modifier.size(24.dp)) },
@@ -997,8 +1010,16 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 }
                 6 -> {
                     val current = session
-                    if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
-                    else ListingsPanel(
+                    if (current == null) LoginRequired(onGoToLogin = { returnAfterLogin=6;tab = 4 })
+                    else Column(Modifier.fillMaxSize()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            FilterChip(selected=!showCategoryBookmarks,onClick={showCategoryBookmarks=false},label={Text("خودرو")})
+                            FilterChip(selected=showCategoryBookmarks,onClick={showCategoryBookmarks=true},label={Text("سایر آگهی‌ها")})
+                        }
+                        Box(Modifier.weight(1f)) {
+                        if(showCategoryBookmarks)key(categoryBookmarkRevision){
+                            NativeCategoryBookmarks(api,categorySocial,current,{marketDetail=it},{marketComments=it})
+                        }else ListingsPanel(
                         cars = favorites,
                         social = social,
                         onSocialLogin = { selected = null; tab = 4 },
@@ -1018,11 +1039,18 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         onPost = { tab = 0 },
                         title = "نشان‌های من"
                     )
+                    }}
                 }
                 4 -> AccountPanel(
                     api = api,
                     session = session,
-                    onLogin = { completeSignIn(it); tab = if (returnAfterLogin == 2) 2 else 4; returnAfterLogin = -1 },
+                    onLogin = {
+                        completeSignIn(it)
+                        tab=if(returnAfterLogin in setOf(2,6,11))returnAfterLogin else 4
+                        if(tab==11)marketDetail=pendingMarketLogin
+                        pendingMarketLogin=null
+                        returnAfterLogin=-1
+                    },
                     sessionRecovery = sessionRecovery,
                     onNavigate = { tab = it },
                     supportMessage = supportMessage,
@@ -1030,6 +1058,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     onLogout = {
                         val current = session
                         showReauth = false; reauthUser = null; session = null; store.clear(); mine = emptyList();
+                        marketDetail=null;marketComments=null;pendingMarketLogin=null;returnMarketDetail=null
                         favoriteIds = emptySet(); favorites = emptyList();
                         mineRefreshJob?.cancel(); mineRefreshGeneration++; mineOwner = null
                         mineLoading = false; mineMoreLoading = false; mineNext = null
@@ -1044,7 +1073,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 9 -> MarketplaceDiscoverHub(onNativeDiscover = { tab = 10 }, onRadar = { tab = 8 },
                     onOpen = launchMarketplace)
                 11 -> NativeCategoryBrowse(MarketplaceDestination.valueOf(selectedMarket),api,session,social,favoriteIds,favoriteBusy,
-                    ::toggleListingFavorite,{tab=4},{commentsCar=it},{selected=it},::chooseMarket)
+                    ::toggleListingFavorite,{tab=4},{commentsCar=it},{selected=it},::chooseMarket,categorySocial,
+                    {marketDetail=it},::categoryLogin,{marketComments=it})
                 10 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
                 8 -> {
                     val current = session
@@ -1233,6 +1263,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             }
         }
     }
+    marketDetail?.let {ad->NativeMarketDetail(ad,api,onClose={marketDetail=null},social=categorySocial,
+        session=session,onLogin={categoryLogin(ad)},onComments={marketDetail=null;returnMarketDetail=ad;marketComments=ad},
+        onBookmarkChanged={categoryBookmarkRevision++})}
+    marketComments?.let{ad->NativeCommentsDialog(categorySocial,ad.cardPresentation(),session,
+        {categoryLogin(ad)},{marketComments=null;marketDetail=returnMarketDetail;returnMarketDetail=null})}
     commentsCar?.let { car -> NativeCommentsDialog(social, car, session, { selected = null; tab = 4 }, { commentsCar = null }) }
     expandedPhoto?.let { (photoCar, photoIndex) ->
         ListingPhotoViewer(photoCar, photoIndex,

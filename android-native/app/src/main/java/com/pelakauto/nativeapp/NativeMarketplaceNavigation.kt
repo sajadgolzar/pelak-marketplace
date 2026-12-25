@@ -46,6 +46,7 @@ internal enum class MarketplaceDestination(val title: String, val path: String, 
     GARAGE("گاراژ من", "/?pelakView=garage", Icons.Outlined.DirectionsCar),
     REGISTER("ثبت سایر آگهی‌ها", "/?pelakCategoryNav=register", Icons.Outlined.AddCircleOutline),
     MANAGE("مدیریت سایر آگهی‌ها", "/?pelakCategoryNav=account", Icons.Outlined.ListAlt),
+    CATEGORY_FAVORITES("نشان‌های سایر آگهی‌ها", "/?pelakCategoryNav=favorites", Icons.Outlined.BookmarkBorder),
     CAR_NEWS("اخبار خودرویی", "/news/", Icons.Outlined.Article),
     ABOUT("با پلاک بیشتر آشنا شوید", "/about/", Icons.Outlined.Info);
 
@@ -61,7 +62,7 @@ internal val marketplaceCategories = listOf(
 )
 
 internal fun marketplaceWebAccountRequired(destination: MarketplaceDestination): Boolean =
-    destination in setOf(MarketplaceDestination.REGISTER, MarketplaceDestination.MANAGE, MarketplaceDestination.GARAGE)
+    destination in setOf(MarketplaceDestination.REGISTER, MarketplaceDestination.MANAGE, MarketplaceDestination.GARAGE, MarketplaceDestination.CATEGORY_FAVORITES)
 
 internal fun openMarketplaceDestination(context: Context, destination: MarketplaceDestination): Boolean {
     return try {

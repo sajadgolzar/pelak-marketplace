@@ -18,7 +18,7 @@ class MarketplaceDestinationTest {
         assertTrue(MarketplaceDestination.REGISTER.url.endsWith("/?pelakCategoryNav=register"))
     }
     @Test fun onlyAccountSpecificBridgeRoutesNeedAccountNotice() {
-        assertEquals(setOf(MarketplaceDestination.REGISTER,MarketplaceDestination.MANAGE,MarketplaceDestination.GARAGE),
+        assertEquals(setOf(MarketplaceDestination.REGISTER,MarketplaceDestination.MANAGE,MarketplaceDestination.GARAGE,MarketplaceDestination.CATEGORY_FAVORITES),
             MarketplaceDestination.entries.filter(::marketplaceWebAccountRequired).toSet())
         assertEquals("/?pelakCategoryNav=account",MarketplaceDestination.MANAGE.path)
         assertEquals("/#pelakPaymentServices",MarketplaceDestination.PAYMENT.path)

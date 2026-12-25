@@ -43,17 +43,19 @@ import org.json.JSONArray
 
 private fun visibleListingSocialCount(count: Long?): String? = count?.takeIf { it > 0 }?.toString()
 
-internal class NativeSocialState(val api: PelakApi,
+internal class NativeSocialState(val api: PelakApi, val category:Boolean = false,
     private val transport: suspend (String, JSONObject, PelakSession?) -> Any = { action, data, session -> api.social(action,data,session) }) {
     suspend fun call(action: String, data: JSONObject = JSONObject(), session: PelakSession? = null): Any = transport(action,data,session)
     var enabled by mutableStateOf(false)
+    var availabilityChecked by mutableStateOf(false)
+        private set
     // The host remembers this state per signed-in user; feed and details share it.
     val stats = mutableStateMapOf<String, JSONObject>()
     private val pending = mutableStateMapOf<String, Boolean>()
     private val reading = mutableMapOf<String, Any>()
     private val slots = Semaphore(3)
     fun votePending(id: String): Boolean = pending.containsKey(id)
-    suspend fun activate() { enabled = (call("status") as JSONObject).optBoolean("enabled") }
+    suspend fun activate() { try { enabled = (call("status") as JSONObject).optBoolean("enabled") } finally { availabilityChecked=true } }
     private fun store(id: String, value: JSONObject) {
         if (stats.size >= 100 && !stats.containsKey(id)) {
             stats.keys.firstOrNull { !votePending(it) }?.let { stats.remove(it) }
@@ -68,13 +70,30 @@ internal class NativeSocialState(val api: PelakApi,
             slots.withPermit {
                 if (reading[id] !== ticket) return@withPermit
                 val result = call("stats", JSONObject().put("listing_id", id), session) as JSONObject
-                if (reading[id] === ticket && result.has("likes")) store(id, result)
+                if (reading[id] === ticket) {
+                    if (category && !validCategorySocialStats(result)) stats.remove(id)
+                    else if(result.has("likes")) store(id,result)
+                }
             }
         } catch (c: CancellationException) { throw c }
         catch (error: Exception) { if (reading[id] === ticket) throw error }
         finally { if (reading[id] === ticket) reading.remove(id) }
     }
 
+    // Category favorites are account-owned and never touch the vehicle favorites table.
+    suspend fun categoryBookmark(id:String,session:PelakSession) {
+        val before=stats[id] ?: return
+        if(!category || !enabled || votePending(id) || !validCategorySocialStats(before))return
+        val want=!before.optBoolean("bookmarked")
+        pending[id]=true
+        reading.remove(id)
+        try {
+            val ack=call("bookmark",JSONObject().put("listing_id",id).put("saved",want),session) as? JSONObject
+            check(ack?.has("saved")==true && ack.opt("saved")==want){"Bookmark not acknowledged"}
+            store(id,JSONObject(before.toString()).put("bookmarked",want))
+        } finally {pending.remove(id)}
+        refresh(id,session)
+    }
     /** Apply one intent synchronously, before the first suspending RPC. */
     suspend fun vote(id: String, intent: Int, session: PelakSession) {
         val before = stats[id] ?: return
@@ -105,14 +124,14 @@ internal class NativeSocialState(val api: PelakApi,
 }
 
 @Composable
-internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakSession?, onLogin: () -> Unit, onComments: () -> Unit, onShare: (() -> Unit)? = null, onFavorite: (() -> Unit)? = null, saved: Boolean = false, favoriteBusy: Boolean = false) {
+internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakSession?, onLogin: () -> Unit, onComments: () -> Unit, onShare: (() -> Unit)? = null, onFavorite: (() -> Unit)? = null, saved: Boolean = false, favoriteBusy: Boolean = false, refreshOnMount: Boolean = true) {
     if (car.listingStatus != "published") return
     val scope = rememberCoroutineScope()
     var error by remember(state, car.id, session?.userId) { mutableStateOf(false) }
     val stats = state.stats[car.id]
     val canVote = state.enabled && !state.votePending(car.id) && (session == null || (stats != null && !stats.optBoolean("is_owner")))
     LaunchedEffect(state, state.enabled, car.id, session?.userId) {
-        if (!state.enabled) return@LaunchedEffect
+        if (!state.enabled || !refreshOnMount) return@LaunchedEffect
         try { state.refresh(car.id, session); error = false }
         catch (c: CancellationException) { throw c }
         catch (_: Exception) { error = true }
@@ -270,6 +289,7 @@ internal fun NativeCommentsDialog(state: NativeSocialState, car: Car, session: P
                 Text("پاسخ به " + reply?.optString("display_name"), Modifier.weight(1f), fontSize = 12.sp)
                 if (parent == null) TextButton(onClick = { reply = null }) { Text("لغو") }
             }
+            if(state.category && session!=null)Text("دیدگاه‌ها عمومی هستند؛ اطلاعات شخصی را وارد نکن.",fontSize=12.sp,color=muted)
             if (session == null) Button(onClick = { onClose(); onLogin() },modifier = Modifier.fillMaxWidth().padding(vertical = 8.dp)) { Text("ورود برای ثبت دیدگاه") }
             else Row(Modifier.fillMaxWidth().padding(vertical = 8.dp),verticalAlignment = Alignment.CenterVertically) {
                 OutlinedTextField(body, { body = it.take(500) }, Modifier.weight(1f), placeholder = { Text("دیدگاه خود را بنویس…",fontSize = 13.sp) }, maxLines = 3,

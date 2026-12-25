@@ -57,7 +57,7 @@ internal data class NativeMarketAd(val id: String, val category: String, val tit
         "services" -> "/services/"; "car_wanted" -> "/wanted-cars/"; else -> "/newspaper/"
     } + "?ad=" + Uri.encode(id) + (if (category in setOf("jobs","lost_items","lost_documents","roommates")) "&section=" + category else "")
     val shareUrl: String get() = "https://pelakauto.ir/all/?focus=ad:" + Uri.encode(id)
-    // Presentation adapter only. It is never passed to vehicle APIs, favorites, or comments.
+    // Presentation adapter only. It is never passed to vehicle APIs or vehicle-owned social state.
     fun cardPresentation(): Car {
         val factNames = setOf("نوع معامله", "نوع درخواست خرید یا اجاره", "نوع ملک", "متراژ (متر مربع)", "محله",
             "مدل", "مدل موردنظر", "سال ساخت", "نام قطعه", "وضعیت قطعه", "برند و مدل موردنظر",
@@ -84,7 +84,7 @@ internal fun parsePublicMarketAds(raw: String): List<NativeMarketAd> {
         }
         val fields = obj?.keys()?.asSequence()?.take(50)?.mapNotNull { key ->
             val value = obj?.opt(key) as? String
-            if (value.isNullOrBlank()) null else key to value.take(300)
+            if (value.isNullOrBlank()) null else key to value.take(1300)
         }?.toMap().orEmpty()
         val paths = row.optJSONArray("photo_paths")
         val photos = if (category == "lost_documents" || paths == null) emptyList() else
@@ -179,10 +179,9 @@ internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
 internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: PelakApi,
     session: PelakSession?, social: NativeSocialState, favoriteIds: Set<String>, favoriteBusy: Boolean,
     onFavorite: (Car) -> Unit, onLogin: () -> Unit, onComments: (Car) -> Unit, onOpenCar: (Car) -> Unit,
-    onChoose: (MarketplaceDestination) -> Unit) {
+    onChoose: (MarketplaceDestination) -> Unit,categorySocial:NativeSocialState,
+    onOpenCategory:(NativeMarketAd)->Unit,onCategoryLogin:(NativeMarketAd)->Unit,onCategoryComments:(NativeMarketAd)->Unit) {
     val context = LocalContext.current
-    var selectedAd by remember(destination) { mutableStateOf<NativeMarketAd?>(null) }
-    selectedAd?.let { ad -> NativeMarketDetail(ad, api, onClose = { selectedAd = null }) }
     var query by rememberSaveable(destination.name) { mutableStateOf("") }
     var city by rememberSaveable(destination.name) { mutableStateOf("") }
     var revision by rememberSaveable(destination.name) { mutableIntStateOf(0) }
@@ -226,9 +225,8 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
                 val ad = row.ad
                 if (car != null) NativeFeedCard(car,session,false,car.id in favoriteIds,favoriteBusy,
                     { onFavorite(car) },social,onLogin,{onComments(car)},{onOpenCar(car)})
-                else if (ad != null) NativeFeedCard(ad.cardPresentation(),null,false,false,false,null,null,{}, {},
-                    {selectedAd=ad},marketMedia = { NativeCategoryGallery(ad,api) {selectedAd=ad} },
-                    marketShare = {openOfficialMarketAd(context,ad,true)},marketDetailLabel = "مشاهده آگهی کامل")
+                else if (ad != null) NativeCategoryCard(ad,api,categorySocial,session,{onOpenCategory(ad)},
+                    {onCategoryLogin(ad)},{onCategoryComments(ad)})
             }
         }
         item("market-footer") {

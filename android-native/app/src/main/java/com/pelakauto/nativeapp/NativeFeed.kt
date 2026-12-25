@@ -49,7 +49,8 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
     onCoverReady: () -> Unit = {},
     marketMedia: (@Composable () -> Unit)? = null,
     marketShare: (() -> Unit)? = null,
-    marketDetailLabel: String = "مشاهده آگهی کامل"
+    marketDetailLabel: String = "مشاهده آگهی کامل",
+    marketActions: (@Composable () -> Unit)? = null
 ) {
     val context = LocalContext.current
     val navy = Color(0xFF10233F)
@@ -102,7 +103,8 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
         if (!cached) {
             HorizontalDivider(color = Color(0xFFE0E7EF), modifier = Modifier.padding(horizontal = 10.dp))
             val share: () -> Unit = marketShare ?: { shareNativeListing(context, car) }
-            if (social != null) NativeSocialBar(social, car, session, onLogin, onComments, share, onFavorite, saved, favoriteBusy)
+            if(marketActions!=null)marketActions()
+            else if (social != null) NativeSocialBar(social, car, session, onLogin, onComments, share, onFavorite, saved, favoriteBusy)
             else androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                     PelakFeedAction("share", "اشتراک‌گذاری", onClick = share)

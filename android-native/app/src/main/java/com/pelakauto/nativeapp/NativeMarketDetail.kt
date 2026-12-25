@@ -25,16 +25,27 @@ import kotlinx.coroutines.CancellationException
 
 internal fun marketContactValid(phone: String): Boolean = Regex("^\\+98[0-9]{10}$").matches(phone)
 
-private val marketDetailsAllowed = setOf(
-    "نوع معامله","نوع درخواست خرید یا اجاره","نوع ملک","محله","متراژ (متر مربع)","متراژ موردنظر","تعداد اتاق",
-    "مبلغ رهن یا ودیعه (تومان)","اجاره ماهانه (تومان)","حداکثر ودیعه (تومان)","حداکثر اجاره ماهانه (تومان)",
-    "مدل","مدل موردنظر","سال ساخت","حدود سال ساخت","کارکرد (کیلومتر)","نام قطعه","سازگار با چه خودرویی؟",
-    "وضعیت قطعه","وضعیت موردنظر","برند و مدل موردنظر","نوع همکاری","شیوهٔ کار","وضعیت","نوع وسیله",
-    "نوع مدرک","محدودهٔ تقریبی","نوع درخواست","محلهٔ تقریبی","سهم ماهانه (تومان)","محدودهٔ خدمت",
-    "توضیحات","شرح","متن آگهی")
+// Match the existing category form's public fields; never render arbitrary JSON keys.
+private val marketDetailsAllowed = mapOf(
+    "services" to setOf("رستهٔ شغلی","شرح خدمات","محدودهٔ خدمت","توضیحات"),
+    "car_wanted" to setOf("برند و مدل موردنظر","حدود سال ساخت","توضیحات"),
+    "motor" to setOf("مدل","مدل موردنظر","سال ساخت","حدود سال ساخت","کارکرد (کیلومتر)","توضیحات"),
+    "parts" to setOf("نام قطعه","سازگار با چه خودرویی؟","وضعیت قطعه","وضعیت موردنظر","توضیحات"),
+    "property" to setOf("نوع معامله","نوع درخواست خرید یا اجاره","نوع ملک","محله","متراژ (متر مربع)","متراژ موردنظر",
+        "تعداد اتاق","سال ساخت","طبقه","پارکینگ","آسانسور","انباری","مبلغ رهن یا ودیعه (تومان)","اجاره ماهانه (تومان)",
+        "حداکثر ودیعه (تومان)","حداکثر اجاره ماهانه (تومان)","توضیحات ملک","توضیحات"),
+    "newspaper" to setOf("متن آگهی"),
+    "jobs" to setOf("نام کارفرما","رستهٔ شغلی","نوع همکاری","شیوهٔ کار","شرح موقعیت"),
+    "lost_items" to setOf("وضعیت","نوع وسیله","محدودهٔ تقریبی","توضیحات"),
+    "lost_documents" to setOf("وضعیت","نوع مدرک","محدودهٔ تقریبی","توضیحات"),
+    "roommates" to setOf("نوع درخواست","محلهٔ تقریبی","سهم ماهانه (تومان)","توضیحات")
+)
 internal fun marketDetailFacts(ad: NativeMarketAd): List<Pair<String,String>> =
-    ad.details.entries.filter { it.key in marketDetailsAllowed && listingHasValue(it.value) }
-        .map { it.key to it.value }
+    ad.details.entries.filter { it.key in marketDetailsAllowed[ad.category].orEmpty() && listingHasValue(it.value) }
+        .mapNotNull { entry ->
+            val value=if(entry.key=="رستهٔ شغلی")marketTradeLabels[entry.value] else entry.value
+            value?.let{entry.key to it}
+        }
 
 private fun dialMarket(context: Context, phone: String, sms: Boolean = false) {
     if (!marketContactValid(phone)) return
@@ -49,8 +60,11 @@ private fun dialMarket(context: Context, phone: String, sms: Boolean = false) {
 @Composable
 internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -> Unit,
     contactLoader: suspend () -> String? = { api.publicMarketContact(ad) },
-    onDial: ((String, Boolean) -> Unit)? = null) {
+    onDial: ((String, Boolean) -> Unit)? = null,
+    social:NativeSocialState?=null,session:PelakSession?=null,onLogin:()->Unit={},onComments:()->Unit={},onBookmarkChanged:()->Unit={}) {
     val context=LocalContext.current
+    var reporting by remember(ad.id,session?.userId){mutableStateOf(false)}
+    if(reporting && session!=null)NativeCategoryReportDialog(ad,session,api,{reporting=false})
     var retry by remember(ad.id) { mutableIntStateOf(0) }
     var contact by remember(ad.id,retry) { mutableStateOf<String?>(null) }
     var loading by remember(ad.id,retry) { mutableStateOf(true) }
@@ -88,6 +102,10 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
                         }
                     }
                     if(ad.category=="property") Text("مالکیت ملک توسط پلاک استعلام نشده است.",fontSize=12.sp,color=Color(0xFF52647A))
+                    if(social!=null) NativeCategorySocialActions(ad,social,session,onLogin,onComments,{openOfficialMarketAd(context,ad,true)},onBookmarkChanged)
+                    if(social!=null)TextButton(onClick={if(session==null)onLogin() else reporting=true},modifier=Modifier.fillMaxWidth().testTag("report-category-listing")){
+                        Text("گزارش آگهی")
+                    }
                     TextButton(onClick={openOfficialMarketAd(context,ad)},modifier=Modifier.fillMaxWidth()) {
                         Text("تمام جزئیات و امکانات آگهی · وب")
                     }
