@@ -749,11 +749,11 @@ internal class PelakApi {
     }
 
     suspend fun uploadPublishedRevisionPhoto(session: PelakSession, revision: PublishedListingRevision,
-        resolver: ContentResolver, image: Uri, photoId: String, rotation: Int): String =
+        resolver: ContentResolver, image: Uri, photoId: String, rotation: Int, prepared: ByteArray? = null): String =
         withContext(Dispatchers.IO) {
             check(revision.snapshot.userId == session.userId)
             val path = nativeRevisionPhotoPath(session.userId, revision.id, photoId)
-            val bytes = preparePhotoBounded(resolver, image, rotation, 512 * 1024)
+            val bytes = prepared?.also { require(jpegBytesValid(it)) } ?: preparePhotoBounded(resolver, image, rotation, 512 * 1024)
             val request = okhttp3.Request.Builder()
                 .url(PelakConfig.API_ROOT + "/storage/v1/object/car-images/" + Uri.encode(path, "/"))
                 .header("apikey", PelakConfig.PUBLIC_KEY)
@@ -790,11 +790,11 @@ internal class PelakApi {
             Unit
         }
     suspend fun uploadPhoto(session: PelakSession, resolver: ContentResolver, image: Uri,
-        photoId: String = UUID.randomUUID().toString(), rotation: Int = 0): String =
+        photoId: String = UUID.randomUUID().toString(), rotation: Int = 0, prepared: ByteArray? = null): String =
         withContext(Dispatchers.IO) {
             require(photoId.matches(Regex("[a-fA-F0-9-]{36}")))
             val started = android.os.SystemClock.elapsedRealtime()
-            val bytes = try { preparePhotoBounded(resolver, image, rotation, 512 * 1024) }
+            val bytes = try { prepared?.also { require(jpegBytesValid(it)) } ?: preparePhotoBounded(resolver, image, rotation, 512 * 1024) }
                 catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                 catch (_: Exception) { throw java.io.IOException("آماده‌سازی عکس ناموفق") }
             val prepMs = android.os.SystemClock.elapsedRealtime() - started

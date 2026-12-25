@@ -20,7 +20,7 @@ import coil.compose.AsyncImage
 @Composable
 internal fun DraftPhotoEditor(
     photos: List<DraftPhoto>, errors: Map<String, String>, jwt: String, enabled: Boolean,
-    onChange: (List<DraftPhoto>) -> Unit
+    preparation: Map<String,String> = emptyMap(), onChange: (List<DraftPhoto>) -> Unit
 ) {
     val context = LocalContext.current
     var replacing by rememberSaveable { mutableStateOf<String?>(null) }
@@ -69,7 +69,7 @@ internal fun DraftPhotoEditor(
                         } else CarPhoto(photo.path, "عکس ذخیره‌شده", jwt, Modifier.fillMaxSize())
                     }
                     Text(errors[photo.id] ?: if (photo.path != null) "بارگذاری‌شده"
-                        else if (previewFailed) "عکس نیاز به بررسی یا جایگزینی دارد" else "آمادهٔ بارگذاری",
+                        else if (previewFailed) "عکس نیاز به بررسی یا جایگزینی دارد" else preparation[photo.id] ?: "آمادهٔ بارگذاری",
                         style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton(enabled = enabled, onClick = { onChange(photos.filterNot { it.id == photo.id }) }) { Text("× حذف") }
@@ -79,7 +79,7 @@ internal fun DraftPhotoEditor(
                         }) { Text("جایگزینی") }
                     }
                     if (photo.uri != null && photo.path == null) TextButton(enabled = enabled, onClick = {
-                        onChange(photos.map { if (it.id == photo.id) it.copy(rotation = (it.rotation + 90) % 360) else it })
+                        onChange(photos.map { if (it.id == photo.id) it.copy(id = java.util.UUID.randomUUID().toString(),rotation = (it.rotation + 90) % 360) else it })
                     }) { Text("چرخش ۹۰ درجه") }
                 }
                 } }
@@ -99,6 +99,6 @@ internal fun DraftPhotoEditor(
                 }
             }
         }
-        Text("تغییرات عکس‌ها هنگام ذخیره یا ارسال آگهی ثبت می‌شوند.", style = MaterialTheme.typography.bodySmall)
+        Text("عکس‌ها از زمان انتخاب روی گوشی آماده می‌شوند؛ ارسال به سرور هنگام ذخیره یا ارسال آگهی انجام می‌شود.", style = MaterialTheme.typography.bodySmall)
     }
 }

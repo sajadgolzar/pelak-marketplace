@@ -1923,27 +1923,31 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    var title by rememberSaveable(editing?.id) { mutableStateOf(editing?.title.orEmpty()) }
-    var make by rememberSaveable(editing?.id) { mutableStateOf(editing?.make.orEmpty()) }
-    var model by rememberSaveable(editing?.id) { mutableStateOf(editing?.model.orEmpty()) }
-    var trim by rememberSaveable(editing?.id) { mutableStateOf(editing?.trim.orEmpty()) }
-    var mileage by rememberSaveable(editing?.id) { mutableStateOf(editing?.mileageKm?.toString().orEmpty()) }
-    var engineCc by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.engineCc?.toString().orEmpty()) }
-    var powerHp by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.powerHp.orEmpty()) }
-    var bodyCondition by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.body.orEmpty()) }
-    var technicalCondition by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.technical.orEmpty()) }
-    var comprehensive by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.comprehensive.orEmpty()) }
-    var thirdParty by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.thirdParty.orEmpty()) }
+    val store=remember(context,session.userId){LocalVehicleDraftStore(context,session.userId)}
+    val localForm=remember(session.userId,editing?.id){if(editing==null && revision==null)store.load() else null}
+    fun initial(field:String,default:String)=localForm?.fields?.get(field) ?: default
+
+    var title by rememberSaveable(editing?.id) { mutableStateOf(initial("title",editing?.title.orEmpty())) }
+    var make by rememberSaveable(editing?.id) { mutableStateOf(initial("make",editing?.make.orEmpty())) }
+    var model by rememberSaveable(editing?.id) { mutableStateOf(initial("model",editing?.model.orEmpty())) }
+    var trim by rememberSaveable(editing?.id) { mutableStateOf(initial("trim",editing?.trim.orEmpty())) }
+    var mileage by rememberSaveable(editing?.id) { mutableStateOf(initial("mileage",editing?.mileageKm?.toString().orEmpty())) }
+    var engineCc by rememberSaveable(editing?.id) { mutableStateOf(initial("engineCc",editing?.condition?.engineCc?.toString().orEmpty())) }
+    var powerHp by rememberSaveable(editing?.id) { mutableStateOf(initial("powerHp",editing?.condition?.powerHp.orEmpty())) }
+    var bodyCondition by rememberSaveable(editing?.id) { mutableStateOf(initial("bodyCondition",editing?.condition?.body.orEmpty())) }
+    var technicalCondition by rememberSaveable(editing?.id) { mutableStateOf(initial("technicalCondition",editing?.condition?.technical.orEmpty())) }
+    var comprehensive by rememberSaveable(editing?.id) { mutableStateOf(initial("comprehensive",editing?.condition?.comprehensive.orEmpty())) }
+    var thirdParty by rememberSaveable(editing?.id) { mutableStateOf(initial("thirdParty",editing?.condition?.thirdParty.orEmpty())) }
     val condition = VehicleCondition(engineCc.toIntOrNull(), powerHp.takeIf { it.isNotBlank() }, bodyCondition.takeIf { it.isNotBlank() }, technicalCondition.takeIf { it.isNotBlank() }, comprehensive.takeIf { it.isNotBlank() }, thirdParty.takeIf { it.isNotBlank() })
-    var vehicleStatus by rememberSaveable(editing?.id) { mutableStateOf(editing?.vehicleStatus ?: "ready") }
-    var description by rememberSaveable(editing?.id) { mutableStateOf(editing?.description.orEmpty()) }
-    var year by rememberSaveable(editing?.id) { mutableStateOf(editing?.year?.toString().orEmpty()) }
-    var city by rememberSaveable(editing?.id) { mutableStateOf(editing?.city.orEmpty()) }
-    var country by rememberSaveable(editing?.id) { mutableStateOf(editing?.country ?: "ایران") }
+    var vehicleStatus by rememberSaveable(editing?.id) { mutableStateOf(initial("vehicleStatus",editing?.vehicleStatus ?: "ready")) }
+    var description by rememberSaveable(editing?.id) { mutableStateOf(initial("description",editing?.description.orEmpty())) }
+    var year by rememberSaveable(editing?.id) { mutableStateOf(initial("year",editing?.year?.toString().orEmpty())) }
+    var city by rememberSaveable(editing?.id) { mutableStateOf(initial("city",editing?.city.orEmpty())) }
+    var country by rememberSaveable(editing?.id) { mutableStateOf(initial("country",editing?.country ?: "ایران")) }
     val iranCatalog = remember(context) { runCatching {
         context.assets.open("iran-provinces-cities.json").bufferedReader().use { parseIranLocationData(it.readText()) }
     }.getOrDefault(emptyMap()) }
-    var province by rememberSaveable(editing?.id) { mutableStateOf(inferredProvince(city,iranCatalog)) }
+    var province by rememberSaveable(editing?.id) { mutableStateOf(initial("province",inferredProvince(city,iranCatalog))) }
     fun changeCountry(value: String) {
         if(country != value) { country=value; city=""; province="" }
     }
@@ -1966,32 +1970,61 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
     }
     val currency = editing?.currency?.takeIf { it.isNotBlank() } ?: "IRR"
     var price by rememberSaveable(editing?.id) {
-        mutableStateOf(editing?.price?.toBigDecimalOrNull()
-            ?.let { if (currency == "IRR") it.divide(BigDecimal.TEN) else it }?.toPlainString().orEmpty())
+        mutableStateOf(initial("price",editing?.price?.toBigDecimalOrNull()
+            ?.let { if (currency == "IRR") it.divide(BigDecimal.TEN) else it }?.toPlainString().orEmpty()))
     }
-    var negotiable by rememberSaveable(editing?.id) { mutableStateOf(editing?.priceNegotiable ?: false) }
-    val newDraftAttemptId = rememberSaveable(session.userId,editing?.id) { java.util.UUID.randomUUID().toString() }
-    var newDraftAttempted by rememberSaveable(session.userId,editing?.id) { mutableStateOf(false) }
+    var negotiable by rememberSaveable(editing?.id) { mutableStateOf(localForm?.fields?.get("negotiable")?.toBooleanStrictOrNull() ?: editing?.priceNegotiable ?: false) }
+    val newDraftAttemptId = rememberSaveable(session.userId,editing?.id) { localForm?.id ?: java.util.UUID.randomUUID().toString() }
+    var newDraftAttempted by rememberSaveable(session.userId,editing?.id) { mutableStateOf(localForm?.attempted ?: false) }
     val photoCheckpoint = remember(context, session.userId) { DraftPhotoCheckpoint(context, session.userId) }
     val checkpointKey = revision?.id?.let { "revision:$it" } ?: editing?.id ?: newDraftAttemptId
     val restoredPhotos = remember(checkpointKey, session.userId) {
-        photoCheckpoint.restore(checkpointKey, editing?.imagePaths.orEmpty())
+        if(editing==null)photoCheckpoint.restoreLocal(checkpointKey) else photoCheckpoint.restore(checkpointKey, editing.imagePaths)
     }
     var photos by rememberSaveable(editing?.id, stateSaver = DraftPhotoListSaver) {
         mutableStateOf(restoredPhotos ?: editing?.imagePaths.orEmpty().map { DraftPhoto(path = it) })
     }
     var photoErrors by remember(editing?.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var draftId by rememberSaveable(editing?.id) { mutableStateOf(editing?.id) }
+    var draftId by rememberSaveable(editing?.id) { mutableStateOf(editing?.id ?: localForm?.serverId) }
 
-    var step by rememberSaveable(editing?.id, startAtReview) { mutableIntStateOf(if (startAtReview) 2 else 0) }
+    var step by rememberSaveable(editing?.id, startAtReview) { mutableIntStateOf(localForm?.step ?: if (startAtReview) 2 else 0) }
     var working by remember { mutableStateOf(false) }
-    var info by remember { mutableStateOf(if (restoredPhotos != null) "صف عکس‌های ذخیره‌شده روی این گوشی بازیابی شد؛ برای ادامه، ذخیره را بزن." else "") }
-    LaunchedEffect(photos,newDraftAttempted,editing?.id) {
-        if(editing==null && !newDraftAttempted) try {
-            if(photos.isEmpty()) photoCheckpoint.clear(newDraftAttemptId)
-            else photoCheckpoint.save(newDraftAttemptId,photos,emptyList())
+    var info by remember { mutableStateOf(if(localForm!=null) "پیش‌نویس ذخیره‌شده روی این گوشی بازیابی شد." else if(restoredPhotos!=null) "صف عکس‌های ذخیره‌شده روی این گوشی بازیابی شد." else "") }
+    val newFields=mapOf("title" to title,"make" to make,"model" to model,"trim" to trim,"mileage" to mileage,
+        "engineCc" to engineCc,"powerHp" to powerHp,"bodyCondition" to bodyCondition,"technicalCondition" to technicalCondition,
+        "comprehensive" to comprehensive,"thirdParty" to thirdParty,"vehicleStatus" to vehicleStatus,
+        "description" to description,"year" to year,"city" to city,"country" to country,"province" to province,
+        "price" to price,"negotiable" to negotiable.toString())
+    var completed by remember{mutableStateOf(false)}
+    var recoveredFinished by remember{mutableStateOf(false)}
+    fun persistNewForm() {
+        if(editing==null && revision==null && !completed) {
+            store.save(LocalVehicleDraft(newDraftAttemptId,newDraftAttempted,draftId,newFields,step))
+        }
+    }
+    LaunchedEffect(newFields,photos,step,newDraftAttempted,draftId,working,completed) {
+        if(!working && !completed) try {
+            if(editing==null && revision==null && (localForm!=null || newDraftAttempted ||
+                newFields.filterKeys{it !in setOf("country","vehicleStatus","negotiable")}.values.any{it.isNotBlank()} || photos.isNotEmpty()))persistNewForm()
+            if(photos.isNotEmpty() || photoCheckpoint.hasCheckpoint(checkpointKey))
+                photoCheckpoint.saveSelection(checkpointKey,photos,editing?.imagePaths.orEmpty())
         } catch (_:Exception) {
-            info="ذخیره محلی عکس‌ها ناموفق بود. عکس‌ها هنوز در فرم هستند؛ دوباره ذخیره را امتحان کن."
+            info="ذخیره محلی فرم یا عکس‌ها ناموفق بود. اطلاعات هنوز در فرم هستند؛ دوباره ذخیره را امتحان کن."
+        }
+    }
+    val preparedPhotos=remember(context,session.userId,checkpointKey){PreparedDraftPhotos(context,session.userId,checkpointKey)}
+    val prepStatus=remember(checkpointKey){mutableStateMapOf<String,String>()}
+    val pendingKeys=photos.filter{it.path==null && it.uri!=null}
+    LaunchedEffect(pendingKeys,completed) {
+        if(completed) return@LaunchedEffect
+        preparedPhotos.prune(photos)
+        for(photo in pendingKeys) {
+            prepStatus[photo.id]="در حال آماده‌سازی عکس…"
+            try {
+                preparedPhotos.bytes(photo)
+                prepStatus[photo.id]="آمادهٔ ارسال"
+            } catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+            catch(_:Exception){prepStatus[photo.id]="آماده‌سازی ناموفق؛ دوباره در زمان ذخیره تلاش می‌شود"}
         }
     }
     var uploadProgress by remember { mutableStateOf("") }
@@ -2042,7 +2075,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                         uploadProgress = "در حال ارسال عکس ${processedPhotos + 1} از ${pending.size}…"
                                         try {
                                             val path = api.uploadPublishedRevisionPhoto(session, revision, context.contentResolver,
-                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
+                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation, preparedPhotos.bytes(photo))
                                             photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
                                             photoCheckpoint.save(key, photos, revision.snapshot.imagePaths)
                                         } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
@@ -2056,25 +2089,44 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                     val fields = api.sellerListingFields(title, make, model, y, storedPrice, country, city,
                                         trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
                                     api.submitPublishedRevision(session, revision, fields, photos.mapNotNull { it.path })
+                                    completed=true
                                     photoCheckpoint.clear(key)
+                                    preparedPhotos.prune(emptyList())
                                     Toast.makeText(context, "ویرایش برای بررسی ارسال شد. آگهی فعلی بدون تغییر می‌ماند.", Toast.LENGTH_LONG).show()
                                     onSaved()
                                     return@launch
                                 }
+                                // An earlier attempt may already be awaiting moderation or published,
+                                // including a lost submit acknowledgment after an app restart.
+                                // Never modify that through the recovered new-form route.
+                                if(editing==null && newDraftAttempted) {
+                                    val existing=api.mine(session,pageSize=1,listingId=newDraftAttemptId).singleOrNull()
+                                    if(existing!=null && (existing.listingStatus!="draft" || existing.submitted || existing.review!=null)) {
+                                        recoveredFinished=true
+                                        info="آگهی قبلاً وارد چرخه بررسی شده؛ برای ادامه آگهی‌های من را باز کن. اطلاعات محلی تا انتخاب تو محفوظ است."
+                                        return@launch
+                                    }
+                                }
                                 val savedId = draftId
                                 var lastKnownAttached = emptyList<String>()
                                 val id = if (savedId == null) {
-                                    photoCheckpoint.save(newDraftAttemptId,photos,emptyList())
+                                    photoCheckpoint.saveSelection(newDraftAttemptId,photos,emptyList())
                                     val wasAttempted = newDraftAttempted
                                     newDraftAttempted = true
+                                    persistNewForm()
                                     val result = api.createDraft(session, title, make, model, y, storedPrice, country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency, newDraftAttemptId, wasAttempted)
                                     draftId=result.id
                                     lastKnownAttached=result.photos
+                                    persistNewForm()
                                     result.id
                                 } else {
                                     lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, storedPrice,
                                         country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
                                     savedId
+                                }
+                                if(photoCheckpoint.hasCheckpoint(id) && photoCheckpoint.restore(id,lastKnownAttached)==null) {
+                                    info="عکس‌های پیش‌نویس در دستگاه دیگری تغییر کرده‌اند؛ برای جلوگیری از حذف عکس، آن را از آگهی‌های من دوباره باز کن."
+                                    return@launch
                                 }
                                 val retryingPhotoUpload = photoErrors.isNotEmpty() || restoredPhotos != null
                                 photoErrors = emptyMap()
@@ -2111,7 +2163,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                             processedPhotos++
                                         }) { photo ->
                                             api.uploadPhoto(session, context.contentResolver,
-                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
+                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation, preparedPhotos.bytes(photo))
                                         }
                                         offset += wave.size
                                     }
@@ -2141,7 +2193,6 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                 }
                                 val missing = photos.count { it.path == null }
                                 if (missing == 0) {
-                                    photoCheckpoint.clear(id)
                                     if (send) {
                                         uploadProgress = "در حال ارسال آگهی برای بررسی…"
                                         try {
@@ -2170,6 +2221,10 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                     } else {
                                         Toast.makeText(context, "پیش‌نویس ذخیره شد.", Toast.LENGTH_SHORT).show()
                                     }
+                                    completed=true
+                                    if(editing==null && revision==null)store.clear(newDraftAttemptId)
+                                    photoCheckpoint.clear(id)
+                                    preparedPhotos.prune(emptyList())
                                     onSaved()
                                 }
                                 else info = "پیش‌نویس ذخیره شد؛ ${paths.size} از ${photos.size} عکس متصل است. $missing عکس ناموفق؛ دوباره ذخیره را بزن."
@@ -2201,6 +2256,20 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         item {
             Text(if (editing == null) "ثبت آگهی خودرو" else "ویرایش آگهی",
                 fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
+            if((localForm!=null && !newDraftAttempted || recoveredFinished) && !working) {
+                var confirmDiscard by remember { mutableStateOf(false) }
+                TextButton(onClick={confirmDiscard=true}) { Text(if(recoveredFinished)"رفتن به آگهی‌های من" else "شروع آگهی تازه") }
+                if(confirmDiscard) AlertDialog(onDismissRequest={confirmDiscard=false},title={Text("پیش‌نویس محلی حذف شود؟")},
+                    text={Text(if(recoveredFinished)"آگهی قبلی در سرور محفوظ می‌ماند؛ فقط فرم محلی کنار گذاشته می‌شود." else "فقط اطلاعات همین فرم که هنوز به سرور ارسال نشده پاک می‌شود.")},
+                    confirmButton={TextButton(onClick={
+                        confirmDiscard=false
+                        completed=true
+                        store.clear(newDraftAttemptId)
+                        photoCheckpoint.clear(newDraftAttemptId)
+                        scope.launch{preparedPhotos.prune(emptyList());onSaved()}
+                    }){Text("حذف پیش‌نویس محلی")}},
+                    dismissButton={TextButton(onClick={confirmDiscard=false}){Text("انصراف")}})
+            }
             if (revision?.rejectionReason?.isNotBlank() == true) Text("علت بازگشت: " + revision.rejectionReason)
             if (!keyboardVisible) Text(if (revision != null) "آگهی فعلی تا تأیید مدیر بدون تغییر می‌ماند."
                 else "در مرحله آخر آگهی را برای بررسی ارسال کن یا به‌صورت پیش‌نویس نگه دار.",
@@ -2289,7 +2358,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         }
         item {
             ListingGuideText(R.string.listing_guide_photos)
-            DraftPhotoEditor(photos, photoErrors, session.accessToken, !working) {
+            DraftPhotoEditor(photos, photoErrors, session.accessToken, !working, prepStatus) {
                 photos = it
                 photoErrors = photoErrors.filterKeys { id -> it.any { photo -> photo.id == id } }
             }
