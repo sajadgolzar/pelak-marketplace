@@ -13,8 +13,9 @@ export function listingShareCover(id, paths) {
     ? "https://pelakauto.ir/ads/" + id.toLowerCase() + "/cover" : null;
 }
 
-export async function publicListingPreview(paths, fetcher, {thumbnail=false,originalExpiresIn=86400,bucket="car-images"}={}) {
+export async function publicListingPreview(paths, fetcher, {thumbnail=false,thumbnailWidth=640,originalExpiresIn=86400,bucket="car-images"}={}) {
   const path = firstPath(paths);
+  const width=thumbnailWidth===480?480:640;
   if (!path || !buckets.has(bucket)) return null;
   const imageRoute = "/object/sign/"+bucket+"/";
   const renderedRoute = "/render/image/sign/"+bucket+"/";
@@ -24,7 +25,7 @@ export async function publicListingPreview(paths, fetcher, {thumbnail=false,orig
       method: "POST",
       headers: {apikey: publicKey, "Content-Type": "application/json"},
       body: JSON.stringify(thumbnail
-        ? {expiresIn: 120, transform: {width: 640, quality: 68, resize: "contain"}}
+        ? {expiresIn: 120, transform: {width, quality: width===480?58:68, resize: "contain"}}
         : {expiresIn: originalExpiresIn}),
       signal: AbortSignal.timeout(2500),
     });
