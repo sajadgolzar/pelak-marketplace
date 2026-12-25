@@ -7,12 +7,12 @@ permissions:
   contents: read
 jobs:
   browser:
-    runs-on: ubuntu-latest
+    runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
         with:
-          ref: f29d9a8a22b6401eae9a14d27310a68b8812ebb0
+          ref: 828c0e590711a8e1d65345d86604204968fb9790
           persist-credentials: false
       - uses: actions/setup-node@v4
         with:
