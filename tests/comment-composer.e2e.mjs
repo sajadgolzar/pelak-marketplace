@@ -5,10 +5,10 @@ import {readFileSync} from 'node:fs';
 import {resolve,extname} from 'node:path';
 const root=process.cwd();
 const server=createServer((req,res)=>{
- if(req.url==='/fixture'){res.setHeader('content-type','text/html');return res.end('<html dir="rtl" lang="fa"><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="host"></div></body></html>');}
+ if(req.url==='/fixture'){res.setHeader('content-type','text/html; charset=utf-8');return res.end('<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><body><div id="host"></div></body></html>');}
  const path=resolve(root,'.'+new URL(req.url,'http://localhost').pathname);
  if(!path.startsWith(root+'/')||!['.js','.mjs'].includes(extname(path))){res.statusCode=404;return res.end();}
- try{res.setHeader('content-type','application/javascript');res.end(readFileSync(path));}catch{res.statusCode=404;res.end();}
+ try{res.setHeader('content-type','application/javascript; charset=utf-8');res.end(readFileSync(path));}catch{res.statusCode=404;res.end();}
 });
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 const url='http://127.0.0.1:'+server.address().port;
