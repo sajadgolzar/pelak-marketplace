@@ -14,8 +14,8 @@ data_dir() { adb shell dumpsys package "$pkg" | tr -d '\r' | sed -n 's/^ *dataDi
 # No app network access, no account, OTP or production writes during signed smoke.
 adb shell svc wifi disable
 adb shell svc data disable
-adb shell settings put global airplane_mode_on 1
-adb shell am broadcast -a android.intent.action.AIRPLANE_MODE --ez state true
+adb shell cmd connectivity airplane-mode enable
+test "$(adb shell settings get global airplane_mode_on | tr -d '\r')" = 1
 adb install "$old"
 version 61 | tee "$out/old-version.txt"
 before="$(install_time)"
