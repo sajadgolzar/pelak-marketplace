@@ -170,7 +170,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  if(!full&&!store)coverSources.set(card,()=>!closed&&card.isConnected&&!image.hidden&&loadedPath===source[0]&&source[0]&&loadedScope!==null&&loadedScope===signer.scope()?{id:row.id,category,path:loadedPath,image}:null);
  const counter=el('small');counter.className='pelak-card-count';counter.setAttribute('aria-live','polite');
  const status=btn('دوباره تلاش کن',()=>{});status.className='pelak-category-photo-status';status.setAttribute('aria-live','polite');status.hidden=true;media.append(status);
- if(source.length>1){counter.textContent='۱ از '+source.length.toLocaleString('fa-IR');media.append(counter);}
+ if(source.length>1){media.append(counter);}
  const gallery=source.length&&db?.storage?.from?PublicCard.mountGallery({media,paths:source,signer,full,prime,primeOriginals:full&&!store,image,makeImage,counter:source.length>1?counter:null,retry:status,onAuthChanged(){discardPoster();fallback.hidden=false;},visible:()=>card.isConnected&&!closed, onPaint(candidate,i){image=candidate;loadedPath=source[i];loadedScope=signer.scope();fallback.hidden=true;discardPoster();status.hidden=true;},onLoading(i,shown){if(shown<0&&!poster)fallback.hidden=false;}}):null;
 
  const copy=el('div');copy.className='pelak-category-card-copy';const title=el('h3',row.title??row.name??'');title.dir='auto';if(category==='auto'&&!full&&idPattern.test(String(row.id))){const a=el('a',title.textContent);a.href='https://pelakauto.ir/ads/'+String(row.id).toLowerCase()+'/';a.style.color='inherit';a.style.textDecoration='none';title.replaceChildren(a);}copy.append(title);if(category!=='auto'){
