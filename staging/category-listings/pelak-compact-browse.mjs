@@ -29,7 +29,7 @@ export function mountCompactCategory(root,{home=false}={}){
   for(const n of fields)n.setAttribute('data-pelak-compact-source-search','');
   for(const n of root.querySelectorAll('.pelak-all-search-controls button'))n.setAttribute('data-pelak-compact-source-clear','');
   proxy.placeholder='جست‌وجو';proxy.setAttribute('aria-label',field?.getAttribute('aria-label')||'جست‌وجو در همین بخش');proxy.disabled=!field;toggle.disabled=false;
-  if(registrationShortcut){const store=root.querySelector('.pelak-storefront-register');registrationShortcut.textContent=store?store.textContent:'＋ ثبت آگهی';registrationShortcut.classList.toggle('pelak-storefront-register-shortcut',!!store);if(store)store.setAttribute('data-pelak-register-proxied','');}
+  if(registrationShortcut){const store=root.querySelector('.pelak-storefront-register');registrationShortcut.textContent=store?store.textContent:'＋ ثبت آگهی';registrationShortcut.classList.toggle('pelak-storefront-register-shortcut',!!store);if(store?.dataset.storefrontCategory)registrationShortcut.dataset.storefrontCategory=store.dataset.storefrontCategory;else delete registrationShortcut.dataset.storefrontCategory;if(store)store.setAttribute('data-pelak-register-proxied','');}
   root.classList.toggle('pelak-compact-expanded',expanded);paint();
  }
  function queue(){if(!queued){queued=true;queueMicrotask(refresh);}}
