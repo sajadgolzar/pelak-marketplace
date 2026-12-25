@@ -1600,7 +1600,7 @@ watchdog=setTimeout(close,1650);
   <div class="field"><label for="price">قیمت پیشنهادی فروش <span class="pelak-required-star" aria-hidden="true">*</span></label><small class="pelak-field-guide" id="guide-price">قیمت متناسب با شرایط خودرو را وارد کنید.</small><input autocomplete="off" id="price" inputmode="decimal" placeholder="مثلاً ۱٬۲۵۰٬۰۰۰٬۰۰۰" required="" type="text" aria-describedby="guide-price"/><label class="pelak-negotiable-toggle" for="priceNegotiable"><input id="priceNegotiable" type="checkbox"/> <span>قیمت توافقی است</span></label><small class="hint" id="pelakPriceHint">مبلغ را وارد کن؛ جداکننده هزارگان خودکار نمایش داده می‌شود.</small></div>
   <div class="field"><label for="currency">واحد قیمت <span class="pelak-required-star" aria-hidden="true">*</span> (پیش‌فرض: تومان)</label><small class="pelak-field-guide" id="guide-currency">واحد پول موردنظر برای فروش را انتخاب کنید.</small><select id="currency" aria-describedby="guide-currency"><option value="USD">دلار آمریکا (USD)</option><option value="AED">درهم (AED)</option><option value="GEL">لاری (GEL)</option><option value="OMR">ریال عمان (OMR)</option><option selected="" value="IRR">تومان</option></select></div>
   <div class="field"><label for="country">کشور مبدأ <span class="pelak-required-star" aria-hidden="true">*</span></label><small class="pelak-field-guide" id="guide-country">کشور محل فعلی خودرو را مشخص کنید.</small><select id="country" aria-describedby="guide-country"><option>امارات</option><option>گرجستان</option><option>عمان</option><option selected="">ایران</option></select></div>
-  <div class="field"><label for="city">شهر <span class="pelak-required-star" aria-hidden="true">*</span></label><small class="pelak-field-guide" id="guide-city">شهر محل فعلی خودرو را وارد کنید.</small><input id="city" maxlength="100" aria-describedby="guide-city"/></div>
+  <div class="field"><label for="city">شهر <span class="pelak-required-star" aria-hidden="true">*</span></label><small class="pelak-field-guide" id="guide-city">شهر محل فعلی خودرو را وارد کنید.</small><input id="city" maxlength="100" aria-describedby="guide-city"/><section id="pelakAutoPublicPoint" hidden></section></div>
   <div class="field"><label for="vehicleStatus">وضعیت خودرو <span class="pelak-required-star" aria-hidden="true">*</span></label><small class="pelak-field-guide" id="guide-vehicleStatus">وضعیت فعلی خودرو برای تحویل را مشخص کنید.</small><select id="vehicleStatus" aria-describedby="guide-vehicleStatus"><option value="abroad">خارج از کشور</option><option value="in_transit">در مسیر</option><option value="customs">گمرک / پشت فنس</option><option value="ready" selected="">آماده تحویل</option></select></div>
 </section>
 <section class="pelak-listing-step" data-pelak-step="3" aria-label="مرحله چهارم: تماس و توضیحات" hidden>
@@ -2699,12 +2699,81 @@ async function pelakEmailResendCode(){
 
 let pelakPublishedRevision=null,pelakRevisionOpenSeq=0,pelakPublishedRevisionUnavailable=false;
 let pelakNewDraftAttempt=null;
-function clearForm(){pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;pelakRevisionOpenSeq++;pelakPublishedRevision=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();$('listingForm').reset();$('pelakPhotoStatus').textContent='هنوز عکس جدیدی انتخاب نشده است.';if(window.pelakSellerReset)window.pelakSellerReset();$('editingId').value='';window.pelakRefreshSavedPhotos?.();$('saveBtn').textContent='ذخیرهٔ پیش‌نویس';$('sellerMessage').classList.add('hidden');}
+// Public map selection belongs only to the active editor, never to the profile or local recovery.
+let pelakAutoPointEditor=null;
+let pelakAutoPointImport;
+function pelakLoadAutoPoint(){
+ return pelakAutoPointImport??=import('/pelak-public-point.mjs?v=1').catch(e=>{pelakAutoPointImport=null;throw e;});
+}
+function pelakAutoPointLocation(){
+ return {country:$('country')?.value||'',province:$('cityProvince')?.value||'',city:$('city')?.value?.trim()||'',neighborhood:''};
+}
+function pelakAutoPointLocationKey(){const x=pelakAutoPointLocation();return JSON.stringify([x.country,x.province,x.city]);}
+function pelakAutoPointReconcile(state){
+ if(pelakAutoPointEditor!==state)return;
+ const key=pelakAutoPointLocationKey();
+ if(key!==state.key){state.key=key;state.changed=true;state.locationChanged=true;state.point=null;state.ctrl?.clear();}
+ if(state.host)state.host.hidden=!state.ctrl||pelakAutoPointLocation().country!=='ایران';
+}
+function pelakAutoPointOpen(row=null){
+ const host=$('pelakAutoPublicPoint');
+ if(!host)return;
+ pelakAutoPointEditor?.ctrl?.dispose();host.hidden=true;host.replaceChildren();
+ const state={owner:user?.id||null,id:row?.id||'',key:pelakAutoPointLocationKey(),point:null,changed:false,ctrl:null,host,ready:false};
+ pelakAutoPointEditor=state;
+ if(!state.owner||!db)return;
+ state.hydrated=(async()=>{
+  const mod=await pelakLoadAutoPoint();
+  if(!await mod.publicPointReady(db,'listings')||pelakAutoPointEditor!==state||user?.id!==state.owner)return;
+  state.ready=true;state.mod=mod;
+  let stored=row;
+  if(row?.id&&!Object.hasOwn(row,'public_latitude')&&pelakPublishedRevision?.id!==row.id){
+   const {data,error}=await db.from('listings').select('public_latitude,public_longitude').eq('id',row.id).eq('user_id',state.owner).eq('listing_status','draft').maybeSingle();
+   if(!error)stored=data;
+  }
+  if(pelakAutoPointEditor!==state||user?.id!==state.owner||$('editingId').value!==state.id)return;
+  pelakAutoPointReconcile(state);
+  if(!state.changed)state.point=mod.publicPointFields(stored||{});
+  state.ctrl=mod.mountPublicPointPicker(host,{read:pelakAutoPointLocation,value:state.point,onChange(point){
+   if(pelakAutoPointEditor!==state||user?.id!==state.owner||$('editingId').value!==state.id)return;
+   state.changed=true;state.point=mod.publicPointFields(point);state.key=pelakAutoPointLocationKey();
+  }});
+  pelakAutoPointReconcile(state);
+ })().catch(()=>{});
+}
+function pelakAutoPointStartIfNeeded(){
+ if(user?.id&&!$('editingId').value&&pelakAutoPointEditor?.owner!==user.id){
+  window.PelakLocation?.syncLegacy?.('city');pelakAutoPointOpen();
+ }
+}
+document.addEventListener('focusin',e=>{if(e.target?.closest?.('#listingForm'))pelakAutoPointStartIfNeeded();});
+for(const event of ['change','input'])document.addEventListener(event,e=>{
+ if(!['country','city','cityProvince','citySelection'].includes(e.target?.id)||!e.target?.closest?.('#listingForm'))return;
+ queueMicrotask(()=>{pelakAutoPointStartIfNeeded();if(pelakAutoPointEditor)pelakAutoPointReconcile(pelakAutoPointEditor);});
+});
+async function pelakApplyAutoPoint(payload,owner,id){
+ const state=pelakAutoPointEditor;
+ if(!state||state.owner!==owner||state.id!==id)return;
+ await state.hydrated;
+ if(pelakAutoPointEditor!==state||user?.id!==owner||$('editingId').value!==id)throw Error('فرم آگهی تغییر کرده است.');
+ pelakAutoPointReconcile(state);
+ if(state.ready&&state.changed){Object.assign(payload,state.mod.publicPointFields(state.point||{}));return;}
+ if(!state.ready&&state.locationChanged&&id){
+  // An unavailable capability probe is not proof of an old schema. Do not retain a stale point.
+  const status=pelakPublishedRevision?.owner===owner&&pelakPublishedRevision?.id===id?'published':'draft';
+  const {data,error}=await db.from('listings').select('public_latitude,public_longitude').eq('id',id).eq('user_id',owner).eq('listing_status',status).maybeSingle();
+  if(pelakAutoPointEditor!==state||user?.id!==owner||$('editingId').value!==id)throw Error('فرم آگهی تغییر کرده است.');
+  if(error&&['42703','PGRST204'].includes(error.code))return;
+  if(error||!data)throw Error('وضعیت موقعیت قبلی بررسی نشد؛ تغییر مکان ذخیره نشد. دوباره تلاش کن.');
+  Object.assign(payload,{public_latitude:null,public_longitude:null});
+ }
+}
+function clearForm(){pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;pelakRevisionOpenSeq++;pelakPublishedRevision=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();$('listingForm').reset();$('pelakPhotoStatus').textContent='هنوز عکس جدیدی انتخاب نشده است.';if(window.pelakSellerReset)window.pelakSellerReset();$('editingId').value='';pelakAutoPointEditor?.ctrl?.dispose();pelakAutoPointEditor=null;if($('pelakAutoPublicPoint'))$('pelakAutoPublicPoint').hidden=true;queueMicrotask(pelakAutoPointStartIfNeeded);window.pelakRefreshSavedPhotos?.();$('saveBtn').textContent='ذخیرهٔ پیش‌نویس';$('sellerMessage').classList.add('hidden');}
 function editListing(id){
  const r=myRows.find(x=>x.id===id);if(!r||r.user_id!==user?.id||r.listing_status!=='draft')return;
  pelakRevisionOpenSeq++;pelakPublishedRevision=null;pelakPopulateSellerEditor(r);
 }
-function pelakPopulateSellerEditor(r){pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();const mapping={title:'title',make:'make',model:'model',trim:'trim',year:'year',mileage_km:'mileage',price:'price',currency:'currency',country:'country',city:'city',vehicle_status:'vehicleStatus',description:'description'};for(const [key,input] of Object.entries(mapping))$(input).value=r[key]??'';window.PelakLocation?.syncLegacy?.('city');if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){const unit=$('priceEntryUnit');if(unit)unit.value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}$('editingId').value=r.id;window.pelakRefreshSavedPhotos?.();$('photos').value='';$('pelakPhotoStatus').textContent=`${Array.isArray(r.image_paths)?r.image_paths.length:0} عکس قبلاً ذخیره شده است. عکس‌های جدید را می‌توانی اضافه کنی.`;$('saveBtn').textContent='ذخیرهٔ تغییرات';if(window.pelakNavigate)window.pelakNavigate('sell');window.pelakShowListingStep?.(1);$('sell').scrollIntoView({behavior:'smooth'});}
+function pelakPopulateSellerEditor(r){pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();const mapping={title:'title',make:'make',model:'model',trim:'trim',year:'year',mileage_km:'mileage',price:'price',currency:'currency',country:'country',city:'city',vehicle_status:'vehicleStatus',description:'description'};for(const [key,input] of Object.entries(mapping))$(input).value=r[key]??'';window.PelakLocation?.syncLegacy?.('city');if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){const unit=$('priceEntryUnit');if(unit)unit.value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}$('editingId').value=r.id;pelakAutoPointOpen(r);window.pelakRefreshSavedPhotos?.();$('photos').value='';$('pelakPhotoStatus').textContent=`${Array.isArray(r.image_paths)?r.image_paths.length:0} عکس قبلاً ذخیره شده است. عکس‌های جدید را می‌توانی اضافه کنی.`;$('saveBtn').textContent='ذخیرهٔ تغییرات';if(window.pelakNavigate)window.pelakNavigate('sell');window.pelakShowListingStep?.(1);$('sell').scrollIntoView({behavior:'smooth'});}
 
 function pelakRevisionRouteUnavailable(error){
  const code=String(error?.code||''),message=String(error?.message||'');
@@ -3211,6 +3280,7 @@ try{
  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
  await window.pelakVehicleDraftFlush?.();
  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
+ await pelakApplyAutoPoint(payload,owner,id);
  if(revision){
   const cameraFiles=await Promise.all(smartShots.map(async(data,i)=>new File([await(await fetch(data)).blob()],`pelak-revision-camera-${i+1}.jpg`,{type:'image/jpeg'})));
   await pelakSubmitPublishedRevision(revision,payload,[...cameraFiles,...(window.pelakGalleryFiles?.()||Array.from($('photos').files||[]))]);
@@ -3225,6 +3295,7 @@ try{
   savedId=row.id;old=row;
   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
   $('editingId').value=savedId;
+  pelakAutoPointOpen({id:savedId,public_latitude:payload.public_latitude??null,public_longitude:payload.public_longitude??null});
   await window.pelakVehicleDraftFlush?.();
   if(row.created)void window.pelakListingHelp?.saved(savedId);
  }
@@ -4598,6 +4669,13 @@ window.pelakBindListingGallery=bindListingGallery;
    const desc=document.createElement('p');desc.className='pelak-detail-description';desc.dir='rtl';if(full&&r.description)desc.dataset.pelakUserText='1';desc.textContent=full?(r.description||'توضیحی وارد نشده است.'):'برای بررسی متن کامل، دسترسی مدیریتی به آگهی در Supabase لازم است.';body.append(desc);
   }
 
+  if(publicGallery){
+   const pointHost=document.createElement('section');body.append(pointHost);
+   void pelakLoadAutoPoint().then(mod=>{
+    if(seq!==openSequence||!pointHost.isConnected||overlay.hidden)return;
+    return mod.mountPublishedPoint(pointHost,{db,table:'listings',id,read:()=>({province:'',city:r.city||'',neighborhood:''})});
+   }).catch(()=>{});
+  }
   if(!opts.admin&&r.listing_status==='published'){
    const phone=typeof r.seller_phone==='string'&&/^\+[1-9]\d{7,14}$/.test(r.seller_phone)&&(!Object.hasOwn(r,'seller_contact_consent')||r.seller_contact_consent===true)?r.seller_phone:null;
    if(phone){
