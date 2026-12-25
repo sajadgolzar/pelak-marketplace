@@ -14,3 +14,23 @@ Backend proposal after approval: nullable explicitly named public_latitude/publi
 - Storefronts: the pair belongs in `public.pelak_storefront_drafts` and `public.pelak_public_category_storefronts`. Owner save and `public.pelak_storefront_begin_revision_v1` must preserve the pair; `public.pelak_storefront_submit_with_avatar_v1` remains the submit gate. Both normal `public.pelak_storefront_publish` / `pelak_category_private.storefront_publish` and real-estate `public.pelak_storefront_approve_realestate_v1` must copy/remove the pair atomically on approval, not on edit.
 - Do not silently include canonical vehicles: their `public.listings` workflow includes separately staged `pelak_open_published_listing_revision`, `pelak_submit_published_listing_revision`, and `pelak_admin_review_published_listing_revision`. Review the live RPC bodies first and keep old publications untouched during resubmission. Never put coordinate keys inside free-form descriptions, generic profile storage, query telemetry, or any location-search preference.
 - SQL acceptance: anon denied on drafts and pending coordinates; B denied modifying A's point; invalid/out-of-range/unpaired input rolls back; stale revision cannot overwrite; removed point retains nulls on reapproval; previous public pair unchanged during pending revision; unsubscribe/withdraw stops visibility; legacy rows null; coordinates absent from existing approximate search filters; future explicit navigation uses artist/user-selected pin only.
+
+## 4 Dey follow-up, after explicit owner approval
+
+The gesture-only release above was followed by a separately scoped optional coordinate
+pair implementation. The two guarded additive SQL migrations in this directory are
+manual review/apply assets, **not** automated startup migrations; no old rows are
+backfilled. pelak-point-schema-qa.mjs verifies synthetic ownership,
+bounds, legacy-pending compatibility, approved projection, old publication during
+pending revision, and clear/remove behavior for all three model families.
+
+The precise picker now loads a street map only on demand, with local Leaflet
+1.9.4 and interactive OSM tiles (see /pelak-street-map-SOURCE.txt). The old
+same-origin schematic is an explicitly labeled fallback. Region selection and
+geographic search continue to use their existing approximate local reference.
+The picker stores only the point explicitly confirmed for public display,
+not raw GPS background data or profile location. No new cost or provider key;
+tile service is best effort, and four successful Iran HEAD probes are not
+physical-device or carrier proof. Public details are read-only and use
+approved/unexpired records. If schema readiness is unknown/absent, no false
+point-save feedback is presented; stale points cannot survive a city change.
