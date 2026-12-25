@@ -1,0 +1,22 @@
+name: Storefront status tabs browser QA
+on:
+  push:
+    branches: ['qa/business-approval-status-tabs-20261225']
+    paths: ['.github/workflows/storefront-status-tabs-browser-qa.yml']
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: f29d9a8a22b6401eae9a14d27310a68b8812ebb0
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright@1.58.0
+      - run: npx playwright install chromium --with-deps
+      - run: node tests/admin-storefront-review.e2e.mjs
