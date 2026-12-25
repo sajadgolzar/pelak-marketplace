@@ -22,7 +22,8 @@ try {
     {id:'11111111-2222-4333-8444-555555555557',avatar_path:'11111111-2222-4333-8444-555555555557/22222222-3333-4444-8555-666666666666.jpg',category:'business',trade_key:'realestate',name:'مشاور املاک آزمایشی',status:'pending',city:'رشت'},
     {id:'office',category:'property',trade_key:null,name:'دفتر آزمایشی',status:'pending',city:'رشت'},
     {id:'stay',category:'stay',trade_key:null,name:'اقامتگاه آزمایشی',status:'pending'},
-    {id:'draft',category:'business',trade_key:'craftshop',name:'پیش‌نویس آزمایشی',status:'draft'}
+    {id:'draft',category:'business',trade_key:'craftshop',name:'پیش‌نویس آزمایشی',status:'draft'},
+    {id:'approved-fixture',category:'business',trade_key:'craftshop',name:'تأیید قبلی آزمایشی',status:'approved'}
    ]};
    window.fixture.rows.forEach(r=>{if(!Object.hasOwn(r,'avatar_path'))r.avatar_path=null;});
    window.PelakCategories={adminQueue:{queueLabels:{}}};
@@ -36,6 +37,7 @@ try {
     if(name==='pelak_storefront_moderation_ready_v1')return x.moderation?{data:true}:{error:{code:'PGRST202'}};
     if(name==='pelak_storefront_approve_realestate_v1'){const row=x.rows.find(r=>r.id===args.p_id);assertFixture(x.role==='super_admin'&&row?.trade_key==='realestate'&&row.status==='pending'&&args.p_reviewed===true);row.status='approved';return {data:null};}
     if(name==='pelak_storefront_archive_v1'){const row=x.rows.find(r=>r.id===args.p_id);assertFixture(x.role==='super_admin'&&row?.status===(args.p_restore?'archived':'pending'));row.status=args.p_restore?'returned':'archived';return {data:null};}
+    if(name==='pelak_storefront_revision_ready_v1')return {data:true};
     if(name==='pelak_storefront_avatar_ready_v1')return x.avatar?{data:true}:{error:{code:'PGRST202'}};
     if(name==='pelak_storefront_avatar_review_v1'){assertFixture(x.role==='super_admin');assertFixture(x.rows.some(r=>r.id===args.p_id&&r.avatar_path===args.p_path&&r.status==='pending'));return x.ackFail?{error:{message:'changed'}}:{data:true};}
     if(name==='pelak_storefront_review_count')return x.bad?{error:{message:'unavailable'}}:{data:['property','stay','motor','parts','business'].map(category=>({category,pending_count:x.rows.filter(r=>r.category===category&&r.status==='pending').length}))};
@@ -47,8 +49,13 @@ try {
     }
     throw Error('unexpected RPC '+name);
    },storage:{from:bucket=>({createSignedUrl:async(path,ttl)=>{assertFixture(bucket==='pelak-storefront-avatars'&&ttl===120);return {data:{signedUrl:'https://fixture.invalid/'+((path.startsWith('11111111-2222-4333-8444-555555555555/')||path.startsWith('11111111-2222-4333-8444-555555555557/'))?'good':'bad')}};}})},from:(table)=>{
+    if(table==='pelak_public_category_storefronts')return {select:()=>({in:async()=>({data:[{id:'manual'}]})})};
     if(table!=='pelak_storefront_drafts')throw Error('wrong table');
-    const filters={};const q={select:()=>q,eq:(k,v)=>(filters[k]=v,q),order:()=>q,range:async(a,b)=>{
+    let head=false;const filters={};const matched=()=>window.fixture.rows.filter(r=>Object.entries(filters).every(([k,v])=>r[k]===v));
+    const q={select:(_,options)=>(head=options?.head===true,q),eq:(k,v)=>(filters[k]=v,q),order:()=>q,
+     then(resolve){assertFixture(head&&window.fixture.role==='super_admin');window.fixture.calls.push({name:'exact-count',filters:{...filters}});
+       resolve(window.fixture.bad?{error:{message:'unavailable'}}:{count:matched().length});},
+     range:async(a,b)=>{
      assertFixture(window.fixture.role==='super_admin');
      window.fixture.calls.push({name:'select',filters:{...filters}});
      return {data:window.fixture.rows.filter(r=>Object.entries(filters).every(([k,v])=>r[k]===v)).slice(a,b+1)};
@@ -66,6 +73,17 @@ try {
   assert.ok(await page.getByText('نمایشگاه خودرو آزمایشی',{exact:true}).isVisible());
   await nav.getByRole('button',{name:'کسب‌وکارها · ۴',exact:true}).click();
   const panel=page.locator('#pelakAdminStorefrontReview');
+  const approved=panel.getByRole('button',{name:/^تأییدشده‌ها ·/});
+  const pending=panel.getByRole('button',{name:/^در انتظار تأیید ·/});
+  await panel.getByRole('button',{name:'در انتظار تأیید · ۴',exact:true}).waitFor();
+  await panel.getByRole('button',{name:'تأییدشده‌ها · ۱',exact:true}).waitFor();
+  await panel.getByText('ویرایش شده • نسخهٔ قبلی فعال است',{exact:true}).waitFor();
+  assert.equal(await panel.getByText('تأیید قبلی آزمایشی',{exact:true}).count(),0);
+  await approved.click();
+  await panel.getByText('تأیید قبلی آزمایشی',{exact:true}).waitFor();
+  assert.equal(await panel.getByText('رسته نیازمند بررسی',{exact:true}).count(),0);
+  assert.equal(await approved.getAttribute('aria-pressed'),'true');
+  await pending.click();
   const art=panel.locator('article').filter({hasText:'فروشگاه هنر آزمایشی'});
   const manual=panel.locator('article').filter({hasText:'رسته نیازمند بررسی'});
   await art.getByText('فروشگاه هنر آزمایشی',{exact:true}).waitFor();
@@ -93,7 +111,8 @@ try {
   await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('archived');
   await manual.getByRole('button',{name:'بازگردانی برای اصلاح',exact:true}).click();
   await page.waitForFunction(()=>fixture.rows.find(r=>r.id==='manual').status==='returned');
-  await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('approved');
+  await approved.click();
+  await panel.getByRole('button',{name:'تأییدشده‌ها · ۳',exact:true}).waitFor();
   await panel.getByText('فروشگاه هنر آزمایشی',{exact:true}).waitFor();
   assert.ok(await art.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
   assert.ok(await real.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
@@ -114,6 +133,7 @@ try {
   await page.evaluate(()=>fixture.bad=true);
   await panel.getByRole('button',{name:/به‌روزرسانی/}).click();
   await nav.getByRole('button',{name:'کسب‌وکارها · —',exact:true}).waitFor();
+  await panel.getByRole('button',{name:'تأییدشده‌ها · —',exact:true}).waitFor();
   assert.match(await badge.innerText(),/حداقل ۱/);
   const calls=await page.evaluate(()=>fixture.calls);
   assert.equal(calls.filter(x=>x.name==='pelak_storefront_avatar_review_v1').length,3);
