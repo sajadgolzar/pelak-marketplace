@@ -1052,7 +1052,7 @@ html body main#home .pelak-new-intro .pelak-home-search-row>.pelak-quick-search{
 }
 html.pelak-pwa-mode main#home .pelak-home-search-row{margin:3px 0 0}
 </style>
-<link rel="stylesheet" href="/pelak-location.css?v=6">
+<link rel="stylesheet" href="/pelak-location.css?v=7">
 <style id="pelak-category-first-paint">
 #pelakInitialCategoryTabs,.pelak-real-category-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px auto;padding:0 10px;max-width:1120px}
 #pelakInitialCategoryTabs a,.pelak-real-category-tabs button{box-sizing:border-box;min-height:44px;background:#eef0f3;border:1px solid #d5dbe3;color:#42546a;border-radius:10px;font:inherit;font-weight:700;font-size:12px;padding:4px 2px;display:grid;justify-items:center;gap:2px;text-decoration:none}
@@ -7529,8 +7529,8 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 })();
 </script>
 
-<script src="/pelak-location.js?v=6" defer></script>
-<script src="/pelak-category-live.js?v=33" defer></script>
+<script src="/pelak-location.js?v=7" defer></script>
+<script src="/pelak-category-live.js?v=34" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

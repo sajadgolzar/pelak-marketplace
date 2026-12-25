@@ -175,7 +175,7 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
  function syncMap(){if(!mapPanel.hidden)mapCleanup?.refresh?.();}
  async function toggleMap(){if(mapLoading||!location)return;mapPanel.hidden=!mapPanel.hidden;mapDone.hidden=mapPanel.hidden;mapToggle.setAttribute('aria-expanded',String(!mapPanel.hidden));if(mapPanel.hidden)return;
   if(mapCleanup){mapCleanup.refresh?.();return;}mapLoading=true;mapPanel.textContent='در حال آماده‌سازی نقشه…';
-  try{const source='/pelak-geography-map.mjs?v=2',module=await import(source);if(!active||!mapPanel.isConnected)return;
+  try{const source='/pelak-geography-map.mjs?v=3',module=await import(source);if(!active||!mapPanel.isConnected)return;
    mapCleanup=await module.mountGeographyMap(mapPanel,{registration:true,read:()=>({province:fields.province.value,city:fields.city.value,neighborhood:fields.neighborhood.value}),onChoose:next=>{
     if(!next.city){fields.province.value=next.province;fields.province.dispatchEvent(new Event('change',{bubbles:true}));}
     else location.setCity(next.city,next.province);
