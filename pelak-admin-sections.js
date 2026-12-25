@@ -255,17 +255,38 @@
   const storeHeading=storeEl('h3','مدیریت فروشگاه‌ها');
   const storeControls=storeEl('div',undefined,'pelak-admin-showroom-controls');
   const storeStatus=storeEl('select');storeStatus.setAttribute('aria-label','وضعیت درخواست فروشگاه');
-  for(const [key,label] of Object.entries(storeStates)){const o=storeEl('option',label);o.value=key;if(key==='archived')o.hidden=true;storeStatus.append(o);}
+  const moreOption=storeEl('option','سایر وضعیت‌ها');moreOption.value='';moreOption.disabled=true;storeStatus.append(moreOption);
+  for(const [key,label] of Object.entries(storeStates)){if(key==='pending'||key==='approved')continue;const o=storeEl('option',label);o.value=key;if(key==='archived')o.hidden=true;storeStatus.append(o);}
+  let storeState='pending', storeStateCounts=null;
+  const storeStatusTabs=storeEl('div',undefined,'pelak-storefront-status-tabs');
+  storeStatusTabs.setAttribute('role','group');storeStatusTabs.setAttribute('aria-label','وضعیت تأیید کسب‌وکار');
+  const storeStatusLabels={pending:'در انتظار تأیید',approved:'تأییدشده‌ها'};
+  const storeStatusButtons={};
+  function paintStoreStatus(){
+   for(const [key,caption] of Object.entries(storeStatusLabels)){
+    const b=storeStatusButtons[key], count=storeStateCounts?.[key];
+    b.textContent=caption+' · '+(count==null?'—':count.toLocaleString('fa-IR'));
+    b.setAttribute('aria-pressed',String(storeState===key));
+   }
+   storeStatus.value=Object.hasOwn(storeStatusLabels,storeState)?'':storeState;
+  }
+  for(const [key,caption] of Object.entries(storeStatusLabels)){
+   const b=storeEl('button',caption,'btn outline mini');b.type='button';b.setAttribute('aria-controls','pelakAdminStorefrontRows');storeStatusButtons[key]=b;
+   b.onclick=()=>{if(storeState===key)return;storeState=key;storePage=0;paintStoreStatus();void loadStorePage();};
+   storeStatusTabs.append(b);
+  }
   const storeRefresh=storeEl('button','🔄 به‌روزرسانی','btn outline mini');storeRefresh.type='button';
-  storeControls.append(storeStatus,storeRefresh);
+  storeControls.append(storeStatusTabs,storeStatus,storeRefresh);
   const storeNotice=storeEl('p','','hint');storeNotice.setAttribute('role','status');
-  const storeRows=storeEl('div',undefined,'pelak-admin-showroom-list');
+  const storeRows=storeEl('div',undefined,'pelak-admin-showroom-list');storeRows.id='pelakAdminStorefrontRows';
   const pageBar=storeEl('div',undefined,'pelak-storefront-page');
   const prevStore=storeEl('button','قبلی','btn outline mini'),nextStore=storeEl('button','بعدی','btn outline mini');
   prevStore.type=nextStore.type='button';prevStore.disabled=nextStore.disabled=true;pageBar.append(prevStore,nextStore);
   storefrontArea.append(storeHeading,storeControls,storeNotice,storeRows,pageBar);
   const businessStyle=storeEl('style');
   businessStyle.textContent='#pelakBusinessReviewTabs{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 16px}#pelakBusinessReviewTabs button{flex:1 1 124px;min-height:44px;font:inherit;font-weight:700}#pelakBusinessReviewTabs button[aria-pressed=true]{background:#10233f;color:#fff;border-color:#10233f}#pelakAdminStorefrontReview[hidden],[data-pelak-showroom-area][hidden]{display:none!important}.pelak-storefront-page{display:flex;gap:8px;justify-content:space-between;margin-top:12px}#pelakAdminStorefrontReview article{overflow-wrap:anywhere}#pelakAdminStorefrontReview select{max-width:100%;min-height:44px}';
+  businessStyle.textContent+='.pelak-storefront-status-tabs{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}.pelak-storefront-status-tabs button{min-height:44px}.pelak-storefront-status-tabs button[aria-pressed=true]{background:#10233f;color:#fff;border-color:#10233f}';
+  paintStoreStatus();
   showroomArea.dataset.pelakShowroomArea='1';
   document.head.append(businessStyle);
   function paintBusinessTabs(){
@@ -284,8 +305,8 @@
   function storeCurrent(epoch,actor){return showroomAllowed()&&adminUser()===actor&&active==='showrooms'&&businessCategory!=='showroom'&&epoch===storePageEpoch;}
   function clearStorePage(){++storePageEpoch;storeBusy=false;clearStorePhotos();storeRows.replaceChildren();storeNotice.textContent='';storeRefresh.disabled=false;prevStore.disabled=nextStore.disabled=true;}
   function clearStorefrontState(){
-   ++storeCountEpoch;storeCountBusy=false;storeCountAgain=false;storeCountActor=null;storeCheckedAt=0;storeCounts=null;propertyReady=false;
-   clearStorePage();paintBusinessTabs();
+   ++storeCountEpoch;storeCountBusy=false;storeCountAgain=false;storeCountActor=null;storeCheckedAt=0;storeCounts=null;propertyReady=false;storeStateCounts=null;
+   clearStorePage();paintBusinessTabs();paintStoreStatus();
   }
   async function checkStoreRole(actor){
    if(!showroomAllowed()||adminUser()!==actor)throw Error('دسترسی مدیریت در دسترس نیست.');
@@ -319,11 +340,11 @@
    if(!showroomAllowed()||active!=='showrooms')return;
    clearStorePage();businessCategory=key;showroomArea.hidden=key!=='showroom';storefrontArea.hidden=key==='showroom';paintBusinessTabs();
    if(key==='showroom'){maybeLoadShowrooms();return;}
-   storePage=0;storeStatus.value='pending';storeHeading.textContent='مدیریت '+storefrontLabels[key];void loadStorePage();
+   storePage=0;storeState='pending';storeStateCounts=null;paintStoreStatus();storeHeading.textContent='مدیریت '+storefrontLabels[key];void loadStorePage();
   }
   async function loadStorePage(){
    if(!showroomAllowed()||active!=='showrooms'||businessCategory==='showroom')return;
-   const epoch=++storePageEpoch,actor=adminUser(),key=businessCategory,status=storeStatus.value;
+   const epoch=++storePageEpoch,actor=adminUser(),key=businessCategory,status=storeState;
    if(!Object.hasOwn(storeStates,status))return;
    storeBusy=true;storeRefresh.disabled=true;prevStore.disabled=nextStore.disabled=true;clearStorePhotos();storeRows.replaceChildren();storeNotice.textContent='در حال دریافت درخواست‌ها…';
    try{
@@ -334,9 +355,16 @@
     let avatarReady=false;const [cap,moderation,revision]=await Promise.all([db.rpc('pelak_storefront_avatar_ready_v1'),Promise.resolve(db.rpc('pelak_storefront_moderation_ready_v1')).catch(()=>null),Promise.resolve(db.rpc('pelak_storefront_revision_ready_v1')).catch(()=>null)]);if(!storeCurrent(epoch,actor))return;
     const moderationReady=moderation?.data===true&&!moderation.error;
     storeStatus.querySelector('option[value="archived"]').hidden=!moderationReady;
-    if(status==='archived'&&!moderationReady){storeStatus.value='pending';storePage=0;return void loadStorePage();}
+    if(status==='archived'&&!moderationReady){storeState='pending';storePage=0;paintStoreStatus();return void loadStorePage();}
     if(cap?.error){if(cap.error.code!=='PGRST202'&&cap.error.code!=='42883')throw Error('وضعیت بررسی تصویر مشخص نیست.');}
     else if(cap?.data===true)avatarReady=true;else if(cap?.data!==false)throw Error('وضعیت بررسی تصویر مشخص نیست.');
+    // Head-only exact counts, independently scoped by category and state.
+    // Count failure never hides the list or masquerades as zero.
+    storeStateCounts=null;paintStoreStatus();
+    void Promise.all(Object.keys(storeStatusLabels).map(async state=>{
+     try{const result=await db.from('pelak_storefront_drafts').select('id',{head:true,count:'exact'}).eq('category',key).eq('status',state);return [state,result.error?null:normalCount(result.count)];}
+     catch{return [state,null];}
+    })).then(counts=>{if(storeCurrent(epoch,actor)){storeStateCounts=Object.fromEntries(counts);paintStoreStatus();}});
     // Query only fields needed for moderation, behind existing RLS.
     const {data,error}=await db.from('pelak_storefront_drafts').select('id,category,trade_key,name,city,neighborhood,description,status,share_verified_phone,created_at'+(avatarReady?',avatar_path':'')).eq('category',key).eq('status',status).order('created_at',{ascending:true}).order('id',{ascending:true}).range(storePage*30,storePage*30+30);
     if(!storeCurrent(epoch,actor))return;
@@ -410,7 +438,7 @@
    }catch{if(storeCurrent(epoch,actor)){storeRows.replaceChildren();storeNotice.textContent='فهرست درخواست‌ها دریافت نشد؛ دوباره تلاش کن.';}}
    finally{if(storeCurrent(epoch,actor)){storeBusy=false;syncStoreButtons();storeRefresh.disabled=false;}}
   }
-  storeStatus.onchange=()=>{storePage=0;void loadStorePage();};
+  storeStatus.onchange=()=>{if(!storeStatus.value)return;storeState=storeStatus.value;storePage=0;paintStoreStatus();void loadStorePage();};
   storeRefresh.onclick=()=>{void loadStoreCounts(true);void loadStorePage();};
   prevStore.onclick=()=>{if(storePage>0&&!storeBusy){storePage--;void loadStorePage();}};
   nextStore.onclick=()=>{if(!storeBusy&&!nextStore.disabled){storePage++;void loadStorePage();}};
