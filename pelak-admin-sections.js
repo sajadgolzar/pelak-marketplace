@@ -1,9 +1,9 @@
 (function(){'use strict';
  const titles={
-  fa:{followup:'✎ ثبت‌های ناتمام',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 تأیید کسب‌وکارها',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
-  en:{followup:'✎ Unfinished listings',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Business approvals',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
-  ar:{followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 اعتماد الأنشطة التجارية',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
-  ka:{followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ბიზნესების დამტკიცება',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
+  fa:{followup:'✎ ثبت‌های ناتمام',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 درخواست‌های کسب‌وکار و نمایشگاه',approvedBusinesses:'✅ کسب‌وکارها و نمایشگاه‌های تأییدشده',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
+  en:{followup:'✎ Unfinished listings',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Business and showroom review',approvedBusinesses:'✅ Approved businesses and showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
+  ar:{followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 مراجعة المتاجر والمعارض',approvedBusinesses:'✅ المتاجر والمعارض المعتمدة',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
+  ka:{followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ბიზნესებისა და შოურუმების განხილვა',approvedBusinesses:'✅ დამტკიცებული ბიზნესები და შოურუმები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
  };
  function init(){
   const root=document.getElementById('adminPanel');
@@ -18,7 +18,7 @@
   const nav=document.createElement('div');nav.id='pelakAdminTabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','بخش‌های مدیریت');
   const panes={},tabs={},headings={},closers={};
   const adminRefresh=document.getElementById('adminRefresh');
-  const sections=['listings','stats','accounts','followup','showrooms','reports','support','bugs','access'];
+  const sections=['listings','stats','accounts','followup','showrooms','approvedBusinesses','reports','support','bugs','access'];
   for(const id of sections){
    const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.hidden=true;panes[id]=pane;
    const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-expanded','false');tabs[id]=tab;nav.append(tab);
@@ -82,6 +82,8 @@
   showroomBadge.setAttribute('role','status');
   showroomBadge.hidden=true;
   tabs.showrooms.append(showroomTabLabel,showroomBadge);
+  const approvedBusinessLabel=document.createElement('span'),approvedBusinessBadge=document.createElement('span');
+  approvedBusinessBadge.className='pelak-admin-showroom-review-count';approvedBusinessBadge.dataset.state='clear';approvedBusinessBadge.hidden=true;approvedBusinessBadge.setAttribute('role','status');tabs.approvedBusinesses.append(approvedBusinessLabel,approvedBusinessBadge);
   // The listing count is the actual pending moderation queue, not all drafts.
   const listingTabLabel=document.createElement('span'),listingBadge=document.createElement('span');
   const pendingButton=statusButtons.find(b=>b.dataset.status==='pending');
@@ -210,7 +212,7 @@
    ka:['დასამტკიცებელია','რაოდენობა მიუწვდომელია','მინიმუმ']
   };
   const badgeStyle=document.createElement('style');
-  badgeStyle.textContent='#pelakAdminButton-showrooms .pelak-admin-showroom-review-count:not([hidden]){display:inline-block;margin-inline-start:.5em;border-radius:20px;padding:2px 8px;background:#ffe5a8;color:#654009;font-size:.81em;font-weight:800}#pelakAdminButton-showrooms .pelak-admin-showroom-review-count[data-state="clear"]{background:#e5f3ed;color:#225a44}';
+  badgeStyle.textContent='#pelakAdminTabs .pelak-admin-showroom-review-count:not([hidden]){display:inline-block;margin-inline-start:.5em;border-radius:20px;padding:2px 8px;background:#ffe5a8;color:#654009;font-size:.81em;font-weight:800}#pelakAdminTabs .pelak-admin-showroom-review-count[data-state="clear"]{background:#e5f3ed;color:#225a44}';
   document.head.append(badgeStyle);
   const showroomTitle=document.createElement('h3');showroomTitle.textContent='🏬 مدیریت نمایشگاه‌های ثبت‌شده';
   const showroomHint=document.createElement('p');showroomHint.className='hint';
@@ -220,8 +222,8 @@
   showroomSearch.placeholder='جست‌وجوی نام نمایشگاه، شهر یا ایمیل';
   showroomSearch.setAttribute('aria-label','جست‌وجوی نمایشگاه');
   const showroomFilter=document.createElement('select');showroomFilter.setAttribute('aria-label','فیلتر وضعیت نمایشگاه');
-  for(const [value,label] of [['','همه وضعیت‌ها'],['approved','تأییدشده'],['pending','در انتظار'],['rejected','ردشده']]){
-   const option=document.createElement('option');option.value=value;option.textContent=label;showroomFilter.append(option);
+  for(const [value,label] of [['pending','در انتظار بررسی'],['rejected','ردشده'],['approved','تأییدشده']]){
+   const option=document.createElement('option');option.value=value;option.textContent=label;if(value==='approved')option.hidden=true;showroomFilter.append(option);
   }
   const showroomRefresh=document.createElement('button');showroomRefresh.type='button';
   showroomRefresh.className='btn outline mini';showroomRefresh.textContent='🔄 به‌روزرسانی نمایشگاه‌ها';
@@ -244,7 +246,7 @@
   // remain blocked except the explicit, server-gated real-estate review path.
   const storefrontTrades=Object.freeze({"grocery":["سوپرمارکت و خواربار",false],"clothes":["پوشاک، کیف و کفش",false],"homegoods":["لوازم خانه و آشپزخانه",false],"furniture":["مبلمان و دکوراسیون",false],"jewelry":["طلا، جواهر و ساعت",true],"electronics":["موبایل و لوازم دیجیتال",false],"stationery":["کتاب و نوشت‌افزار",false],"flowers":["گل و گیاه",false],"wholesale":["عمده‌فروشی و پخش",false],"onlineshop":["فروشگاه اینترنتی",false],"restaurant":["رستوران و کترینگ",false],"cafe":["کافه و نوشیدنی",false],"bakery":["نانوایی و شیرینی‌فروشی",false],"localfood":["محصولات غذایی و محلی",false],"butcher":["پروتئینی و قصابی",false],"fruit":["میوه و تره‌بار",false],"contractor":["ساخت‌وساز و پیمانکاری",false],"decor":["نقاشی و دکوراسیون داخلی",false],"plumber":["لوله‌کشی و تأسیسات",false],"electrician":["برق‌کاری و روشنایی",false],"hvac":["سرمایش و گرمایش",false],"locksmith":["کلیدسازی",false],"carpenter":["نجاری و کابینت",false],"cleaning":["نظافت و شست‌وشو",false],"appliance":["تعمیر لوازم خانگی",false],"gardening":["باغبانی و فضای سبز",false],"autocare":["تعمیرگاه و خدمات خودرو",false],"inspection":["کارشناسی خودرو",false],"carwash":["کارواش و دیتیلینگ",false],"tire":["لاستیک و سرویس چرخ",false],"logistics":["باربری و پیک",false],"courier":["حمل اثاث و بسته‌بندی",false],"parking":["پارکینگ و خدمات توقف",false],"rental":["اجاره خودرو و تجهیزات",true],"salon":["آرایشگاه و پیرایش",false],"tailor":["خیاطی و تعمیر پوشاک",false],"laundry":["خشکشویی و اتوشویی",false],"petcare":["نگهداری و خدمات حیوانات خانگی",false],"personalcare":["مراقبت و خدمات زیبایی",true],"homecare":["مراقبت خانگی و سالمندان",true],"language":["آموزش زبان",false],"tutoring":["تدریس خصوصی",false],"skills":["آموزش مهارتی و فنی",false],"driving":["آموزش رانندگی",true],"kids":["آموزش کودک",true],"music":["آموزش موسیقی",false],"art":["آموزش هنر و صنایع دستی",false],"handicrafts":["تولید و فروش صنایع دستی",false],"handwoven":["قالیبافی، گلیم و بافته‌های حصیری",false],"pottery":["سفالگری و سرامیک هنری",false],"woodcraft":["منبت، معرق و صنایع چوبی هنری",false],"localcraft":["دوخت سنتی و هنرهای بومی",false],"craftshop":["فروشگاه محصولات هنری",false],"web":["طراحی سایت و نرم‌افزار",false],"it":["پشتیبانی رایانه و شبکه",false],"graphic":["طراحی گرافیک و تبلیغات",false],"photography":["عکاسی و فیلم‌برداری",false],"print":["چاپ و بسته‌بندی",false],"content":["تولید محتوا و تدوین",false],"clinic":["پزشکی و درمانگاه",true],"dental":["دندان‌پزشکی",true],"pharmacy":["داروخانه",true],"rehab":["فیزیوتراپی و توان‌بخشی",true],"therapy":["روان‌شناسی و مشاوره",true],"vet":["دام‌پزشکی",true],"gym":["باشگاه و مربیگری ورزش",true],"legal":["وکالت و خدمات حقوقی",true],"accounting":["حسابداری و مالیات",false],"insurance":["بیمه",true],"finance":["خدمات مالی و صرافی",true],"translation":["ترجمه و ویراستاری",false],"consulting":["مشاوره و خدمات کسب‌وکار",false],"engineering":["طراحی و مهندسی",false],"agency":["آژانس و خدمات سفر",true],"guide":["راهنمای گردشگری",true],"event":["برگزاری مراسم",false],"venue":["تالار و سالن پذیرایی",true],"recreation":["تفریح و سرگرمی",false],"metal":["فلزکاری و جوشکاری",false],"machinery":["ماشین‌آلات و ابزار صنعتی",false],"manufacturing":["تولید و ساخت سفارشی",false],"textile":["نساجی و تولید پوشاک",false],"wood":["صنایع چوب و مصنوعات",false],"agriculture":["کشاورزی و باغداری",false],"greenhouse":["گلخانه و نهالستان",false],"livestock":["دام و طیور",true],"fishery":["شیلات و آبزی‌پروری",true],"agritools":["خدمات و تجهیزات کشاورزی",false],"realestate":["مشاور املاک",true],"propertymanage":["مدیریت ساختمان و مجتمع",false],"survey":["نقشه‌برداری و خدمات ملک",true],"homefood":["تولید خوراکی خانگی",false],"homecraft":["تولید محصولات خانگی",false],"freelance":["فریلنسری و خدمات پروژه‌ای",false],"repair-home":["تعمیرات خانگی",false],"cooperative":["تعاونی و انجمن",true],"repair-other":["تعمیرات سایر کالاها",false],"other":["سایر / درخواست افزودن رسته",true]});
   const storeKeys=Object.keys(storefrontLabels);
-  let businessCategory='showroom',storeCounts=null,storeCountActor=null,storeCountEpoch=0,storeCountBusy=false,storeCountAgain=false,storeCheckedAt=0;
+  let businessCategory='showroom',storeCounts=null,approvedStoreCounts=null,storeCountActor=null,storeCountEpoch=0,storeCountBusy=false,storeCountAgain=false,storeCheckedAt=0;
   let storePageEpoch=0,storePage=0,storeBusy=false,propertyReady=false;
   const storePhotoGates=new Map(),storePhotoUrls=new Set();
   function clearStorePhotos(){for(const url of storePhotoUrls)URL.revokeObjectURL(url);storePhotoUrls.clear();storePhotoGates.clear();}
@@ -272,7 +274,7 @@
   }
   for(const [key,caption] of Object.entries(storeStatusLabels)){
    const b=storeEl('button',caption,'btn outline mini');b.type='button';b.setAttribute('aria-controls','pelakAdminStorefrontRows');storeStatusButtons[key]=b;
-   b.onclick=()=>{if(storeState===key)return;storeState=key;storePage=0;paintStoreStatus();void loadStorePage();};
+   b.onclick=()=>{if(storeState===key)return;show(key==='approved'?'approvedBusinesses':'showrooms',businessCategory,key);};
    storeStatusTabs.append(b);
   }
   const storeRefresh=storeEl('button','🔄 به‌روزرسانی','btn outline mini');storeRefresh.type='button';
@@ -292,7 +294,8 @@
   function paintBusinessTabs(){
    for(const [key,label] of Object.entries({showroom:'نمایشگاه خودرو',...storefrontLabels})){
     const b=storeTabButtons[key];if(!b)continue;
-    const value=key==='showroom'?showroomState?.count:storeCounts?.[key];
+    const approved=active==='approvedBusinesses';
+    const value=key==='showroom'?(approved?showroomState?.approvedCount:showroomState?.count):(approved?approvedStoreCounts?.[key]:storeCounts?.[key]);
     const count=value===undefined||value===null?'—':(key==='showroom'&&showroomState?.capped?'حداقل ':'')+value.toLocaleString('fa-IR');
     const caption=label+' · '+count;
     if(b.textContent!==caption)b.textContent=caption;
@@ -302,10 +305,10 @@
   for(const [key,label] of Object.entries({showroom:'نمایشگاه خودرو',...storefrontLabels})){
    const b=storeEl('button',label,'btn outline mini');b.type='button';storeTabButtons[key]=b;b.onclick=()=>selectBusinessCategory(key);businessNav.append(b);
   }
-  function storeCurrent(epoch,actor){return showroomAllowed()&&adminUser()===actor&&active==='showrooms'&&businessCategory!=='showroom'&&epoch===storePageEpoch;}
+  function storeCurrent(epoch,actor){return showroomAllowed()&&adminUser()===actor&&isBusinessPane()&&businessCategory!=='showroom'&&epoch===storePageEpoch;}
   function clearStorePage(){++storePageEpoch;storeBusy=false;clearStorePhotos();storeRows.replaceChildren();storeNotice.textContent='';storeRefresh.disabled=false;prevStore.disabled=nextStore.disabled=true;}
   function clearStorefrontState(){
-   ++storeCountEpoch;storeCountBusy=false;storeCountAgain=false;storeCountActor=null;storeCheckedAt=0;storeCounts=null;propertyReady=false;storeStateCounts=null;
+   ++storeCountEpoch;storeCountBusy=false;storeCountAgain=false;storeCountActor=null;storeCheckedAt=0;storeCounts=null;approvedStoreCounts=null;propertyReady=false;storeStateCounts=null;
    clearStorePage();paintBusinessTabs();paintStoreStatus();
   }
   async function checkStoreRole(actor){
@@ -332,18 +335,20 @@
     propertyReady=property.status==='fulfilled'&&!property.value?.error&&property.value?.data===true;
     const counts=res.status==='fulfilled'&&!res.value?.error&&Array.isArray(res.value?.data)?res.value.data:[];
     storeCounts=Object.fromEntries(storeKeys.map(key=>{const rows=counts.filter(r=>r.category===key);return [key,rows.length===1?normalCount(rows[0].pending_count):null];}));
-   }catch{if(current()){storeCounts=Object.fromEntries(storeKeys.map(key=>[key,null]));propertyReady=false;}}
+    if(active==='approvedBusinesses'){const results=await Promise.all(storeKeys.map(async key=>{try{const r=await db.from('pelak_storefront_drafts').select('id',{head:true,count:'exact'}).eq('category',key).eq('status','approved');return [key,r.error?null:normalCount(r.count)];}catch{return [key,null];}}));if(!current())return;approvedStoreCounts=Object.fromEntries(results);}
+   }catch{if(current()){storeCounts=Object.fromEntries(storeKeys.map(key=>[key,null]));propertyReady=false;if(active==='approvedBusinesses')approvedStoreCounts=null;}}
    finally{if(current()){storeCountBusy=false;paintShowroomBadge();if(storeCountAgain){storeCountAgain=false;void loadStoreCounts(true);}}}
   }
-  function selectBusinessCategory(key){
+  function isBusinessPane(id=active){return id==='showrooms'||id==='approvedBusinesses';}
+  function selectBusinessCategory(key,requestedState=null){
    if(key!=='showroom'&&!Object.hasOwn(storefrontLabels,key))return;
-   if(!showroomAllowed()||active!=='showrooms')return;
+   if(!showroomAllowed()||!isBusinessPane())return;
    clearStorePage();businessCategory=key;showroomArea.hidden=key!=='showroom';storefrontArea.hidden=key==='showroom';paintBusinessTabs();
-   if(key==='showroom'){maybeLoadShowrooms();return;}
-   storePage=0;storeState='pending';storeStateCounts=null;paintStoreStatus();storeHeading.textContent='مدیریت '+storefrontLabels[key];void loadStorePage();
+   if(key==='showroom'){showroomFilter.value=active==='approvedBusinesses'?'approved':'pending';showroomFilter.hidden=active==='approvedBusinesses';showroomTitle.textContent=active==='approvedBusinesses'?'🏬 نمایشگاه‌های تأییدشده':'🏬 درخواست‌های نمایشگاه';if(typeof showroomState?.count==='number')renderShowrooms();maybeLoadShowrooms();return;}
+   storePage=0;storeState=active==='approvedBusinesses'?'approved':(requestedState&&requestedState!=='approved'?requestedState:'pending');storeStateCounts=null;paintStoreStatus();storeHeading.textContent=(active==='approvedBusinesses'?'تأییدشده‌ها: ':'مدیریت ')+storefrontLabels[key];void loadStorePage();
   }
   async function loadStorePage(){
-   if(!showroomAllowed()||active!=='showrooms'||businessCategory==='showroom')return;
+   if(!showroomAllowed()||!isBusinessPane()||businessCategory==='showroom')return;
    const epoch=++storePageEpoch,actor=adminUser(),key=businessCategory,status=storeState;
    if(!Object.hasOwn(storeStates,status))return;
    storeBusy=true;storeRefresh.disabled=true;prevStore.disabled=nextStore.disabled=true;clearStorePhotos();storeRows.replaceChildren();storeNotice.textContent='در حال دریافت درخواست‌ها…';
@@ -392,7 +397,7 @@
         if(photoGate){if(!photoGate())throw Error('ابتدا عکس را بررسی کن.');if(row.avatar_path){const reviewed=await db.rpc('pelak_storefront_avatar_review_v1',{p_id:row.id,p_path:row.avatar_path});if(reviewed.error||reviewed.data!==true)throw Error('بررسی تصویر ثبت نشد.');await checkStoreRole(actor);if(!storeCurrent(epoch,actor)||!photoGate())return;}}
         const result=await db.rpc(rpc,args);
         if(result.error)throw result.error;
-        if(showroomAllowed()&&adminUser()===actor){storeCheckedAt=0;void loadStoreCounts(true);}
+        if(showroomAllowed()&&adminUser()===actor){storeCheckedAt=0;approvedStoreCounts=null;void loadStoreCounts(true);}
         if(storeCurrent(epoch,actor))await loadStorePage();
        }catch{if(storeCurrent(epoch,actor)){storeNotice.textContent='تغییر وضعیت تأیید نشد؛ اطلاعات یا دسترسی را بررسی کن.';storeBusy=false;syncStoreButtons();storeRefresh.disabled=false;prevStore.disabled=storePage===0;nextStore.disabled=data.length<=30;}}
       };
@@ -438,7 +443,7 @@
    }catch{if(storeCurrent(epoch,actor)){storeRows.replaceChildren();storeNotice.textContent='فهرست درخواست‌ها دریافت نشد؛ دوباره تلاش کن.';}}
    finally{if(storeCurrent(epoch,actor)){storeBusy=false;syncStoreButtons();storeRefresh.disabled=false;}}
   }
-  storeStatus.onchange=()=>{if(!storeStatus.value)return;storeState=storeStatus.value;storePage=0;paintStoreStatus();void loadStorePage();};
+  storeStatus.onchange=()=>{if(!storeStatus.value)return;const state=storeStatus.value;if(active==='approvedBusinesses'){show('showrooms',businessCategory,state);return;}storeState=state;storePage=0;paintStoreStatus();void loadStorePage();};
   storeRefresh.onclick=()=>{void loadStoreCounts(true);void loadStorePage();};
   prevStore.onclick=()=>{if(storePage>0&&!storeBusy){storePage--;void loadStorePage();}};
   nextStore.onclick=()=>{if(!storeBusy&&!nextStore.disabled){storePage++;void loadStorePage();}};
@@ -452,6 +457,11 @@
    if(showroomBadge.textContent!==value)showroomBadge.textContent=value;
    showroomBadge.hidden=!value||!showroomAllowed();
    showroomBadge.dataset.state=count===0&&!capped?'clear':'attention';
+   const approvedCounts=[showroomState?.approvedCount,...storeKeys.map(key=>approvedStoreCounts?.[key])];
+   const approvedKnown=approvedCounts.every(n=>typeof n==='number'&&Number.isSafeInteger(n));
+   const approvedValue=approvedKnown?((showroomState?.capped?atLeast+' ':'')+approvedCounts.reduce((sum,n)=>sum+n,0).toLocaleString(lang)):'—';
+   if(approvedBusinessBadge.textContent!==approvedValue)approvedBusinessBadge.textContent=approvedValue;
+   approvedBusinessBadge.hidden=!showroomAllowed()||active!=='approvedBusinesses';
    paintBusinessTabs();
   }
   function clearShowroomState(){
@@ -470,10 +480,10 @@
    showroomList.replaceChildren();
    const term=showroomSearch.value.trim().toLocaleLowerCase();
    const matches=showroomRows.filter(p=>
-    (!showroomFilter.value||p.status===showroomFilter.value)
+    (p.status===(active==='approvedBusinesses'?'approved':(showroomFilter.value==='rejected'?'rejected':'pending')))
     && (!term||[p.business_name,p.city,p.owner_email,p.slug].some(v=>String(v||'').toLocaleLowerCase().includes(term)))
    );
-   showroomNotice.textContent='نمایش '+matches.length.toLocaleString('fa-IR')+' مورد از '+showroomRows.length.toLocaleString('fa-IR')+' نمایشگاه ثبت‌شده';
+   showroomNotice.textContent='نمایش '+matches.length.toLocaleString('fa-IR')+' مورد از '+showroomRows.filter(r=>r.status===(active==='approvedBusinesses'?'approved':(showroomFilter.value==='rejected'?'rejected':'pending'))).length.toLocaleString('fa-IR')+' نمایشگاه در این وضعیت';
    if(!matches.length){
     const empty=document.createElement('p');empty.className='hint';empty.textContent='نمایشگاهی با این فیلتر پیدا نشد.';
     showroomList.append(empty);return;
@@ -688,9 +698,9 @@
     if(!showroomAllowed()||adminUser()!==actor||request!==showroomRequest)return;
     if(!Array.isArray(data))throw Error('پاسخ فهرست معتبر نیست.');
     showroomRows=data;
-    showroomState={count:data.filter(r=>r.status==='pending').length,capped:data.length>=500};
+    showroomState={count:data.filter(r=>r.status==='pending').length,approvedCount:data.filter(r=>r.status==='approved').length,capped:data.length>=500};
     paintShowroomBadge();
-    if(active==='showrooms'&&businessCategory==='showroom')renderShowrooms();
+    if(isBusinessPane()&&businessCategory==='showroom')renderShowrooms();
    }catch(e){
     if(!showroomAllowed()||adminUser()!==actor||request!==showroomRequest)return;
     showroomRows=[];showroomState={};paintShowroomBadge();
@@ -744,7 +754,7 @@
    const closeLabel=({fa:'بستن بخش',en:'Close section',ar:'إغلاق القسم',ka:'სექციის დახურვა'})[document.documentElement.lang]||'بستن بخش';
    for(const id in tabs){
     const title=lang()[id];
-    const caption=id==='showrooms'?showroomTabLabel:id==='listings'?listingTabLabel:tabs[id];
+    const caption=id==='showrooms'?showroomTabLabel:id==='approvedBusinesses'?approvedBusinessLabel:id==='listings'?listingTabLabel:tabs[id];
     if(caption.textContent!==title)caption.textContent=title;
     if(headings[id].textContent!==title)headings[id].textContent=title;
     const label=closeLabel+': '+title;
@@ -756,11 +766,11 @@
     if(note&&note.textContent!==lang().waiting)note.textContent=lang().waiting;
    }
   }
-  function show(id=null){
+  function show(id=null,category='showroom',requestedState=null){
    if(id&&(!panes[id]||tabs[id].hidden))return;
-   if(active===id)return;
+   if(active===id){if(isBusinessPane()&&requestedState){selectBusinessCategory(category,requestedState);}return;}
    if(active==='listings'){pilotOpen=false;disposePilot();}
-   if(active==='showrooms')clearStorePage();
+   if(isBusinessPane())clearStorePage();
    active=id;
    for(const key of Object.keys(panes)){
     const on=key===id;panes[key].hidden=!on;
@@ -771,14 +781,14 @@
     for(const button of statusButtons)button.setAttribute('aria-pressed',String(button.dataset.status==='pending'));
    }
    syncDraftArea();
-   if(id==='showrooms'){
-    selectBusinessCategory('showroom');void loadStoreCounts();
-    const pending=!showroomState||showroomState.count>0;
+   if(isBusinessPane(id)){
+    panes[id].append(businessNav,showroomArea,storefrontArea);
     showroomSearch.value='';
-    showroomFilter.value=pending?'pending':'';
-    if(typeof showroomState?.count==='number')renderShowrooms();
+    showroomHint.textContent=id==='approvedBusinesses'?'فقط نمایشگاه‌های تأییدشده؛ امکان مدیریت و تغییر وضعیت محفوظ است.':'فقط درخواست‌های در انتظار بررسی؛ موارد ردشده در فیلتر جداگانه هستند.';
+    selectBusinessCategory(category,requestedState);void loadStoreCounts(id==='approvedBusinesses');
     maybeLoadShowrooms();
    }
+   paintShowroomBadge();
    window.dispatchEvent(new CustomEvent('pelak:admin-section',{detail:{section:id==='followup'?'listing-followup':id}}));
    paintListingCounts();
   }
@@ -823,7 +833,7 @@
    }
    const hidden=owner.classList.contains('hidden');
    tabs.access.hidden=hidden;
-   tabs.showrooms.hidden=hidden;
+   tabs.showrooms.hidden=hidden;tabs.approvedBusinesses.hidden=hidden;
    if(hidden&&!draftArea.hidden)syncDraftArea();
    tabs.accounts.hidden=hidden||!panes.accounts.dataset.accountActivityMounted;
    tabs.followup.hidden=hidden||typeof window.pelakMountListingFollowup!=='function';

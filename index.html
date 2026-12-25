@@ -985,41 +985,41 @@ html[dir="ltr"] body .section,html[dir="ltr"] body main,html[dir="ltr"] body .pe
 #adminPanel [data-admin-integrated] > .pa-head,#adminPanel #pelakOwnerReportsPanel[data-admin-integrated] > h3{display:none}
 
 /* Read-only owner showroom inventory */
-#pelakAdminTab-showrooms{padding:10px 0}
-#pelakAdminTab-showrooms h3{margin:4px 0 9px}
-#pelakAdminTab-showrooms .pelak-admin-showroom-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,.4fr) auto;gap:9px;margin:16px 0}
-#pelakAdminTab-showrooms .pelak-admin-showroom-controls input,
-#pelakAdminTab-showrooms .pelak-admin-showroom-controls select{width:100%;min-width:0;padding:10px 11px;border:1px solid #cbd7e5;border-radius:11px;color:#10233f;background:#fff;font:inherit}
-#pelakAdminTab-showrooms .pelak-admin-showroom-list{display:grid;gap:12px;margin-top:12px}
-#pelakAdminTab-showrooms .pelak-admin-showroom-card{min-width:0;padding:16px;border:1px solid #dce5ef;border-radius:14px;background:#f9fbfe;color:#10233f}
-#pelakAdminTab-showrooms .pelak-admin-showroom-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px}
-#pelakAdminTab-showrooms .pelak-admin-showroom-card strong{font-size:1.08rem}
-#pelakAdminTab-showrooms .pelak-admin-showroom-card p{margin:5px 0;line-height:1.75;overflow-wrap:anywhere}
-#pelakAdminTab-showrooms .pelak-admin-showroom-state{background:#e9eef4;color:#4a5970;font-size:.82rem;border-radius:20px;padding:4px 10px}
-#pelakAdminTab-showrooms .pelak-admin-showroom-state[data-state="approved"]{background:#e1f2e8;color:#1a6741}
-#pelakAdminTab-showrooms .pelak-admin-showroom-state[data-state="pending"]{background:#fff3da;color:#825a10}
-#pelakAdminTab-showrooms .pelak-admin-showroom-state[data-state="rejected"]{background:#fae8e8;color:#942c2c}
-@media(max-width:660px){#pelakAdminTab-showrooms .pelak-admin-showroom-controls{grid-template-columns:1fr 1fr}#pelakAdminTab-showrooms .pelak-admin-showroom-controls input{grid-column:1/-1}#pelakAdminTab-showrooms .pelak-admin-showroom-controls button{grid-column:1/-1}}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses){padding:10px 0}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) h3{margin:4px 0 9px}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-controls{display:grid;grid-template-columns:minmax(0,1fr) minmax(145px,.4fr) auto;gap:9px;margin:16px 0}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-controls input,
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-controls select{width:100%;min-width:0;padding:10px 11px;border:1px solid #cbd7e5;border-radius:11px;color:#10233f;background:#fff;font:inherit}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-list{display:grid;gap:12px;margin-top:12px}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-card{min-width:0;padding:16px;border:1px solid #dce5ef;border-radius:14px;background:#f9fbfe;color:#10233f}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-card-head{display:flex;justify-content:space-between;align-items:flex-start;gap:8px;flex-wrap:wrap;margin-bottom:10px}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-card strong{font-size:1.08rem}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-card p{margin:5px 0;line-height:1.75;overflow-wrap:anywhere}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-state{background:#e9eef4;color:#4a5970;font-size:.82rem;border-radius:20px;padding:4px 10px}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-state[data-state="approved"]{background:#e1f2e8;color:#1a6741}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-state[data-state="pending"]{background:#fff3da;color:#825a10}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-state[data-state="rejected"]{background:#fae8e8;color:#942c2c}
+@media(max-width:660px){:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-controls{grid-template-columns:1fr 1fr}:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-controls input{grid-column:1/-1}:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-controls button{grid-column:1/-1}}
 
-#pelakAdminTab-showrooms .pelak-admin-showroom-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
-#pelakAdminTab-showrooms .pelak-admin-showroom-actions button{min-width:0;white-space:normal;min-height:43px}
-#pelakAdminTab-showrooms .pelak-admin-showroom-detail{padding:13px;border:1px solid #dce5ef;border-radius:12px;background:#fff;margin:12px 0;line-height:1.7;overflow-wrap:anywhere}
-#pelakAdminTab-showrooms .pelak-admin-showroom-detail[hidden]{display:none!important}
-#pelakAdminTab-showrooms .pelak-admin-showroom-field{padding:7px 0;border-bottom:1px solid #e9eef4}
-#pelakAdminTab-showrooms .pelak-admin-showroom-field:last-of-type{border-bottom:0}
-#pelakAdminTab-showrooms .pelak-admin-showroom-field b{color:#294563;font-size:.88rem}
-#pelakAdminTab-showrooms .pelak-admin-showroom-field span{white-space:pre-wrap}
-#pelakAdminTab-showrooms .pelak-admin-showroom-detail a{display:inline-block;margin:12px 4px 4px;text-decoration:none}
-#pelakAdminTab-showrooms .pelak-admin-showroom-manage{border:1px solid #e1e8ef;background:#f7f9fc;border-radius:12px;padding:11px 12px;margin-top:13px}
-#pelakAdminTab-showrooms .pelak-admin-showroom-manage summary{cursor:pointer;font-weight:750;color:#304962;line-height:1.8}
-#pelakAdminTab-showrooms .pelak-admin-showroom-manage-actions{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}
-#pelakAdminTab-showrooms .pelak-admin-showroom-manage-actions button{min-height:42px;white-space:normal}
-#pelakAdminTab-showrooms .pelak-admin-showroom-danger{background:#fff1f1;border:1px solid #c14b4b;color:#9a2424}
-#pelakAdminTab-showrooms .pelak-admin-showroom-feedback{font-size:.9rem;line-height:1.7;overflow-wrap:anywhere}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:14px}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-actions button{min-width:0;white-space:normal;min-height:43px}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-detail{padding:13px;border:1px solid #dce5ef;border-radius:12px;background:#fff;margin:12px 0;line-height:1.7;overflow-wrap:anywhere}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-detail[hidden]{display:none!important}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-field{padding:7px 0;border-bottom:1px solid #e9eef4}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-field:last-of-type{border-bottom:0}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-field b{color:#294563;font-size:.88rem}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-field span{white-space:pre-wrap}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-detail a{display:inline-block;margin:12px 4px 4px;text-decoration:none}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-manage{border:1px solid #e1e8ef;background:#f7f9fc;border-radius:12px;padding:11px 12px;margin-top:13px}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-manage summary{cursor:pointer;font-weight:750;color:#304962;line-height:1.8}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-manage-actions{display:flex;gap:8px;flex-wrap:wrap;margin:13px 0}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-manage-actions button{min-height:42px;white-space:normal}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-danger{background:#fff1f1;border:1px solid #c14b4b;color:#9a2424}
+:is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-feedback{font-size:.9rem;line-height:1.7;overflow-wrap:anywhere}
 @media(max-width:660px){
- #pelakAdminTab-showrooms .pelak-admin-showroom-actions{grid-template-columns:1fr 1fr}
- #pelakAdminTab-showrooms .pelak-admin-showroom-actions button{font-size:.86rem;padding:9px 6px}
- #pelakAdminTab-showrooms .pelak-admin-showroom-manage-actions{display:grid;grid-template-columns:1fr}
+ :is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-actions{grid-template-columns:1fr 1fr}
+ :is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-actions button{font-size:.86rem;padding:9px 6px}
+ :is(#pelakAdminTab-showrooms,#pelakAdminTab-approvedBusinesses) .pelak-admin-showroom-manage-actions{display:grid;grid-template-columns:1fr}
 }
 </style><style id="pelak-push-menu-fix">#pelakDrawer .pelak-drawer-inner{box-sizing:border-box;overflow-y:auto;overscroll-behavior:contain;padding-bottom:calc(100px + env(safe-area-inset-bottom,0px))!important}#pelakPushSettings{margin:12px 0}#pelakPushToggle{min-height:44px}</style>
 <style id="pelak-home-six-tools">
@@ -3952,7 +3952,7 @@ function prepareAdminPanel(){
  const ready=document.readyState==='loading'?new Promise(resolve=>document.addEventListener('DOMContentLoaded',resolve,{once:true})):Promise.resolve();
  adminPanelTask=ready.then(()=>{
   if(!adminAllowed||viewNow!=='admin')return null;
-  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=14');
+  return window.pelakLoadScreenScript('/pelak-admin-sections.js?v=15');
  }).then(result=>{
   if(result===null||!adminAllowed||viewNow!=='admin')return;
   if(window.pelakMountAdminSections?.()!==true)throw new Error('admin sections unavailable');

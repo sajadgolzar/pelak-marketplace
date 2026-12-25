@@ -25,12 +25,14 @@ try {
     {id:'draft',category:'business',trade_key:'craftshop',name:'پیش‌نویس آزمایشی',status:'draft'},
     {id:'approved-fixture',category:'business',trade_key:'craftshop',name:'تأیید قبلی آزمایشی',status:'approved'}
    ]};
+   window.fixture.showrooms=[{user_id:'car1',business_name:'نمایشگاه خودرو آزمایشی',status:'pending',city:'کرج'},{user_id:'car2',business_name:'نمایشگاه تأییدشده آزمایشی',status:'approved',city:'رشت'},{user_id:'car3',business_name:'نمایشگاه ردشده آزمایشی',status:'rejected',city:'رشت'}];
    window.fixture.rows.forEach(r=>{if(!Object.hasOwn(r,'avatar_path'))r.avatar_path=null;});
    window.PelakCategories={adminQueue:{queueLabels:{}}};
    window.db={rpc:async(name,args)=>{
     const x=window.fixture;x.calls.push({name,args});
     if(name==='pelak_my_admin_role')return {data:x.role};
-    if(name==='pelak_admin_showrooms_list')return {data:[{user_id:'car1',business_name:'نمایشگاه خودرو آزمایشی',status:'pending',city:'کرج'}]};
+    if(name==='pelak_admin_showrooms_list')return {data:x.showrooms};
+    if(name==='pelak_admin_showroom_manage'){const row=x.showrooms.find(r=>r.user_id===args.p_user_id);assertFixture(x.role==='super_admin'&&row&&args.p_action==='set_status');row.status=args.p_new_status;return {data:{...row}};}
     if(name==='pelak_admin_review_page_v1')return {data:{matching:0}};
     if(name==='pelak_category_review_counts')return {data:[]};
     if(name==='pelak_property_market_ready_v1')return {data:x.property};
@@ -71,6 +73,24 @@ try {
   await main.click();
   assert.ok(await nav.getByRole('button',{name:'نمایشگاه خودرو · ۱',exact:true}).isVisible());
   assert.ok(await page.getByText('نمایشگاه خودرو آزمایشی',{exact:true}).isVisible());
+  const approvedMain=page.locator('#pelakAdminButton-approvedBusinesses');
+  assert.equal(await page.getByText('نمایشگاه تأییدشده آزمایشی',{exact:true}).count(),0);
+  assert.equal(await page.getByText('نمایشگاه ردشده آزمایشی',{exact:true}).count(),0);
+  await approvedMain.click();
+  await page.getByText('نمایشگاه تأییدشده آزمایشی',{exact:true}).waitFor();
+  assert.equal(await main.getAttribute('aria-expanded'),'false');
+  assert.equal(await approvedMain.getAttribute('aria-expanded'),'true');
+  assert.equal(await page.getByText('نمایشگاه خودرو آزمایشی',{exact:true}).count(),0);
+  assert.equal(await page.getByText('نمایشگاه ردشده آزمایشی',{exact:true}).count(),0);
+  assert.equal(await page.locator('#pelakAdminTab-approvedBusinesses #pelakBusinessReviewTabs').isVisible(),true);
+  await nav.getByRole('button',{name:'کسب‌وکارها · ۱',exact:true}).click();
+  await page.getByText('تأیید قبلی آزمایشی',{exact:true}).waitFor();
+  assert.equal(await page.getByText('فروشگاه هنر آزمایشی',{exact:true}).count(),0);
+  await main.click();
+  await page.getByText('نمایشگاه خودرو آزمایشی',{exact:true}).waitFor();
+  assert.equal(await approvedMain.getAttribute('aria-expanded'),'false');
+  assert.equal(await page.getByText('نمایشگاه تأییدشده آزمایشی',{exact:true}).count(),0);
+
   await nav.getByRole('button',{name:'کسب‌وکارها · ۴',exact:true}).click();
   const panel=page.locator('#pelakAdminStorefrontReview');
   const approved=panel.getByRole('button',{name:/^تأییدشده‌ها ·/});
@@ -142,8 +162,24 @@ try {
   const calls=await page.evaluate(()=>fixture.calls);
   assert.equal(calls.filter(x=>x.name==='pelak_storefront_avatar_review_v1').length,3);
   assert.deepEqual(calls.filter(x=>x.name==='pelak_storefront_publish'),[{name:'pelak_storefront_publish',args:{p_id:'11111111-2222-4333-8444-555555555555',p_publish:true}}]);
+  await page.evaluate(()=>fixture.bad=false);
+  await nav.getByRole('button',{name:'نمایشگاه خودرو · ۱',exact:true}).click();
+  const showroomPanel=page.locator('[data-pelak-showroom-area]');
+  await showroomPanel.locator('summary').click();
+  await showroomPanel.getByRole('button',{name:'✅ تأیید نمایشگاه',exact:true}).click();
+  await page.waitForFunction(()=>fixture.showrooms.find(r=>r.user_id==='car1').status==='approved');
+  await showroomPanel.getByText('نمایشگاهی با این فیلتر پیدا نشد.',{exact:true}).waitFor();
+  assert.equal(await showroomPanel.locator('article').count(),0);
+  await approvedMain.click();
+  await showroomPanel.getByText('نمایشگاه خودرو آزمایشی',{exact:true}).waitFor();
+  assert.equal(await showroomPanel.locator('article').count(),2);
+  assert.equal(await showroomPanel.getByText('نمایشگاه ردشده آزمایشی',{exact:true}).count(),0);
+  await main.click();
+  await showroomPanel.getByLabel('فیلتر وضعیت نمایشگاه').selectOption('rejected');
+  await showroomPanel.getByText('نمایشگاه ردشده آزمایشی',{exact:true}).waitFor();
+  assert.equal(await showroomPanel.locator('article').count(),1);
   await page.evaluate(()=>{fixture.role='admin';user=null;document.getElementById('adminOwnerTools').classList.add('hidden');window.dispatchEvent(new CustomEvent('pelak:admin-role',{detail:{role:null}}));});
-  await main.waitFor({state:'hidden'});
+  await main.waitFor({state:'hidden'});await approvedMain.waitFor({state:'hidden'});
   assert.equal(await panel.locator('article').count(),0);
   assert.equal(errors.length,0,errors.join('\n'));
   await page.close();
