@@ -2,6 +2,7 @@ export function installCategoryFormStyle(doc){
  if(doc.getElementById('pelak-category-owner-form-style'))return;
  const style=doc.createElement('style');style.id='pelak-category-owner-form-style';
  style.textContent=`
+.pelak-store-trade-matches{display:grid;grid-template-columns:minmax(0,1fr);gap:5px;max-height:230px;overflow:auto;padding:5px;border:1px solid #d5e0eb;border-radius:10px;background:#f8fafc}.pelak-store-trade-matches[hidden]{display:none!important}.pelak-store-trade-matches button{display:grid;gap:2px;text-align:right;background:#fff!important;color:#10233f!important;border:1px solid #d5e0eb!important;margin:0!important;padding:8px 10px!important;min-height:44px;font-weight:700}.pelak-store-trade-matches button small{color:#54667c;font-size:12px;font-weight:400}.pelak-store-trade-hint{margin:0;color:#526b84;font-size:12px}.pelak-store-trade-matches p{margin:4px;padding:5px;color:#526b84}
 .pelak-storefront-map{grid-column:1/-1;border:1px solid #d5e0ec;background:linear-gradient(145deg,#f9fbfe,#edf4fa);padding:12px;border-radius:16px;display:grid;gap:8px;min-width:0}
 .pelak-storefront-map>p{margin:0;color:#526b84;font-size:13px;font-weight:600}
 .pelak-storefront-map .pelak-map-launch{background:#10233f!important;color:#fff!important;border-radius:12px;min-height:44px;font-weight:800}
