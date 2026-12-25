@@ -24,7 +24,7 @@ const server=createServer(async(req,res)=>{
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 let browser;
 try{
- browser=await chromium.launch({executablePath:process.env.PELAK_CHROME||'/usr/bin/chromium',args:['--no-sandbox']});
+ browser=await chromium.launch({executablePath:process.env.PELAK_CHROME||undefined,args:['--no-sandbox']});
  for(const width of [390,1280]){
   const page=await browser.newPage({viewport:{width,height:820}});
   await page.goto('http://127.0.0.1:'+server.address().port);
@@ -37,6 +37,17 @@ try{
   assert.equal(typeof payload.public_latitude,'number');assert.equal(typeof payload.public_longitude,'number');
   await page.locator('#city').fill('لاهیجان');
   assert.deepEqual(await page.evaluate(()=>window.readPayload()),{public_latitude:null,public_longitude:null});
+  const approved=await page.evaluate(async()=>{
+    const module=await import('/pelak-public-point.mjs?v=1');
+    const filters=[];
+    const fake={from(){return {select(){return this},limit(){return Promise.resolve({status:200})},eq(...x){filters.push(x);return this},or(x){filters.push(x);return this},maybeSingle(){const valid=filters.some(x=>Array.isArray(x)&&x.join(':')==='listing_status:published');return Promise.resolve({data:valid?{city:'رشت',public_latitude:37.2,public_longitude:49.6}:null})}}}};
+    const host=document.createElement('section');document.body.append(host);
+    await module.mountPublishedPoint(host,{db:fake,table:'listings',id:'fixture',read:()=>({city:'رشت'})});
+    return {filters,label:host.querySelector('button')?.textContent};
+  });
+  assert.deepEqual(approved.filters[1],['listing_status','published']);
+  assert.match(approved.filters[2],/^expires_at\.is\.null,expires_at\.gt\./);
+  assert.equal(approved.label,'موقعیت روی نقشه');
   await page.close();
  }
  console.log('Auto map draft fixture passed in Chromium at 390px and 1280px.');
