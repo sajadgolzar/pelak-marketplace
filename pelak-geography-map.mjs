@@ -13,7 +13,7 @@ export async function mountGeographyMap(root,{read,onChoose,registry,registratio
   const center=initialPoint?[initialPoint.latitude,initialPoint.longitude]:(idx.anchor(v.province,v.city,v.neighborhood)||provinceCenter);
   let secondary=null,closed=false;
   try{
-   const street=await import('./pelak-street-point-map.mjs?v=1');
+   const street=await import('./pelak-street-point-map.mjs?v=2');
    const use=await street.mountStreetPointMap(root,{center,initialPoint,read,pointSelection,displayPoint,startZoom:c?14:v.province?9:5,
     onFallback:async()=>{const next=await mountGeographyMap(root,{read,onChoose,registry,registration,pointSelection,initialPoint,pointOnly,displayPoint,forceSchematic:true});if(closed)next?.();else secondary=next;}});
    if(use)return Object.assign(()=>{closed=true;use();secondary?.();root.replaceChildren();},{refresh:()=>{if(secondary)secondary.refresh?.();else use.refresh?.();}});
