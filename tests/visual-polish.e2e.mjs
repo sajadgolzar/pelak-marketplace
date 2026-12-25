@@ -31,8 +31,8 @@ async function testViewport(width, height, label) {
   await page.locator('html.pelak-approved-ui').waitFor({ state: 'attached', timeout: 15000 });
   await page.locator('#pelakApprovedTools').waitFor({ state: 'visible', timeout: 15000 });
   const tools = page.locator('#pelakApprovedTools .pelak-tool-grid');
-  assert.equal(await tools.locator(':scope > :is(a,button):visible').count(), 6, label + ': six visible homepage tools; advanced search moved to shared filters');
-  assert.equal(await tools.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length),width<=760?3:6,label+': fixed tool columns after stylesheet activation');
+  assert.equal(await tools.locator(':scope > :is(a,button):visible').count(), 5, label + ': five visible tools; one virtual business hub');
+  assert.equal(await tools.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length),width<=760?3:5,label+': fixed tool columns after stylesheet activation');
   assert.equal(await page.locator('main [data-pelak-explore-preview], main #pelak-price-shortcut').count(), 0, label + ': no duplicate homepage shortcuts');
   for(const href of ['/radar.html','/prices/','/car-price','/comparisons/','/businesses/']){
     assert.ok(await tools.locator('a[href="'+href+'"]').isVisible(), label + ': visible '+href);
@@ -79,6 +79,7 @@ async function testViewport(width, height, label) {
   await secondGroup.click();
   assert.equal(await secondGroup.getAttribute('aria-expanded'), 'true',
     label + ': menu groups can expand');
+  const businessMenu=page.locator('#pelakMenuItems a[href="/businesses/?register=choose"]');assert.equal(await businessMenu.count(),1,label+': unified register link retained');assert.ok(await businessMenu.isVisible(),label+': unified register link in business group');
   await page.locator('#pelakCloseMenu').click();
 
   await page.locator('#pelakCompactFilterToggle').click();
