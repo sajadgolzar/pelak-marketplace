@@ -1,0 +1,28 @@
+name: PELAK icon-only comment composer QA
+on:
+  pull_request:
+    paths:
+      - 'pelak-listing-social.js'
+      - 'tests/comment-composer.e2e.mjs'
+      - '.github/workflows/pelak-comment-composer-qa.yml'
+permissions:
+  contents: read
+jobs:
+  composer:
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [chromium, firefox, webkit]
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: node --check pelak-listing-social.js
+      - run: npm install --no-save --no-audit playwright@1.62.1
+      - run: npx playwright install --with-deps ${{ matrix.browser }}
+      - env:
+          QA_BROWSER: ${{ matrix.browser }}
+        run: node tests/comment-composer.e2e.mjs
