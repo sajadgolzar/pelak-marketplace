@@ -4,8 +4,13 @@ import kotlinx.coroutines.runBlocking
 import org.json.JSONObject
 import org.junit.Assert.*
 import org.junit.Test
+import org.junit.runner.RunWith
+import org.robolectric.RobolectricTestRunner
+import org.robolectric.annotation.Config
 import java.io.File
 
+@RunWith(RobolectricTestRunner::class)
+@Config(sdk = [28], manifest = Config.NONE)
 class DraftCreationLocationTest {
     @Test fun exactWebLocationDatasetAndDependentSelection() {
         val catalog=parseIranLocationData(File("src/main/assets/iran-provinces-cities.json").readText())
