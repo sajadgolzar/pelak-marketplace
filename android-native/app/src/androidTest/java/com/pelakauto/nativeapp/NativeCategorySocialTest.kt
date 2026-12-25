@@ -139,4 +139,31 @@ class NativeCategorySocialTest {
         compose.waitUntil(8000){compose.onAllNodesWithText("دیدگاه آزمایشی").fetchSemanticsNodes().isNotEmpty()}
         compose.runOnIdle{check(posted)}
     }
+    @Test fun detailHasOneWorkingShareBothBeforeAndAfterSocialCapability() {
+        val listing=ad("property")
+        var shares=0
+        var reads=0
+        var available by mutableStateOf(false)
+        val state=categorySocialState(PelakApi()){action,_,_->
+            if(action=="stats"){reads++;if(available)stats() else JSONObject()} else error("unexpected")
+        }
+        compose.setContent{MaterialTheme{
+            LaunchedEffect(available){if(state.enabled)state.refresh(listing.id,null)}
+            NativeMarketDetail(listing,PelakApi(),{},contactLoader={null},
+                social=state,onShare={shares++})
+        }}
+        compose.onNodeWithTag("category-standalone-share").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("اشتراک‌گذاری").assertDoesNotExist()
+        compose.runOnIdle{check(shares==1);state.enabled=true}
+        compose.waitUntil(8000){reads>0}
+        compose.onNodeWithTag("category-standalone-share").assertIsDisplayed().performClick()
+        compose.onNodeWithContentDescription("اشتراک‌گذاری").assertDoesNotExist()
+        compose.runOnIdle{check(shares==2);available=true}
+        compose.waitUntil(8000){compose.onAllNodesWithContentDescription("اشتراک‌گذاری").fetchSemanticsNodes().isNotEmpty()}
+        compose.onNodeWithTag("category-standalone-share").assertDoesNotExist()
+        compose.onAllNodesWithContentDescription("اشتراک‌گذاری").assertCountEquals(1)
+        compose.onNodeWithContentDescription("اشتراک‌گذاری").performScrollTo().performClick()
+        compose.runOnIdle{check(shares==3)}
+    }
+
 }

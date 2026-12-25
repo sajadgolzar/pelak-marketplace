@@ -54,7 +54,7 @@ internal fun categorySocialState(api:PelakApi,transport:suspend (String,JSONObje
 
 @Composable
 internal fun NativeCategorySocialActions(ad:NativeMarketAd,state:NativeSocialState,session:PelakSession?,
-    onLogin:()->Unit,onComments:()->Unit,onShare:()->Unit,onBookmarkChanged:()->Unit={}) {
+    onLogin:()->Unit,onComments:()->Unit,onShare:()->Unit,onBookmarkChanged:()->Unit={},showFallbackShare:Boolean=true) {
     val scope=rememberCoroutineScope()
     var error by remember(state,ad.id,session?.userId){mutableStateOf(false)}
     val stats=state.stats[ad.id]
@@ -71,7 +71,7 @@ internal fun NativeCategorySocialActions(ad:NativeMarketAd,state:NativeSocialSta
                     catch(c:CancellationException){throw c}catch(_:Exception){error=true;onBookmarkChanged()}
                 }
             },saved=stats.optBoolean("bookmarked"),favoriteBusy=state.votePending(ad.id),refreshOnMount=false)
-    } else Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
+    } else if(showFallbackShare) Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
         PelakFeedAction("share","اشتراک‌گذاری",onClick=onShare)
         Spacer(Modifier.weight(1f))
     }

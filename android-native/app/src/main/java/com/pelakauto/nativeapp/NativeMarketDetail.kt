@@ -61,8 +61,10 @@ private fun dialMarket(context: Context, phone: String, sms: Boolean = false) {
 internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -> Unit,
     contactLoader: suspend () -> String? = { api.publicMarketContact(ad) },
     onDial: ((String, Boolean) -> Unit)? = null,
-    social:NativeSocialState?=null,session:PelakSession?=null,onLogin:()->Unit={},onComments:()->Unit={},onBookmarkChanged:()->Unit={}) {
+    social:NativeSocialState?=null,session:PelakSession?=null,onLogin:()->Unit={},onComments:()->Unit={},onBookmarkChanged:()->Unit={},onShare:(()->Unit)?=null) {
     val context=LocalContext.current
+    val share={onShare?.invoke() ?: openOfficialMarketAd(context,ad,true)}
+    val readySocial=social?.let{it.enabled && it.stats[ad.id]?.let(::validCategorySocialStats)==true}==true
     var reporting by remember(ad.id,session?.userId){mutableStateOf(false)}
     if(reporting && session!=null)NativeCategoryReportDialog(ad,session,api,{reporting=false})
     var retry by remember(ad.id) { mutableIntStateOf(0) }
@@ -102,7 +104,7 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
                         }
                     }
                     if(ad.category=="property") Text("مالکیت ملک توسط پلاک استعلام نشده است.",fontSize=12.sp,color=Color(0xFF52647A))
-                    if(social!=null) NativeCategorySocialActions(ad,social,session,onLogin,onComments,{openOfficialMarketAd(context,ad,true)},onBookmarkChanged)
+                    if(social!=null) NativeCategorySocialActions(ad,social,session,onLogin,onComments,share,onBookmarkChanged,showFallbackShare=false)
                     if(social!=null)TextButton(onClick={if(session==null)onLogin() else reporting=true},modifier=Modifier.fillMaxWidth().testTag("report-category-listing")){
                         Text("گزارش آگهی")
                     }
@@ -122,7 +124,7 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
                             modifier=Modifier.weight(1f).testTag("market-contact-sms")) {Text("پیامک")}
                     }
                 }
-                OutlinedButton(onClick={openOfficialMarketAd(context,ad,true)},modifier=Modifier.fillMaxWidth()) {Text("اشتراک‌گذاری")}
+                if(!readySocial)OutlinedButton(onClick=share,modifier=Modifier.fillMaxWidth().testTag("category-standalone-share")) {Text("اشتراک‌گذاری")}
             }
         }
     }
