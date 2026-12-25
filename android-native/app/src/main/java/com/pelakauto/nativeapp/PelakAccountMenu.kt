@@ -46,6 +46,7 @@ internal fun PelakAccountMenu(
     onShowroomHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val launchMarketplace=rememberMarketplaceLauncher()
     val email = session.email
     val pushScope = rememberCoroutineScope()
     fun osAllowsAlerts() = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
@@ -199,9 +200,9 @@ internal fun PelakAccountMenu(
     fun openEntry(action: String) {
         when (action) {
             "mine" -> onNavigate(3)
-            "market-owner" -> openMarketplaceDestination(context, MarketplaceDestination.MANAGE)
-            "garage" -> openMarketplaceDestination(context, MarketplaceDestination.GARAGE)
-            "business-store" -> openMarketplaceDestination(context, MarketplaceDestination.BUSINESSES)
+            "market-owner" -> launchMarketplace(MarketplaceDestination.MANAGE)
+            "garage" -> launchMarketplace(MarketplaceDestination.GARAGE)
+            "business-store" -> launchMarketplace(MarketplaceDestination.BUSINESSES)
             "radar" -> onNavigate(8)
             "favorites" -> onNavigate(6)
             "recent" -> onNavigate(7)

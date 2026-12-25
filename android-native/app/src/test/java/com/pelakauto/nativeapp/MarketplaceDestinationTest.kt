@@ -17,4 +17,12 @@ class MarketplaceDestinationTest {
         assertTrue(MarketplaceDestination.GARAGE.url.endsWith("/?pelakView=garage"))
         assertTrue(MarketplaceDestination.REGISTER.url.endsWith("/?pelakCategoryNav=register"))
     }
+    @Test fun onlyAccountSpecificBridgeRoutesNeedAccountNotice() {
+        assertEquals(setOf(MarketplaceDestination.REGISTER,MarketplaceDestination.MANAGE,MarketplaceDestination.GARAGE),
+            MarketplaceDestination.entries.filter(::marketplaceWebAccountRequired).toSet())
+        assertEquals("/?pelakCategoryNav=account",MarketplaceDestination.MANAGE.path)
+        assertEquals("/#pelakPaymentServices",MarketplaceDestination.PAYMENT.path)
+        assertEquals("/businesses/",MarketplaceDestination.BUSINESSES.path)
+    }
+
 }

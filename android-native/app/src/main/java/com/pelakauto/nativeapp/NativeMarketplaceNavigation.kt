@@ -12,7 +12,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.*
 import androidx.compose.material3.*
-import androidx.compose.runtime.Composable
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
@@ -59,11 +60,50 @@ internal val marketplaceCategories = listOf(
     MarketplaceDestination.PAYMENT
 )
 
-internal fun openMarketplaceDestination(context: Context, destination: MarketplaceDestination) {
-    try {
-        context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(destination.url)))
+internal fun marketplaceWebAccountRequired(destination: MarketplaceDestination): Boolean =
+    destination in setOf(MarketplaceDestination.REGISTER, MarketplaceDestination.MANAGE, MarketplaceDestination.GARAGE)
+
+internal fun openMarketplaceDestination(context: Context, destination: MarketplaceDestination): Boolean {
+    return try {
+        val intent=Intent(Intent.ACTION_VIEW, Uri.parse(destination.url))
+        if (context !is android.app.Activity) intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+        context.startActivity(intent)
+        true
     } catch (_: ActivityNotFoundException) {
         Toast.makeText(context, "مرورگر برای باز کردن این بخش در دسترس نیست.", Toast.LENGTH_SHORT).show()
+        false
+    }
+}
+
+@Composable
+internal fun MarketplaceBridgeNotice(destination: MarketplaceDestination,onContinue: () -> Unit,onClose: () -> Unit) {
+    AlertDialog(onDismissRequest=onClose,title={Text(destination.title)},text={
+        Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+            Text("این بخش در وب رسمی پلاک باز می‌شود. حساب مرورگر مستقل است؛ اگر قبلاً در وب وارد شده‌ای نیازی به ورود دوباره نیست.")
+            Text("در صورت نیاز، فقط خود سایت درخواست ورود می‌کند. برای بازگشت به اپ از دکمه بازگشت گوشی استفاده کن.")
+        }
+    },confirmButton={Button(onClick=onContinue,modifier=Modifier.testTag("market-web-continue")){Text("ادامه در وب پلاک")}},
+        dismissButton={TextButton(onClick=onClose){Text("بازگشت")}})
+}
+
+// No session injection, embedded credential collection, or unconditional additional login.
+// Explain the browser's independent account session only once for account-specific web routes.
+@Composable
+internal fun rememberMarketplaceLauncher(): (MarketplaceDestination) -> Unit {
+    val context=LocalContext.current
+    val prefs=remember(context){context.getSharedPreferences("pelak_web_bridge",Context.MODE_PRIVATE)}
+    var pending by rememberSaveable {mutableStateOf<MarketplaceDestination?>(null)}
+    pending?.let { destination ->
+        MarketplaceBridgeNotice(destination,onContinue={
+            if(openMarketplaceDestination(context,destination)) {
+                prefs.edit().putBoolean("account_notice_seen",true).apply()
+                pending=null
+            }
+        },onClose={pending=null})
+    }
+    return { destination ->
+        if(marketplaceWebAccountRequired(destination) && !prefs.getBoolean("account_notice_seen",false))pending=destination
+        else openMarketplaceDestination(context,destination)
     }
 }
 
@@ -158,7 +198,7 @@ internal fun MarketplaceDiscoverHub(onNativeDiscover: () -> Unit, onRadar: () ->
                 item("section-$index-row-$rowIndex") {
                     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                         row.forEachIndexed { n, destination ->
-                            MarketplaceFeatureCard(destination.title, "نسخهٔ وب", destination.icon,
+                            MarketplaceFeatureCard(destination.title, "ادامه در وب پلاک", destination.icon,
                                 tones[(rowIndex * 2 + n) % tones.size],
                                 Modifier.weight(1f).testTag("discover-" + destination.name)) { onOpen(destination) }
                         }
@@ -178,7 +218,7 @@ internal fun MarketplaceRegistrationChooser(onVehicle: () -> Unit, onOther: () -
         Text("نوع آگهی را انتخاب کن. ثبت آگهی رایگان است.", color = Color(0xFF53657A), fontSize = 13.sp)
         MarketplaceFeatureCard("ثبت آگهی خودرو", "فرم فعلی پلاک · در اپ", Icons.Outlined.DirectionsCar,
             Color(0xFFE8F5E9), Modifier.fillMaxWidth().testTag("register-native-vehicle"), onVehicle)
-        MarketplaceFeatureCard("املاک، موتور و سایر آگهی‌ها", "فرم‌های واقعی فعلی · نسخهٔ وب", Icons.Outlined.GridView,
+        MarketplaceFeatureCard("املاک، موتور و سایر آگهی‌ها", "ادامه در وب پلاک", Icons.Outlined.GridView,
             Color(0xFFE8F0FE), Modifier.fillMaxWidth().testTag("register-web-categories"), onOther)
     }
 }

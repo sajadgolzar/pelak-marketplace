@@ -105,4 +105,12 @@ class MarketplaceNavigationTest {
         compose.onNodeWithText("پس از انتشار برای همه نمایش داده می‌شود",substring=true).assertIsDisplayed()
     }
 
+    @Test fun webBridgeExplainsIndependentBrowserAccountWithDirectContinue() {
+        var continued=false
+        compose.setContent { MaterialTheme { MarketplaceBridgeNotice(MarketplaceDestination.GARAGE,{continued=true},{}) } }
+        compose.onNodeWithText("حساب مرورگر مستقل است",substring=true).assertIsDisplayed()
+        compose.onNodeWithTag("market-web-continue").performClick()
+        compose.runOnIdle{check(continued)}
+    }
+
 }

@@ -217,7 +217,7 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
                 }
                 Text("جدیدترین آگهی‌ها",fontWeight=FontWeight.Bold,color=Color(0xFF11243D))
                 if (destination == MarketplaceDestination.MARKET || destination == MarketplaceDestination.PROPERTY || destination == MarketplaceDestination.MOTOR)
-                    TextButton(onClick={ openMarketplaceDestination(context,destination) }) { Text("فروشگاه‌ها و فیلترهای تخصصی · وب") }
+                    TextButton(onClick={ openMarketplaceDestination(context,destination) }) { Text("فروشگاه‌ها و فیلترهای تخصصی · ادامه در وب پلاک") }
             }
         }
         items(rows,key={it.kind + ":" + it.id}) { row ->

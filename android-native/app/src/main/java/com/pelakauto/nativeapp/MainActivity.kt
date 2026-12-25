@@ -396,10 +396,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var registrationChosen by rememberSaveable { mutableStateOf(false) }
     var selectedMarket by rememberSaveable { mutableStateOf(MarketplaceDestination.AUTO.name) }
+    val launchMarketplace=rememberMarketplaceLauncher()
     fun chooseMarket(destination: MarketplaceDestination) {
         when (destination) {
             MarketplaceDestination.AUTO -> { selectedMarket = destination.name; tab = 0 }
-            MarketplaceDestination.PAYMENT -> openMarketplaceDestination(context,destination)
+            MarketplaceDestination.PAYMENT -> launchMarketplace(destination)
             else -> { selectedMarket = destination.name; tab = 11 }
         }
     }
@@ -947,7 +948,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     if (editing == null && editingRevision == null && !registrationChosen) {
                         MarketplaceRegistrationChooser(
                             onVehicle = { registrationChosen = true },
-                            onOther = { openMarketplaceDestination(context, MarketplaceDestination.REGISTER) })
+                            onOther = { launchMarketplace(MarketplaceDestination.REGISTER) })
                     } else if (current == null) LoginRequired(onGoToLogin = { returnAfterLogin = 2; tab = 4 })
                     else key(current.userId, editing?.id, editingRevision?.id) {
                         DraftPanel(api = api, session = current, editing = editing,
@@ -1041,7 +1042,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     }
                 )
                 9 -> MarketplaceDiscoverHub(onNativeDiscover = { tab = 10 }, onRadar = { tab = 8 },
-                    onOpen = { openMarketplaceDestination(context, it) })
+                    onOpen = launchMarketplace)
                 11 -> NativeCategoryBrowse(MarketplaceDestination.valueOf(selectedMarket),api,session,social,favoriteIds,favoriteBusy,
                     ::toggleListingFavorite,{tab=4},{commentsCar=it},{selected=it},::chooseMarket)
                 10 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
