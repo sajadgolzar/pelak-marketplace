@@ -18,7 +18,7 @@ await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.
 const browser=await PW[engine].launch({...(engine==='chromium'&&process.env.PELAK_CHROME?{executablePath:process.env.PELAK_CHROME}:{}),...(engine==='chromium'?{args:['--no-sandbox','--disable-dev-shm-usage']}:{} )});
 try{
  for(const [width,entryMode] of [[320,'home'],[390,'home'],[1365,'home'],[390,'direct'],[390,'category']]){
-  const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',hasTouch:width<600});const p=await ctx.newPage();const errors=[],auth=[],writes=[],cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS,PATCH,DELETE','access-control-allow-headers':'*'};p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);
+  const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',hasTouch:width<600});const p=await ctx.newPage();const errors=[],auth=[],writes=[],cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,HEAD,POST,OPTIONS,PATCH,DELETE','access-control-allow-headers':'*'};p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);
   await p.route('**/*',async r=>{const req=r.request(),u=new URL(req.url()),n=u.pathname,m=req.method();
    if(n==='/api/public-feed')return r.fulfill({json:{v:1,snapshot:'2026-12-23T00:00:00Z',rows:[car],hasMore:false}});
    if(u.origin===origin)return r.continue();
@@ -33,7 +33,7 @@ try{
    else if(n.endsWith('/pelak_my_admin_role'))json=null;
    else if(n.endsWith('/pelak_social_api_v1'))json={enabled:false};
    if(n.startsWith('/storage/v1/')&&m==='POST')writes.push(n);
-   if(n==='/rest/v1/listings'&&m!=='GET')writes.push(n);
+   if(n==='/rest/v1/listings'&&!['GET','HEAD'].includes(m))writes.push(n);
    return r.fulfill({json,headers:cors});
   });
   let t=Date.now();

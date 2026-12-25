@@ -84,6 +84,12 @@ jobs:
       - name: Form registration across mobile and desktop
         run: |
           for width in 320 390 1365; do QA_WIDTHS=$width node tests/category-registration-matrix.e2e.mjs; done
+      - name: Explicit public point, street-map gestures, moderation and legacy fallback
+        run: |
+          node staging/geography/pelak-point-schema-qa.mjs staging/geography
+          node tests/auto-public-point.e2e.mjs
+          node tests/street-point-map.e2e.mjs
+          node tests/registration-location.e2e.mjs
       - name: Compare integrated homepage and photo priority to active PR260
         env:
           PELAK_BASELINE_DIR: /tmp/pelak-phase23-base

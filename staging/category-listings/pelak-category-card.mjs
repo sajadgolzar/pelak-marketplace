@@ -1,3 +1,4 @@
+import {mountPublishedPoint} from '../../pelak-public-point.mjs';
 import {marketGroupForRow} from './pelak-market-groups.mjs';
 import '../../pelak-public-card-core.js';
 const PublicCard=globalThis.PelakPublicCard;
@@ -213,6 +214,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  card.append(media,copy);
  if(full){const specs=el('dl'),desc=el('div');specs.className='pelak-category-specs';desc.className='pelak-category-description';for(const [key,val] of categoryDetailFacts(row)){if(/توضیحات|شرح|متن آگهی/.test(key)){desc.append(el('h3',key),el('p',val));}else{const item=el('div');item.append(el('dt',key),el('dd',val));specs.append(item);}}if(specs.children.length)card.append(specs);if(desc.children.length)card.append(desc);if(category==='property')card.append(el('p','مالکیت ملک توسط پلاک استعلام نشده است.'));}
  card.append(actions);if(shareBar?.children.length)card.append(shareBar);
+ let pointCleanup=null;if(full&&!store&&category!=='auto'&&db&&row.id){const pointRoot=el('div');card.insertBefore(pointRoot,actions);queueMicrotask(()=>{if(!closed)void mountPublishedPoint(pointRoot,{db,table:'pelak_category_public_listings',id:row.id,read:()=>({city:row.city})}).then(done=>{if(closed)done?.();else pointCleanup=done;});});}
  if(preview||!full&&store){if(store)actions.firstElementChild?.classList.add('pelak-category-open');PublicCard.assemble({card,media,body:copy,actions,social:shareBar});}
  let social=null;
  if(!store){
@@ -223,7 +225,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
   card.__pelakReleaseCategorySocial=()=>{window.removeEventListener('pelak:category-social-ready',bindSocial);social?.dispose?.();};
  }
 
- return {node:card,dispose(){closed=true;card.__pelakReleaseCategorySocial?.();gallery?.dispose();coverSources.delete(card);discardPoster();window.removeEventListener('pelak:category-safety-ready',enableReport);}};
+ return {node:card,dispose(){closed=true;pointCleanup?.();card.__pelakReleaseCategorySocial?.();gallery?.dispose();coverSources.delete(card);discardPoster();window.removeEventListener('pelak:category-safety-ready',enableReport);}};
 }
 
 let opened=null;
