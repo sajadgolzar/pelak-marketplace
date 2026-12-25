@@ -34,6 +34,9 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.res.painterResource
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.semantics.selected
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -174,27 +177,42 @@ private fun ListingClose(onClose: () -> Unit, light: Boolean = false) {
 
 @Composable
 internal fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modifier) {
-    if (count > 0) Box(modifier.background(Color(0xD910233F), RoundedCornerShape(20.dp)).padding(horizontal = 10.dp, vertical = 4.dp)) {
-        Text("\u2066${index + 1}/$count\u2069", color = Color.White, fontSize = 12.sp)
+    if (count > 1) CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        Row(modifier.background(Color(0xB310233F), RoundedCornerShape(20.dp))
+            .padding(horizontal = 8.dp, vertical = 5.dp).testTag("gallery-dots"),
+            horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            repeat(count) { i ->
+                Box(Modifier.size(7.dp).clip(CircleShape)
+                    .background(if (i == index) Color(0xFF23B873) else Color.Transparent)
+                    .border(1.dp, if (i == index) Color(0xFF23B873) else Color.White.copy(alpha = .8f), CircleShape)
+                    .testTag("gallery-dot-" + i).semantics {
+                        selected = i == index
+                        contentDescription = "تصویر ${i + 1} از $count"
+                    })
+            }
+        }
     }
 }
 
 @Composable
 private fun ListingGallery(paths: List<String>, title: String, jwt: String?, preloadEnabled: Boolean, onOpen: (Int) -> Unit) {
     if (paths.isEmpty()) return
-    val pager = rememberPagerState(pageCount = { paths.size })
+    val pager = rememberCycleGalleryPager(paths.size)
     val displayed = remember(paths, jwt) { mutableStateMapOf<String, Boolean>() }
-    val warm = PrefetchAdjacentListingPhoto(paths, pager.settledPage, displayed.keys, jwt, ListingPhotoSize.GALLERY, enabled = preloadEnabled)
+    val warm = PrefetchAdjacentListingPhoto(paths, galleryLogicalIndex(pager.settledPage,paths.size), displayed.keys, jwt, ListingPhotoSize.GALLERY, enabled = preloadEnabled, cyclic = true)
     Box(Modifier.fillMaxWidth().aspectRatio(1.12f).clip(RoundedCornerShape(16.dp)).background(ListingTint)) {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { page ->
+        CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { physical ->
+            val page = galleryLogicalIndex(physical,paths.size)
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true, warmup = warm,
                 onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
         }
-        Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
-            Text("نمایش کامل عکس", color = Color.White, fontSize = 11.sp, modifier = Modifier.clickable { onOpen(pager.currentPage) }.padding(9.dp))
         }
-        ListingPhotoCount(pager.currentPage, paths.size, Modifier.align(Alignment.BottomEnd).padding(10.dp))
+        Surface(modifier = Modifier.align(Alignment.TopEnd).padding(10.dp), color = Navy.copy(alpha = 0.9f), shape = RoundedCornerShape(10.dp)) {
+            Text("نمایش کامل عکس", color = Color.White, fontSize = 11.sp, modifier = Modifier.clickable { onOpen(galleryLogicalIndex(pager.currentPage,paths.size)) }.padding(9.dp))
+        }
+        ListingPhotoCount(galleryLogicalIndex(pager.currentPage,paths.size), paths.size, Modifier.align(Alignment.BottomCenter).padding(10.dp))
     }
 }
 
@@ -215,7 +233,7 @@ internal fun ListingDetailGalleryActions(
 
 internal fun swipePhotoPage(page: Int, count: Int, dx: Float, dy: Float, threshold: Float): Int {
     if (count < 1 || kotlin.math.abs(dx) < threshold || kotlin.math.abs(dx) < kotlin.math.abs(dy) * 1.4f) return page
-    return (page + if (dx < 0) 1 else -1).coerceIn(0, count - 1)
+    return galleryAdvance(page,count,if (dx > 0) 1 else -1)
 }
 
 @Composable
@@ -223,7 +241,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
     var page by remember(car.id, initial) { mutableIntStateOf(initial.coerceIn(0, (car.imagePaths.size - 1).coerceAtLeast(0))) }
     val displayed = remember(car.imagePaths, jwt) { mutableStateMapOf<String, Boolean>() }
     val path = car.imagePaths.getOrNull(page)
-    val warm = PrefetchAdjacentListingPhoto(car.imagePaths, page, displayed.keys, jwt, ListingPhotoSize.FULL)
+    val warm = PrefetchAdjacentListingPhoto(car.imagePaths, page, displayed.keys, jwt, ListingPhotoSize.FULL, cyclic = true)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color(0xFF101722)).systemBarsPadding().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -269,7 +287,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
                                 }
                             } while (event.changes.any { it.pressed })
                             if (!cancelled && !transformed) {
-                                val threshold = maxOf(viewConfiguration.touchSlop * 3, widthPx * 0.14f)
+                                val threshold = maxOf(viewConfiguration.touchSlop * 1.5f, widthPx * 0.045f)
                                 page = swipePhotoPage(page, car.imagePaths.size, dx, dy, threshold)
                             }
                         }
@@ -283,10 +301,10 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
             }
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.SpaceBetween) {
-                TextButton(enabled = page > 0, onClick = { page-- }) { Text("قبلی", color = if (page > 0) Color.White else Color.Gray) }
-                ListingPhotoCount(page, car.imagePaths.size)
-                TextButton(enabled = page < car.imagePaths.lastIndex, onClick = { page++ }) {
-                    Text("بعدی", color = if (page < car.imagePaths.lastIndex) Color.White else Color.Gray)
+                if (car.imagePaths.size > 1) {
+                    TextButton(onClick = { page = galleryAdvance(page,car.imagePaths.size,-1) }) { Text("قبلی", color = Color.White) }
+                    ListingPhotoCount(page, car.imagePaths.size)
+                    TextButton(onClick = { page = galleryAdvance(page,car.imagePaths.size,1) }) { Text("بعدی", color = Color.White) }
                 }
             }
             Text("برای ورق‌زدن بکشید؛ برای بزرگ‌نمایی از دو انگشت استفاده کنید.", color = Color(0xFFD8E1ED), fontSize = 12.sp)
@@ -376,7 +394,19 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var registrationChosen by rememberSaveable { mutableStateOf(false) }
+    var selectedMarket by rememberSaveable { mutableStateOf(MarketplaceDestination.AUTO.name) }
+    val launchMarketplace=rememberMarketplaceLauncher()
+    fun chooseMarket(destination: MarketplaceDestination) {
+        when (destination) {
+            MarketplaceDestination.AUTO -> { selectedMarket = destination.name; tab = 0 }
+            MarketplaceDestination.PAYMENT -> launchMarketplace(destination)
+            else -> { selectedMarket = destination.name; tab = 11 }
+        }
+    }
+    var returnAfterLogin by rememberSaveable { mutableIntStateOf(-1) }
     val publicShowrooms = rememberPublicShowrooms(api, active = tab == 0)
+    val marketStores = rememberMarketStorefronts(api,MarketplaceDestination.valueOf(selectedMarket),active=tab==11)
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
     var mine by remember { mutableStateOf<List<Car>>(emptyList()) }
     var loading by remember { mutableStateOf(true) }
@@ -418,6 +448,19 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var reporting by remember { mutableStateOf<Car?>(null) }
     var session by remember { mutableStateOf<PelakSession?>(store.load()) }
     val social = remember(session?.userId) { NativeSocialState(api) }
+    val categorySocial=remember(session?.userId){categorySocialState(api)}
+    LaunchedEffect(categorySocial){try{categorySocial.activate()}catch(c:kotlinx.coroutines.CancellationException){throw c}catch(_:Exception){}}
+    var marketDetail by remember{mutableStateOf<NativeMarketAd?>(null)}
+    var marketComments by remember(session?.userId){mutableStateOf<NativeMarketAd?>(null)}
+    var returnMarketDetail by remember(session?.userId){mutableStateOf<NativeMarketAd?>(null)}
+    var pendingMarketLogin by remember{mutableStateOf<NativeMarketAd?>(null)}
+    var showCategoryBookmarks by rememberSaveable(session?.userId){mutableStateOf(false)}
+    var categoryBookmarkRevision by remember(session?.userId){mutableIntStateOf(0)}
+    fun categoryLogin(ad:NativeMarketAd) {
+        pendingMarketLogin=ad;marketDetail=null;marketComments=null;returnMarketDetail=null
+        returnAfterLogin=tab
+        tab=4
+    }
     var commentsCar by remember(session?.userId) { mutableStateOf<Car?>(null) }
     LaunchedEffect(social) { try { social.activate() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {} }
     var editing by remember { mutableStateOf<Car?>(null) }
@@ -754,7 +797,10 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     }
 
     BackHandler(enabled = tab != 0 && selected == null && expandedPhoto == null) {
-        tab = if (tab in listOf(3, 6, 7, 8)) 4 else 0
+        if (tab == 4) {returnAfterLogin = -1;pendingMarketLogin=null}
+        if (tab == 11) selectedMarket = MarketplaceDestination.AUTO.name
+        if (tab == 2 && registrationChosen && editing == null && editingRevision == null) registrationChosen = false
+        else tab = if (tab == 10) 9 else if (tab in listOf(3, 6, 7, 8)) 4 else 0
     }
 
     // Keep the actual home screen composed and its original loading effects active.
@@ -796,6 +842,16 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         }
                     }
                 }
+                if (tab == 11 && selected == null && !showReauth && !keyboardVisible) {
+                    PublicShowroomTicker(marketStores,avatarLoader={api.publicMarketStorefrontAvatar(it)}) { entry ->
+                        marketStorefrontUrl(entry)?.let { url ->
+                            try { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }
+                            catch (_: ActivityNotFoundException) {
+                                Toast.makeText(context,"مرورگر در دسترس نیست.",Toast.LENGTH_SHORT).show()
+                            }
+                        }
+                    }
+                }
             }
         },
         bottomBar = {
@@ -805,10 +861,13 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         selected = tab == item.third ||
                             (tab == 1 && item.third == 0) ||
                             (tab == 3 && item.third == 4) ||
-                            (tab in listOf(5, 7, 8) && item.third == 4),
+                            (tab in listOf(5, 7, 8) && item.third == 4) ||
+                            (tab == 10 && item.third == 9) ||
+                            (tab == 11 && item.third == 0),
                         onClick = {
-                            if (item.third == 2 && tab != 2) { editing = null; editingRevision = null }
-                            tab = item.third
+                            if (item.third == 2 && tab != 2) { editing = null; editingRevision = null; registrationChosen = false }
+                            if (item.third != 4) {returnAfterLogin = -1;pendingMarketLogin=null}
+                            tab = if (item.third == 0 && selectedMarket != MarketplaceDestination.AUTO.name) 11 else item.third
                         },
                         icon = { PelakGlyph(item.second, Navy, Modifier.size(24.dp)) },
                         label = { Text(item.first, fontSize = 10.sp, maxLines = 1, overflow = TextOverflow.Ellipsis) },
@@ -891,12 +950,19 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             }
                         },
                         onSelect = { selected = it },
-                        onPost = { editing = null; editingRevision = null; tab = 2 }
+                        onPost = { editing = null; editingRevision = null; registrationChosen = false; tab = 2 },
+                        browseHeader = if (tab == 0) ({ MarketplaceCategoryGrid { destination ->
+                            chooseMarket(destination)
+                        } }) else null
                     )
                 }
                 2 -> {
                     val current = session
-                    if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
+                    if (editing == null && editingRevision == null && !registrationChosen) {
+                        MarketplaceRegistrationChooser(
+                            onVehicle = { registrationChosen = true },
+                            onOther = { launchMarketplace(MarketplaceDestination.REGISTER) }, onCategory = launchMarketplace)
+                    } else if (current == null) LoginRequired(onGoToLogin = { returnAfterLogin = 2; tab = 4 })
                     else key(current.userId, editing?.id, editingRevision?.id) {
                         DraftPanel(api = api, session = current, editing = editing,
                             startAtReview = editing?.id?.let { it == openReviewFor } == true, revision = editingRevision, onSaved = {
@@ -944,8 +1010,16 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 }
                 6 -> {
                     val current = session
-                    if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
-                    else ListingsPanel(
+                    if (current == null) LoginRequired(onGoToLogin = { returnAfterLogin=6;tab = 4 })
+                    else Column(Modifier.fillMaxSize()) {
+                        Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            FilterChip(selected=!showCategoryBookmarks,onClick={showCategoryBookmarks=false},label={Text("خودرو")})
+                            FilterChip(selected=showCategoryBookmarks,onClick={showCategoryBookmarks=true},label={Text("سایر آگهی‌ها")})
+                        }
+                        Box(Modifier.weight(1f)) {
+                        if(showCategoryBookmarks)key(categoryBookmarkRevision){
+                            NativeCategoryBookmarks(api,categorySocial,current,{marketDetail=it},{marketComments=it})
+                        }else ListingsPanel(
                         cars = favorites,
                         social = social,
                         onSocialLogin = { selected = null; tab = 4 },
@@ -965,11 +1039,18 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         onPost = { tab = 0 },
                         title = "نشان‌های من"
                     )
+                    }}
                 }
                 4 -> AccountPanel(
                     api = api,
                     session = session,
-                    onLogin = { completeSignIn(it); tab = 4 },
+                    onLogin = {
+                        completeSignIn(it)
+                        tab=if(returnAfterLogin in setOf(2,6,11))returnAfterLogin else 4
+                        if(tab==11)marketDetail=pendingMarketLogin
+                        pendingMarketLogin=null
+                        returnAfterLogin=-1
+                    },
                     sessionRecovery = sessionRecovery,
                     onNavigate = { tab = it },
                     supportMessage = supportMessage,
@@ -977,6 +1058,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     onLogout = {
                         val current = session
                         showReauth = false; reauthUser = null; session = null; store.clear(); mine = emptyList();
+                        marketDetail=null;marketComments=null;pendingMarketLogin=null;returnMarketDetail=null
                         favoriteIds = emptySet(); favorites = emptyList();
                         mineRefreshJob?.cancel(); mineRefreshGeneration++; mineOwner = null
                         mineLoading = false; mineMoreLoading = false; mineNext = null
@@ -988,7 +1070,12 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         }
                     }
                 )
-                9 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
+                9 -> MarketplaceDiscoverHub(onNativeDiscover = { tab = 10 }, onRadar = { tab = 8 },
+                    onOpen = launchMarketplace)
+                11 -> NativeCategoryBrowse(MarketplaceDestination.valueOf(selectedMarket),api,session,social,favoriteIds,favoriteBusy,
+                    ::toggleListingFavorite,{tab=4},{commentsCar=it},{selected=it},::chooseMarket,categorySocial,
+                    {marketDetail=it},::categoryLogin,{marketComments=it},launchMarketplace)
+                10 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
                 8 -> {
                     val current = session
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
@@ -1176,6 +1263,11 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             }
         }
     }
+    marketDetail?.let {ad->NativeMarketDetail(ad,api,onClose={marketDetail=null},social=categorySocial,
+        session=session,onLogin={categoryLogin(ad)},onComments={marketDetail=null;returnMarketDetail=ad;marketComments=ad},
+        onBookmarkChanged={categoryBookmarkRevision++})}
+    marketComments?.let{ad->NativeCommentsDialog(categorySocial,ad.cardPresentation(),session,
+        {categoryLogin(ad)},{marketComments=null;marketDetail=returnMarketDetail;returnMarketDetail=null})}
     commentsCar?.let { car -> NativeCommentsDialog(social, car, session, { selected = null; tab = 4 }, { commentsCar = null }) }
     expandedPhoto?.let { (photoCar, photoIndex) ->
         ListingPhotoViewer(photoCar, photoIndex,
@@ -1339,7 +1431,8 @@ private fun ListingsPanel(
     onComments: (Car) -> Unit = {},
     fullWidth: Boolean = false,
     ownerCategory: OwnerListingCategory? = null,
-    onOwnerCategory: (OwnerListingCategory) -> Unit = {}
+    onOwnerCategory: (OwnerListingCategory) -> Unit = {},
+    browseHeader: (@Composable () -> Unit)? = null
 ) {
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var brandFilter by rememberSaveable { mutableStateOf("") }
@@ -1433,6 +1526,7 @@ private fun ListingsPanel(
     }
     LazyColumn(Modifier.fillMaxSize(), state = feedState, contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item(key = "listing-controls") { Column(Modifier.fillMaxWidth()) {
+        browseHeader?.invoke()
         if (!searching && title == "جدیدترین آگهی‌های خودرو") {
             OutlinedButton(onClick = onOpenSearch,
                 modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 6.dp)) {
@@ -1458,7 +1552,7 @@ private fun ListingsPanel(
                 }
             }
             Box(Modifier.padding(12.dp)) {
-                VehicleBrandField(search, "نام برند، مدل، تیپ یا شهر", onSearchChange)
+                VehicleBrandField(search, "نام برند، مدل، تیپ یا شهر", onChange=onSearchChange)
             }
         }
         Row(
@@ -1815,7 +1909,7 @@ private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> U
         onClick = { older = false; open = true },
         modifier = Modifier.fillMaxWidth()
     ) {
-        Text(selected?.let { "$fieldLabel: ${label(it)}" } ?: fieldLabel)
+        Text(requiredFieldLabel(selected?.let { "$fieldLabel: ${label(it)}" } ?: fieldLabel,true))
     }
     if (open) AlertDialog(
         onDismissRequest = { open = false },
@@ -1864,23 +1958,36 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
     val context = LocalContext.current
     val focusManager = LocalFocusManager.current
     val scope = rememberCoroutineScope()
-    var title by rememberSaveable(editing?.id) { mutableStateOf(editing?.title.orEmpty()) }
-    var make by rememberSaveable(editing?.id) { mutableStateOf(editing?.make.orEmpty()) }
-    var model by rememberSaveable(editing?.id) { mutableStateOf(editing?.model.orEmpty()) }
-    var trim by rememberSaveable(editing?.id) { mutableStateOf(editing?.trim.orEmpty()) }
-    var mileage by rememberSaveable(editing?.id) { mutableStateOf(editing?.mileageKm?.toString().orEmpty()) }
-    var engineCc by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.engineCc?.toString().orEmpty()) }
-    var powerHp by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.powerHp.orEmpty()) }
-    var bodyCondition by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.body.orEmpty()) }
-    var technicalCondition by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.technical.orEmpty()) }
-    var comprehensive by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.comprehensive.orEmpty()) }
-    var thirdParty by rememberSaveable(editing?.id) { mutableStateOf(editing?.condition?.thirdParty.orEmpty()) }
+    val store=remember(context,session.userId){LocalVehicleDraftStore(context,session.userId)}
+    val localForm=remember(session.userId,editing?.id){if(editing==null && revision==null)store.load() else null}
+    fun initial(field:String,default:String)=localForm?.fields?.get(field) ?: default
+
+    var title by rememberSaveable(editing?.id) { mutableStateOf(initial("title",editing?.title.orEmpty())) }
+    var make by rememberSaveable(editing?.id) { mutableStateOf(initial("make",editing?.make.orEmpty())) }
+    var model by rememberSaveable(editing?.id) { mutableStateOf(initial("model",editing?.model.orEmpty())) }
+    var trim by rememberSaveable(editing?.id) { mutableStateOf(initial("trim",editing?.trim.orEmpty())) }
+    var mileage by rememberSaveable(editing?.id) { mutableStateOf(initial("mileage",editing?.mileageKm?.toString().orEmpty())) }
+    var engineCc by rememberSaveable(editing?.id) { mutableStateOf(initial("engineCc",editing?.condition?.engineCc?.toString().orEmpty())) }
+    var powerHp by rememberSaveable(editing?.id) { mutableStateOf(initial("powerHp",editing?.condition?.powerHp.orEmpty())) }
+    var bodyCondition by rememberSaveable(editing?.id) { mutableStateOf(initial("bodyCondition",editing?.condition?.body.orEmpty())) }
+    var technicalCondition by rememberSaveable(editing?.id) { mutableStateOf(initial("technicalCondition",editing?.condition?.technical.orEmpty())) }
+    var comprehensive by rememberSaveable(editing?.id) { mutableStateOf(initial("comprehensive",editing?.condition?.comprehensive.orEmpty())) }
+    var thirdParty by rememberSaveable(editing?.id) { mutableStateOf(initial("thirdParty",editing?.condition?.thirdParty.orEmpty())) }
     val condition = VehicleCondition(engineCc.toIntOrNull(), powerHp.takeIf { it.isNotBlank() }, bodyCondition.takeIf { it.isNotBlank() }, technicalCondition.takeIf { it.isNotBlank() }, comprehensive.takeIf { it.isNotBlank() }, thirdParty.takeIf { it.isNotBlank() })
-    var vehicleStatus by rememberSaveable(editing?.id) { mutableStateOf(editing?.vehicleStatus ?: "ready") }
-    var description by rememberSaveable(editing?.id) { mutableStateOf(editing?.description.orEmpty()) }
-    var year by rememberSaveable(editing?.id) { mutableStateOf(editing?.year?.toString().orEmpty()) }
-    var city by rememberSaveable(editing?.id) { mutableStateOf(editing?.city.orEmpty()) }
-    var country by rememberSaveable(editing?.id) { mutableStateOf(editing?.country ?: "ایران") }
+    var vehicleStatus by rememberSaveable(editing?.id) { mutableStateOf(initial("vehicleStatus",editing?.vehicleStatus ?: "ready")) }
+    var description by rememberSaveable(editing?.id) { mutableStateOf(initial("description",editing?.description.orEmpty())) }
+    var year by rememberSaveable(editing?.id) { mutableStateOf(initial("year",editing?.year?.toString().orEmpty())) }
+    var city by rememberSaveable(editing?.id) { mutableStateOf(initial("city",editing?.city.orEmpty())) }
+    var country by rememberSaveable(editing?.id) { mutableStateOf(initial("country",editing?.country ?: "ایران")) }
+    val iranCatalog = remember(context) { runCatching {
+        context.assets.open("iran-provinces-cities.json").bufferedReader().use { parseIranLocationData(it.readText()) }
+    }.getOrDefault(emptyMap()) }
+    var province by rememberSaveable(editing?.id) { mutableStateOf(initial("province",inferredProvince(city,iranCatalog))) }
+    fun changeCountry(value: String) {
+        if(country != value) { country=value; city=""; province="" }
+    }
+    val fixedLocationValid = validListingLocation(country,province,city,iranCatalog)
+
     var verifiedPhone by remember(session.userId, session.accessToken) { mutableStateOf<String?>(null) }
     var contactLoading by remember(session.accessToken) { mutableStateOf(true) }
     var contactError by remember(session.accessToken) { mutableStateOf(false) }
@@ -1898,23 +2005,63 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
     }
     val currency = editing?.currency?.takeIf { it.isNotBlank() } ?: "IRR"
     var price by rememberSaveable(editing?.id) {
-        mutableStateOf(editing?.price?.toBigDecimalOrNull()
-            ?.let { if (currency == "IRR") it.divide(BigDecimal.TEN) else it }?.toPlainString().orEmpty())
+        mutableStateOf(initial("price",editing?.price?.toBigDecimalOrNull()
+            ?.let { if (currency == "IRR") it.divide(BigDecimal.TEN) else it }?.toPlainString().orEmpty()))
     }
-    var negotiable by rememberSaveable(editing?.id) { mutableStateOf(editing?.priceNegotiable ?: false) }
+    var negotiable by rememberSaveable(editing?.id) { mutableStateOf(localForm?.fields?.get("negotiable")?.toBooleanStrictOrNull() ?: editing?.priceNegotiable ?: false) }
+    val newDraftAttemptId = rememberSaveable(session.userId,editing?.id) { localForm?.id ?: java.util.UUID.randomUUID().toString() }
+    var newDraftAttempted by rememberSaveable(session.userId,editing?.id) { mutableStateOf(localForm?.attempted ?: false) }
     val photoCheckpoint = remember(context, session.userId) { DraftPhotoCheckpoint(context, session.userId) }
-    val checkpointKey = revision?.id?.let { "revision:$it" } ?: editing?.id
+    val checkpointKey = revision?.id?.let { "revision:$it" } ?: editing?.id ?: newDraftAttemptId
     val restoredPhotos = remember(checkpointKey, session.userId) {
-        if (checkpointKey != null && editing != null) photoCheckpoint.restore(checkpointKey, editing.imagePaths) else null
+        if(editing==null)photoCheckpoint.restoreLocal(checkpointKey) else photoCheckpoint.restore(checkpointKey, editing.imagePaths)
     }
     var photos by rememberSaveable(editing?.id, stateSaver = DraftPhotoListSaver) {
         mutableStateOf(restoredPhotos ?: editing?.imagePaths.orEmpty().map { DraftPhoto(path = it) })
     }
     var photoErrors by remember(editing?.id) { mutableStateOf<Map<String, String>>(emptyMap()) }
-    var draftId by rememberSaveable(editing?.id) { mutableStateOf(editing?.id) }
-    var step by rememberSaveable(editing?.id, startAtReview) { mutableIntStateOf(if (startAtReview) 2 else 0) }
+    var draftId by rememberSaveable(editing?.id) { mutableStateOf(editing?.id ?: localForm?.serverId) }
+
+    var step by rememberSaveable(editing?.id, startAtReview) { mutableIntStateOf(localForm?.step ?: if (startAtReview) 2 else 0) }
     var working by remember { mutableStateOf(false) }
-    var info by remember { mutableStateOf(if (restoredPhotos != null) "صف عکس‌های ذخیره‌شده روی این گوشی بازیابی شد؛ برای ادامه، ذخیره را بزن." else "") }
+    var info by remember { mutableStateOf(if(localForm!=null) "پیش‌نویس ذخیره‌شده روی این گوشی بازیابی شد." else if(restoredPhotos!=null) "صف عکس‌های ذخیره‌شده روی این گوشی بازیابی شد." else "") }
+    val newFields=mapOf("title" to title,"make" to make,"model" to model,"trim" to trim,"mileage" to mileage,
+        "engineCc" to engineCc,"powerHp" to powerHp,"bodyCondition" to bodyCondition,"technicalCondition" to technicalCondition,
+        "comprehensive" to comprehensive,"thirdParty" to thirdParty,"vehicleStatus" to vehicleStatus,
+        "description" to description,"year" to year,"city" to city,"country" to country,"province" to province,
+        "price" to price,"negotiable" to negotiable.toString())
+    var completed by remember{mutableStateOf(false)}
+    var recoveredFinished by remember{mutableStateOf(false)}
+    fun persistNewForm() {
+        if(editing==null && revision==null && !completed) {
+            store.save(LocalVehicleDraft(newDraftAttemptId,newDraftAttempted,draftId,newFields,step))
+        }
+    }
+    LaunchedEffect(newFields,photos,step,newDraftAttempted,draftId,working,completed) {
+        if(!working && !completed) try {
+            if(editing==null && revision==null && (localForm!=null || newDraftAttempted ||
+                newFields.filterKeys{it !in setOf("country","vehicleStatus","negotiable")}.values.any{it.isNotBlank()} || photos.isNotEmpty()))persistNewForm()
+            if(photos.isNotEmpty() || photoCheckpoint.hasCheckpoint(checkpointKey))
+                photoCheckpoint.saveSelection(checkpointKey,photos,editing?.imagePaths.orEmpty())
+        } catch (_:Exception) {
+            info="ذخیره محلی فرم یا عکس‌ها ناموفق بود. اطلاعات هنوز در فرم هستند؛ دوباره ذخیره را امتحان کن."
+        }
+    }
+    val preparedPhotos=remember(context,session.userId,checkpointKey){PreparedDraftPhotos(context,session.userId,checkpointKey)}
+    val prepStatus=remember(checkpointKey){mutableStateMapOf<String,String>()}
+    val pendingKeys=photos.filter{it.path==null && it.uri!=null}
+    LaunchedEffect(pendingKeys,completed) {
+        if(completed) return@LaunchedEffect
+        preparedPhotos.prune(photos)
+        for(photo in pendingKeys) {
+            prepStatus[photo.id]="در حال آماده‌سازی عکس…"
+            try {
+                preparedPhotos.bytes(photo)
+                prepStatus[photo.id]="آمادهٔ ارسال"
+            } catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+            catch(_:Exception){prepStatus[photo.id]="آماده‌سازی ناموفق؛ دوباره در زمان ذخیره تلاش می‌شود"}
+        }
+    }
     var uploadProgress by remember { mutableStateOf("") }
     var processedPhotos by remember { mutableIntStateOf(0) }
     var totalUploadPhotos by remember { mutableIntStateOf(0) }
@@ -1931,8 +2078,8 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                         info = "این آگهی در وضعیت قابل ارسال نیست."
                     } else if (revision == null && send && contactLoading) {
                         info = "در حال بررسی اطلاعات تماس حساب…"
-                    } else if (revision == null && send && contactAssertion == null && session.email.isBlank()) {
-                        info = "برای ارسال آگهی بدون شماره، با حساب ایمیلی وارد شو."
+                    } else if (revision == null && send && contactAssertion == null) {
+                        info = "شماره تأییدشدهٔ حساب برای ارسال لازم است. پیش‌نویس را ذخیره کن و از پلاک من با حساب پیامکی وارد شو."
                     } else if (send && photos.isEmpty()) {
                         info = "برای ارسال آگهی دست‌کم یک عکس خودرو اضافه کن."
                     } else if (!validVehicleNumbers(engineCc, powerHp)) {
@@ -1940,9 +2087,9 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                     } else if (!negotiable && listingPriceExceedsStorage(p, currency)) {
                         info = listingPriceLimitMessage(currency)
                     } else if (title.isBlank() || make.isBlank() || model.isBlank() ||
-                        y == null || y !in 1950..2100 || country.isBlank() || city.isBlank() ||
+                        y == null || y !in 1950..2100 || !fixedLocationValid ||
                         (mileage.isNotBlank() && mileage.toIntOrNull() == null) || (!negotiable && (p == null || p <= BigDecimal.ZERO))) {
-                        info = "عنوان، برند، مدل، سال، کارکرد، کشور، شهر و قیمت را درست وارد کن."
+                        info = "عنوان، برند، مدل، سال، کارکرد، کشور، استان و شهر و قیمت را درست وارد کن."
                     } else {
                         focusManager.clearFocus()
                         working = true
@@ -1963,7 +2110,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                         uploadProgress = "در حال ارسال عکس ${processedPhotos + 1} از ${pending.size}…"
                                         try {
                                             val path = api.uploadPublishedRevisionPhoto(session, revision, context.contentResolver,
-                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
+                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation, preparedPhotos.bytes(photo))
                                             photos = photos.map { if (it.id == photo.id) it.copy(path = path) else it }
                                             photoCheckpoint.save(key, photos, revision.snapshot.imagePaths)
                                         } catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
@@ -1977,20 +2124,44 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                     val fields = api.sellerListingFields(title, make, model, y, storedPrice, country, city,
                                         trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
                                     api.submitPublishedRevision(session, revision, fields, photos.mapNotNull { it.path })
+                                    completed=true
                                     photoCheckpoint.clear(key)
+                                    preparedPhotos.prune(emptyList())
                                     Toast.makeText(context, "ویرایش برای بررسی ارسال شد. آگهی فعلی بدون تغییر می‌ماند.", Toast.LENGTH_LONG).show()
                                     onSaved()
                                     return@launch
                                 }
+                                // An earlier attempt may already be awaiting moderation or published,
+                                // including a lost submit acknowledgment after an app restart.
+                                // Never modify that through the recovered new-form route.
+                                if(editing==null && newDraftAttempted) {
+                                    val existing=api.mine(session,pageSize=1,listingId=newDraftAttemptId).singleOrNull()
+                                    if(existing!=null && (existing.listingStatus!="draft" || existing.submitted || existing.review!=null)) {
+                                        recoveredFinished=true
+                                        info="آگهی قبلاً وارد چرخه بررسی شده؛ برای ادامه آگهی‌های من را باز کن. اطلاعات محلی تا انتخاب تو محفوظ است."
+                                        return@launch
+                                    }
+                                }
                                 val savedId = draftId
                                 var lastKnownAttached = emptyList<String>()
                                 val id = if (savedId == null) {
-                                    api.createDraft(session, title, make, model, y, storedPrice, country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
-                                        .also { draftId = it }
+                                    photoCheckpoint.saveSelection(newDraftAttemptId,photos,emptyList())
+                                    val wasAttempted = newDraftAttempted
+                                    newDraftAttempted = true
+                                    persistNewForm()
+                                    val result = api.createDraft(session, title, make, model, y, storedPrice, country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency, newDraftAttemptId, wasAttempted)
+                                    draftId=result.id
+                                    lastKnownAttached=result.photos
+                                    persistNewForm()
+                                    result.id
                                 } else {
                                     lastKnownAttached = api.updateDraft(session, savedId, title, make, model, y, storedPrice,
                                         country, city, contactAssertion, trim, mileage.toIntOrNull(), description, vehicleStatus, condition, currency)
                                     savedId
+                                }
+                                if(photoCheckpoint.hasCheckpoint(id) && photoCheckpoint.restore(id,lastKnownAttached)==null) {
+                                    info="عکس‌های پیش‌نویس در دستگاه دیگری تغییر کرده‌اند؛ برای جلوگیری از حذف عکس، آن را از آگهی‌های من دوباره باز کن."
+                                    return@launch
                                 }
                                 val retryingPhotoUpload = photoErrors.isNotEmpty() || restoredPhotos != null
                                 photoErrors = emptyMap()
@@ -2027,7 +2198,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                             processedPhotos++
                                         }) { photo ->
                                             api.uploadPhoto(session, context.contentResolver,
-                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation)
+                                                photo.uri ?: error("فایل عکس در دسترس نیست"), photo.id, photo.rotation, preparedPhotos.bytes(photo))
                                         }
                                         offset += wave.size
                                     }
@@ -2057,7 +2228,6 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                 }
                                 val missing = photos.count { it.path == null }
                                 if (missing == 0) {
-                                    photoCheckpoint.clear(id)
                                     if (send) {
                                         uploadProgress = "در حال ارسال آگهی برای بررسی…"
                                         try {
@@ -2086,6 +2256,10 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                     } else {
                                         Toast.makeText(context, "پیش‌نویس ذخیره شد.", Toast.LENGTH_SHORT).show()
                                     }
+                                    completed=true
+                                    if(editing==null && revision==null)store.clear(newDraftAttemptId)
+                                    photoCheckpoint.clear(id)
+                                    preparedPhotos.prune(emptyList())
                                     onSaved()
                                 }
                                 else info = "پیش‌نویس ذخیره شد؛ ${paths.size} از ${photos.size} عکس متصل است. $missing عکس ناموفق؛ دوباره ذخیره را بزن."
@@ -2097,7 +2271,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                                 info = if (revision != null) {
                                     "ارسال تغییرات تأیید نشد. آگهی فعلی همچنان بدون تغییر است."
                                 } else if (draftId == null) {
-                                    "ثبت پیش‌نویس انجام نشد؛ اتصال اینترنت و اطلاعات آگهی را بررسی کن و دوباره تلاش کن."
+                                    "ذخیره پیش‌نویس هنوز تأیید نشده؛ اطلاعات فرم و عکس‌ها را نگه داشتم. با اتصال اینترنت دوباره تلاش کن؛ همان شناسه استفاده می‌شود."
                                 } else if (pendingPhotos > 0) {
                                     "پیش‌نویس با شناسه ${draftId} ذخیره شده، اما ${pendingPhotos} عکس هنوز متصل نشده است. دوباره ذخیره را بزن؛ عکس‌های قبلی تکراری بارگذاری نمی‌شوند."
                                 } else {
@@ -2117,6 +2291,20 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         item {
             Text(if (editing == null) "ثبت آگهی خودرو" else "ویرایش آگهی",
                 fontSize = 21.sp, fontWeight = FontWeight.Bold, color = Navy)
+            if((localForm!=null && !newDraftAttempted || recoveredFinished) && !working) {
+                var confirmDiscard by remember { mutableStateOf(false) }
+                TextButton(onClick={confirmDiscard=true}) { Text(if(recoveredFinished)"رفتن به آگهی‌های من" else "شروع آگهی تازه") }
+                if(confirmDiscard) AlertDialog(onDismissRequest={confirmDiscard=false},title={Text("پیش‌نویس محلی حذف شود؟")},
+                    text={Text(if(recoveredFinished)"آگهی قبلی در سرور محفوظ می‌ماند؛ فقط فرم محلی کنار گذاشته می‌شود." else "فقط اطلاعات همین فرم که هنوز به سرور ارسال نشده پاک می‌شود.")},
+                    confirmButton={TextButton(onClick={
+                        confirmDiscard=false
+                        completed=true
+                        store.clear(newDraftAttemptId)
+                        photoCheckpoint.clear(newDraftAttemptId)
+                        scope.launch{preparedPhotos.prune(emptyList());onSaved()}
+                    }){Text("حذف پیش‌نویس محلی")}},
+                    dismissButton={TextButton(onClick={confirmDiscard=false}){Text("انصراف")}})
+            }
             if (revision?.rejectionReason?.isNotBlank() == true) Text("علت بازگشت: " + revision.rejectionReason)
             if (!keyboardVisible) Text(if (revision != null) "آگهی فعلی تا تأیید مدیر بدون تغییر می‌ماند."
                 else "در مرحله آخر آگهی را برای بررسی ارسال کن یا به‌صورت پیش‌نویس نگه دار.",
@@ -2133,9 +2321,9 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
             }
         }
         if (step == 0) {
-        item { ListingGuide(R.string.listing_guide_title) { NativeField("عنوان آگهی", title) { title = it } } }
-        item { ListingGuide(R.string.listing_guide_make) { VehicleBrandField(make, "برند خودرو") { if (it != make) { model = ""; trim = "" }; make = it } } }
-        item { ListingGuide(R.string.listing_guide_model) { VehicleDetailField(model, make, null, "مدل خودرو") { if (it != model) trim = ""; model = it } } }
+        item { ListingGuide(R.string.listing_guide_title) { NativeField("عنوان آگهی", title, required=true) { title = it } } }
+        item { ListingGuide(R.string.listing_guide_make) { VehicleBrandField(make, "برند خودرو",required=true) { if (it != make) { model = ""; trim = "" }; make = it } } }
+        item { ListingGuide(R.string.listing_guide_model) { VehicleDetailField(model, make, null, "مدل خودرو",required=true) { if (it != model) trim = ""; model = it } } }
         item { ListingGuide(R.string.listing_guide_trim) { VehicleDetailField(trim, make, model, "تیپ خودرو") { trim = it } } }
         item { ListingGuide(R.string.listing_guide_mileage) { NativeField("کارکرد (کیلومتر)", mileage, KeyboardType.Number) { mileage = it.filter(Char::isDigit) } } }
         item {
@@ -2152,14 +2340,25 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         }
         if (step == 1) {
         item {
-            ListingGuide(R.string.listing_guide_country) { NativeField("کشور", country) { country = it } }
+            ListingGuide(R.string.listing_guide_country) { NativeField("کشور", country,required=true) { changeCountry(it) } }
             Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(5.dp)) {
                 ListingPhone.preferredCountries.forEach { option ->
-                    FilterChip(selected = country == option, onClick = { country = option }, label = { Text(option) })
+                    FilterChip(selected = country == option, onClick = { changeCountry(option) }, label = { Text(option) })
                 }
             }
         }
-        item { ListingGuide(R.string.listing_guide_city) { NativeField("شهر", city) { city = it } } }
+        if(ListingPhone.region(country)=="IR") {
+            item {
+                if(iranCatalog.isEmpty()) Text("فهرست شهرها در دسترس نیست؛ لطفاً برنامه را دوباره باز کن.")
+                RequiredLocationPicker("استان",province,iranCatalog.keys.toList(),iranCatalog.isNotEmpty(),"listing-province") { value ->
+                    if(province!=value) { province=value;city="" }
+                }
+            }
+            item {
+                RequiredLocationPicker("شهر",city,iranCatalog[province].orEmpty(),province.isNotBlank(),"listing-city") { city=it }
+                if(city.isNotBlank() && !fixedLocationValid) Text("برای حفظ اطلاعات قبلی، شهر قدیمی نمایش داده شده؛ استان و شهر را مجدداً انتخاب کن.",fontSize=12.sp,color=Color(0xFFC62828))
+            }
+        } else item { ListingGuide(R.string.listing_guide_city) { NativeField("شهر", city,required=true) { city = it } } }
         item {
             Text("وضعیت خودرو", color = Navy)
             ListingGuideText(R.string.listing_guide_status)
@@ -2180,7 +2379,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         }
         if (!negotiable) item {
             ListingGuide(if (currency == "IRR") R.string.listing_guide_price else null) { NativeField(
-                if (currency == "IRR") "قیمت به تومان" else "قیمت به $currency", price, KeyboardType.Decimal, ListingPriceGrouping) {
+                if (currency == "IRR") "قیمت به تومان" else "قیمت به $currency", price, KeyboardType.Decimal, ListingPriceGrouping,required=true) {
                 normalizeListingPrice(it)?.let { normalized -> price = normalized }
             } }
         }
@@ -2194,7 +2393,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         }
         item {
             ListingGuideText(R.string.listing_guide_photos)
-            DraftPhotoEditor(photos, photoErrors, session.accessToken, !working) {
+            DraftPhotoEditor(photos, photoErrors, session.accessToken, !working, prepStatus) {
                 photos = it
                 photoErrors = photoErrors.filterKeys { id -> it.any { photo -> photo.id == id } }
             }
@@ -2214,9 +2413,9 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
                             "عنوان، برند، مدل و سال ساخت معتبر را وارد کن."
                         step == 0 && !validVehicleNumbers(engineCc, powerHp) -> "حجم و قدرت موتور را به صورت عدد معتبر وارد کن."
                         step == 1 && !negotiable && listingPriceExceedsStorage(p, currency) -> listingPriceLimitMessage(currency)
-                        step == 1 && (country.isBlank() || city.isBlank() ||
+                        step == 1 && (!fixedLocationValid ||
                             (!negotiable && (p == null || p <= BigDecimal.ZERO))) ->
-                            "کشور، شهر و قیمت را وارد کن."
+                            "کشور، استان و شهر را از فهرست و قیمت را وارد کن."
                         else -> ""
                     }
                     if (info.isBlank()) {
@@ -2238,7 +2437,7 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
             } else if (reviewAction != null) {
                 ListingAccountContact(verifiedPhone, contactLoading, contactError, emailAvailable = session.email.isNotBlank(),
                     enabled = !working, onRetry = { contactRefresh++ })
-                Button(modifier = Modifier.fillMaxWidth(), enabled = !working && !contactLoading && (verifiedPhone != null || session.email.isNotBlank()),
+                Button(modifier = Modifier.fillMaxWidth(), enabled = !working && !contactLoading && (verifiedPhone != null),
                     onClick = { saveListing(true) }) {
                     Text(if (working) "در حال انجام…" else if (reviewAction == "resubmit")
                         "ارسال مجدد برای بررسی" else "ارسال آگهی برای بررسی")
@@ -2302,11 +2501,12 @@ private fun NativeField(
     value: String,
     keyboard: KeyboardType = KeyboardType.Text,
     visualTransformation: VisualTransformation = VisualTransformation.None,
+    required:Boolean=false,
     onChange: (String) -> Unit
 ) {
     OutlinedTextField(
         value = value, onValueChange = onChange,
-        label = { Text(label) }, singleLine = true,
+        label = { Text(requiredFieldLabel(label,required)) }, singleLine = true,
         keyboardOptions = KeyboardOptions(keyboardType = keyboard),
         visualTransformation = visualTransformation,
         modifier = Modifier.fillMaxWidth(),
@@ -2323,6 +2523,7 @@ internal fun CarPhoto(
     cacheOnly: Boolean = false,
     galleryPreview: Boolean = false,
     warmup: ListingPhotoWarmup<androidx.compose.ui.graphics.ImageBitmap>? = null,
+    showWait: Boolean = false,
     onPhotoReady: () -> Unit = {}
 ) {
     val photoSize = when {
@@ -2372,6 +2573,7 @@ internal fun CarPhoto(
     if (pending != null && joined?.first !== pending && retry == 0) {
         Box(modifier.background(Pale, RoundedCornerShape(11.dp)), contentAlignment = Alignment.Center) {
             if (quickPreview != null) androidx.compose.foundation.Image(quickPreview, title, Modifier.fillMaxSize(), contentScale = contentScale)
+            else if (showWait) ListingPhotoWaiting()
             else if (!thumbnail) CircularProgressIndicator(Modifier.size(24.dp))
             else Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(ListingLine))
         }
@@ -2427,7 +2629,14 @@ internal fun CarPhoto(
             TextButton(onClick = { retry++ }, modifier = Modifier.align(Alignment.BottomCenter),
                 colors = ButtonDefaults.textButtonColors(containerColor = Pale)) { Text("دریافت دوبارهٔ عکس") }
         }
+        else if (!loaded && quickPreview == null && showWait && !cacheOnly) ListingPhotoWaiting()
         else if (!loaded && quickPreview == null && !thumbnail) CircularProgressIndicator(Modifier.size(24.dp))
         else if (!loaded && quickPreview == null && thumbnail) Box(Modifier.size(24.dp).clip(RoundedCornerShape(6.dp)).background(ListingLine))
     }
+}
+
+@Composable
+internal fun ListingPhotoWaiting() {
+    CircularProgressIndicator(Modifier.size(22.dp).testTag("gallery-photo-wait")
+        .semantics { contentDescription = "در حال دریافت عکس" }, color = Color(0xFF16834E), strokeWidth = 2.dp)
 }

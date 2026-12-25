@@ -25,6 +25,32 @@ internal class DraftPhotoCheckpoint(context: Context, private val owner: String)
         check(prefs.edit().putString(key(draft), json.toString()).commit()) { "ذخیره محلی صف عکس ناموفق بود" }
     }
 
+    fun hasCheckpoint(draft: String): Boolean = prefs.contains(key(draft))
+
+    // Only the local unfinished form uses this method. Before a server attach/update,
+    // the owner-read paths are checked again against the stored baseline.
+    fun restoreLocal(draft: String): List<DraftPhoto>? {
+        val raw = prefs.getString(key(draft), null) ?: return null
+        val base = runCatching {
+            val a=JSONObject(raw).getJSONArray("attached")
+            require(a.length()<=8)
+            (0 until a.length()).map(a::getString)
+        }.getOrNull() ?: return null
+        return restore(draft,base)
+    }
+
+    fun saveSelection(draft:String,photos:List<DraftPhoto>,initialAttached:List<String>) {
+        val raw=prefs.getString(key(draft),null)
+        val state=raw?.let{JSONObject(it)}
+        val base=state?.getJSONArray("attached")
+        val uncertain=state?.optJSONArray("uncertain")
+        val attached=base?.let{(0 until it.length()).map(it::getString)} ?: initialAttached
+        val attempts=uncertain?.let { a -> (0 until a.length()).map { i ->
+            val arr=a.getJSONArray(i);(0 until arr.length()).map(arr::getString)
+        }} ?: emptyList()
+        save(draft,photos,attached,attempts)
+    }
+
     fun restore(draft: String, serverPaths: List<String>): List<DraftPhoto>? {
         val raw = prefs.getString(key(draft), null) ?: return null
         return runCatching {

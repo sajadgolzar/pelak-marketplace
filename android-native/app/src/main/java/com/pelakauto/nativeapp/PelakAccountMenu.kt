@@ -46,6 +46,7 @@ internal fun PelakAccountMenu(
     onShowroomHandled: () -> Unit = {}
 ) {
     val context = LocalContext.current
+    val launchMarketplace=rememberMarketplaceLauncher()
     val email = session.email
     val pushScope = rememberCoroutineScope()
     fun osAllowsAlerts() = NotificationManagerCompat.from(context).areNotificationsEnabled() &&
@@ -134,7 +135,10 @@ internal fun PelakAccountMenu(
         AccountEntry("اعلان‌های پلاک", Icons.Outlined.Notifications, "notifications"),
         AccountEntry("پروفایل اجتماعی", Icons.Outlined.Person, "social"),
         AccountEntry("آگهی‌های من", Icons.Outlined.ListAlt, "mine"),
-        AccountEntry("رادار خودرو (آزمایشی)", Icons.Outlined.Search, "radar"),
+        AccountEntry("مدیریت سایر آگهی‌ها · وب", Icons.Outlined.ListAlt, "market-owner"),
+        AccountEntry("گاراژ من · وب", Icons.Outlined.DirectionsCar, "garage"),
+        AccountEntry("کسب‌وکارهای مجازی · وب", Icons.Outlined.Storefront, "business-store"),
+        AccountEntry("رادار خودرو", Icons.Outlined.Search, "radar"),
         AccountEntry("آمار آگهی‌های من", Icons.Outlined.BarChart, "insights"),
         AccountEntry(ShowroomDestination.REGISTER.label, Icons.Outlined.Storefront, ShowroomDestination.REGISTER.page),
         AccountEntry(ShowroomDestination.MANAGE.label, Icons.Outlined.Storefront, ShowroomDestination.MANAGE.page),
@@ -196,6 +200,9 @@ internal fun PelakAccountMenu(
     fun openEntry(action: String) {
         when (action) {
             "mine" -> onNavigate(3)
+            "market-owner" -> launchMarketplace(MarketplaceDestination.MANAGE)
+            "garage" -> launchMarketplace(MarketplaceDestination.GARAGE)
+            "business-store" -> launchMarketplace(MarketplaceDestination.BUSINESSES)
             "radar" -> onNavigate(8)
             "favorites" -> onNavigate(6)
             "recent" -> onNavigate(7)
@@ -212,8 +219,8 @@ internal fun PelakAccountMenu(
         }
     }
     val sections = listOf(
-        "حساب و آگهی‌ها" to listOf("social", "mine", "insights"),
-        "نمایشگاه" to listOf(ShowroomDestination.REGISTER.page, ShowroomDestination.MANAGE.page),
+        "حساب و آگهی‌ها" to listOf("social", "mine", "market-owner", "insights", "garage"),
+        "نمایشگاه و فروشگاه" to listOf(ShowroomDestination.REGISTER.page, ShowroomDestination.MANAGE.page, "business-store", "team-invitations"),
         "ذخیره‌ها و جست‌وجو" to listOf("favorites", "recent", "radar"),
         "تنظیمات و پشتیبانی" to listOf("notifications", "settings", "help", "safety", "news", "share", "about")
     )

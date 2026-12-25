@@ -5,6 +5,7 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.async
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -141,6 +142,31 @@ internal class PelakApi {
         result
     }
 
+    suspend fun categorySocial(action:String,data:JSONObject=JSONObject(),session:PelakSession?=null):Any =
+        withContext(Dispatchers.IO) {
+            validateCategorySocialRequest(action,data,session)
+            val raw=perform("/rest/v1/rpc/pelak_category_social_api_v1","POST",
+                JSONObject().put("p_action",action).put("p_data",data),session?.accessToken)
+            validateCategorySocialResponse(action,data,org.json.JSONTokener(raw).nextValue())
+        }
+
+    suspend fun reportCategoryListing(session:PelakSession,id:String,reason:String):Boolean=withContext(Dispatchers.IO) {
+        require(marketUuid.matches(id) && reason.trim().length in 8..500)
+        val raw=perform("/rest/v1/rpc/pelak_category_report_listing","POST",
+            JSONObject().put("p_listing",id).put("p_reason",reason.trim()),session.accessToken)
+        org.json.JSONTokener(raw).nextValue() as? Boolean ?: error("Report not acknowledged")
+    }
+
+    suspend fun publicMarketByIds(ids:List<String>):List<NativeMarketAd> = withContext(Dispatchers.IO) {
+        require(ids.size<=20 && ids.all(marketUuid::matches))
+        if(ids.isEmpty())return@withContext emptyList()
+        val expires=java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",java.util.Locale.US)
+            .apply{timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
+        parsePublicMarketAds(perform("/rest/v1/pelak_category_public_listings?select=id,category,title,city,details,intent,amount_toman,photo_paths,published_at"+
+            "&id=in.("+ids.distinct().joinToString(",")+")&or=(expires_at.is.null,expires_at.gt."+Uri.encode(expires)+")&limit=20"))
+            .filter{it.id in ids}
+    }
+
     suspend fun socialProfile(action: String, data: JSONObject = JSONObject(), session: PelakSession): Any = withContext(Dispatchers.IO) {
         require(action in setOf("avatar", "inbox", "mark_read"))
         val raw = perform("/rest/v1/rpc/pelak_social_profile_v1", "POST",
@@ -151,7 +177,7 @@ internal class PelakApi {
     }
 
     private fun checkedAvatarPath(path: String): String {
-        require(path.matches(Regex("[0-9a-fA-F-]{36}/avatar\\.jpg")))
+        require(path.substringAfterLast("/")=="avatar.jpg" && path.count{it=='/'}==1 && marketUuid.matches(path.substringBefore("/")))
         return path
     }
 
@@ -243,6 +269,97 @@ internal class PelakApi {
                 filters.parameters() + "&limit=" + pageSize.coerceIn(1,100) +
                 "&offset=" + offset.coerceAtLeast(0)))
         }
+    // Only the existing public projections are used. No new database policy,
+    // service-role credential, user write, or API provider is introduced.
+    suspend fun publicMarketPage(destination: MarketplaceDestination, text: String, city: String,
+        cursor: NativeMarketCursor?): List<NativeMarketRow> = withContext(Dispatchers.IO) {
+        kotlinx.coroutines.coroutineScope {
+            val word = marketSearchTerm(text)
+            val town = marketSearchTerm(city)
+            val expires = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",java.util.Locale.US)
+                .apply {timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
+            val base = "&or=(expires_at.is.null,expires_at.gt." + Uri.encode(expires) + ")" +
+                (if (town.isBlank()) "" else "&city=ilike.*" + Uri.encode(town) + "*") +
+                (cursor?.parameters() ?: "") + "&order=published_at.desc.nullslast,id.desc&limit=18"
+            val cars = async {
+                if (destination != MarketplaceDestination.ALL) emptyList() else {
+                    val search = if (word.isBlank()) "" else "&or=(" +
+                        listOf("title","make","model","trim","city").joinToString(","){it+".ilike.*"+Uri.encode(word)+"*"} + ")"
+                    parseCars(perform("/rest/v1/listings?select=" + carFields + "&listing_status=eq.published" + base + search))
+                }
+            }
+            val ads = async {
+                val categories = marketCategoryFilter(destination)
+                if (categories.isEmpty()) emptyList() else {
+                    val search = if (word.isBlank()) "" else "&or=(" +
+                        listOf("title","city","details").joinToString(","){it+".ilike.*"+Uri.encode(word)+"*"} + ")"
+                    parsePublicMarketAds(perform("/rest/v1/pelak_category_public_listings?select=id,category,title,city,details,intent,amount_toman,photo_paths,published_at" +
+                        "&category=in.(" + categories.joinToString(",") + ")" + base + search))
+                }
+            }
+            mergeMarketRows(cars.await(),ads.await())
+        }
+    }
+
+    suspend fun publicMarketContact(ad: NativeMarketAd): String? = withContext(Dispatchers.IO) {
+        require(marketUuid.matches(ad.id) && ad.category in publicMarketCategories)
+        val expires = java.text.SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss'Z'",java.util.Locale.US)
+            .apply {timeZone=java.util.TimeZone.getTimeZone("UTC")}.format(java.util.Date())
+        val rows=JSONArray(perform("/rest/v1/pelak_category_public_listings?select=contact_phone" +
+            "&id=eq." + ad.id + "&category=eq." + ad.category +
+            "&or=(expires_at.is.null,expires_at.gt." + Uri.encode(expires) + ")&limit=1"))
+        rows.optJSONObject(0)?.optString("contact_phone")?.takeIf(::marketContactValid)
+    }
+
+    suspend fun publicCategoryPhoto(id: String, path: String): String? = withContext(Dispatchers.IO) {
+        require(marketPhotoPath(id,path))
+        val response = JSONObject(perform("/storage/v1/object/sign/pelak-category-photos/" + Uri.encode(path,"/"),
+            "POST",JSONObject().put("expiresIn",300).put("transform",JSONObject().put("width",640).put("quality",68).put("resize","contain"))))
+        val signed = response.optString("signedURL")
+        val url = when {
+            signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
+            signed.startsWith("/object/sign/") || signed.startsWith("/render/image/sign/") -> PelakConfig.API_ROOT + "/storage/v1" + signed
+            signed.startsWith(PelakConfig.API_ROOT + "/storage/v1/") -> signed
+            else -> return@withContext null
+        }
+        val uri = Uri.parse(url)
+        val trusted = uri.scheme == "https" && uri.host == Uri.parse(PelakConfig.API_ROOT).host &&
+            (uri.path?.startsWith("/storage/v1/object/sign/pelak-category-photos/") == true ||
+                uri.path?.startsWith("/storage/v1/render/image/sign/pelak-category-photos/") == true)
+        url.takeIf {trusted}
+    }
+
+    suspend fun publicMarketStorefronts(destination: MarketplaceDestination): List<PublicShowroomCard> = withContext(Dispatchers.IO) {
+        val scope = marketStorefrontScope(destination)
+        if(scope.isEmpty()) return@withContext emptyList()
+        val filter = when(destination) {
+            MarketplaceDestination.PROPERTY -> "&or=(category.eq.property,and(category.eq.business,trade_key.eq.realestate))"
+            MarketplaceDestination.MOTOR -> "&category=eq.motor"
+            MarketplaceDestination.MARKET -> "&or=(category.eq.parts,and(category.eq.business,or(trade_key.is.null,trade_key.neq.realestate)))"
+            else -> return@withContext emptyList()
+        }
+        parsePublicMarketStorefronts(perform("/rest/v1/pelak_public_category_storefronts?select=id,category,name,city,trade_key,avatar_path" +
+            filter + "&order=city.asc,name.asc,id.asc&limit=100"),scope)
+    }
+    suspend fun publicMarketStorefrontAvatar(entry: PublicShowroomCard): String? = withContext(Dispatchers.IO) {
+        val path=entry.avatarPath ?: return@withContext null
+        if(!marketPhotoPath(entry.slug,path)) return@withContext null
+        val response=JSONObject(perform("/storage/v1/object/sign/pelak-storefront-avatars/" + Uri.encode(path,"/"),
+            "POST",JSONObject().put("expiresIn",120).put("transform",JSONObject().put("width",64).put("height",64).put("quality",68).put("resize","cover"))))
+        val signed=response.optString("signedURL")
+        val url=when {
+            signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
+            signed.startsWith("/object/sign/") || signed.startsWith("/render/image/sign/") -> PelakConfig.API_ROOT + "/storage/v1" + signed
+            signed.startsWith(PelakConfig.API_ROOT + "/storage/v1/") -> signed
+            else -> return@withContext null
+        }
+        val uri=Uri.parse(url)
+        val trusted=uri.scheme=="https" && uri.host==Uri.parse(PelakConfig.API_ROOT).host &&
+            (uri.path?.startsWith("/storage/v1/object/sign/pelak-storefront-avatars/")==true ||
+                uri.path?.startsWith("/storage/v1/render/image/sign/pelak-storefront-avatars/")==true)
+        url.takeIf {trusted}
+    }
+
     private fun radarOwner(session: PelakSession) = "&user_id=eq." + Uri.encode(session.userId)
     suspend fun radarRules(session: PelakSession): List<RadarRule> = withContext(Dispatchers.IO) {
         val rows = JSONArray(perform("/rest/v1/pelak_radar_rules?select=id,slot,make,model,city,max_budget_toman,active,notify_new,notify_price_drop,notify_device&order=slot&limit=20" + radarOwner(session), jwt=session.accessToken))
@@ -592,14 +709,30 @@ internal class PelakApi {
         session: PelakSession, title: String, make: String, model: String,
         year: Int, priceRials: String?, country: String, city: String, consentedPhone: String?,
         trim: String = "", mileageKm: Int? = null, description: String = "",
-        vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition(), currency: String = "IRR"
-    ): String = withContext(Dispatchers.IO) {
+        vehicleStatus: String = "ready", condition: VehicleCondition = VehicleCondition(), currency: String = "IRR",
+        attemptId: String, alreadyAttempted: Boolean
+    ): DraftCreation = withContext(Dispatchers.IO) {
+        require(marketUuid.matches(attemptId))
         val payload = sellerListingFields(title, make, model, year, priceRials, country, city,
             trim, mileageKm, description, vehicleStatus, condition, currency).listingContactAssertion(consentedPhone)
-            .put("user_id", session.userId).put("listing_status", "draft")
-        val row = JSONArray(perform("/rest/v1/listings", "POST", payload, session.accessToken))
-        if (row.length() == 0) throw IllegalStateException("پیش‌نویس ذخیره نشد")
-        row.getJSONObject(0).getString("id")
+            .put("id",attemptId).put("user_id", session.userId).put("listing_status", "draft")
+        suspend fun readOwned(): DraftCreation? {
+            val result=JSONArray(perform("/rest/v1/listings?select=id,user_id,listing_status,image_paths&id=eq." +
+                Uri.encode(attemptId) + "&user_id=eq." + Uri.encode(session.userId),jwt=session.accessToken))
+            val row=result.optJSONObject(0) ?: return null
+            return parseOwnedDraftCreation(row,session.userId,attemptId)
+        }
+        val record = recoverNativeDraft(alreadyAttempted,read={readOwned()},write={
+            val row = JSONArray(perform("/rest/v1/listings", "POST", payload, session.accessToken))
+            if (row.length() != 1) throw IllegalStateException("پیش‌نویس ذخیره نشد")
+            parseOwnedDraftCreation(row.getJSONObject(0),session.userId,attemptId)
+        })
+        if(record.recovered) {
+            // Fields may have changed since an interrupted attempt; update only the same owned draft.
+            val attached = updateDraft(session,attemptId,title,make,model,year,priceRials,country,city,consentedPhone,
+                trim,mileageKm,description,vehicleStatus,condition,currency)
+            record.copy(photos=attached)
+        } else record
     }
     suspend fun updateDraft(
         session: PelakSession, id: String, title: String, make: String,
@@ -641,11 +774,11 @@ internal class PelakApi {
     }
 
     suspend fun uploadPublishedRevisionPhoto(session: PelakSession, revision: PublishedListingRevision,
-        resolver: ContentResolver, image: Uri, photoId: String, rotation: Int): String =
+        resolver: ContentResolver, image: Uri, photoId: String, rotation: Int, prepared: ByteArray? = null): String =
         withContext(Dispatchers.IO) {
             check(revision.snapshot.userId == session.userId)
             val path = nativeRevisionPhotoPath(session.userId, revision.id, photoId)
-            val bytes = preparePhotoBounded(resolver, image, rotation, 512 * 1024)
+            val bytes = prepared?.also { require(jpegBytesValid(it)) } ?: preparePhotoBounded(resolver, image, rotation, 512 * 1024)
             val request = okhttp3.Request.Builder()
                 .url(PelakConfig.API_ROOT + "/storage/v1/object/car-images/" + Uri.encode(path, "/"))
                 .header("apikey", PelakConfig.PUBLIC_KEY)
@@ -682,11 +815,11 @@ internal class PelakApi {
             Unit
         }
     suspend fun uploadPhoto(session: PelakSession, resolver: ContentResolver, image: Uri,
-        photoId: String = UUID.randomUUID().toString(), rotation: Int = 0): String =
+        photoId: String = UUID.randomUUID().toString(), rotation: Int = 0, prepared: ByteArray? = null): String =
         withContext(Dispatchers.IO) {
             require(photoId.matches(Regex("[a-fA-F0-9-]{36}")))
             val started = android.os.SystemClock.elapsedRealtime()
-            val bytes = try { preparePhotoBounded(resolver, image, rotation, 512 * 1024) }
+            val bytes = try { prepared?.also { require(jpegBytesValid(it)) } ?: preparePhotoBounded(resolver, image, rotation, 512 * 1024) }
                 catch (cancel: kotlinx.coroutines.CancellationException) { throw cancel }
                 catch (_: Exception) { throw java.io.IOException("آماده‌سازی عکس ناموفق") }
             val prepMs = android.os.SystemClock.elapsedRealtime() - started

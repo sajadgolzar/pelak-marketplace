@@ -56,7 +56,8 @@ private val showroomAvatarObject = Regex("$SHOWROOM_UUID/avatar-(?:[0-9]{13}-[a-
 private const val SHOWROOM_THUMBNAIL_PIXELS = 64
 
 internal data class PublicShowroomCard(
-    val slug: String, val name: String, val city: String? = null, val thumbnailUrl: String? = null
+    val slug: String, val name: String, val city: String? = null, val thumbnailUrl: String? = null,
+    val category: String? = null, val avatarPath: String? = null
 )
 
 internal fun publicShowroomThumbnailUrl(avatarPath: String?): String? =
@@ -130,6 +131,9 @@ internal enum class ShowroomTickerMotion { SLIDE, FADE, FLIP;
 @Composable
 internal fun PublicShowroomTicker(
     entries: List<PublicShowroomCard>,
+    avatarLoader: (suspend (PublicShowroomCard) -> String?)? = null,
+    motionAllowedForTest: Boolean? = null,
+    intervalMs: Long = 5500L,
     onOpen: (PublicShowroomCard) -> Unit
 ) {
     if (entries.isEmpty()) return
@@ -157,8 +161,16 @@ internal fun PublicShowroomTicker(
     var paused by rememberSaveable { mutableStateOf(false) }
     var tickerFocused by remember { mutableStateOf(false) }
     val pager = rememberPagerState(pageCount = { entries.size })
+    val signedAvatars = remember(entries) { mutableMapOf<String,Pair<Long,String>>() }
+    val cachedLoader: (suspend (PublicShowroomCard) -> String?)? = if (avatarLoader == null) null else { entry ->
+        val path = entry.avatarPath
+        val now = SystemClock.elapsedRealtime()
+        val previous = path?.let {signedAvatars[it]}
+        if (previous != null && previous.first > now) previous.second
+        else avatarLoader(entry)?.also { url -> if(path != null) signedAvatars[path]=(now+90_000L) to url }
+    }
     val dragged by pager.interactionSource.collectIsDraggedAsState()
-    val automatic = entries.size > 1 && !assistiveAccess && systemAllowsTickerMotion(context)
+    val automatic = !assistiveAccess && (motionAllowedForTest ?: systemAllowsTickerMotion(context))
     val visualStep = remember { Animatable(0f) }
     var nextStyle by remember { mutableStateOf(ShowroomTickerMotion.SLIDE) }
     var currentStyle by remember { mutableStateOf(ShowroomTickerMotion.SLIDE) }
@@ -166,10 +178,10 @@ internal fun PublicShowroomTicker(
         if (!automatic || !foreground || paused || tickerFocused || dragged) return@LaunchedEffect
         try {
             while (true) {
-                delay(5500L)
-                if (!view.isShown || !view.hasWindowFocus() || pager.isScrollInProgress || !systemAllowsTickerMotion(context)) continue
+                delay(intervalMs.coerceAtLeast(800L))
+                if (!view.isShown || !view.hasWindowFocus() || pager.isScrollInProgress || !(motionAllowedForTest ?: systemAllowsTickerMotion(context))) continue
                 val next = (pager.currentPage + 1) % entries.size
-                currentStyle = nextStyle
+                currentStyle = if (entries.size == 1) ShowroomTickerMotion.FLIP else nextStyle
                 if (currentStyle == ShowroomTickerMotion.SLIDE) {
                     pager.animateScrollToPage(next, animationSpec = tween(340))
                 } else {
@@ -209,8 +221,8 @@ internal fun PublicShowroomTicker(
                         .onFocusChanged { tickerFocused = it.isFocused }
                 ) {
                     PublicShowroomTickerAvatar(
-                        thumbnailUrl = showroom.thumbnailUrl,
-                        settled = pager.settledPage == page
+                        showroom = showroom,
+                        settled = pager.settledPage == page, avatarLoader = cachedLoader
                     )
                     Spacer(Modifier.width(6.dp))
                     Text(listOfNotNull(showroom.name, showroom.city).joinToString(" · "),
@@ -231,28 +243,35 @@ internal fun PublicShowroomTicker(
 }
 
 @Composable
-private fun PublicShowroomTickerAvatar(thumbnailUrl: String?, settled: Boolean) {
+private fun PublicShowroomTickerAvatar(showroom: PublicShowroomCard, settled: Boolean,
+    avatarLoader: (suspend (PublicShowroomCard) -> String?)?) {
     val context = LocalContext.current
-    var ready by remember(thumbnailUrl, settled) { mutableStateOf(false) }
-    LaunchedEffect(thumbnailUrl, settled) {
-        if (thumbnailUrl == null || !settled) return@LaunchedEffect
-        // Skip frames and intermediate swipe pages. This never delays names or the listing feed.
+    var ready by remember(showroom, settled) { mutableStateOf(false) }
+    var thumbnailUrl by remember(showroom) { mutableStateOf(showroom.thumbnailUrl) }
+    LaunchedEffect(showroom, settled) {
+        if (!settled) return@LaunchedEffect
+        // Only a settled, visible avatar is resolved; no private paths or eager bulk signing.
         delay(450)
+        if (showroom.avatarPath != null && avatarLoader != null) {
+            thumbnailUrl = try { avatarLoader(showroom) } catch (cancel: CancellationException) { throw cancel } catch (_: Exception) { null }
+        }
         ready = true
     }
     Box(
-        Modifier.size(24.dp).testTag("showroom-avatar-slot").clip(CircleShape)
+        Modifier.size(28.dp).testTag("showroom-avatar-slot").clip(CircleShape)
             .background(MaterialTheme.colorScheme.surface),
         contentAlignment = Alignment.Center
     ) {
         Icon(Icons.Outlined.Storefront, contentDescription = null, modifier = Modifier.size(15.dp))
-        if (ready && thumbnailUrl != null) {
-            val request = remember(context, thumbnailUrl) {
+        val loadedUrl = thumbnailUrl
+        if (ready && loadedUrl != null) {
+            val request = remember(context, loadedUrl) {
                 ImageRequest.Builder(context)
-                    .data(thumbnailUrl)
+                    .data(loadedUrl)
                     .size(SHOWROOM_THUMBNAIL_PIXELS, SHOWROOM_THUMBNAIL_PIXELS)
+                    .apply { showroom.avatarPath?.let { memoryCacheKey("market-avatar:" + it) } }
                     .memoryCachePolicy(CachePolicy.ENABLED)
-                    .diskCachePolicy(CachePolicy.ENABLED)
+                    .diskCachePolicy(if (showroom.avatarPath != null) CachePolicy.DISABLED else CachePolicy.ENABLED)
                     .crossfade(false)
                     .build()
             }

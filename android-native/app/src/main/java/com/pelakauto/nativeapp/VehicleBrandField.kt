@@ -68,7 +68,7 @@ private fun parseBrandCatalog(body: String): List<VehicleBrand> {
 }
 
 @Composable
-internal fun VehicleBrandField(value: String, label: String, onChange: (String) -> Unit) {
+internal fun VehicleBrandField(value: String, label: String, required:Boolean=false, onChange: (String) -> Unit) {
     val assets = LocalContext.current.assets
     val focus = LocalFocusManager.current
     var focused by remember { mutableStateOf(false) }
@@ -82,7 +82,7 @@ internal fun VehicleBrandField(value: String, label: String, onChange: (String) 
     }
 
     Column(Modifier.fillMaxWidth()) {
-        OutlinedTextField(value, onChange, label = { Text(label) }, singleLine = true,
+        OutlinedTextField(value, onChange, label = { Text(requiredFieldLabel(label,required)) }, singleLine = true,
             modifier = Modifier.fillMaxWidth().onFocusChanged { focused = it.isFocused })
         if (suggestions.isNotEmpty()) {
             Surface(tonalElevation = 2.dp, modifier = Modifier.fillMaxWidth()) {
@@ -100,7 +100,7 @@ internal fun VehicleBrandField(value: String, label: String, onChange: (String) 
 }
 
 @Composable
-internal fun VehicleDetailField(value: String, make: String, model: String?, label: String, onChange: (String) -> Unit) {
+internal fun VehicleDetailField(value: String, make: String, model: String?, label: String, required:Boolean=false, onChange: (String) -> Unit) {
     val assets = LocalContext.current.assets
     val options by produceState(emptyList<String>(), make, model) {
         this.value = withContext(Dispatchers.IO) {
@@ -120,7 +120,7 @@ internal fun VehicleDetailField(value: String, make: String, model: String?, lab
     }
     var showOptions by remember(make, model) { mutableStateOf(false) }
     Column {
-        OutlinedTextField(value, { showOptions = true; onChange(it) }, label = { Text(label) },
+        OutlinedTextField(value, { showOptions = true; onChange(it) }, label = { Text(requiredFieldLabel(label,required)) },
             singleLine = true, modifier = Modifier.fillMaxWidth())
         if (options.isNotEmpty()) TextButton(onClick = { showOptions = !showOptions }) {
             Text(if (showOptions) "بستن فهرست" else "انتخاب از فهرست")

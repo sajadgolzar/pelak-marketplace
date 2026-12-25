@@ -232,7 +232,7 @@ class NativeUiRegressionTest {
                 ListingAccountContact(phone, false, false, emailAvailable = true, enabled = true, onRetry = {})
             }
         }
-        compose.onNodeWithText("بدون نمایش شماره ارسال کنی", substring = true).assertIsDisplayed()
+        compose.onNodeWithText("حساب دارای شمارهٔ تأییدشده لازم است", substring = true).assertIsDisplayed()
         compose.onNodeWithText("تأیید شمارهٔ حساب").assertDoesNotExist()
         compose.runOnIdle { phone = "+989121234567" }
         compose.onNodeWithText("شماره تماس فروشنده").assertDoesNotExist()
@@ -332,10 +332,10 @@ class NativeUiRegressionTest {
                 }
             }
             val gallery = compose.onNodeWithTag("feed-gallery-fixture-0")
-            compose.onNodeWithText("\u20661/2\u2069").assertIsDisplayed()
+            compose.onNodeWithTag("gallery-dot-0").assertIsSelected().assertIsDisplayed()
             compose.onNodeWithContentDescription(listing.title).assertIsDisplayed()
-            gallery.performTouchInput { swipeLeft() }
-            compose.onNodeWithText("\u20662/2\u2069").assertIsDisplayed()
+            gallery.performTouchInput { swipeRight() }
+            compose.onNodeWithTag("gallery-dot-1").assertIsSelected().assertIsDisplayed()
             compose.onNodeWithContentDescription(listing.title).assertIsDisplayed()
             compose.onNodeWithText("دریافت دوبارهٔ عکس").assertDoesNotExist()
         } finally { keys.forEach { memory.remove(it) } }
