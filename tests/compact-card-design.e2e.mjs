@@ -16,7 +16,10 @@ try{for(const width of (engine==='chromium'?[320,390,1280]:[390,1280])){const p=
  if(!baseline){assert.ok(Math.abs(geometry.media/(geometry.card-18)-.42)<.025,JSON.stringify(geometry));assert.ok(Math.abs(geometry.media-geometry.height)<=2);assert.equal(geometry.objectFit,'contain');assert.equal(geometry.titleClipped,false);assert.equal(geometry.priceClipped,false);assert.equal(geometry.overflow,false);assert.ok(geometry.position>geometry.card/2);}
  if(name==='listing'){assert.equal(geometry.title,longTitle);assert.ok(geometry.price.includes(Number(cost).toLocaleString('fa-IR')));}
  const open=card.getByRole('button',{name:name==='store'?/مشاهدهٔ فروشگاه/:name==='showroom'?/جزئیات آگهی/:/مشاهده آگهی کامل/});await open.waitFor();
- if(!baseline){const target=await open.boundingBox();assert.ok(target.height>=44&&target.width>=44,'accessible 44px action');}
+ if(!baseline){const target=await open.boundingBox(),minimum=await open.evaluate(e=>{const s=getComputedStyle(e);return {height:parseFloat(s.minHeight),width:parseFloat(s.minWidth)};});
+  // Firefox reports some 44px boxes at fractional scroll positions as 43.999969px.
+  // Verify CSS itself requires 44px and allow only 0.01px geometry rounding.
+  assert.ok(minimum.height>=44&&minimum.width>=44&&target.height>=43.99&&target.width>=43.99,'accessible 44px action '+JSON.stringify({name,width,target,minimum}));geometry.action={width:target.width,height:target.height,minHeight:minimum.height,minWidth:minimum.width};}
  if(process.env.PELAK_PREVIEW_DIR)await card.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/'+name+'-fixture-'+width+'.png'});
  await open.click();await p.waitForFunction(name=>clicked.includes(name),name);
  if(name==='showroom'){const media=card.locator('.psr-photo');await media.locator('.pelak-gallery-dot').nth(2).waitFor();await media.press('ArrowLeft');await media.locator('img[data-pelak-frame="1"]').waitFor();assert.equal(await media.locator('.pelak-gallery-dot[aria-current=true]').count(),1);}
