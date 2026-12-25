@@ -111,8 +111,12 @@ try {
   await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('archived');
   await manual.getByRole('button',{name:'بازگردانی برای اصلاح',exact:true}).click();
   await page.waitForFunction(()=>fixture.rows.find(r=>r.id==='manual').status==='returned');
+  await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('returned');
+  await manual.getByText('رسته نیازمند بررسی',{exact:true}).waitFor();
+  assert.equal(await panel.getByText('تأیید قبلی آزمایشی',{exact:true}).count(),0);
   await approved.click();
   await panel.getByRole('button',{name:'تأییدشده‌ها · ۳',exact:true}).waitFor();
+  assert.equal(await manual.count(),0);
   await panel.getByText('فروشگاه هنر آزمایشی',{exact:true}).waitFor();
   assert.ok(await art.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
   assert.ok(await real.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
