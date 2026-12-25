@@ -2622,6 +2622,7 @@ function pelakReturnHomeAfterLogin(){
  const age=Date.now()-Number(intent?.t),recent=Number.isFinite(age)&&age>=0&&age<1800000;
  if(!dealer&&recent&&intent.route==='category')categoryIntent=intent;
  if(!dealer&&recent&&intent.route==='garage')returnView='garage';
+ if(!dealer&&recent&&intent.route==='intake')returnView='intake';
  const sell=typeof document!=='undefined'?document.getElementById('sell'):null;
  if(!dealer&&!categoryIntent&&!returnView&&((recent&&intent.route==='sell')||(sell&&!sell.classList.contains('hidden')&&sell.classList.contains('pelak-mode-sell'))))returnView='sell';
  pelakRememberListingLogin(null);
@@ -2631,6 +2632,10 @@ function pelakReturnHomeAfterLogin(){
   else window.pelakDeferredCategoryLogin=categoryIntent;
  }
  const target=dealer||returnView||'listings';
+ if(target==='intake'){
+  if(typeof window.pelakResumeListingIntakeAfterLogin==='function'){window.pelakResumeListingIntakeAfterLogin();return;}
+  window.pelakDeferredIntakeLogin=true;window.pelakNavigate?.('listings',{noHistory:true,scroll:false});return;
+ }
  if(target==='garage'&&typeof window.pelakNavigate==='function'){window.pelakNavigate('listings',{noHistory:true,scroll:false});window.pelakNavigate('garage',{noHistory:true,scroll:false});return;}
  if(typeof window.pelakNavigate==='function')window.pelakNavigate(target,{noHistory:true,scroll:!!(dealer||returnView)});
  if(!dealer&&!returnView)window.scrollTo(0,0);
@@ -5227,6 +5232,7 @@ window.pelakOpenVipAssistant=pelakOpenVipLazily;
  $('currency').addEventListener('change',()=>{if($('currency').value==='IRR')defaultToman();$('pelakTomanNote').textContent=$('currency').value==='IRR'?'مبلغ به تومان وارد می‌شود.':'قیمت در ارز انتخابی ثبت می‌شود؛ تبدیل به تومان نیازمند نرخ روز معتبر است.';});
  // Preserve the existing editListing() behavior while opening edits at step one.
  window.pelakShowListingStep=s=>show(s===1?0:s);
+ window.pelakAdvanceListingIntake=()=>show(1);
  show(0);
  const shade=$('pelakResetShade'),resume=$('pelakResumeReset'),request=$('pelakResetRequestPane'),codePane=$('pelakResetCodePane'),change=$('pelakResetChangePane'),feedback=$('pelakResetFeedback');
  let resetStage='request',resetEmail='',recoveryAuthorized=false,resetCodeResendUntil=0,resetCodeTimer=null,resetVerificationInProgress=false;
@@ -6829,9 +6835,22 @@ async function saveLocal(){
   await recovery.save(object);
   if(uid!==owner||user?.id!==owner)return;
   const badge=$('pelakNextDraftState');if(badge)badge.textContent='ذخیره محلی: '+dateText(object.updated);
+  return true;
  }catch(error){if(uid===owner&&user?.id===owner)notice(error.message||'ذخیره محلی کامل نشد. این صفحه را نبند.');}
 }
 window.pelakVehicleDraftFlush=saveLocal;
+// A new photo-first intake must not overwrite an existing local draft or editor.
+window.pelakApplyListingIntake=async intake=>{
+ const actor=user?.id;if(!actor||intake?.owner!==actor)throw Error('ابتدا وارد حساب پلاک شو.');
+ await authCheck();if(uid!==actor||user?.id!==actor||!recovery||loading)throw Error('در حال بررسی پیش‌نویس؛ دوباره تلاش کن.');
+ const cached=await recovery.load();if(uid!==actor||user?.id!==actor)throw Error('حساب کاربری تغییر کرد.');
+ if(cached?.edit||cached?.attempt||hasLocalDraft(cached?.values)||cached?.photos?.length||cached?.camera?.length||hasLocalDraft(draftCache?.values)||draftCache?.photos?.length||draftCache?.camera?.length||$('editingId')?.value||$('title')?.value||$('make')?.value||$('model')?.value||$('price')?.value||$('description')?.value||smartShots.length||window.pelakGalleryFiles?.().length){const conflict=Error('یک آگهی نیمه‌تمام خودرو وجود دارد؛ ابتدا آن را تکمیل کن. اطلاعات اولیه آگهی جدید محفوظ است.');conflict.code='PELAK_INTAKE_EXISTING_VEHICLE_DRAFT';throw conflict;}
+ if(typeof window.pelakRestoreGalleryFiles!=='function')throw Error('بخش عکس هنوز آماده نیست؛ دوباره تلاش کن.');
+ $('title').value=String(intake.title??'').trim().slice(0,100);window.pelakRestoreGalleryFiles(intake.files??[]);
+ const copied=window.pelakGalleryFiles?.().length??0;if(copied!==(intake.files?.length??0))throw Error('بعضی عکس‌ها منتقل نشدند. اطلاعات اولیه محفوظ است.');
+ const durable=await saveLocal();if(uid!==actor||user?.id!==actor)throw Error('حساب کاربری تغییر کرد.');
+ return {durable:durable===true};
+};
 function updateDraftUi(){const panel=$('pelakNextResume');if(!panel)return;panel.hidden=!uid||(!hasLocalDraft(draftCache?.values)&&!draftCache?.photos?.length&&!draftCache?.camera?.length);const box=panel.closest(".pelak-next-draft");if(box)box.hidden=panel.hidden;
 if(!panel.hidden){$('pelakNextDraftSummary').textContent=`${[draftCache.values.make,draftCache.values.model,draftCache.values.year].filter(Boolean).join(' · ')||'آگهی نیمه‌تمام'} — ${dateText(draftCache.updated)}`;}
 }
@@ -7538,7 +7557,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=7" defer></script>
-<script src="/pelak-category-live.js?v=36" defer></script>
+<script src="/pelak-category-live.js?v=37" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>
