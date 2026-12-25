@@ -1,4 +1,4 @@
-"""Publish exactly one current-day PDF per requested category group, never stale data."""
+"""Publish a single inline Telegram photo of the first page of each current-day price group."""
 from __future__ import annotations
 
 import argparse
@@ -136,8 +136,8 @@ def build_pdf(work, group, stamp, tables, font, preview=False):
     stale_note = f"\n{str(stale_count).translate(FARSI)} ردیف با قیمت پیشین در فایل نیامده." if stale_count else ""
     caption = (f"قیمت روز خودرو | {name.removeprefix('قیمت روز خودروهای ')}\n"
                f"{persian_date}، ساعت {time_fa} تهران\n\n"
-               f"{str(fresh_count).translate(FARSI)} ردیف قیمت بازار به تومان در فایل پیوست."
-               f"{stale_note}\n\nجدول قابل جست‌وجو: {SITE}{anchor}")
+               f"فقط تصویر صفحه اول جدول قیمت در این پست نمایش داده شده است. قیمت‌های کامل و قابل جست‌وجو ({str(fresh_count).translate(FARSI)} نرخ تازه) را در سایت پلاک ببینید."
+               f"{stale_note}\n\nبرای مشاهده تمام قیمت‌ها روی لینک زیر بزنید:\n{SITE}{anchor}")
     sections = []
     for i in indexes:
         rows = [r for r, stale in tables[i] if not stale]
@@ -155,6 +155,7 @@ def build_pdf(work, group, stamp, tables, font, preview=False):
     header{border-top:5px solid #133a62;border-bottom:1px solid #d5dde5;padding:9px 5px}
     .brand{font-weight:750;color:#21476b;font-size:13px;margin:0}
     p{margin:5px 0}.sample{font-weight:700;color:#874414}
+    .full-link {font-weight:750;color:#21476b;background:#e8f4ec;padding:6px;border-radius:4px}
     table{width:100%;border-collapse:collapse;table-layout:fixed}thead{display:table-header-group}
     th,td{border-bottom:1px solid #dce4ec;padding:4px 6px;line-height:1.55;text-align:right}
     th{background:#e8eef5;font-weight:750}th:first-child{width:54%}
@@ -163,7 +164,8 @@ def build_pdf(work, group, stamp, tables, font, preview=False):
     tr{break-inside:avoid}a{color:#21476b} footer{font-size:10px;margin-top:12px}
     """
     source += (f"</style><header><p class='brand'>پلاک | گزارش قیمت خودرو</p><h1>{escape(name)}</h1>"
-               f"<p>{escape(persian_date)}، ساعت {time_fa} تهران · قیمت بازار به تومان</p>{banner}</header>"
+               f"<p>{escape(persian_date)}، ساعت {time_fa} تهران · قیمت بازار به تومان</p>{banner}"
+               f"<p class='full-link'>صفحه اول جدول · برای مشاهده همه قیمت‌ها روی لینک سایت در کپشن بزنید · pelakauto.ir</p></header>"
                + "".join(sections)
                + f"<footer>منبع: <a href='{SITE}{anchor}'>جدول قیمت روز پلاک</a> · "
                "قیمت‌ها تضمین معامله نیستند.</footer></html>")
@@ -176,10 +178,39 @@ def build_pdf(work, group, stamp, tables, font, preview=False):
         if not url.startswith("data:font/woff2;base64,"):
             raise ValueError("remote PDF resources are disabled")
         return default_url_fetcher(url)
-    HTML(string=source, url_fetcher=permit_bundled_font).write_pdf(pdf)
+    rendered = HTML(string=source, url_fetcher=permit_bundled_font).render()
+    if not rendered.pages:
+        raise RuntimeError("empty rendered price table")
+    # Use the actual first page of the full group report, not an arbitrary row limit.
+    # The complete verified tables remain available on the site.
+    first_page = rendered.copy(rendered.pages[:1])
+    if len(first_page.pages) != 1:
+        raise RuntimeError("Telegram preview must contain exactly one page")
+    first_page.write_pdf(pdf)
     if not pdf.exists() or not (4000 < pdf.stat().st_size < 8_000_000) or pdf.read_bytes()[:5] != b"%PDF-":
         raise RuntimeError("invalid print output")
     return pdf, caption, fresh_count
+
+
+def verify_photo(photo):
+    from PIL import Image
+    if not photo.is_file() or not (4000 < photo.stat().st_size < 10_000_000):
+        raise RuntimeError("invalid Telegram preview photo size")
+    with Image.open(photo) as image:
+        if image.format != "JPEG" or min(image.size) < 600 or sum(image.size) > 10_000:
+            raise RuntimeError("invalid Telegram preview photo dimensions or type")
+        image.verify()
+
+
+def build_photo(work, group, stamp, tables, font, preview=False):
+    pdf, caption, fresh_count = build_pdf(work, group, stamp, tables, font, preview)
+    # Rasterize the verified first page, so Telegram displays prices inline and not as a download.
+    photo = pdf.with_suffix(".jpg")
+    subprocess.run(["pdftoppm", "-f", "1", "-l", "1", "-singlefile", "-r", "150",
+                    "-jpeg", "-jpegopt", "quality=92", str(pdf), str(photo.with_suffix(""))],
+                   check=True, timeout=90)
+    verify_photo(photo)
+    return photo, caption, fresh_count
 
 
 class KnownRejection(Exception):
@@ -190,10 +221,12 @@ def telegram(token, method, params, file=None):
     if file is None:
         data, content_type = urlencode(params).encode("ascii"), "application/x-www-form-urlencoded"
     else:
+        if method != "sendPhoto" or file.suffix.lower() not in (".jpg", ".jpeg"):
+            raise ValueError("price publication must upload an inline JPEG photo")
         boundary = secrets.token_hex(18)
         parts = [f'--{boundary}\r\nContent-Disposition: form-data; name="{k}"\r\n\r\n{v}\r\n'.encode() for k,v in params.items()]
-        parts += [f'--{boundary}\r\nContent-Disposition: form-data; name="document"; filename="{file.name}"\r\n'
-                  'Content-Type: application/pdf\r\n\r\n'.encode(), file.read_bytes(), f"\r\n--{boundary}--\r\n".encode()]
+        parts += [f'--{boundary}\r\nContent-Disposition: form-data; name="photo"; filename="{file.name}"\r\n'
+                  'Content-Type: image/jpeg\r\n\r\n'.encode(), file.read_bytes(), f"\r\n--{boundary}--\r\n".encode()]
         data, content_type = b"".join(parts), f"multipart/form-data; boundary={boundary}"
     req = Request(f"https://api.telegram.org/bot{token}/{method}", data=data,
                   headers={"Content-Type": content_type})
@@ -261,9 +294,10 @@ def publish(repo, day, reports):
         state[idempotency] = {"status":"attempting"}
         persist(repo, state)
         try:
-            result = telegram(token, "sendDocument", {"chat_id": CHANNEL, "caption": caption}, file)
+            result = telegram(token, "sendPhoto", {"chat_id": CHANNEL, "caption": caption}, file)
             mid = result.get("message_id")
-            if not isinstance(mid, int) or mid <= 0 or result.get("chat", {}).get("id") != channel.get("id"):
+            if (not isinstance(mid, int) or mid <= 0 or result.get("chat", {}).get("id") != channel.get("id")
+                    or not isinstance(result.get("photo"), list) or not result["photo"]):
                 raise RuntimeError("Telegram receipt uncertain; do not resend automatically.")
         except KnownRejection as exc:
             state[idempotency] = {"status":"rejected"}
@@ -312,10 +346,10 @@ def main():
             return
     stamp, groups = parsed
     font = base64.b64encode(args.font.read_bytes()).decode("ascii")
-    reports = [(group[0], *build_pdf(work, group, stamp, groups, font, preview=bool(args.preview))) for group in GROUPS]
+    reports = [(group[0], *build_photo(work, group, stamp, groups, font, preview=bool(args.preview))) for group in GROUPS]
     if args.preview:
-        for key, pdf, _, count in reports:
-            print(key, count, pdf)
+        for key, photo, _, count in reports:
+            print(key, count, photo)
         return
     publish(args.state.resolve(), stamp.date(), reports)
 

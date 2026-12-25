@@ -202,3 +202,25 @@ test('rescue fetch signs only the original approved attachment and never follows
  },now,0,true);
  assert.equal(res.status,200);assert.equal(calls.length,3);assert.equal(res.headers.get('Cache-Control'),'no-store');assert.equal(res.headers.get('Location'),null);
 });
+
+test('card rescue returns the requested bounded thumbnail; original only on explicit compatibility fallback',async()=>{
+ const row={...r,image_paths:['photos/front.jpg','photos/other.jpg']},calls=[];
+ async function run(item,previewWidth,failPreview=false){
+  calls.length=0;return listingCover(id,async(url,opts)=>{
+   const u=new URL(url);if(u.pathname.startsWith('/rest/'))return Response.json(item?[item]:[]);
+   if(opts.method==='POST'){
+    assert.match(u.pathname,/\/photos\/front\.jpg$/);const body=JSON.parse(opts.body);calls.push(body);
+    if(body.transform&&failPreview)return new Response(null,{status:503});
+    return Response.json({signedURL:(body.transform?'/render/image/sign/':'/object/sign/')+'car-images/photos/front.jpg?token=fixture'});
+   }
+   assert.equal(opts.redirect,'manual');return new Response(new Uint8Array(u.pathname.includes('/render/')?67808:748434),{headers:{'Content-Type':'image/jpeg'}});
+  },now,0,true,previewWidth);
+ }
+ for(const width of [480,640]){
+  const out=await run(row,width);assert.equal(out.status,200);assert.equal((await out.arrayBuffer()).byteLength,67808);
+  assert.deepEqual(calls,[{expiresIn:120,transform:{width,quality:width===480?58:68,resize:'contain'}}]);assert.equal(out.headers.get('Cache-Control'),'no-store');
+ }
+ let out=await run(row,480,true);assert.equal((await out.arrayBuffer()).byteLength,748434);assert.equal(calls.length,2);assert.equal(calls[1].transform,undefined);
+ out=await run(row,0);assert.equal((await out.arrayBuffer()).byteLength,748434);assert.deepEqual(calls,[{expiresIn:120}]);
+ for(const item of [null,{...row,listing_status:'draft'},{...row,listing_status:'archived'},{...row,expires_at:'2000-01-01'},{...row,image_paths:[]},{...row,id:'22222222-2222-4222-8222-222222222222'}]){assert.equal((await run(item,480)).status,404);assert.equal(calls.length,0);}
+});

@@ -48,43 +48,63 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   for(const p of selected){const k=key(p,undefined),task=batch.then(m=>{const url=m.get(p);if(!url)throw Error('photo unavailable');return url;});while(s.cache.size>=120)s.cache.delete(s.cache.keys().next().value);s.cache.set(k,{task,batch:true,until:Math.min(now+120000,expires)});task.catch(()=>{});}
  }
  function invalidate(path,opts){s.cache.delete(key(path,opts));}
- function relay(path){
+ function relay(path,opts){
   if(!eligible||scope()===null||store||!validate(path)||!['auto','motor','parts','services','property','car_wanted','newspaper','jobs'].includes(category)||!/^([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(row.id||''))return '';
   const list=category==='auto'?row.image_paths:row.photo_paths,i=Array.isArray(list)?list.indexOf(path):-1;
   if(i<0||i>7)return '';const origin=G.location?.hostname==='pelakauto.com'||G.location?.hostname==='www.pelakauto.com'?'https://pelakauto.ir':G.location?.hostname==='pelakauto.ir'||G.location?.hostname==='www.pelakauto.ir'?'':'';
   if(!origin&&!['pelakauto.ir','www.pelakauto.ir'].includes(G.location?.hostname))return '';
-  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'');
+  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'')+([480,640].includes(opts?.transform?.width)?'&preview='+opts.transform.width:'');
  }
  return {sign,scope,invalidate,primeOriginals,relay,takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
 }
 function publishLabel(r){const raw=r.published_at||null,date=new Date(raw||r.created_at||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':number(days)+' روز پیش');}
 function previewOptions({full=false,narrow=false,connection}={}){if(full)return undefined;const small=narrow||connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:{width:small?480:640,quality:small?58:68,resize:'contain'}};}
-// Physical direction is independent of page RTL and category: drag left = next; right = previous.
-function bindGesture(media,step,feedback=()=>{}){
+// RTL photo order: first dot on the right, later dots to the left.
+// Physical drag right = next (left neighbor), drag left = previous.
+// Arrow keys move the indicator spatially: ArrowLeft = next.
+function paintGalleryDots(counter,index,length){
+ if(!counter)return;
+ const count=Math.max(0,Number(length)||0),doc=counter.ownerDocument;
+ counter.hidden=count<2;counter.classList.add('pelak-gallery-dots');
+ if(!doc.getElementById('pelak-gallery-dots-style')){
+  const style=doc.createElement('style');style.id='pelak-gallery-dots-style';style.textContent='.pelak-gallery-dots{display:inline-flex!important;direction:rtl!important;flex-direction:row!important;justify-content:center!important;align-items:center!important;gap:4px!important;white-space:nowrap;box-sizing:border-box!important;border:0!important;border-radius:999px!important;background:#10233fba!important;padding:4px 7px!important;pointer-events:none;z-index:4}.pelak-gallery-dots[hidden]{display:none!important}.pelak-gallery-dots>.pelak-gallery-dot{position:static!important;display:block!important;box-sizing:border-box!important;flex:0 0 7px!important;width:7px!important;height:7px!important;border:1.5px solid #fff!important;background:transparent!important;border-radius:50%!important}.pelak-gallery-dots>.pelak-gallery-dot[aria-current=true]{border-color:#5ce294!important;background:#5ce294!important}.pelak-gallery-dots>.pelak-gallery-dot-label{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}';doc.head.append(style);
+ }
+ if(count<2){counter.replaceChildren();return;}
+ if(counter.children.length!==count+1||!counter.lastElementChild?.classList.contains('pelak-gallery-dot-label')){
+  const children=[];for(let i=0;i<count;i++){const dot=doc.createElement('span');dot.className='pelak-gallery-dot';dot.setAttribute('aria-hidden','true');children.push(dot);}
+  const label=doc.createElement('span');label.className='pelak-gallery-dot-label';children.push(label);counter.replaceChildren(...children);
+ }
+ for(let i=0;i<count;i++)counter.children[i].setAttribute('aria-current',String(i===index));
+ counter.setAttribute('aria-live','polite');counter.setAttribute('aria-atomic','true');
+ counter.lastElementChild.textContent=number(index+1)+' از '+number(count);
+}
+
+function bindGesture(media,step,feedback=()=>{},anticipate=()=>{}){
  media.tabIndex=0;media.setAttribute('role','group');media.setAttribute('aria-label','عکس‌های آگهی؛ با کشیدن تصویر یا کلیدهای جهت‌دار ورق بزنید');media.classList.add('pelak-gallery-gesture');
  // Keep vertical scrolling and pinch zoom enabled. Some iOS/WebView versions
  // cancel pointer events before pointerup, so track the actual touch separately.
  const control=e=>{const el=e.target.closest?.('button,a,input,select,textarea,summary');return !!el&&media.contains(el);};
- let start=null,touch=null,suppress=false;
+ let start=null,touch=null,suppress=false,intentStarted=false;
  const threshold=()=>Math.min(35,Math.max(18,Math.round((media.getBoundingClientRect?.().width||150)*.18)));
  const vertical=(dx,dy)=>Math.abs(dy)>14&&Math.abs(dy)>Math.abs(dx)*1.1;
  const horizontal=(dx,dy)=>Math.abs(dx)>=threshold()&&Math.abs(dx)>Math.abs(dy)*1.18;
- const finish=(dx,dy)=>{feedback(0);if(horizontal(dx,dy)){suppress=true;step(dx<0?1:-1);}};
+ const prepare=(dx,dy)=>{if(!intentStarted&&horizontal(dx,dy)){intentStarted=true;anticipate(dx>0?1:-1);}};
+ const finish=(dx,dy)=>{feedback(0);if(horizontal(dx,dy)){suppress=true;step(dx>0?1:-1);}};
  media.addEventListener('dragstart',e=>{if(e.target.tagName==='IMG')e.preventDefault();});
- media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.pointerType==='mouse'){e.preventDefault();media.focus({preventScroll:true});}try{media.setPointerCapture(e.pointerId);}catch{}});
- media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(vertical(dx,dy)){start=null;feedback(0);}else if(e.pointerType!=='touch'||!touch){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.18)feedback(dx);}});
+ media.addEventListener('pointerdown',e=>{if(e.isPrimary===false||e.button!==0||control(e)){start=null;return;}suppress=false;intentStarted=false;start={id:e.pointerId,x:e.clientX,y:e.clientY};if(e.pointerType==='mouse'){e.preventDefault();media.focus({preventScroll:true});}try{media.setPointerCapture(e.pointerId);}catch{}});
+ media.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;if(vertical(dx,dy)){start=null;feedback(0);}else if(e.pointerType!=='touch'||!touch){if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.18){prepare(dx,dy);feedback(dx);}}});
  media.addEventListener('pointerup',e=>{if(!start||start.id!==e.pointerId)return;const dx=e.clientX-start.x,dy=e.clientY-start.y;start=null;if(e.pointerType==='touch'&&touch)return;finish(dx,dy);});
  media.addEventListener('pointercancel',()=>{start=null;if(!touch)feedback(0);});
  media.addEventListener('touchstart',e=>{
   if(e.touches.length!==1||control(e)){touch=null;start=null;feedback(0);return;}
-  const t=e.changedTouches[0];if(!t)return;suppress=false;touch={id:t.identifier,x:t.clientX,y:t.clientY,axis:null};
+  const t=e.changedTouches[0];if(!t)return;suppress=false;intentStarted=false;touch={id:t.identifier,x:t.clientX,y:t.clientY,axis:null};
  },{passive:true});
  media.addEventListener('touchmove',e=>{
   if(!touch)return;if(e.touches.length!==1){touch=null;start=null;feedback(0);return;}
   const t=Array.from(e.touches).find(x=>x.identifier===touch.id);if(!t)return;
   const dx=t.clientX-touch.x,dy=t.clientY-touch.y;
   if(!touch.axis){if(vertical(dx,dy)){touch.axis='vertical';start=null;}else if(Math.abs(dx)>8&&Math.abs(dx)>Math.abs(dy)*1.18)touch.axis='horizontal';}
-  if(touch.axis==='horizontal'){if(e.cancelable)e.preventDefault();feedback(dx);}
+  if(touch.axis==='horizontal'){if(e.cancelable)e.preventDefault();prepare(dx,dy);feedback(dx);}
  },{passive:false});
  media.addEventListener('touchend',e=>{
   if(!touch)return;const t=Array.from(e.changedTouches).find(x=>x.identifier===touch.id);if(!t)return;
@@ -106,19 +126,32 @@ function pump(){while(warming<1&&warmQueue.length&&!visiblePending.size){const j
 function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>waitVisibleCover(media),initialPriority='auto',warm=true,adoptInitial=false,primeOriginals=false}){
  if(galleries.has(media))return galleries.get(media);
  let dead=false,seq=0,current=0,displayed=-1,view=false,started=false,firstObserver,viewObserver,loadedScope=null,lastUser=0,clock=0,signAhead=null,gestureBound=false,initialAvailable=adoptInitial&&!!image;
- const entries=new Map();const doc=media.ownerDocument,win=doc.defaultView;let drag=null,coverRetry=false,queuedStep=0,waiting=null;
+ const entries=new Map();const doc=media.ownerDocument,win=doc.defaultView;let drag=null,coverRetry=false,queuedStep=0,waiting=null,wave=null,pendingDirection=0;
+ const reduced=()=>win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const wrap=i=>(i+paths.length)%paths.length;
  const active=()=>!dead&&connected(media)&&visible();const inView=()=>viewObserver?view:viewport(media);
  const opts=()=>previewOptions({full,narrow:win.matchMedia?.('(max-width: 720px)').matches,connection:win.navigator?.connection});
  const scope=()=>signer.scope();
- function setWait(i){
-  if(!waiting){
-   if(!doc.getElementById('pelak-gallery-wait-style')){const style=doc.createElement('style');style.id='pelak-gallery-wait-style';style.textContent='.pelak-gallery-next-wait{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;gap:4px;max-width:96%;min-height:23px;padding:4px 6px;box-sizing:border-box;border-radius:8px;background:#10233fe6;color:#fff;font-size:10px;font-weight:700;line-height:1.55;text-align:center;pointer-events:none;white-space:normal}.pelak-gallery-next-wait[hidden]{display:none!important}.pelak-gallery-next-wait::before{content:"";flex:0 0 11px;width:11px;height:11px;border:2px solid #ffffff66;border-top-color:#fff;border-radius:50%;animation:pelak-photo-wait .8s linear infinite}@keyframes pelak-photo-wait{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.pelak-gallery-next-wait::before{animation:none}}';doc.head.append(style);}
-   waiting=doc.createElement('span');waiting.className='pelak-gallery-next-wait';waiting.setAttribute('role','status');waiting.setAttribute('aria-live','polite');waiting.setAttribute('aria-atomic','true');media.append(waiting);
+ // The directional edge follows the finger even before the next image exists.
+ // The wait wave never substitutes a blank or fake image, and animates only during an actual request.
+ function showWave(mode,direction){
+  if(!direction||!active()||!image?.isConnected||displayed<0)return;
+  if(!wave){
+   if(!doc.getElementById('pelak-gallery-wave-style')){const style=doc.createElement('style');style.id='pelak-gallery-wave-style';style.textContent='.pelak-gallery-wave{position:absolute!important;inset:0!important;z-index:3;display:block!important;pointer-events:none!important;overflow:hidden!important;border-radius:inherit;--pelak-wave-angle:90deg;background:linear-gradient(var(--pelak-wave-angle),#10233f80 0%,#ffffff75 5%,#ffffff18 14%,transparent 34%);opacity:.85}.pelak-gallery-wave[hidden]{display:none!important}.pelak-gallery-wave[data-direction=left]{--pelak-wave-angle:270deg}.pelak-gallery-wave[data-mode=wait]{animation:pelak-photo-wave 1.1s ease-in-out infinite}.pelak-gallery-wave[data-mode=settle]{animation:pelak-photo-settle 95ms ease-out both}@keyframes pelak-photo-wave{0%,100%{opacity:.55}50%{opacity:1}}@keyframes pelak-photo-settle{from{opacity:.85}to{opacity:0}}@media(prefers-reduced-motion:reduce){.pelak-gallery-wave{animation:none!important}.pelak-gallery-wave[data-mode=settle]{display:none!important}}';doc.head.append(style);}
+   wave=doc.createElement('span');wave.className='pelak-gallery-wave';wave.setAttribute('aria-hidden','true');media.append(wave);
   }
-  waiting.textContent='در حال دریافت عکس '+number(i+1)+'…';waiting.hidden=false;media.setAttribute('aria-busy','true');
+  wave.dataset.direction=direction>0?'right':'left';wave.dataset.mode=mode;wave.hidden=false;
  }
- function clearWait(){if(waiting)waiting.hidden=true;media.removeAttribute('aria-busy');}
+ function hideWave(){if(wave)wave.hidden=true;}
+ function setWait(i,direction=0){
+  pendingDirection=direction;
+  if(!waiting){
+   if(!doc.getElementById('pelak-gallery-wait-style')){const style=doc.createElement('style');style.id='pelak-gallery-wait-style';style.textContent='.pelak-gallery-next-wait{position:absolute;z-index:6;left:50%;top:50%;transform:translate(-50%,-50%);display:flex;align-items:center;justify-content:center;width:25px;height:25px;box-sizing:border-box;border-radius:50%;background:#10233f80;pointer-events:none}.pelak-gallery-next-wait[hidden]{display:none!important}.pelak-gallery-next-wait>span{position:absolute!important;width:1px!important;height:1px!important;padding:0!important;margin:-1px!important;overflow:hidden!important;clip-path:inset(50%)!important;white-space:nowrap!important;border:0!important}.pelak-gallery-next-wait::before{content:"";box-sizing:border-box;width:17px;height:17px;border:2px solid #ffffff99;border-top-color:#5ce294;border-radius:50%;animation:pelak-photo-wait .8s linear infinite}@keyframes pelak-photo-wait{to{transform:rotate(360deg)}}@media(prefers-reduced-motion:reduce){.pelak-gallery-next-wait::before{animation:none}}';doc.head.append(style);}
+   waiting=doc.createElement('span');waiting.className='pelak-gallery-next-wait';waiting.setAttribute('role','status');waiting.setAttribute('aria-live','polite');waiting.setAttribute('aria-atomic','true');waiting.append(doc.createElement('span'));media.append(waiting);
+  }
+  waiting.firstElementChild.textContent='در حال دریافت عکس '+number(i+1);waiting.setAttribute('aria-label',waiting.firstElementChild.textContent);waiting.hidden=false;media.setAttribute('aria-busy','true');showWave('wait',direction);
+ }
+ function clearWait(){if(waiting)waiting.hidden=true;pendingDirection=0;media.removeAttribute('aria-busy');hideWave();}
 
  const valid=e=>e&&e.scope!==null&&scope()===e.scope&&Date.now()-e.time<120000;
  function evict(i){const e=entries.get(i);if(!e)return;if(drag?.neighbor===e.img)feedback(0);prepared.delete(e);entries.delete(i);e.cancel=true;if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;}
@@ -132,7 +165,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   const bounded=(task,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('image connection timeout')),ms);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},err=>{clearTimeout(timer);reject(err);});});
   const fetchImage=async(original,useRelay=false)=>{
    const o=original?undefined:opts();let url;
-   try{const signature=useRelay?Promise.resolve(signer.relay?.(paths[i])):signer.sign(paths[i],o,force),earlyImage=useRelay?null:signer.takeEarlyImage?.(paths[i],o);url=await (signer.relay?.(paths[i])?bounded(signature,5000):signature);if(!url)throw Error('photo unavailable');if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
+   try{const signature=useRelay?Promise.resolve(signer.relay?.(paths[i],o)):signer.sign(paths[i],o,force),earlyImage=useRelay?null:signer.takeEarlyImage?.(paths[i],o);url=await (signer.relay?.(paths[i])?bounded(signature,5000):signature);if(!url)throw Error('photo unavailable');if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
     if(i===0&&e.priority!=='high')await waitForTransfer();
     if(e.cancel||!active())throw Error('gallery inactive');
     if(earlyImage){try{const warmed=await (signer.relay?.(paths[i])?bounded(earlyImage,6000):earlyImage);if(warmed?.naturalWidth&&warmed.src===url&&!e.cancel&&active()&&(e.scope===null||e.scope===scope())){e.img=warmed;return warmed;}}catch(err){if(!e.cancel&&active()&&e.priority==='high'&&i===current&&signer.relay?.(paths[i]))throw err;}}
@@ -159,52 +192,66 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
  }
  function feedback(dx){
   if(!dx||!active()||displayed<0||!image?.isConnected||paths.length<2){
-   if(drag){drag.image.style.transform=drag.transform;drag.image.style.transition=drag.transition;if(drag.neighbor){drag.neighbor.remove();drag.neighbor.style.cssText=drag.neighborStyle;drag.neighbor.removeAttribute('aria-hidden');}drag=null;}return;
+   if(drag){drag.image.style.transform=drag.transform;drag.image.style.transition=drag.transition;if(drag.neighbor){drag.neighbor.remove();drag.neighbor.style.cssText=drag.neighborStyle;drag.neighbor.removeAttribute('aria-hidden');}drag=null;}if(waiting&&!waiting.hidden)showWave('wait',pendingDirection);else hideWave();return;
   }
+  showWave('drag',dx);if(reduced())return;
   const width=media.getBoundingClientRect().width;if(!width)return;
-  const target=wrap(displayed+(dx<0?1:-1)),e=entries.get(target),neighbor=valid(e)&&e.ready&&e.img?.complete&&e.img.naturalWidth?e.img:null;
+  const target=wrap(displayed+(dx>0?1:-1)),e=entries.get(target),neighbor=valid(e)&&e.ready&&e.img?.complete&&e.img.naturalWidth?e.img:null;
   if(!drag||drag.image!==image||drag.neighbor!==neighbor){feedback(0);drag={image,transform:image.style.transform,transition:image.style.transition,neighbor,neighborStyle:neighbor?.style.cssText};if(neighbor){const r=image.getBoundingClientRect(),b=media.getBoundingClientRect(),fit=win.getComputedStyle(image).objectFit;neighbor.style.cssText='position:absolute;pointer-events:none;left:'+(r.left-b.left)+'px;top:'+(r.top-b.top)+'px;width:'+r.width+'px;height:'+r.height+'px;max-width:none;max-height:none;object-fit:'+fit+';z-index:1;transition:none;';neighbor.setAttribute('aria-hidden','true');neighbor.hidden=false;media.append(neighbor);}}
-  const shift=Math.sign(dx)*Math.min(Math.abs(dx),neighbor?width:Math.min(width*.3,40));
-  image.style.transition='none';image.style.transform='translate3d('+shift+'px,0,0)';
+  const shift=Math.sign(dx)*Math.min(Math.abs(dx),neighbor?width:Math.min(width*.12,16));
+  showWave('drag',dx);image.style.transition='none';image.style.transform='translate3d('+shift+'px,0,0)';
   if(neighbor)neighbor.style.transform='translate3d('+(shift+(dx<0?width:-width))+'px,0,0)';
  }
- function paint(i,candidate,e,n){
+ function paint(i,candidate,e,n,direction=0){
   if(!active()||n!==seq||e.cancel||e.scope!==null&&e.scope!==scope())return;
   feedback(0);const old=displayed,oldEntry=entries.get(old);candidate.hidden=false;candidate.alt='عکس '+number(i+1)+' از '+number(paths.length)+' آگهی';
   candidate.dataset.pelakLoadedPhoto=paths[i];candidate.dataset.pelakFrame=String(i);
   if(image?.parentNode===media&&image!==candidate)image.replaceWith(candidate);else if(!candidate.isConnected)media.prepend(candidate);
-  image=candidate;displayed=i;loadedScope=e.scope;clearWait();releaseCover(media);prepared.delete(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;if(counter)counter.textContent=number(i+1)+' از '+number(paths.length);
+  image=candidate;displayed=i;loadedScope=e.scope;clearWait();releaseCover(media);prepared.delete(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;paintGalleryDots(counter,i,paths.length);
+  if(old>=0&&old!==i&&direction&&!reduced())showWave('settle',direction);
   if(retry)retry.hidden=true;media.classList.remove('pelak-image-waiting');onPaint(candidate,i,old);
   // One previous frame (bounded globally) makes reverse swipe instant. No duplicate download.
   if(oldEntry&&old!==i&&valid(oldEntry))reserve(oldEntry);
-  for(const [j] of entries)if(j!==i&&j!==old&&j!==wrap(i+1))evict(j);
+  // Retain a recently viewed first frame within the same six-entry global prepared budget.
+  for(const [j] of entries)if(j!==0&&j!==i&&j!==old&&j!==wrap(i+1))evict(j);
   schedule(i);if(queuedStep){const delta=queuedStep;queuedStep=0;queueMicrotask(()=>step(delta));}
  }
- async function choose(next,force=false,manual=true){
+ async function choose(next,force=false,manual=true,direction=0){
   if(!active()||!paths.length)return;
   started=true;firstObserver?.disconnect();if(primeOriginals&&seq===0)signer.primeOriginals?.(paths);current=Math.max(0,Math.min(paths.length-1,next));const n=++seq,i=current;
   if(manual){lastUser=Date.now();clock++;}
   if(retry)retry.hidden=true;
   const old=entries.get(i);
   // Cached decoded image is swapped synchronously, including its counter.
-  if(!force&&valid(old)&&old.img?.complete&&old.img.naturalWidth&&old.ready){paint(i,old.img,old,n);return;}
-  if(manual)setWait(i);onLoading(i,displayed);if(displayed<0&&inView())visiblePending.add(media);const priority=manual||inView()||full?'high':initialPriority==='high'?'high':'low';const e=build(i,priority,force);
+  if(!force&&valid(old)&&old.img?.complete&&old.img.naturalWidth&&old.ready){paint(i,old.img,old,n,direction);return;}
+  if(manual)setWait(i,direction);onLoading(i,displayed);if(displayed<0&&inView())visiblePending.add(media);const priority=manual||inView()||full?'high':initialPriority==='high'?'high':'low';const e=build(i,priority,force);
   if(full&&paths.length>1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=wrap(i+1);if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
-  try{const img=await e.task;e.ready=true;paint(i,img,e,n);}catch{if(active()&&n===seq){queuedStep=0;clearWait();releaseCover(media);if(retry)retry.hidden=false;onError(i,displayed);}}
+  try{const img=await e.task;e.ready=true;paint(i,img,e,n,direction);}catch{if(active()&&n===seq){queuedStep=0;clearWait();releaseCover(media);if(retry)retry.hidden=false;onError(i,displayed);}}
+ }
+ function anticipate(delta){
+  if(displayed<0||!active()||!canWarm(media,inView())||scope()===null||paths.length<2)return;
+  const target=wrap(displayed+delta);if(valid(entries.get(target)))return;
+  // A genuinely horizontal, threshold-sized gesture may start its intended photo
+  // before finger-up. No second direction, preload for all cards, or extra network on Save-Data.
+  const e=build(target,'high');reserve(e);
  }
  function step(delta){if(paths.length<2)return;
-  if(displayed<0){queuedStep=delta;setWait(current);if(!entries.has(current))void choose(current,true,true);return;}
+  if(displayed<0){queuedStep=delta;setWait(current,delta);if(!entries.has(current))void choose(current,true,true);return;}
   // Repeated swipes while a photo is in flight do not silently jump over another frame.
   const next=wrap(displayed+delta);if(next===current&&displayed!==current&&entries.has(next))return;
-  if(next!==displayed)void choose(next,false,true);
+  if(next!==displayed)void choose(next,false,true,delta);
  }
  function dispose(){if(dead)return;feedback(0);clearWait();queuedStep=0;dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
  function authChanged(){feedback(0);clearWait();queuedStep=0;coverRetry=false;seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);if(scope()!==null&&inView())void choose(current,false,false);}}
- function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));if(counter){counter.hidden=paths.length<2;counter.textContent=number(Math.max(0,displayed)+1)+' از '+number(paths.length);}if(paths.length>1&&!gestureBound){bindGesture(media,step,feedback);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
- const ctl={choose,step,dispose,authChanged,updatePaths,scope:()=>loadedScope,loaded:()=>displayed,image:()=>image};const unsubscribe=signer.subscribe?.(ctl);
+ function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));paintGalleryDots(counter,Math.max(0,displayed),paths.length);if(paths.length>1&&!gestureBound){bindGesture(media,step,feedback,anticipate);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
+ const ctl={choose,step,dispose,authChanged,updatePaths,scope:()=>loadedScope,loaded:()=>displayed,image:()=>image,cover(path){
+  // Only a still-authorized decoded first frame from this active public gallery.
+  const e=entries.get(0);return !dead&&active()&&path===paths[0]&&valid(e)&&e.ready&&e.img?.complete&&e.img.naturalWidth?e.img:null;
+ }};const unsubscribe=signer.subscribe?.(ctl);
  galleries.set(media,ctl);gallerySet.add(ctl);ctl.media=media;
  if(retry)retry.onclick=()=>void choose(current,true,true);
- if(paths.length>1){bindGesture(media,step,feedback);gestureBound=true;}
+ paintGalleryDots(counter,0,paths.length);
+ if(paths.length>1){bindGesture(media,step,feedback,anticipate);gestureBound=true;}
  function start(entry){if(started||!active()||!media.getClientRects().length)return;started=true;view=viewport(media);if(image)image.fetchPriority=view?'high':'low';onStart(entry);void choose(0,false,false);}
  if(paths.length){
   if(typeof win.IntersectionObserver==='function'){
@@ -216,42 +263,91 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
 }
 function prune(){for(const ctl of gallerySet)if(!connected(ctl.media))ctl.dispose();}
 const sharedCSS=`
-html body article.pelak-shared-public-card{box-sizing:border-box;min-width:0;border:1px solid #e1e7ee!important;border-radius:16px!important;box-shadow:none!important;overflow:hidden}
-html body article.pelak-shared-public-card .pelak-shared-card-media{position:relative;display:grid;place-items:center;overflow:hidden;background:#eaf0f6;aspect-ratio:16/10;max-height:280px;isolation:isolate}
-html body article.pelak-shared-public-card .pelak-shared-card-media>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
-html body article.pelak-shared-public-card.pelak-category-card--art .pelak-shared-card-media>img{object-fit:contain}
-html body article.pelak-shared-public-card .pelak-shared-card-body{min-width:0;padding:10px 13px 8px!important}
-html body article.pelak-shared-public-card .pelak-shared-card-body h3{margin:0 0 2px!important;font-size:17px!important;font-weight:850!important;line-height:1.55!important;color:#10233f;overflow-wrap:anywhere}
-html body article.pelak-shared-public-card .pelak-shared-card-body :is(.price,strong){font-variant-numeric:tabular-nums;color:#0d3458!important;font-size:19px}
-html body article.pelak-shared-public-card .pelak-shared-card-actions{grid-column:1/-1;padding:5px 10px 8px!important;margin-top:auto;border-color:#e1e7ee;background:#f8fafc}
-html body article.pelak-shared-public-card .pelak-shared-card-actions :is(.pelak-card-open,.pelak-category-open){min-height:44px!important;width:100%;border:1px solid #dfe6ee!important;border-radius:10px!important;background:#edf2f7!important;font-size:13px!important;font-weight:800!important;color:#193450!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social{display:flex;direction:ltr;align-items:center;justify-content:flex-start;gap:1px;grid-column:1/-1;min-height:48px;padding:2px 6px;border-top:1px solid #e8edf3;order:99;background:white;color:#10233f}
-html body article.pelak-shared-public-card .pelak-shared-card-social :is(.pelak-feed-social-slot,.pelak-category-social-host:not([hidden])){min-width:0;flex:0 1 auto}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-feed-bar{display:flex;flex-wrap:nowrap;align-items:center;gap:0!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social button{display:inline-flex!important;position:static!important;align-items:center;justify-content:center;gap:3px;min-height:44px!important;min-width:38px!important;width:auto!important;margin:0!important;padding:4px 5px!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:7px!important;color:#10233f!important;transform:none!important;line-height:1!important;backdrop-filter:none!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social button svg{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-action-count{font-size:clamp(10px,2.7vw,13px);font-weight:700;font-variant-numeric:tabular-nums}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:first-child{color:#e33c54!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:first-child svg{fill:currentColor}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:nth-child(2){color:#64748b!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social .ps-note:empty{display:none!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social :is(.pelak-bookmark,.pelak-category-bookmark-shared){margin-inline-start:auto!important;font-size:0!important;min-width:44px!important}
-html body article.pelak-shared-public-card .pelak-shared-card-social .pelak-category-bookmark-shared[aria-pressed=true] svg{fill:currentColor}
-html body article.pelak-shared-public-card .pelak-shared-card-social button:focus-visible{outline:2px solid #173451;outline-offset:-2px}
-html body article.pelak-shared-public-card .pelak-shared-card-media :is(.pelak-photo-count,.pelak-card-count){position:absolute;bottom:8px;left:50%;transform:translateX(-50%);white-space:nowrap;line-height:1.4;padding:3px 7px!important;font-size:11px!important;z-index:4}
-@media(max-width:760px){html body article.pelak-shared-public-card{display:grid!important;grid-template-columns:minmax(0,40%) minmax(0,1fr)!important;align-items:start;gap:0!important;padding:8px!important;transform:none!important}html body article.pelak-shared-public-card .pelak-shared-card-media{grid-column:1;grid-row:1;width:100%!important;height:133px!important;min-height:0!important;max-height:none!important;aspect-ratio:auto!important;border-radius:11px!important;margin:0!important}html body article.pelak-shared-public-card .pelak-shared-card-body{grid-column:2;grid-row:1;padding:0 9px!important;min-width:0}html body article.pelak-shared-public-card .pelak-shared-card-body h3{font-size:15px!important}html body article.pelak-shared-public-card .pelak-shared-card-body :is(.price,strong){font-size:16px!important;overflow-wrap:anywhere}html body article.pelak-shared-public-card .pelak-shared-card-actions{padding:5px 0 0!important;background:white}html body article.pelak-shared-public-card .pelak-shared-card-body :is(time,.pelak-publish-time){font-size:11px!important;line-height:1.4}}
-@media(max-width:350px){html body article.pelak-shared-public-card .pelak-shared-card-media{height:126px!important}}
+/* One compact shared card, including the approved right-side photo and combined action row.
+   Existing grid IDs in :is keep the canonical shell ahead of legacy card-specific rules. */
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card{
+ box-sizing:border-box;display:grid!important;grid-template-columns:minmax(0,42%) minmax(0,1fr)!important;align-items:start;gap:0!important;min-width:0;padding:8px!important;border:1px solid #dfe7ed!important;border-radius:16px!important;box-shadow:none!important;overflow:hidden;transform:none!important;background:#fff
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card>.pelak-shared-card-media{
+ grid-column:1;grid-row:1;position:relative;display:grid;place-items:center;overflow:hidden;background:#eaf0f2;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:1/1!important;border-radius:12px!important;margin:0!important;isolation:isolate
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-media>img{
+ position:absolute;inset:0;width:100%;height:100%;object-fit:contain!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card>.pelak-shared-card-body{
+ grid-column:2;grid-row:1;min-width:0;padding:2px 0!important;padding-inline-start:10px!important;overflow:visible!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body h3{
+ margin:0 0 3px!important;font-size:clamp(14px,3.8vw,16px)!important;font-weight:850!important;line-height:1.55!important;color:#11243d!important;white-space:normal!important;overflow-wrap:anywhere;overflow:visible!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body :is(.price,strong){
+ font-variant-numeric:tabular-nums;color:#11243d!important;font-size:clamp(16px,4.6vw,19px)!important;line-height:1.45!important;white-space:normal!important;overflow-wrap:anywhere;overflow:visible!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body :is(p,.meta,time,.pelak-publish-time,.psr-meta,.pelak-fav-item-content small){
+ white-space:normal!important;overflow-wrap:anywhere;overflow:visible!important;text-overflow:clip!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body :is(time,.pelak-publish-time){font-size:11px!important;line-height:1.45!important;margin:4px 0 0!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body :is(.specs,.pelak-category-chips){display:flex;flex-wrap:wrap;gap:4px!important;min-width:0;padding:2px 0!important;margin:3px 0!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body :is(.specs,.pelak-category-chips) span{max-width:100%;white-space:normal!important;overflow-wrap:anywhere}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-body .price-row{border:0!important;margin:4px 0!important;padding:0!important;min-width:0}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card>.pelak-shared-card-footer{
+ grid-column:1/-1;grid-row:2;display:flex!important;align-items:center;justify-content:space-between;flex-wrap:wrap;column-gap:4px;row-gap:2px;min-width:0;margin:8px 0 0!important;padding:5px 0 0!important;border-top:1px solid #e1e7ed;background:#fff;direction:inherit
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions{
+ display:flex!important;flex:1 1 100%;flex-wrap:wrap;align-items:center;justify-content:flex-start;gap:4px!important;min-width:0;max-width:100%;padding:0!important;margin:0!important;border:0!important;background:transparent!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-footer--social .pelak-shared-card-actions{
+ flex:0 1 auto
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions :is(.pelak-card-open,.pelak-category-open,.pelak-fav-details){
+ display:inline-flex!important;align-items:center;justify-content:center;flex:0 1 auto!important;min-height:44px!important;min-width:92px!important;max-width:100%;width:auto!important;margin:0!important;padding:5px 4px!important;border:1px solid #dcefe4!important;border-radius:10px!important;background:#e4f4eb!important;font-size:13px!important;font-weight:800!important;line-height:1.4!important;color:#0b7842!important;white-space:normal!important;overflow-wrap:anywhere;text-align:center
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions .pelak-short-open::after{content:'';display:block;width:6px;height:6px;flex:none;margin-inline-start:5px;border-left:2px solid currentColor;border-bottom:2px solid currentColor;transform:rotate(45deg)}
+html[dir=ltr] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions .pelak-short-open::after{transform:rotate(225deg)}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions :is(.pelak-card-open,.pelak-category-open,.pelak-fav-details):hover{background:#d6efdf!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions :is(button,a):focus-visible{outline:2px solid #173451;outline-offset:-2px}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social{
+ display:flex!important;direction:ltr;align-items:center;justify-content:flex-start;flex-wrap:wrap;gap:0!important;flex:0 1 auto;min-width:0;max-width:100%;min-height:44px;padding:0!important;margin:0!important;border:0!important;order:0!important;background:white;color:#11243d
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social :is(.pelak-feed-social-slot,.pelak-category-social-host:not([hidden])){
+ min-width:0;max-width:100%;flex:0 1 auto
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social :is(.ps-feed-bar,.ps-bar){
+ display:flex;flex-wrap:wrap!important;align-items:center;gap:0!important;min-width:0
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social button{
+ display:inline-flex!important;position:static!important;align-items:center;justify-content:center;gap:2px!important;min-height:44px!important;min-width:44px!important;width:auto!important;margin:0!important;padding:4px 3px!important;border:0!important;background:transparent!important;box-shadow:none!important;border-radius:7px!important;color:#11243d!important;transform:none!important;line-height:1!important;backdrop-filter:none!important
+}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social button svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-action-count{font-size:11px;font-weight:700;font-variant-numeric:tabular-nums}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:first-child{color:#e33c54!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:first-child svg{fill:currentColor}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-feed-bar button[aria-pressed=true]:nth-child(2){color:#64748b!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-note:empty{display:none!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .ps-note:not(:empty){white-space:normal!important;overflow-wrap:anywhere;max-width:100%!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social :is(.pelak-bookmark,.pelak-category-bookmark-shared){margin:0!important;font-size:0!important;min-width:44px!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social .pelak-category-bookmark-shared[aria-pressed=true] svg{fill:currentColor}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social button:focus-visible{outline:2px solid #173451;outline-offset:-2px}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-media :is(.pelak-photo-count,.pelak-card-count){position:absolute;bottom:8px;left:50%;transform:translateX(-50%);white-space:nowrap;line-height:1.4;padding:3px 7px!important;font-size:11px!important;z-index:4}
+/* When the approved action row cannot fit on very narrow screens, use the whole row
+   for the primary action and then evenly distribute the actual five controls. */
+@media(max-width:350px){
+ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-footer--social .pelak-shared-card-actions{flex:1 1 100%;width:100%}
+ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-footer--social .pelak-shared-card-actions :is(.pelak-card-open,.pelak-category-open){flex:1 1 100%!important;width:100%!important}
+ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-footer--social .pelak-shared-card-social{flex:1 1 100%;width:100%;justify-content:space-between}
+ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social :is(.pelak-feed-social-slot,.pelak-category-social-host:not([hidden])){flex:3 1 0;min-width:132px}
+ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social :is(.ps-feed-bar,.ps-bar)>button,html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-social>button{flex:1 1 0}
+}
 .pelak-shared-card-media.pelak-gallery-gesture{touch-action:pan-y pinch-zoom;cursor:grab;user-select:none;-webkit-user-select:none}
-html body article.pelak-shared-public-card:is(.pelak-fav-item,.psr-card){display:flex;flex-direction:column}
-html body article.pelak-shared-public-card:is(.pelak-fav-item,.psr-card) .pelak-shared-card-media{width:100%;height:auto;min-height:0}
-html body article.pelak-shared-public-card:is(.pelak-fav-item,.psr-card) .pelak-shared-card-body{flex:1}
-html body article.pelak-shared-public-card.psr-card .pelak-shared-card-body h3{margin:0}
 `;
 function installStyle(doc){if(doc.getElementById('pelak-shared-card-style'))return;const el=doc.createElement('style');el.id='pelak-shared-card-style';el.textContent=sharedCSS;doc.head.append(el);}
 function assemble({card,media,body,actions,social}){
- installStyle(card.ownerDocument);card.classList.add('pelak-shared-public-card');media.classList.add('pelak-shared-card-media');body.classList.add('pelak-shared-card-body');
+ installStyle(card.ownerDocument);card.classList.add('pelak-shared-public-card','pelak-compact-card');media.classList.add('pelak-shared-card-media');body.classList.add('pelak-shared-card-body');
  if(actions)actions.classList.add('pelak-shared-card-actions');if(social)social.classList.add('pelak-shared-card-social');
- card.append(media,body);if(actions)card.append(actions);if(social)card.append(social);return card;
+ card.append(media,body);
+ // Move only existing, genuine actions into one responsive row. No new social controls or requests.
+ if(actions||social){const footer=card.ownerDocument.createElement('div');footer.className='pelak-shared-card-footer'+(social?' pelak-shared-card-footer--social':'');if(actions)footer.append(actions);if(social)footer.append(social);card.append(footer);}
+ return card;
 }
 // All genuine telephone links share one compact, accessible action. The existing caller validates and sets href.
 function phoneButton(link,label='تماس تلفنی'){
@@ -260,5 +356,5 @@ function phoneButton(link,label='تماس تلفنی'){
  if(!doc.getElementById('pelak-phone-button-style')){const style=doc.createElement('style');style.id='pelak-phone-button-style';style.textContent='html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button{display:inline-flex!important;align-items:center!important;justify-content:center!important;box-sizing:border-box!important;width:48px!important;height:48px!important;min-width:48px!important;min-height:48px!important;max-width:48px!important;flex:0 0 48px!important;padding:0!important;margin:0!important;border:0!important;border-radius:12px!important;background:#13853f!important;color:#fff!important;text-decoration:none!important;vertical-align:middle;line-height:1!important;box-shadow:none!important}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button:hover{background:#116b33!important}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button:focus-visible{outline:2px solid #142b43;outline-offset:3px}html body a.pelak-phone-button.pelak-phone-button.pelak-phone-button svg{width:26px!important;height:26px!important;display:block!important;fill:currentColor!important;stroke:none!important}';doc.head.append(style);}
  const svg=doc.createElementNS(ns,'svg'),handset=doc.createElementNS(ns,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');svg.setAttribute('focusable','false');handset.setAttribute('d','M6.62 10.79a15.05 15.05 0 0 0 6.59 6.59l2.2-2.2c.27-.27.67-.36 1.02-.24 1.12.37 2.33.57 3.57.57.55 0 1 .45 1 1V20c0 .55-.45 1-1 1C10.61 21 3 13.39 3 4c0-.55.45-1 1-1h3.5c.55 0 1 .45 1 1 0 1.25.2 2.45.57 3.57.11.35.03.74-.25 1.02l-2.2 2.2z');svg.append(handset);link.classList.add('pelak-phone-button');link.setAttribute('aria-label',label);link.title=label;link.replaceChildren(svg);return link;
 }
-G.PelakPublicCard=Object.freeze({createSigner,previewOptions,publishLabel,bindGesture,mountGallery,assemble,phoneButton,prune,disposeFor:media=>galleries.get(media)?.dispose()});
+G.PelakPublicCard=Object.freeze({createSigner,previewOptions,publishLabel,paintGalleryDots,bindGesture,mountGallery,assemble,phoneButton,prune,coverFor:(media,path)=>galleries.get(media)?.cover(path)||null,disposeFor:media=>galleries.get(media)?.dispose()});
 })(globalThis);

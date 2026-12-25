@@ -138,7 +138,7 @@ internal fun PelakAccountMenu(
         AccountEntry("مدیریت سایر آگهی‌ها · وب", Icons.Outlined.ListAlt, "market-owner"),
         AccountEntry("گاراژ من · وب", Icons.Outlined.DirectionsCar, "garage"),
         AccountEntry("کسب‌وکارهای مجازی · وب", Icons.Outlined.Storefront, "business-store"),
-        AccountEntry("رادار خودرو (آزمایشی)", Icons.Outlined.Search, "radar"),
+        AccountEntry("رادار خودرو", Icons.Outlined.Search, "radar"),
         AccountEntry("آمار آگهی‌های من", Icons.Outlined.BarChart, "insights"),
         AccountEntry(ShowroomDestination.REGISTER.label, Icons.Outlined.Storefront, ShowroomDestination.REGISTER.page),
         AccountEntry(ShowroomDestination.MANAGE.label, Icons.Outlined.Storefront, ShowroomDestination.MANAGE.page),

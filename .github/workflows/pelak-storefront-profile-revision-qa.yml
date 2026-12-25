@@ -32,6 +32,9 @@ jobs:
       - run: node staging/category-listings/qa-storefront-profile-revision-browser.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
+      - run: node staging/category-listings/qa-storefront-profile-revision-registration-browser.mjs
+        env:
+          PELAK_ENGINE: ${{matrix.engine}}
       - uses: actions/upload-artifact@v4
         if: always()
         with:

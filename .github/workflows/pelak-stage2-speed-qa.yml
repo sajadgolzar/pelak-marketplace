@@ -4,6 +4,8 @@ on:
     paths:
       - '.github/workflows/pelak-stage2-speed-qa.yml'
       - 'scripts/qa-stage2-startup.cjs'
+      - 'scripts/verify-startup-comparison.py'
+      - 'tests/fixtures/pelak-synthetic-startup.jpg'
       - 'tests/service-worker-cache.e2e.mjs'
       - 'index.html'
       - 'pelak-sw.js'
@@ -115,20 +117,25 @@ jobs:
           mkdir -p "$PELAK_BASELINE_DIR"
           git archive FETCH_HEAD index.html pelak-location.js pelak-location.css pelak-category-live.js pelak-sw.js pelak-approved-ui.css pelak-visual-polish.js pelak-admin-sections.js pelak-listing-image.mjs pelak-local-draft-recovery.mjs staging/category-listings | tar -x -C "$PELAK_BASELINE_DIR"
           PELAK_ENGINE=chromium node scripts/qa-stage2-startup.cjs | tee /tmp/pelak-phase5-startup.log
-          python3 - <<'PYCODE'
-          import json, statistics
-          rows=[json.loads(line) for line in open('/tmp/pelak-phase5-startup.log') if line.startswith('{')]
-          for label in ('chromium-mobile','chromium-desktop'):
-              base=[x for x in rows if x['label']==label and x['variant']=='base']
-              candidate=[x for x in rows if x['label']==label and x['variant']=='candidate']
-              assert len(base)==len(candidate)==3, label
-              old=statistics.median(x['lcp'] for x in base); new=statistics.median(x['lcp'] for x in candidate)
-              cls=statistics.median(x['cls'] for x in candidate)
-              print(label,'stage5',old,'post5',new,'CLS',cls)
-              assert new<=2500 and cls<=0.1 and all(x['legacyFrames']==0 for x in candidate)
-              # CI timing varies by host; reject a sustained material regression (relative + absolute).
-              assert new<=old+max(120,old*.2), 'post-stage-5 startup performance regression'
-          PYCODE
+          python3 scripts/verify-startup-comparison.py historical /tmp/pelak-phase5-startup.log
+      - name: Compare exact public web59 and candidate with real synthetic JPEGs
+        env:
+          PELAK_BASELINE_DIR: /tmp/pelak-web59-base
+          PELAK_BASELINE_HTML: /tmp/pelak-web59-base/index.html
+          PELAK_EXPECT_GUEST_ROLE_ZERO: 1
+          PELAK_SPEED_REPEAT: 3
+          PELAK_SPEED_WITH_IMAGES: 1
+        run: |
+          git fetch --no-tags --depth=1 origin 6d90fb92c6be6929190c9a9ca7ef9a43531d5f51
+          mkdir -p "$PELAK_BASELINE_DIR"
+          git archive FETCH_HEAD | tar -x -C "$PELAK_BASELINE_DIR"
+          PELAK_ENGINE=chromium node scripts/qa-stage2-startup.cjs | tee /tmp/pelak-web59-startup.log
+          python3 scripts/verify-startup-comparison.py images /tmp/pelak-web59-startup.log
+          # Actual negative scenarios: slow both first-feed sources or the image
+          # bytes, one separately isolated browser run per viewport and fault.
+          env -u PELAK_BASELINE_HTML -u PELAK_BASELINE_DIR PELAK_ENGINE=chromium PELAK_SPEED_REPEAT=1 PELAK_SPEED_DELAY_FEED=1500 node scripts/qa-stage2-startup.cjs | tee /tmp/pelak-negative-feed.log
+          env -u PELAK_BASELINE_HTML -u PELAK_BASELINE_DIR PELAK_ENGINE=chromium PELAK_SPEED_REPEAT=1 PELAK_SPEED_DELAY_IMAGE=1500 node scripts/qa-stage2-startup.cjs | tee /tmp/pelak-negative-image.log
+          python3 scripts/verify-startup-comparison.py images /tmp/pelak-web59-startup.log --negative-feed /tmp/pelak-negative-feed.log --negative-image /tmp/pelak-negative-image.log
       - name: Controlled before-and-after browser comparison
         env:
           PELAK_BASELINE_HTML: /tmp/pelak-stage2-base/index.html

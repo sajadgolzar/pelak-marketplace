@@ -38,7 +38,13 @@ jobs:
         run: |
           python3 -m pip install --target "$RUNNER_TEMP/pelak-pdf" -r workspace/scripts/pelak-telegram-requirements.txt
           echo "PYTHONPATH=$RUNNER_TEMP/pelak-pdf" >> "$GITHUB_ENV"
-      - name: Validate current Tehran date and publish one document per group
+      - name: Ensure Poppler first-page photo renderer is available
+        run: |
+          if ! command -v pdftoppm >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y --no-install-recommends poppler-utils
+          fi
+      - name: Validate current Tehran date and publish one inline photo per group
         env:
           TELEGRAM_BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
           EVENT_NAME: ${{ github.event_name }}

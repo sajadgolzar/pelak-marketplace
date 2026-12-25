@@ -28,10 +28,9 @@ def actions(query=None,ref=None):
  estimator_label='تخمین قیمت کارکردهٔ همین مدل' if query else 'تخمین قیمت خودرو'
  return '<div class="actions">'+link(estimator_path+qs,estimator_label,'button')+link('/'+find,'مشاهده آگهی‌ها در پلاک','button secondary')+'</div>'
 def seller_link(slug):
- name={'peugeot-207':'۲۰۷','dena-plus':'دنا پلاس'}.get(slug)
- if not name: return ''
- title='پژو ۲۰۷' if slug=='peugeot-207' else name
- return f'<p class="hint">می‌خوای {E(name)} خودت رو بفروشی؟ '+link('/sell-car/','ثبت رایگان آگهی فروش '+title)+'</p>'
+ name=MODELS[slug]['name']
+ short='۲۰۷' if slug=='peugeot-207' else name
+ return f'<p class="hint">می‌خوای {E(short)} خودت رو بفروشی؟ '+link('/sell-car/','ثبت رایگان آگهی فروش '+name)+'</p>'
 def cards(items,heading='h3'):
  return '<div class="cards">'+''.join(f'<a class="card" href="{E(p)}"><{heading}>{E(t)}</{heading}><p>{E(d)}</p></a>' for p,t,d in items)+'</div>'
 # Keep reviewed search-snippet copy distinct from the visible title and structured article.
@@ -77,13 +76,13 @@ def sections(items):return ''.join(f'<section><h2>{E(h)}</h2><p>{E(p)}</p></sect
 for m in DATA['models']:
  config=m.get('pricePage')
  title=config['title'] if config else 'قیمت روز '+m['name']+'؛ صفر و راهنمای قیمت کارکرده'
- if config: model_lastmods['/prices/'+m['slug']+'/']=config['reviewed']
+ model_lastmods['/prices/'+m['slug']+'/']='2026-12-25'
  overview=(summary_markup+compare_207()) if m['slug']=='peugeot-207' else ''
- body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1>'+overview+f'<p class="lead">{E(m["intro"])}</p>'+actions(m['query'])+seller_link(m['slug'])+market('price',m['slug'],bool(config))+price_model_notes(config)
+ body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1>'+overview+f'<p class="lead">{E(m["intro"])}</p>'+actions(m['query'])+seller_link(m['slug'])+market('price',m['slug'],True)+price_model_notes(config)
  body+='<section class="panel" aria-label="تاریخچه قیمت خودرو"><h2>نمودار تاریخچه قیمت '+E(m['name'])+'</h2><p>روند قیمت پیشنهادی خودروهای صفر را به تفکیک تیپ و سال ساخت دقیق، با تاریخ منبع و بازه‌های دارای داده کافی مشاهده کن. نمودار، قیمت معامله قطعی نیست.</p>'+link('/prices/history/?q='+urllib.parse.quote(m['query']),'مشاهده نمودار همین مدل','button secondary')+'</section>'
  body+=sections([('قبل از مقایسه قیمت، تیپ را مشخص کن',m['trim']),('در بازدید چه چیزهایی را بررسی کنیم؟',m['inspect']),('چطور از قیمت روز به تصمیم خرید برسیم؟',m['decision'])])
  body+='<section class="panel"><h2>قیمت '+E(m['name'])+' کارکرده چگونه برآورد می‌شود؟</h2><p>در جدول، «تخمین همین تیپ» را انتخاب کن. مدل و تیپ به محاسبه‌گر منتقل می‌شود؛ سپس سال ساخت، کارکرد و وضعیت بدنه را تکمیل کن. قیمت صفرِ جدول، قیمت یک خودروی کارکرده با شرایط نامعلوم نیست. برای آسیب شاسی، سقف، ستون یا ایراد فنی جدی، ارزیابی حضوری لازم است.</p><p>اگر تیپ یا نسل خودروی تو در داده‌های موجود نیست، از نام نزدیک به جای آن استفاده نکن. در این حالت آگهی‌های واقعاً مشابه و گزارش کارشناسی، مبنای بهتری برای مذاکره‌اند.</p></section>'
- body+='<section><h2>پرسش‌های قیمت '+E(m['name'])+'</h2><details><summary>آیا این مبلغ، قیمت فروش قطعی یا موجودی پلاک است؟</summary><p>خیر. جدول، قیمت برآوردی بازار برای خودرو صفر است. مبلغ نهایی، تحویل و موجودی باید در معامله واقعی تأیید شود.</p></details><details><summary>چرا دو خودروی هم‌سال قیمت متفاوت دارند؟</summary><p>تیپ، موتور، گیربکس، کارکرد، رنگ، سابقه تعمیر و شرایط معامله می‌توانند متفاوت باشند. ابتدا مشخصات دو نمونه را یکسان و روشن کن.</p></details><details><summary>آیا قیمت فردا یا نمودار گذشته هم وجود دارد؟</summary><p>در این بخش پیش‌بینی قیمت یا نمودار تاریخی ارائه نمی‌شود. زمان ثبت قیمت‌های موجود کنار جدول نوشته شده است.</p></details></section>'
+ body+='<section><h2>پرسش‌های قیمت '+E(m['name'])+'</h2><details><summary>آیا این مبلغ، قیمت فروش قطعی یا موجودی پلاک است؟</summary><p>خیر. جدول، قیمت برآوردی بازار برای خودرو صفر است. مبلغ نهایی، تحویل و موجودی باید در معامله واقعی تأیید شود.</p></details><details><summary>چرا دو خودروی هم‌سال قیمت متفاوت دارند؟</summary><p>تیپ، موتور، گیربکس، کارکرد، رنگ، سابقه تعمیر و شرایط معامله می‌توانند متفاوت باشند. ابتدا مشخصات دو نمونه را یکسان و روشن کن.</p></details><details><summary>آیا قیمت فردا یا نمودار گذشته هم وجود دارد؟</summary><p>پیش‌بینی قیمت فردا ارائه نمی‌شود. برای بررسی تغییرات گذشته، <a href="/prices/history/?q='+urllib.parse.quote(m['query'])+'">نمودار تاریخچه همین مدل</a> را باز کن. فقط بازه‌های دارای داده کافی نمایش داده می‌شوند. زمان و منبع داده را بررسی کن.</p></details></section>'
  if m['compare']:body+='<section><h2>مقایسه‌های مرتبط</h2>'+cards([('/comparisons/'+s+'/',COMPS[s]['title'],COMPS[s]['scope']) for s in m['compare']])+'</section>'
  body+='<section><h2>انتخاب بر اساس بودجه</h2>'+cards([('/buying-guides/'+b['slug']+'/', 'با '+b['label']+' چه ماشینی بخریم؟','گزینه‌های صفر داخل بودجه و راهنمای بررسی کارکرده') for b in DATA['budgets']])+'</section>'
  description=config['description'] if config else 'قیمت روز '+m['name']+' به تفکیک تیپ و سال، تخمین کارکرده و نکات مقایسه آگهی‌ها در پلاک.'
@@ -149,6 +148,7 @@ for slug in extra_slugs:
  if f'href="{BASE+path}"' not in doc or f'data-key="{slug}"' not in doc:
   raise ValueError('Additional model page invalid: '+path)
  if path not in paths: extra_paths.append(path)
+ if slug in {'tiggo-7-pro','tiggo-8-pro','fidelity','dignity','jac-j4','toyota-corolla','toyota-camry','mazda-3','hyundai-tucson','kia-sportage'}: model_lastmods[path]='2026-12-25'
 news_date=build_news(ROOT)
 build_registration(ROOT)
 weekly_prices=build_weekly_prices(ROOT)

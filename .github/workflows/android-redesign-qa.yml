@@ -87,3 +87,188 @@ jobs:
           path: redesign-recovery-evidence/
           retention-days: 7
           if-no-files-found: warn
+  signed-build:
+    if: github.repository == 'sajadgolzar/pelak-marketplace' && github.ref == 'refs/heads/qa/android-redesign-20261225'
+    needs: [compile, emulator]
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - run: $ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager --install 'platforms;android-35' 'build-tools;35.0.0'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Read encrypted signing backup from repository secret
+        env:
+          ENCRYPTED_KEYSTORE: ${{ secrets.PELAK_ANDROID_ENCRYPTED_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          umask 077
+          test -n "$ENCRYPTED_KEYSTORE"
+          mkdir -p "$RUNNER_TEMP/pelak-signing"
+          printf '%s' "$ENCRYPTED_KEYSTORE" | tr -d '[:space:]' | base64 --decode > "$RUNNER_TEMP/pelak-signing/PELAK-android-release.jks.enc"
+          printf '%s\n' 'SHA256: 02:3D:60:82:C5:0C:0E:1D:A2:6A:38:53:71:9E:14:9A:D8:14:BE:E7:5D:57:5A:F8:D5:E5:7E:1C:49:39:0E:F0' > "$RUNNER_TEMP/pelak-signing/certificate-fingerprint.txt"
+      - name: Decrypt key and validate original certificate
+        env:
+          BACKUP_PASSWORD: ${{ secrets.PELAK_ANDROID_BACKUP_PASSWORD }}
+          PELAK_SIGNING_STORE_PASSWORD: ${{ secrets.PELAK_ANDROID_STORE_PASSWORD }}
+          PELAK_SIGNING_KEY_ALIAS: ${{ secrets.PELAK_ANDROID_KEY_ALIAS }}
+          PELAK_SIGNING_KEY_PASSWORD: ${{ secrets.PELAK_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          umask 077
+          for name in BACKUP_PASSWORD PELAK_SIGNING_STORE_PASSWORD PELAK_SIGNING_KEY_ALIAS PELAK_SIGNING_KEY_PASSWORD; do
+            if [ -z "${!name}" ]; then echo "::error::Missing secret $name"; exit 1; fi
+          done
+          openssl enc -d -aes-256-cbc -pbkdf2 -iter 600000 \
+            -in "$RUNNER_TEMP/pelak-signing/PELAK-android-release.jks.enc" \
+            -out "$RUNNER_TEMP/pelak-signing/release.jks" -pass env:BACKUP_PASSWORD
+          keytool -list -v -keystore "$RUNNER_TEMP/pelak-signing/release.jks" \
+            -storepass:env PELAK_SIGNING_STORE_PASSWORD \
+            -alias "$PELAK_SIGNING_KEY_ALIAS" > "$RUNNER_TEMP/pelak-signing/key-info.txt"
+          expected="$(grep -m1 'SHA256:' "$RUNNER_TEMP/pelak-signing/certificate-fingerprint.txt" | sed 's/^[[:space:]]*//')"
+          actual="$(grep -m1 'SHA256:' "$RUNNER_TEMP/pelak-signing/key-info.txt" | sed 's/^[[:space:]]*//')"
+          if [ -z "$expected" ] || [ "$expected" != "$actual" ]; then
+            echo "::error::Signing certificate differs from original encrypted backup"; exit 1
+          fi
+          echo "Original signing certificate verified."
+      - name: Build signed candidate, verify previous public APK and package
+        env:
+          PELAK_SIGNING_STORE_PASSWORD: ${{ secrets.PELAK_ANDROID_STORE_PASSWORD }}
+          PELAK_SIGNING_KEY_ALIAS: ${{ secrets.PELAK_ANDROID_KEY_ALIAS }}
+          PELAK_SIGNING_KEY_PASSWORD: ${{ secrets.PELAK_ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          export PELAK_SIGNING_STORE_FILE="$RUNNER_TEMP/pelak-signing/release.jks"
+          gradle -p android-native :app:testReleaseUnitTest :app:assembleRelease --no-daemon
+          apk=android-native/app/build/outputs/apk/release/app-release.apk
+          prev=downloads/PELAK-Native-v0.4.54-preview.apk
+          tools="$ANDROID_HOME/build-tools/35.0.0"
+          "$tools/apksigner" verify --verbose --print-certs "$apk" > "$RUNNER_TEMP/pelak-signing/new-cert.txt"
+          "$tools/apksigner" verify --print-certs "$prev" > "$RUNNER_TEMP/pelak-signing/old-cert.txt"
+          digest() { sed -n 's/^Signer #1 certificate SHA-256 digest: //p' "$1" | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]'; }
+          expected=$(sed -n 's/^[[:space:]]*SHA256:[[:space:]]*//p' "$RUNNER_TEMP/pelak-signing/certificate-fingerprint.txt" | head -n1 | tr -d ':[:space:]' | tr '[:upper:]' '[:lower:]')
+          test -n "$expected" && test "$expected" = "$(digest "$RUNNER_TEMP/pelak-signing/new-cert.txt")" && test "$expected" = "$(digest "$RUNNER_TEMP/pelak-signing/old-cert.txt")"
+          old=$("$tools/aapt" dump badging "$prev")
+          grep -F "package: name='com.pelakauto.nativepreview' versionCode='61'" <<< "$old"
+          new=$("$tools/aapt" dump badging "$apk")
+          grep -F "package: name='com.pelakauto.nativepreview' versionCode='62' versionName='0.4.55'" <<< "$new"
+          grep -F "application-label:'پلاک'" <<< "$new"
+          if grep -q '^application-debuggable' <<< "$new"; then exit 1; fi
+          unzip -t "$apk" >/dev/null
+          cp "$apk" "$RUNNER_TEMP/PELAK-Native-v0.4.55-preview.apk"
+          sha256sum "$RUNNER_TEMP/PELAK-Native-v0.4.55-preview.apk"
+      - name: Erase plaintext signing material
+        if: always()
+        run: rm -rf "$RUNNER_TEMP/pelak-signing"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: pelak-signed-candidate-0455
+          path: ${{ runner.temp }}/PELAK-Native-v0.4.55-preview.apk
+          retention-days: 7
+          if-no-files-found: error
+  signed-upgrade:
+    needs: signed-build
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: pelak-signed-candidate-0455
+          path: signed-candidate
+      - name: Enable KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          arch: x86_64
+          target: google_apis
+          disable-animations: true
+          script: |
+            bash android-native/ci/smoke-upgrade-0455-offline.sh downloads/PELAK-Native-v0.4.54-preview.apk signed-candidate/PELAK-Native-v0.4.55-preview.apk
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: pelak-signed-upgrade-evidence
+          path: android-native/ci/upgrade-0455-evidence/
+          retention-days: 7
+          if-no-files-found: warn
+  stage-verified-assets:
+    if: github.repository == 'sajadgolzar/pelak-marketplace' && github.ref == 'refs/heads/qa/android-redesign-20261225'
+    needs: signed-upgrade
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: pelak-signed-candidate-0455
+          path: signed-candidate
+      - uses: actions/download-artifact@v4
+        with:
+          name: pelak-signed-upgrade-evidence
+          path: upgrade-evidence
+      - name: Stage verified APK and matching metadata only on candidate branch
+        shell: bash
+        run: |
+          set -euo pipefail
+          branch=qa/android-redesign-20261225
+          test "$GITHUB_REF" = "refs/heads/$branch"
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(git ls-remote origin "refs/heads/$branch" | cut -f1)" = "$GITHUB_SHA"
+          name=PELAK-Native-v0.4.55-preview.apk
+          apk="signed-candidate/$name"
+          expected=$(cat upgrade-evidence/candidate.sha256)
+          test "${#expected}" = 64
+          test "$(sha256sum "$apk" | awk '{print $1}')" = "$expected"
+          test -s downloads/PELAK-Native-v0.4.54-preview.apk
+          old=$(sha256sum downloads/PELAK-Native-v0.4.54-preview.apk)
+          test ! -e "downloads/$name"
+          cp "$apk" "downloads/$name"
+          cp "$apk" downloads/PELAK-Android-Latest.apk
+          cmp "downloads/$name" downloads/PELAK-Android-Latest.apk
+          test "$old" = "$(sha256sum downloads/PELAK-Native-v0.4.54-preview.apk)"
+          python3 - <<'PY'
+          import json
+          from pathlib import Path
+          config=Path("pelak-release.json")
+          data=json.loads(config.read_text(encoding="utf-8"))
+          assert data["android"]["versionCode"]==61
+          web=data["web"].copy()
+          data["android"].update(versionCode=62,versionName="0.4.55",apkUrl="https://pelakauto.ir/downloads/PELAK-Native-v0.4.55-preview.apk",notes="دسته‌بندی‌ها، جستجو، گالری تصاویر، ثبت و بازیابی پیش‌نویس و هماهنگی امکانات پلاک.")
+          assert data["web"]==web
+          config.write_text(json.dumps(data,ensure_ascii=False,indent=2)+"\n",encoding="utf-8")
+          page=Path("android.html")
+          html=page.read_text(encoding="utf-8")
+          assert html.count("PELAK-Native-v0.4.54-preview.apk")==1 and html.count("۰٫۴٫۵۴")==1
+          page.write_text(html.replace("PELAK-Native-v0.4.54-preview.apk","PELAK-Native-v0.4.55-preview.apk").replace("۰٫۴٫۵۴","۰٫۴٫۵۵"),encoding="utf-8")
+          test=Path("tests/device-install.test.mjs")
+          js=test.read_text(encoding="utf-8")
+          old=r"/^(\d+\.\d+\.\d+)-native-preview$/"
+          assert js.count(old)==1
+          test.write_text(js.replace(old,r"/^(\d+\.\d+\.\d+)(?:-native-preview)?$/"),encoding="utf-8")
+          PY
+          node --test tests/device-install.test.mjs
+          git add "downloads/$name" downloads/PELAK-Android-Latest.apk pelak-release.json android.html tests/device-install.test.mjs
+          git diff --cached --stat
+          git -c user.name=github-actions -c user.email=41898282+github-actions[bot]@users.noreply.github.com commit -m "Stage verified signed Android 0.4.55 on isolated release candidate"
+          git push origin "HEAD:refs/heads/$branch"
+          echo "Verified staged APK SHA256: $expected"

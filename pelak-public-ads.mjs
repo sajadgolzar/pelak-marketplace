@@ -55,7 +55,7 @@ function shell(title,description,canonical,body,{status=200,index=true,ogTitle=t
 function unavailable(status){return shell(status===404?'آگهی در دسترس نیست | پلاک':'دسترسی موقتاً ممکن نیست | پلاک','به بازار خودرو پلاک بازگردید.',SITE+'/ads/','<h1>'+(status===404?'این آگهی در دسترس نیست':'دریافت آگهی‌ها موقتاً ممکن نیست')+'</h1><p>برای مشاهده سایر آگهی‌ها به پلاک برگرد.</p><a class="button" href="/">بازگشت به پلاک</a>',{status,index:false});}
 // The crawlable URL uses a listing ID, never a caller-provided storage path.
 // Revalidate publication on every access before granting a short-lived URL.
-export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...args),now=Date.now(),photoIndex=0,relay=false){
+export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...args),now=Date.now(),photoIndex=0,relay=false,previewWidth=0){
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
  const reply=(status)=>new Response(null,{status,headers});
  if(!UUID.test(id??'')||!Number.isInteger(photoIndex)||photoIndex<0||photoIndex>=8)return reply(404);
@@ -65,6 +65,13 @@ export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...arg
   const row=rows.find(x=>isPublic(x,now)&&Object.hasOwn(x,'expires_at')&&x.id.toLowerCase()===canonicalId);
   if(!row||!Array.isArray(row.image_paths)||!row.image_paths[photoIndex])return reply(404);
   const paths=[row.image_paths[photoIndex]];
+  // Card rescue uses the same bounded thumbnail size as the direct card request.
+  // The exact approved, non-expired attachment and no-store relay checks above remain mandatory.
+  // Full-resolution details and explicit compatibility fallback retain the existing original route.
+  if(relay&&(previewWidth===480||previewWidth===640)){
+   const preview=await publicListingPreview(paths,fetcher,{thumbnail:true,thumbnailWidth:previewWidth});
+   if(preview){const response=await relayPublicListingPhoto(preview,fetcher);if(response.ok)return response;}
+  }
   const photo=(!relay&&await publicListingPreview(paths,fetcher,{thumbnail:true}))||await publicListingPreview(paths,fetcher,{originalExpiresIn:120});
   if(!photo)return relay?new Response(null,{status:503,headers:{...headers,'X-Pelak-Photo-Result':'signing-unavailable'}}):reply(503);
   return relay?relayPublicListingPhoto(photo,fetcher):new Response(null,{status:307,headers:{...headers,Location:photo}});
@@ -79,8 +86,8 @@ export async function detail(request,id,fetcher=(...args)=>globalThis.fetch(...a
  const facts=[['برند',clean(r.make)],['مدل',clean(r.model)],['تیپ',clean(r.trim)],['سال مدل',yearFor(r)],['کارکرد',Number.isInteger(r.mileage_km)&&r.mileage_km>=0?fmt.format(r.mileage_km)+' کیلومتر':''],['موقعیت',location],['وضعیت خودرو',status],['قیمت اعلامی فروشنده',price]];
  const image=listingShareCover(r.id,r.image_paths);
  const photos=image?r.image_paths.slice(0,8).map((_,i)=>({i,src:pathFor(r.id)+'cover'+(i?'?photo='+(i+1):'')})):[];
- const cover=photos.length?'<figure '+(photos.length>1?'data-pelak-public-gallery data-pelak-expiry="'+esc(r.expires_at||'')+'" ':'')+'style="margin:12px auto;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2;position:relative;touch-action:pan-y pinch-zoom"><img src="'+photos[0].src+'" alt="'+esc('عکس '+title)+'" width="640" height="480" decoding="async" fetchpriority="high" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain">'+(photos.length>1?'<span hidden data-pelak-public-count aria-live="polite" style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#10233fe6;color:white;font-size:11px;padding:3px 7px;border-radius:12px">۱ از '+fmt.format(photos.length)+'</span>':'')+'</figure>':'';
- const gallery=photos.length>1?'<details><summary>مشاهدهٔ '+fmt.format(photos.length-1)+' عکس دیگر</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px">'+photos.slice(1).map(({i,src})=>'<a data-pelak-gallery-alternative href="'+src+'" aria-label="باز کردن عکس '+fmt.format(i+1)+'"><img src="'+src+'" alt="'+esc('عکس '+fmt.format(i+1)+' '+title)+'" width="640" height="480" loading="lazy" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#e8edf2;border-radius:8px"></a>').join('')+'</div></details><script defer src="/pelak-public-card-core.js?v=6"></script><script defer src="/pelak-public-detail-gallery.js?v=2"></script>':'';
+ const cover=photos.length?'<figure '+(photos.length>1?'data-pelak-public-gallery data-pelak-expiry="'+esc(r.expires_at||'')+'" ':'')+'style="margin:12px auto;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2;position:relative;touch-action:pan-y pinch-zoom"><img src="'+photos[0].src+'" alt="'+esc('عکس '+title)+'" width="640" height="480" decoding="async" fetchpriority="high" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain">'+(photos.length>1?'<span hidden data-pelak-public-count aria-live="polite" style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#10233fe6;color:white;font-size:11px;padding:3px 7px;border-radius:12px"></span>':'')+'</figure>':'';
+ const gallery=photos.length>1?'<details><summary>مشاهدهٔ '+fmt.format(photos.length-1)+' عکس دیگر</summary><div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr));gap:10px">'+photos.slice(1).map(({i,src})=>'<a data-pelak-gallery-alternative href="'+src+'" aria-label="باز کردن عکس '+fmt.format(i+1)+'"><img src="'+src+'" alt="'+esc('عکس '+fmt.format(i+1)+' '+title)+'" width="640" height="480" loading="lazy" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain;background:#e8edf2;border-radius:8px"></a>').join('')+'</div></details><script defer src="/pelak-public-card-core.js?v=9"></script><script defer src="/pelak-public-detail-gallery.js?v=2"></script>':'';
  const linked='/all/?focus=car:'+r.id;
  const shared=new URL(request.url).searchParams.get('src')==='share';
  const entry=shared?'<script defer src="/pelak-share-entry.js?v=1" data-share-target="'+esc(linked)+'"></script>':'';

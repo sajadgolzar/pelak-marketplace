@@ -20,7 +20,7 @@ await p.evaluate(()=>triggerAuth('SIGNED_OUT'));const fresh=await nextRequest;co
 releaseFirst();await p.waitForTimeout(600);
 // The obsolete response was allowed to finish, but should never become visible.
 assert.equal(await p.locator('main img').evaluate(e=>e.hidden&&!e.naturalWidth),true);
-await p.locator('main button').filter({hasText:/مشاهدهٔ? آگهی کامل/}).click();
+await p.locator('main').getByRole('button',{name:/مشاهدهٔ? آگهی کامل/}).click();
 const cover=await p.locator('.pelak-category-instant-cover').count();assert.equal(cover,0);
 await p.waitForFunction(()=>{const e=document.querySelector('dialog img');return !e.hidden&&e.complete&&e.naturalWidth;});
 assert.equal((await p.evaluate(()=>calls)).at(-1).width,0);await p.getByRole('button',{name:'بستن جزئیات آگهی'}).click();
