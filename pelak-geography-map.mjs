@@ -15,12 +15,13 @@ export async function mountGeographyMap(root,{read,onChoose,registry,registratio
   try{
    const street=await import('./pelak-street-point-map.mjs?v=1');
    const use=await street.mountStreetPointMap(root,{center,initialPoint,read,pointSelection,displayPoint,startZoom:c?14:v.province?9:5,
-    allowGPS:(lat,lon)=>!c||kmBetween([lat,lon],c.slice(2,4))<=35,
-    onFallback:async picked=>{const next=await mountGeographyMap(root,{read,onChoose,registry,registration,pointSelection,initialPoint:picked||initialPoint,pointOnly,displayPoint,forceSchematic:true});if(closed)next?.();else secondary=next;}});
+    onFallback:async()=>{const next=await mountGeographyMap(root,{read,onChoose,registry,registration,pointSelection,initialPoint,pointOnly,displayPoint,forceSchematic:true});if(closed)next?.();else secondary=next;}});
    if(use)return Object.assign(()=>{closed=true;use();secondary?.();root.replaceChildren();},{refresh:()=>{if(secondary)secondary.refresh?.();else use.refresh?.();}});
   }catch(_){}
  }
 
+ const preciseFallback=pointOnly&&!displayPoint;
+ if(preciseFallback||displayPoint)pointSelection=null;
  const make=(tag,text)=>{const a=doc.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
  const btn=(text,action)=>{const a=make('button',text);a.type='button';a.onclick=action;return a;};
  const panel=make('div');panel.className='pelak-geo-panel';
@@ -36,7 +37,7 @@ export async function mountGeographyMap(root,{read,onChoose,registry,registratio
  const pointDone=btn('ثبت و نمایش موقعیت',()=>{if(picked&&typeof pointSelection==='function')pointSelection({...picked});});
  pointDone.hidden=true;pointDone.className='pelak-geo-point-confirm';
  const attribution=make('div');attribution.className='pelak-geo-attribution';const a=make('a','GeoNames • CC BY 4.0'),b=make('a','Natural Earth');a.href='https://www.geonames.org/export/';b.href='https://www.naturalearthdata.com/about/terms-of-use/';for(const link of [a,b]){link.target='_blank';link.rel='noopener noreferrer';}attribution.append(a,doc.createTextNode(' | '),b);
- if(pointOnly)near.textContent='موقعیت فعلی من';controls.append(...(displayPoint?[]:[near]),zoomOut,zoomIn);panel.append(controls,map,...(pointSelection?[pointDone]:[]),mapLabel,...(pointOnly||displayPoint?[]:[label('محله (اختیاری)',search),area,label('محلهٔ دیگر (نام اعلامی)',manual),manualApply,...(registration?[]:[label('محدودهٔ جستجو',radius)])]),status,note,attribution);root.replaceChildren(panel);
+ if(pointOnly)near.textContent='موقعیت فعلی من';controls.append(...(displayPoint||preciseFallback?[]:[near]),zoomOut,zoomIn);panel.append(controls,map,...(pointSelection?[pointDone]:[]),mapLabel,...(pointOnly||displayPoint?[]:[label('محله (اختیاری)',search),area,label('محلهٔ دیگر (نام اعلامی)',manual),manualApply,...(registration?[]:[label('محدودهٔ جستجو',radius)])]),status,note,attribution);root.replaceChildren(panel);
  let zoom=1,dead=false,generation=0,lastKey='',panX=0,panY=0,frame=0,blockClick=false,drag=false;
  const pointers=new Map();
  function clampPan(){const limit=420*Math.max(1,1/zoom);panX=Math.max(-limit,Math.min(limit,panX));panY=Math.max(-limit,Math.min(limit,panY));}
@@ -78,7 +79,7 @@ export async function mountGeographyMap(root,{read,onChoose,registry,registratio
  map.addEventListener('pointerleave',e=>{if(!map.hasPointerCapture(e.pointerId))finish(e);});
  map.addEventListener('click',e=>{
   if(blockClick&&e.detail!==0){e.stopImmediatePropagation();blockClick=false;return;}
-  if(displayPoint){e.stopImmediatePropagation();return;}if(typeof pointSelection!=='function'||(!pointOnly&&e.target.closest('[data-map-name]'))||!read().city)return;if(pointOnly)e.stopImmediatePropagation();
+  if(displayPoint||preciseFallback){e.stopImmediatePropagation();return;}if(typeof pointSelection!=='function'||(!pointOnly&&e.target.closest('[data-map-name]'))||!read().city)return;if(pointOnly)e.stopImmediatePropagation();
   const p=point(e),coordinates=p&&invert?.(p);
   if(!coordinates||!coordinates.every(Number.isFinite))return;
   const [latitude,longitude]=coordinates;
@@ -104,7 +105,8 @@ export async function mountGeographyMap(root,{read,onChoose,registry,registratio
   area.value=Array.from(area.options).some(o=>o.value===v.neighborhood)?v.neighborhood:'';
   search.disabled=area.disabled=!c||!c[5].length;manual.disabled=manualApply.disabled=!v.city;manual.value=v.neighborhood||'';radius.disabled=!c||!!v.neighborhood&&!c[5].some(i=>geoName(i[0])===geoName(v.neighborhood));radius.value=String(v.radiusKm||0);
   note.textContent=!v.city?'روی یک شهر در نقشه بزن یا استان و شهر را از فهرست بالا انتخاب کن.':!c?'مختصات معتبر این شهر در مرجع فعلی موجود نیست؛ جستجوی معمول شهر همچنان فعال است.':c[5].length?'نقاط، مرکز تقریبی محدوده‌های عمومی هستند؛ مرز رسمی محله یا آدرس اشخاص نیستند. آگهی‌های بدون محله با برچسب جدا نمایش داده می‌شوند.':'محله‌های معتبر این شهر در مرجع فعلی موجود نیستند؛ جستجو در سطح شهر فعال است.';
-  if(pointSelection||displayPoint)note.textContent='نقشه شماتیک است و خیابان و پلاک را نشان نمی‌دهد.';
+  if(preciseFallback)note.textContent='نقشه خیابانی دریافت نشد؛ برای انتخاب دقیق بعداً دوباره تلاش کن. ثبت با استان و شهر همچنان ممکن است.';
+  else if(pointSelection||displayPoint)note.textContent='نقشه شماتیک است و خیابان و پلاک را نشان نمی‌دهد.';
   else if(registration)note.textContent='با لمس شهر و محله، محل عمومی کسب‌وکار انتخاب می‌شود. نقشه شماتیک است و آدرس دقیق یا مختصات GPS ذخیره نمی‌شود.';
   else if(v.radiusKm)note.textContent+=' نتایج شعاع بر اساس مراکز شهر و محله تقریبی است؛ آگهی فاقد محله با برچسب موقعیت تقریبی می‌ماند.';
   if(redraw)draw();
@@ -146,7 +148,7 @@ export async function mountGeographyMap(root,{read,onChoose,registry,registratio
  }
  function locate(){
   if(!navigator.geolocation){status.textContent='موقعیت مکانی در این مرورگر در دسترس نیست؛ شهر را دستی انتخاب کن.';return;}
-  if(pointOnly){const session=++generation;near.disabled=true;status.textContent='تا تأیید شما، نقطه فقط روی همین دستگاه می‌ماند.';navigator.geolocation.getCurrentPosition(result=>{if(dead||session!==generation)return;near.disabled=false;const {latitude,longitude,accuracy}=result.coords;const c=selected();if(!Number.isFinite(latitude)||!Number.isFinite(longitude)||latitude<24||latitude>41||longitude<43||longitude>65||!c||kmBetween([latitude,longitude],c.slice(2,4))>35){status.textContent='موقعیت دریافتی با شهر انتخاب‌شده سازگار نیست؛ دستی انتخاب کن.';return;}picked={latitude:+latitude.toFixed(5),longitude:+longitude.toFixed(5)};pointFocus=true;zoom=1;panX=panY=0;pointDone.hidden=false;status.textContent='دقت موقعیت: حدود '+Math.round(accuracy||0)+' متر؛ برای نمایش عمومی، نقطه را تأیید کن.';draw();},()=>{if(!dead&&session===generation){near.disabled=false;status.textContent='موقعیت دریافت نشد؛ انتخاب دستی فعال است.';}},{enableHighAccuracy:true,timeout:12000,maximumAge:0});return;}
+  if(pointOnly||displayPoint)return;
   const id=++generation;near.disabled=true;status.textContent='پس از اجازهٔ شما، فقط نزدیک‌ترین شهر عمومی روی همین دستگاه پیدا می‌شود.';
   navigator.geolocation.getCurrentPosition(result=>{
    if(dead||generation!==id)return;near.disabled=false;

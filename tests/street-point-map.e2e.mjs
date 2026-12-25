@@ -10,7 +10,7 @@ const server=createServer(async(req,res)=>{
  if(u.pathname==='/'){
   res.setHeader('content-type','text/html;charset=utf-8');return res.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href=/pelak-location.css><button id=open>باز کردن</button><main></main><script type=module>
  import {mountGeographyMap} from '/pelak-geography-map.mjs?v=4';
- window.points=[];document.querySelector('#open').onclick=()=>mountGeographyMap(document.querySelector('main'),{read:()=>({province:'گیلان',city:'رشت'}),registration:true,pointOnly:!new URLSearchParams(location.search).has('display'),displayPoint:new URLSearchParams(location.search).has('display'),initialPoint:new URLSearchParams(location.search).has('display')?{latitude:37.28,longitude:49.58}:null,pointSelection:p=>window.points.push(p),onChoose:()=>{}});
+ window.points=[];document.querySelector('#open').onclick=()=>mountGeographyMap(document.querySelector('main'),{read:()=>({province:'گیلان',city:'رشت'}),registration:true,pointOnly:!new URLSearchParams(location.search).has('display'),displayPoint:new URLSearchParams(location.search).has('display'),initialPoint:(new URLSearchParams(location.search).has('display')||new URLSearchParams(location.search).has('saved'))?{latitude:37.28,longitude:49.58}:null,pointSelection:p=>window.points.push(p),onChoose:()=>{}});
  </script>`);
  }
  try{assert.match(u.pathname,/^\/pelak-[-a-z0-9.]+$/);const p=path.join(process.cwd(),u.pathname);res.setHeader('content-type',p.endsWith('.mjs')?'application/javascript':p.endsWith('.css')?'text/css':'application/json');return res.end(await readFile(p));}catch{res.statusCode=404;res.end();}
@@ -49,6 +49,39 @@ try {
  const detail=await browser.newPage({viewport:{width:390,height:820}});await detail.route('https://tile.openstreetmap.org/**',r=>r.fulfill({status:200,contentType:'image/png',body:png}));await detail.goto('http://127.0.0.1:'+server.address().port+'/?display');await detail.locator('#open').click();await detail.locator('.leaflet-tile-loaded').first().waitFor();await detail.locator('.leaflet-overlay-pane path').waitFor();assert.equal(await detail.getByRole('button',{name:'ثبت و نمایش موقعیت'}).count(),0);assert.equal(await detail.getByRole('button',{name:'موقعیت فعلی من'}).count(),0);assert.equal(await detail.evaluate(()=>window.points.length),0);console.log('Public point display is read-only, no GPS or publication controls PASS');await detail.close();
  const page=await browser.newPage({viewport:{width:390,height:820}});await page.route('https://tile.openstreetmap.org/**',r=>r.abort());
  await page.goto('http://127.0.0.1:'+server.address().port);await page.locator('#open').click();await page.locator('svg.pelak-geo-map').waitFor({timeout:15000});
- assert(await page.getByText('نقشه شماتیک است و خیابان و پلاک را نشان نمی‌دهد.').isVisible());assert.equal(await page.evaluate(()=>window.points.length),0);
- console.log('Network failure → clear local schematic fallback, no saved point PASS');await page.close();
+ assert(await page.getByText('نقشه خیابانی دریافت نشد؛ برای انتخاب دقیق بعداً دوباره تلاش کن. ثبت با استان و شهر همچنان ممکن است.').isVisible());
+ const schematic=page.locator('svg.pelak-geo-map'), sb=await schematic.boundingBox();
+ await schematic.click({position:{x:sb.width*.65,y:sb.height*.65}});
+ assert.equal(await page.locator('[data-map-point]').count(),0);
+ assert.equal(await page.getByRole('button',{name:'ثبت و نمایش موقعیت'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'موقعیت فعلی من'}).count(),0);
+ assert.equal(await page.evaluate(()=>window.points.length),0);
+ await page.close();
+ for(const mode of ['saved','display']){
+  const prior=await browser.newPage({viewport:{width:390,height:820}});
+  await prior.route('https://tile.openstreetmap.org/**',r=>r.abort());
+  await prior.goto('http://127.0.0.1:'+server.address().port+'/?'+mode);await prior.locator('#open').click();
+  const map=prior.locator('svg.pelak-geo-map');await map.waitFor();const before=await map.locator('[data-map-point]').getAttribute('cx');
+  await map.click({position:{x:40,y:40}});
+  assert.equal(await map.locator('[data-map-point]').count(),1);
+  assert.equal(await map.locator('[data-map-point]').getAttribute('cx'),before);
+  assert.equal(await prior.getByRole('button',{name:'ثبت و نمایش موقعیت'}).count(),0);
+  assert.equal(await prior.evaluate(()=>window.points.length),0);await prior.close();
+ }
+ console.log('Blocked tiles: no new pin or save, saved pin and public read-only view preserved PASS');
+ const partial=await browser.newPage({viewport:{width:390,height:820}});
+ await partial.route('https://tile.openstreetmap.org/**',r=>/\/14\//.test(r.request().url())?r.fulfill({status:200,contentType:'image/png',body:png}):r.abort());
+ await partial.goto('http://127.0.0.1:'+server.address().port);await partial.locator('#open').click();
+ await partial.locator('.leaflet-tile-loaded').first().waitFor();
+ await partial.locator('.leaflet-control-zoom-in').click();
+ await partial.getByRole('button',{name:'نقشه ساده'}).waitFor();
+ const partialMap=partial.locator('.pelak-street-map'), pb=await partialMap.boundingBox();
+ await partialMap.click({position:{x:pb.width*.6,y:pb.height*.6}});
+ assert(await partial.getByText('این بخش نقشه دریافت نشد؛ کمی صبر کن یا جای دیگری را انتخاب کن.').isVisible());
+ assert.equal(await partial.getByRole('button',{name:'ثبت و نمایش موقعیت'}).count(),0);
+ assert.equal(await partial.evaluate(()=>window.points.length),0);
+ await partial.getByRole('button',{name:'نقشه ساده'}).click();await partial.locator('svg.pelak-geo-map').waitFor();
+ assert.equal(await partial.locator('[data-map-point]').count(),0);
+ assert.equal(await partial.getByRole('button',{name:'ثبت و نمایش موقعیت'}).count(),0);
+ await partial.close();console.log('Failed tiles after zoom refuse blank-map selection and fallback publication PASS');
 }finally{await browser.close();server.close();}

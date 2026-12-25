@@ -12,7 +12,7 @@ function style(doc){
  });
  return stylePromise;
 }
-export async function mountStreetPointMap(root,{center,initialPoint,read,pointSelection,displayPoint=false,onFallback,allowGPS,startZoom=14}={}){
+export async function mountStreetPointMap(root,{center,initialPoint,read,pointSelection,displayPoint=false,onFallback,startZoom=14}={}){
  const doc=root.ownerDocument;const base=initialPoint&&valid(initialPoint.latitude,initialPoint.longitude)?[initialPoint.latitude,initialPoint.longitude]:center;
  if(!Array.isArray(base)||!valid(...base))return null;
  await style(doc);if(!root.isConnected)return null;
@@ -26,23 +26,25 @@ export async function mountStreetPointMap(root,{center,initialPoint,read,pointSe
  let disposed=false,marker=null,picked=initialPoint&&valid(initialPoint.latitude,initialPoint.longitude)?{latitude:initialPoint.latitude,longitude:initialPoint.longitude}:null;
  let pendingFallback=false,resolveFirst;const first=new Promise(r=>resolveFirst=r);
  const map=makeMap(mapEl,{minZoom:5,maxZoom:19,maxBounds:bounds,maxBoundsViscosity:0.65,zoomControl:true,attributionControl:false,scrollWheelZoom:false,zoomAnimation:true,fadeAnimation:false,preferCanvas:false,worldCopyJump:false,keyboard:true,dragging:true,touchZoom:true,boxZoom:false}).setView(base,picked?16:startZoom);
- const done=btn('ثبت و نمایش موقعیت',()=>{if(picked&&!disposed&&!displayPoint)pointSelection?.({...picked});});done.className='pelak-geo-point-confirm';done.hidden=displayPoint||!picked;
- const near=btn('موقعیت فعلی من',()=>{
-  if(!navigator.geolocation){status.textContent='موقعیت در این مرورگر در دسترس نیست؛ روی نقشه انتخاب کن.';return;}
-  near.disabled=true;status.textContent='در حال دریافت موقعیت…';
-  navigator.geolocation.getCurrentPosition(({coords})=>{if(disposed)return;near.disabled=false;
-   const {latitude,longitude,accuracy}=coords;
-   if(!valid(latitude,longitude)||allowGPS?.(latitude,longitude)===false){status.textContent='موقعیت با شهر انتخابی سازگار نیست؛ روی نقشه انتخاب کن.';return;}
-   choose(latitude,longitude);map.setView([latitude,longitude],17);status.textContent='دقت تقریبی '+Math.round(accuracy||0)+' متر؛ برای نمایش، ثبت موقعیت را بزن.';
-  },()=>{if(!disposed){near.disabled=false;status.textContent='موقعیت دریافت نشد؛ روی نقشه انتخاب کن.';}},{enableHighAccuracy:true,maximumAge:0,timeout:12000});
- });
- const alt=btn('نقشه ساده',()=>{if(!disposed){const value=picked;dispose();onFallback?.(value);}});alt.hidden=true;
- if(!displayPoint)controls.append(near);controls.append(alt);
+ const done=btn('ثبت و نمایش موقعیت',()=>{if(picked&&!disposed&&!displayPoint)pointSelection?.({...picked});});done.className='pelak-geo-point-confirm';done.hidden=true;
+ const alt=btn('نقشه ساده',()=>{if(!disposed){dispose();onFallback?.();}});alt.hidden=true;
+ controls.append(alt);
  panel.append(controls,mapEl,...(displayPoint?[]:[done]),status,credit);root.replaceChildren(panel);map.invalidateSize();
  function choose(latitude,longitude){if(!valid(latitude,longitude)||displayPoint)return;picked={latitude:+latitude.toFixed(5),longitude:+longitude.toFixed(5)};drawPin();done.hidden=false;}
  function drawPin(){if(!picked)return;if(marker)marker.setLatLng([picked.latitude,picked.longitude]);else marker=circleMarker([picked.latitude,picked.longitude],{radius:9,color:'#fff',weight:3,fillColor:'#147348',fillOpacity:1,interactive:false}).addTo(map);}
  drawPin();
- map.on('click',e=>{if(!disposed&&!pendingFallback&&!displayPoint){choose(e.latlng.lat,e.latlng.lng);status.textContent='';}});
+ // A successful tile elsewhere is not evidence that the tapped location is visible.
+ function visibleStreetAt(latlng){
+  const pt=map.latLngToContainerPoint(latlng),box=mapEl.getBoundingClientRect(),x=box.left+pt.x,y=box.top+pt.y;
+  return Array.from(mapEl.querySelectorAll('img.leaflet-tile-loaded')).some(img=>{
+   if(!img.complete||!img.naturalWidth||!img.src.includes('/'+map.getZoom()+'/'))return false;
+   const r=img.getBoundingClientRect();return x>=r.left&&x<r.right&&y>=r.top&&y<r.bottom;
+  });
+ }
+ map.on('click',e=>{if(!disposed&&!pendingFallback&&!displayPoint){
+  if(!visibleStreetAt(e.latlng)){status.textContent='این بخش نقشه دریافت نشد؛ کمی صبر کن یا جای دیگری را انتخاب کن.';return;}
+  choose(e.latlng.lat,e.latlng.lng);status.textContent='';
+ }});
  // Browser HTTP cache is honored; no download or prefetch of off-screen tiles.
  const layer=tileLayer('https://tile.openstreetmap.org/{z}/{x}/{y}.png',{minZoom:5,maxZoom:19,noWrap:true,keepBuffer:0,updateWhenIdle:true,updateWhenZooming:false,bounds});
  let loaded=0,errors=0;
