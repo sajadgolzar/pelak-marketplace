@@ -58,3 +58,6 @@
 .pelak-compact-toolbar .pelak-compact-filter-toggle{cursor:pointer}
 .pelak-compact-category-root .pelak-compact-panel-head,.pelak-compact-category-root .pelak-compact-panel-foot{box-sizing:border-box}
 .pelak-compact-category-root.pelak-compact-expanded .pelak-compact-panel-foot{position:sticky;bottom:calc(68px + env(safe-area-inset-bottom));z-index:4;box-shadow:0 -4px 12px #11243d12}
+
+.pelak-geo-point-confirm:not([hidden]){display:block;width:100%;margin-top:5px;background:#167345;color:#fff;font-weight:800}
+.pelak-geo-map:focus-visible{outline:2px solid #167345;outline-offset:2px}
