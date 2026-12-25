@@ -1,0 +1,26 @@
+name: Auto public point browser fixtures
+on:
+  push:
+    branches: ['qa/auto-public-map-chromium-1225']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD^)" = '7b1c8e4baa6159952a8a22168276736ab2eec7ce'
+          git fetch origin 83009125b3e4f95362f99128537857a5fb62a648
+          mkdir -p "$RUNNER_TEMP/shared"
+          for file in pelak-public-point.mjs pelak-geography-map.mjs pelak-geography-core.mjs pelak-geography-data.json pelak-location.css; do
+            git show "83009125b3e4f95362f99128537857a5fb62a648:$file" > "$RUNNER_TEMP/shared/$file"
+          done
+          npm install --no-package-lock --no-save playwright
+          chrome=$(command -v google-chrome || command -v chromium || true)
+          if [ -z "$chrome" ]; then npx playwright install chromium --only-shell; fi
+          node --test tests/auto-public-point.test.mjs
+          PELAK_CHROME="$chrome" PELAK_POINT_SHARED="$RUNNER_TEMP/shared" node tests/auto-public-point.e2e.mjs
