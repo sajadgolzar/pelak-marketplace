@@ -47,5 +47,5 @@ test('hidden admin panel and logout do not leak stale counts',async()=>{
 test('existing moderation refresh triggers pending-count update; lazy script is versioned',()=>{
  const html=readFileSync('index.html','utf8');
  assert.match(html,/renderAdmin\(\);reviewControls\(\);window\.pelakRefreshAdminPendingCounts\?\.\(\)/);
- assert.match(html,/pelak-admin-sections\.js\?v=13/);
+ assert.match(html,/pelak-admin-sections\.js\?v=14/);
 });
