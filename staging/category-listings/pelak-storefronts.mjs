@@ -1,4 +1,4 @@
-import {publicPointReady,publicPointFields,mountPublicPointPicker,mountPublishedPoint} from '../../pelak-public-point.mjs';
+import {draftPublicPointFields,publicPointReady,publicPointFields,mountPublicPointPicker,mountPublishedPoint} from '../../pelak-public-point.mjs';
 import {storefrontPublicScope} from './pelak-storefront-routing.mjs';
 import {restoreBrowseField} from './pelak-browse-filters.mjs';
 import {geographicMatch,annotateGeography} from '../../pelak-geography-core.mjs';
@@ -54,7 +54,7 @@ export function storefrontAPI(db){
   async save(k,p,id,expectedOwner=null){
    const u=await actor();if(expectedOwner&&u!==expectedOwner)throw Error('حساب کاربری تغییر کرده است.');k=key(k);const enabled=await publicPointReady(db,table);const columns=cols(await storefrontAvatarReady(db),enabled);
    const fields={name:p.name.trim(),city:p.city.trim(),neighborhood:p.neighborhood.trim(),description:p.description.trim(),share_verified_phone:p.consent===true};
-   if(Object.hasOwn(p,'public_latitude')){if(!enabled)throw Error('موقعیت فعلاً قابل ذخیره نیست؛ دوباره تلاش کن.');Object.assign(fields,publicPointFields(p));}
+   Object.assign(fields,await draftPublicPointFields(db,table,{id,owner:u,category:k,city:fields.city,fields:p}));
    if(k==='business'){if(!Object.hasOwn(tradeById,p.tradeKey))throw new Error('یک رسته را انتخاب کن.');fields.trade_key=p.tradeKey;}
    if(!id)return unpack(await db.from(table).insert({...fields,category:k}).select(columns).single());
    const row=unpack(await db.from(table).update(fields).eq('owner_id',u).eq('id',id).eq('category',k).in('status',['draft','returned']).select(columns).maybeSingle());

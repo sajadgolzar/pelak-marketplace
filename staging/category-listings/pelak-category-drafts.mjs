@@ -1,4 +1,4 @@
-import {publicPointReady,publicPointFields,hasPublicPoint,mountPublicPointPicker} from '../../pelak-public-point.mjs';
+import {draftPublicPointFields,publicPointReady,publicPointFields,hasPublicPoint,mountPublicPointPicker} from '../../pelak-public-point.mjs';
 import {installCategoryFormStyle} from './pelak-category-form-style.mjs';
 import {marketGroupForRow} from './pelak-market-groups.mjs';
 import {tradeGroups} from './pelak-trade-taxonomy.mjs';
@@ -46,7 +46,7 @@ export function createCategoryDraftAPI(db,{mediaEnabled=false}={}){
   async save(category,fields,id,expected){
    const actor=await owner(expected); const k=exactCategory(category);
    const payload={title:tidy(fields.title,1,100),city:tidy(fields.city,1,80),details:tidy(fields.details??'',0,1500),intent:fields.intent==='wanted'?'wanted':'offer',amount_toman:fields.amount??null};if(mediaEnabled)payload.share_verified_phone=fields.shareVerifiedPhone===true;
-   if(Object.hasOwn(fields,'public_latitude')){if(!await publicPointReady(db,table))throw Error('موقعیت فعلاً قابل ذخیره نیست؛ دوباره تلاش کن.');Object.assign(payload,publicPointFields(fields));}
+   Object.assign(payload,await draftPublicPointFields(db,table,{id,owner:actor,category:k,city:payload.city,fields}));
    if(!id)return dataOrThrow(await db.from(table).insert({category:k,...payload}).select(await selectFields()).single());
    const row=dataOrThrow(await db.from(table).update(payload).eq('id',id).eq('owner_id',actor).eq('category',k).in('status',['draft','returned']).select(await selectFields()).maybeSingle());
    if(!row)throw new Error('این پیش‌نویس قابل ویرایش نیست.');return row;

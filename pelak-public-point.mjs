@@ -2,13 +2,35 @@
 const cols='public_latitude,public_longitude';
 const allowed=new Set(['listings','pelak_category_listing_drafts','pelak_category_public_listings','pelak_storefront_drafts','pelak_public_category_storefronts']);
 const checks=new WeakMap();
-export async function publicPointReady(db,table){
- if(!db?.from||!allowed.has(table))return false;
+export async function publicPointStatus(db,table){
+ if(!db?.from||!allowed.has(table))return 'unknown';
  let states=checks.get(db);if(!states){states=new Map();checks.set(db,states);}
  if(states.has(table))return states.get(table);
  let task=(async()=>{try{const r=await db.from(table).select(cols,{head:true}).limit(0);
-  return !r.error&&[200,204].includes(r.status);}catch{return false;}})();
- states.set(table,task);const result=await task;if(!result)states.delete(table);return result;
+  if(!r.error&&[200,204].includes(r.status))return 'ready';
+  if(['42703','PGRST204'].includes(r.error?.code))return 'absent';
+  // HEAD can omit the PostgREST error body; a zero-row GET may identify schema absence.
+  if(r.status===400||r.status===404){const g=await db.from(table).select(cols).limit(0);if(!g.error&&[200,204].includes(g.status))return 'ready';if(['42703','PGRST204'].includes(g.error?.code))return 'absent';}
+  return 'unknown';
+ }catch{return 'unknown';}})();
+ states.set(table,task);const result=await task;if(result!=='ready')states.delete(table);return result;
+}
+export async function publicPointReady(db,table){return (await publicPointStatus(db,table))==='ready';}
+export async function draftPublicPointFields(db,table,{id,owner,category,city,fields}){
+ if(!['pelak_category_listing_drafts','pelak_storefront_drafts'].includes(table))throw Error('موقعیت نامعتبر است.');
+ const explicit=Object.hasOwn(fields,'public_latitude')||Object.hasOwn(fields,'public_longitude');
+ if(!explicit&&!id)return {};
+ const state=await publicPointStatus(db,table);
+ if(explicit){
+  if(state!=='ready')throw Error('موقعیت فعلاً قابل ذخیره نیست؛ دوباره تلاش کن.');
+  return publicPointFields(fields);
+ }
+ if(state==='absent')return {};
+ const prior=await db.from(table).select('city').eq('id',id).eq('owner_id',owner).eq('category',category).in('status',['draft','returned']).maybeSingle();
+ if(prior.error||!prior.data||typeof prior.data.city!=='string')throw Error('موقعیت فعلی قابل بررسی نیست؛ دوباره تلاش کن.');
+ if(prior.data.city===city)return {};
+ if(state!=='ready')throw Error('برای تغییر شهر، بررسی موقعیت لازم است؛ دوباره تلاش کن.');
+ return publicPointFields();
 }
 const finite=x=>x!==null&&x!==undefined&&x!==''&&Number.isFinite(Number(x));
 export function publicPointFields(row={}){
