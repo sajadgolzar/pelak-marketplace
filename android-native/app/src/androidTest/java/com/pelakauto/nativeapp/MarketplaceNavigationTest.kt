@@ -47,6 +47,7 @@ class MarketplaceNavigationTest {
         compose.setContent { MaterialTheme { MarketplaceRegistrationChooser({ route = 1 }, { route = 2 }) } }
         compose.onNodeWithTag("register-native-vehicle").performClick()
         compose.runOnIdle { check(route == 1) }
+        compose.onNodeWithTag("market-registration-chooser").performScrollToNode(hasTestTag("register-web-categories"))
         compose.onNodeWithTag("register-web-categories").performClick()
         compose.runOnIdle { check(route == 2) }
     }
@@ -113,4 +114,42 @@ class MarketplaceNavigationTest {
         compose.runOnIdle{check(continued)}
     }
 
+    @Test fun everyCategoryChooserOpensItsOfficialRouteAndRetainsNativeVehicle() {
+        var route:MarketplaceDestination?=null
+        var vehicle=false
+        compose.setContent { MaterialTheme {
+            MarketplaceRegistrationChooser({vehicle=true},{route=MarketplaceDestination.REGISTER},{route=it})
+        } }
+        compose.onNodeWithTag("register-native-vehicle").performClick()
+        compose.runOnIdle{check(vehicle && route==null)}
+        categoryRegistrationDestinations.forEach { destination ->
+            val tag="register-"+destination.name
+            compose.onNodeWithTag("market-registration-chooser").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performClick()
+            compose.runOnIdle {check(route==destination && destination.url.startsWith("https://pelakauto.ir/"))}
+        }
+    }
+
+    @Test fun categoryActionsAndNoticeCommunicateBrowserEntryAndAllowCancellation() {
+        var route:MarketplaceDestination?=null
+        var category by mutableStateOf(MarketplaceDestination.PROPERTY)
+        var pending by mutableStateOf(false)
+        var continued=false
+        compose.setContent { MaterialTheme { Column {
+            MarketplaceCategoryWebActions(category){route=it;pending=true}
+            if(pending)MarketplaceBridgeNotice(route!!,{continued=true;pending=false},{pending=false})
+        } } }
+        listOf(MarketplaceDestination.PROPERTY,MarketplaceDestination.MOTOR,MarketplaceDestination.MARKET,
+            MarketplaceDestination.NEWS,MarketplaceDestination.ALL).forEach { destination ->
+            compose.runOnIdle{category=destination}
+            compose.onNodeWithTag("category-register-web").performClick()
+            compose.runOnIdle{check(route==categoryRegistrationShortcut(destination))}
+            compose.onNodeWithText("بازگشت").performClick()
+            compose.runOnIdle{check(!pending && !continued)}
+        }
+        compose.onNodeWithTag("category-filters-web").performClick()
+        compose.runOnIdle{check(route==MarketplaceDestination.ALL)}
+        compose.onNodeWithTag("market-web-continue").performClick()
+        compose.runOnIdle{check(continued)}
+    }
 }

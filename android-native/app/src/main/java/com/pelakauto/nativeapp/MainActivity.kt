@@ -961,7 +961,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     if (editing == null && editingRevision == null && !registrationChosen) {
                         MarketplaceRegistrationChooser(
                             onVehicle = { registrationChosen = true },
-                            onOther = { launchMarketplace(MarketplaceDestination.REGISTER) })
+                            onOther = { launchMarketplace(MarketplaceDestination.REGISTER) }, onCategory = launchMarketplace)
                     } else if (current == null) LoginRequired(onGoToLogin = { returnAfterLogin = 2; tab = 4 })
                     else key(current.userId, editing?.id, editingRevision?.id) {
                         DraftPanel(api = api, session = current, editing = editing,
@@ -1074,7 +1074,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     onOpen = launchMarketplace)
                 11 -> NativeCategoryBrowse(MarketplaceDestination.valueOf(selectedMarket),api,session,social,favoriteIds,favoriteBusy,
                     ::toggleListingFavorite,{tab=4},{commentsCar=it},{selected=it},::chooseMarket,categorySocial,
-                    {marketDetail=it},::categoryLogin,{marketComments=it})
+                    {marketDetail=it},::categoryLogin,{marketComments=it},launchMarketplace)
                 10 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
                 8 -> {
                     val current = session

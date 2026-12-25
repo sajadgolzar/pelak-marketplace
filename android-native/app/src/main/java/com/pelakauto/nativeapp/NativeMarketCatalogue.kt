@@ -180,7 +180,8 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
     session: PelakSession?, social: NativeSocialState, favoriteIds: Set<String>, favoriteBusy: Boolean,
     onFavorite: (Car) -> Unit, onLogin: () -> Unit, onComments: (Car) -> Unit, onOpenCar: (Car) -> Unit,
     onChoose: (MarketplaceDestination) -> Unit,categorySocial:NativeSocialState,
-    onOpenCategory:(NativeMarketAd)->Unit,onCategoryLogin:(NativeMarketAd)->Unit,onCategoryComments:(NativeMarketAd)->Unit) {
+    onOpenCategory:(NativeMarketAd)->Unit,onCategoryLogin:(NativeMarketAd)->Unit,onCategoryComments:(NativeMarketAd)->Unit,
+    onWebDestination:(MarketplaceDestination)->Unit) {
     val context = LocalContext.current
     var query by rememberSaveable(destination.name) { mutableStateOf("") }
     var city by rememberSaveable(destination.name) { mutableStateOf("") }
@@ -215,8 +216,7 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
                     TextButton(onClick={query="";city="";revision++}) { Text("پاک کردن") }
                 }
                 Text("جدیدترین آگهی‌ها",fontWeight=FontWeight.Bold,color=Color(0xFF11243D))
-                if (destination == MarketplaceDestination.MARKET || destination == MarketplaceDestination.PROPERTY || destination == MarketplaceDestination.MOTOR)
-                    TextButton(onClick={ openMarketplaceDestination(context,destination) }) { Text("فروشگاه‌ها و فیلترهای تخصصی · ادامه در وب پلاک") }
+                MarketplaceCategoryWebActions(destination,onWebDestination)
             }
         }
         items(rows,key={it.kind + ":" + it.id}) { row ->

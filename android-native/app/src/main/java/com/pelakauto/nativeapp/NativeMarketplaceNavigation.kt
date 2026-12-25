@@ -45,6 +45,18 @@ internal enum class MarketplaceDestination(val title: String, val path: String, 
     BUSINESSES("کسب‌وکارهای مجازی", "/businesses/", Icons.Outlined.Storefront),
     GARAGE("گاراژ من", "/?pelakView=garage", Icons.Outlined.DirectionsCar),
     REGISTER("ثبت سایر آگهی‌ها", "/?pelakCategoryNav=register", Icons.Outlined.AddCircleOutline),
+    REGISTER_PROPERTY("آگهی املاک", "/property/", Icons.Outlined.Home),
+    REGISTER_MOTOR("آگهی موتورسیکلت", "/motorcycles/", Icons.Outlined.TwoWheeler),
+    REGISTER_PARTS("آگهی لوازم یدکی", "/parts/", Icons.Outlined.Build),
+    REGISTER_SERVICE("ارائه یا درخواست خدمات", "/services/?section=services", Icons.Outlined.Build),
+    REGISTER_GOODS("فروش کالا و محصولات", "/services/?section=goods", Icons.Outlined.Storefront),
+    REGISTER_WANTED("درخواست خرید خودرو", "/wanted-cars/", Icons.Outlined.DirectionsCar),
+    REGISTER_PAPER("آگهی روزنامه‌ای", "/newspaper/", Icons.Outlined.Article),
+    REGISTER_JOBS("کاریابی و فرصت‌های شغلی", "/newspaper/?section=jobs", Icons.Outlined.Article),
+    REGISTER_LOST("گمشده و پیداشده", "/newspaper/?section=lost_items", Icons.Outlined.Article),
+    REGISTER_DOCUMENTS("مدارک مفقودی", "/newspaper/?section=lost_documents", Icons.Outlined.Article),
+    REGISTER_ROOMMATES("هم‌خانه", "/newspaper/?section=roommates", Icons.Outlined.Home),
+    REGISTER_BUSINESS("ثبت فروشگاه مجازی", "/businesses/?register=1", Icons.Outlined.Storefront),
     MANAGE("مدیریت سایر آگهی‌ها", "/?pelakCategoryNav=account", Icons.Outlined.ListAlt),
     CATEGORY_FAVORITES("نشان‌های سایر آگهی‌ها", "/?pelakCategoryNav=favorites", Icons.Outlined.BookmarkBorder),
     CAR_NEWS("اخبار خودرویی", "/news/", Icons.Outlined.Article),
@@ -61,8 +73,23 @@ internal val marketplaceCategories = listOf(
     MarketplaceDestination.PAYMENT
 )
 
+internal val categoryRegistrationDestinations = listOf(
+    MarketplaceDestination.REGISTER_PROPERTY, MarketplaceDestination.REGISTER_MOTOR,
+    MarketplaceDestination.REGISTER_PARTS, MarketplaceDestination.REGISTER_WANTED,
+    MarketplaceDestination.REGISTER_SERVICE, MarketplaceDestination.REGISTER_GOODS,
+    MarketplaceDestination.REGISTER_PAPER, MarketplaceDestination.REGISTER_JOBS,
+    MarketplaceDestination.REGISTER_LOST, MarketplaceDestination.REGISTER_DOCUMENTS,
+    MarketplaceDestination.REGISTER_ROOMMATES, MarketplaceDestination.REGISTER_BUSINESS
+)
+
 internal fun marketplaceWebAccountRequired(destination: MarketplaceDestination): Boolean =
-    destination in setOf(MarketplaceDestination.REGISTER, MarketplaceDestination.MANAGE, MarketplaceDestination.GARAGE, MarketplaceDestination.CATEGORY_FAVORITES)
+    destination in categoryRegistrationDestinations ||
+        destination in setOf(MarketplaceDestination.REGISTER, MarketplaceDestination.MANAGE, MarketplaceDestination.GARAGE, MarketplaceDestination.CATEGORY_FAVORITES)
+
+internal fun categoryRegistrationPathHint(destination: MarketplaceDestination): String? =
+    if (destination in categoryRegistrationDestinations && destination != MarketplaceDestination.REGISTER_BUSINESS)
+        "در صفحهٔ دسته، دکمهٔ ثبت آگهی را بزن. خود سایت فرم اختصاصی و ادامهٔ ورود را مدیریت می‌کند."
+    else null
 
 internal fun openMarketplaceDestination(context: Context, destination: MarketplaceDestination): Boolean {
     return try {
@@ -81,6 +108,7 @@ internal fun MarketplaceBridgeNotice(destination: MarketplaceDestination,onConti
     AlertDialog(onDismissRequest=onClose,title={Text(destination.title)},text={
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text("این بخش در وب رسمی پلاک باز می‌شود. حساب مرورگر مستقل است؛ اگر قبلاً در وب وارد شده‌ای نیازی به ورود دوباره نیست.")
+            categoryRegistrationPathHint(destination)?.let {Text(it)}
             Text("در صورت نیاز، فقط خود سایت درخواست ورود می‌کند. برای بازگشت به اپ از دکمه بازگشت گوشی استفاده کن.")
         }
     },confirmButton={Button(onClick=onContinue,modifier=Modifier.testTag("market-web-continue")){Text("ادامه در وب پلاک")}},
@@ -212,14 +240,62 @@ internal fun MarketplaceDiscoverHub(onNativeDiscover: () -> Unit, onRadar: () ->
 }
 
 @Composable
-internal fun MarketplaceRegistrationChooser(onVehicle: () -> Unit, onOther: () -> Unit) {
-    Column(Modifier.fillMaxWidth().padding(16.dp).testTag("market-registration-chooser"),
-        verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Text("ثبت آگهی", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MarketNavy)
-        Text("نوع آگهی را انتخاب کن. ثبت آگهی رایگان است.", color = Color(0xFF53657A), fontSize = 13.sp)
-        MarketplaceFeatureCard("ثبت آگهی خودرو", "فرم فعلی پلاک · در اپ", Icons.Outlined.DirectionsCar,
-            Color(0xFFE8F5E9), Modifier.fillMaxWidth().testTag("register-native-vehicle"), onVehicle)
-        MarketplaceFeatureCard("املاک، موتور و سایر آگهی‌ها", "ادامه در وب پلاک", Icons.Outlined.GridView,
-            Color(0xFFE8F0FE), Modifier.fillMaxWidth().testTag("register-web-categories"), onOther)
+internal fun MarketplaceRegistrationChooser(onVehicle: () -> Unit, onOther: () -> Unit,
+    onCategory: (MarketplaceDestination) -> Unit = { onOther() }) {
+    LazyColumn(Modifier.fillMaxSize().testTag("market-registration-chooser"),
+        contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
+        item("heading") {
+            Text("ثبت آگهی", style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MarketNavy)
+            Text("نوع آگهی را انتخاب کن. ثبت آگهی رایگان است.",color=Color(0xFF53657A),fontSize=13.sp)
+        }
+        item("vehicle") {
+            MarketplaceFeatureCard("ثبت آگهی خودرو", "فرم فعلی پلاک · در اپ", Icons.Outlined.DirectionsCar,
+                Color(0xFFE8F5E9),Modifier.fillMaxWidth().testTag("register-native-vehicle"),onVehicle)
+        }
+        item("instructions") {
+            Text("سایر دسته‌ها · فرم رسمی وب پلاک",fontWeight=FontWeight.Bold,color=MarketNavy)
+            Text("دسته را انتخاب کن؛ در صفحهٔ بازشده، دکمهٔ ثبت آگهی را بزن.",fontSize=12.sp,color=Color(0xFF53657A))
+        }
+        categoryRegistrationDestinations.chunked(2).forEachIndexed { index, group ->
+            item("category-" + index) {
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                    group.forEach { destination ->
+                        MarketplaceFeatureCard(destination.title,
+                            if(destination==MarketplaceDestination.REGISTER_BUSINESS) "فرم فروشگاه · وب پلاک" else "دسته و ثبت آگهی · وب پلاک",
+                            destination.icon,Color(0xFFE8F0FE),
+                            Modifier.weight(1f).testTag("register-" + destination.name)) {onCategory(destination)}
+                    }
+                }
+            }
+        }
+        item("other") {
+            TextButton(onClick=onOther,modifier=Modifier.fillMaxWidth().testTag("register-web-categories")) {
+                Text("انتخاب نوع آگهی در وب پلاک")
+            }
+        }
+    }
+}
+
+/** Registration shortcuts never pretend the public route itself is a native form. */
+internal fun categoryRegistrationShortcut(destination: MarketplaceDestination): MarketplaceDestination =
+    when (destination) {
+        MarketplaceDestination.PROPERTY -> MarketplaceDestination.REGISTER_PROPERTY
+        MarketplaceDestination.MOTOR -> MarketplaceDestination.REGISTER_MOTOR
+        MarketplaceDestination.NEWS -> MarketplaceDestination.REGISTER_PAPER
+        else -> MarketplaceDestination.REGISTER
+    }
+
+@Composable
+internal fun MarketplaceCategoryWebActions(destination: MarketplaceDestination,
+    onOpen:(MarketplaceDestination)->Unit) {
+    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)) {
+        Button(onClick={onOpen(categoryRegistrationShortcut(destination))},
+            modifier=Modifier.weight(1f).testTag("category-register-web")) {
+            Text("ثبت آگهی · وب")
+        }
+        OutlinedButton(onClick={onOpen(destination)},
+            modifier=Modifier.weight(1f).testTag("category-filters-web")) {
+            Text("نقشه و فیلترها · وب",fontSize=12.sp)
+        }
     }
 }
