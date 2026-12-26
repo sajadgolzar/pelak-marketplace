@@ -99,6 +99,21 @@ try{
   await p.waitForFunction(()=>!qaExpiredNode.isConnected);await resumeCard.waitFor({state:'visible'});
   await resumeCard.evaluate(e=>{window.qaGeoNode=e;window.pelakNavigate('about',{scroll:false});});await p.locator('#pelakRealCategoryHost').waitFor({state:'hidden'});await p.evaluate(()=>{window.dispatchEvent(new Event('pelak:location-change'));window.pelakGoBack();});
   await p.waitForFunction(()=>!qaGeoNode.isConnected);await resumeCard.waitFor({state:'visible'});
+  if(width===390&&!pwa){
+   // A real history navigation (not a fabricated navigation timing type).
+   await resumeCard.scrollIntoViewIfNeeded();
+   await p.goto(origin+'/about/',{waitUntil:'domcontentloaded'});
+   const persisted=await p.evaluate(()=>JSON.parse(sessionStorage.getItem('pelak_public_all_return_v1')||'null'));
+   assert.ok(persisted,'guest pagehide stored only an eligible public anchor');assert.deepEqual(Object.keys(persisted).sort(),['key','kind','offset','t','v']);
+   await p.goBack({waitUntil:'domcontentloaded'});
+   const restored=p.locator('[data-pelak-all-id="'+persisted.key+'"]');await restored.waitFor({state:'visible'});
+   await p.waitForFunction(({key,offset})=>{const el=[...document.querySelectorAll('[data-pelak-all-id]')].find(x=>x.dataset.pelakAllId===key);return el&&Math.abs(el.getBoundingClientRect().top-offset)<6;},persisted);
+   assert.equal(await p.evaluate(()=>sessionStorage.getItem('pelak_public_all_return_v1')),null,'history hint consumed once');
+   // Normal new navigation must discard a hint, not impersonate a history return.
+   await p.goto(origin+'/about/',{waitUntil:'domcontentloaded'});await p.evaluate(h=>sessionStorage.setItem('pelak_public_all_return_v1',JSON.stringify({...h,t:Date.now()})),persisted);
+   await p.goto(origin+'/',{waitUntil:'domcontentloaded'});await p.locator('#pelakRealCategoryTabs [data-category=all]').waitFor({state:'visible'});assert.equal(await p.evaluate(()=>sessionStorage.getItem('pelak_public_all_return_v1')),null);
+  }
+
 
   await p.locator('#pelakRealCategoryTabs [data-category=auto]').click();
   assert.equal(await p.locator('#pelakRealCategoryTabs [data-category=auto]').getAttribute('aria-pressed'),'true');
