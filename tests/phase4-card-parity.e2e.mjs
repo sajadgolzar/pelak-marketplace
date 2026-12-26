@@ -152,6 +152,33 @@ try{
   const touchSwipe=async(locator,forward)=>locator.evaluate((el,f)=>{const b=el.getBoundingClientRect(),y=b.y+b.height*.45,x=b.x+b.width*(f?.15:.90),end=b.x+b.width*(f?.90:.15),p={bubbles:true,pointerType:'touch',pointerId:56,isPrimary:true,button:0,clientY:y};const point=x=>({identifier:56,clientX:x,clientY:y});const event=(type,pts,changed)=>{const ev=new Event(type,{bubbles:true,cancelable:true});Object.defineProperties(ev,{touches:{value:pts},changedTouches:{value:changed}});el.dispatchEvent(ev);};el.dispatchEvent(new PointerEvent('pointerdown',{...p,clientX:x}));event('touchstart',[point(x)],[point(x)]);el.dispatchEvent(new PointerEvent('pointercancel',{...p,clientX:x}));event('touchmove',[point((x+end)/2)],[point((x+end)/2)]);event('touchend',[],[point(end)]);},forward);
   await touchSwipe(car.locator('.car-photo'),true);await ccount.filter({hasText:'۳ از ۳'}).waitFor();await touchSwipe(car.locator('.car-photo'),false);await ccount.filter({hasText:'۲ از ۳'}).waitFor();
   assert.equal(await second.locator('.pelak-photo-count').count(),0);assert.equal(await second.getByRole('button',{name:'عکس بعدی',exact:true}).count(),0);
+  // Optional fullscreen acceptance uses the actual public detail and same decoded element.
+  async function fullscreenCheck(detail,selector,kind,count){
+   const media=detail.locator(selector);await media.scrollIntoViewIfNeeded();await media.locator('img[data-pelak-frame]').waitFor();
+   const before=await media.evaluate(el=>{window.qaFullscreenMedia=el;window.qaFullscreenImage=el.querySelector('img[data-pelak-frame]');const parent=el.closest('.pelak-detail-dialog,dialog');return {index:Number(qaFullscreenImage.dataset.pelakFrame),path:qaFullscreenImage.dataset.pelakLoadedPhoto,scroll:parent?.scrollTop||0};});
+   const originalBefore=mediaRequests.filter(x=>x.includes(before.path)&&x.includes('/object/sign/')).length,t=Date.now();await media.click();
+   const viewer=p.locator('dialog.pelak-photo-viewer[open]');await viewer.waitFor();const openMs=Date.now()-t;
+   const displayed=viewer.locator('[data-pelak-fullscreen="1"]');assert.equal(await displayed.evaluate(el=>el===window.qaFullscreenMedia&&el.querySelector('img[data-pelak-frame]')===window.qaFullscreenImage),true);
+   assert.equal(await viewer.evaluate(el=>el.getBoundingClientRect().width>=innerWidth-1&&el.getBoundingClientRect().height>=innerHeight-1),true);
+   assert.equal(await viewer.locator('.pelak-gallery-next-wait:not([hidden])').count(),0);
+   assert.equal(mediaRequests.filter(x=>x.includes(before.path)&&x.includes('/object/sign/')).length,originalBefore,'opening must not request the visible original again');
+   if(count>1){
+    const swipeT=Date.now(),expected=(before.index+1)%count;
+    const rect=await displayed.boundingBox();await p.mouse.move(rect.x+rect.width*.2,rect.y+rect.height*.5);await p.mouse.down();await p.mouse.move(rect.x+rect.width*.8,rect.y+rect.height*.5,{steps:5});await p.mouse.up();
+    await displayed.locator('img[data-pelak-frame="'+expected+'"]').waitFor();console.log(JSON.stringify({fullscreen:kind,width,pwa,openMs,swipeMs:Date.now()-swipeT,duplicateOriginalGET:0}));
+    // Rightwards swipe is next; keyboard reverse restores original, including looping.
+    await displayed.press('ArrowRight');await displayed.locator('img[data-pelak-frame="'+before.index+'"]').waitFor();
+    assert.equal(await viewer.locator('.pelak-gallery-dot[aria-current=true]').count(),1);
+   }else assert.equal(await viewer.locator('.pelak-gallery-dot').count(),0);
+   // Multi-pointer pinch and reset, no extra photo navigation.
+   await displayed.evaluate(el=>{const b=el.getBoundingClientRect(),y=b.y+b.height/2,x=b.x+b.width/2;const ev=(type,id,X)=>el.dispatchEvent(new PointerEvent(type,{bubbles:true,cancelable:true,pointerType:'touch',pointerId:id,button:0,clientX:X,clientY:y}));ev('pointerdown',1,x-25);ev('pointerdown',2,x+25);ev('pointermove',1,x-80);ev('pointermove',2,x+80);ev('pointerup',1,x-80);ev('pointerup',2,x+80);});
+   assert.equal(await displayed.evaluate(el=>el.classList.contains('pelak-photo-zoomed')),true);await displayed.press('0');assert.equal(await displayed.evaluate(el=>el.classList.contains('pelak-photo-zoomed')),false);
+   if(process.env.PELAK_PREVIEW_DIR)await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/fullscreen-'+kind+'-'+width+(pwa?'-pwa':'')+'.png'});
+   if(kind==='category')await p.evaluate(()=>window.history.back());else await viewer.getByRole('button',{name:'بستن نمایش تمام صفحه'}).click();
+   await viewer.waitFor({state:'detached'});await p.waitForFunction(()=>!window.history.state?.pelakFullscreenPhoto);await detail.waitFor({state:'visible'});await media.waitFor({state:'visible'});
+   assert.equal(await media.evaluate(el=>el===window.qaFullscreenMedia),true);assert.equal(await media.locator('img[data-pelak-frame="'+before.index+'"]').count(),1);
+   assert.equal(await media.evaluate((el,scroll)=>Math.abs((el.closest('.pelak-detail-dialog,dialog')?.scrollTop||0)-scroll)<4,before.scroll),true);
+  }
   // Real vehicle public card opens the existing detail. Phone disclosure honors consent.
   gateOriginal={path:cars[0].image_paths[0],wait:new Promise(r=>releaseOriginal=r)};const vehicleT=Date.now();const previousCoverGets=mediaRequests.filter(x=>x.includes(gateOriginal.path)&&x.includes('/render/')).length;await car.locator('.pelak-card-open').click();const detail=p.locator('.pelak-detail-backdrop:not([hidden])');await detail.waitFor();const vehicleTextMs=Date.now()-vehicleT;
   await detail.locator('.pelak-detail-instant-cover').waitFor({state:'visible',timeout:3000});const vehiclePreviewMs=Date.now()-vehicleT;assert.equal(await detail.locator('img[data-pelak-frame="0"]').count(),0);assert.equal(mediaRequests.filter(x=>x.includes(gateOriginal.path)&&x.includes('/render/')).length,previousCoverGets);await new Promise(r=>setTimeout(r,350));releaseOriginal();await detail.locator('img[data-pelak-frame="0"]').waitFor();const vehicleOriginalMs=Date.now()-vehicleT;assert.equal(await detail.locator('.pelak-detail-instant-cover').count(),0);gateOriginal=null;
@@ -160,8 +187,9 @@ try{
   const thumbGeometry=await thumb.evaluate(b=>{const c=b.querySelector('canvas'),s=getComputedStyle(c),r=c.getBoundingClientRect(),a=b.getBoundingClientRect();return {contains:s.objectFit==='contain',full:r.top>=a.top&&r.left>=a.left&&r.bottom<=a.bottom+1&&r.right<=a.right+1&&r.height>=a.height-6,position:s.position,number:b.querySelector('.pelak-thumb-number')?.textContent};});
   assert.deepEqual(thumbGeometry,{contains:true,full:true,position:'absolute',number:'۱'});
   await detail.locator('.pelak-gallery-thumb').nth(1).click();await detail.locator('.pelak-gallery-thumb').nth(1).locator('canvas:not([hidden])').waitFor();
+  if(!earlyMode&&engine==='chromium')await fullscreenCheck(detail,'.pelak-detail-photo','car',3);
   await detail.locator('.pelak-detail-contact-group summary').click();assert.equal(await detail.locator('a[href^="tel:"]').getAttribute('href'),'tel:+989999999999');assert.equal(await detail.locator('a[href^="sms:"]').first().getAttribute('href'),'sms:+989999999999');
-  await detail.locator('.pelak-detail-close').click();await second.locator('.pelak-card-open').click();await detail.waitFor();assert.equal(await detail.locator('a[href^="tel:"]').count(),0);await detail.locator('.pelak-detail-close').click();
+  await detail.locator('.pelak-detail-close').click();await second.locator('.pelak-card-open').click();await detail.waitFor();assert.equal(await detail.locator('a[href^="tel:"]').count(),0);if(!earlyMode&&engine==='chromium')await fullscreenCheck(detail,'.pelak-detail-photo','single',1);await detail.locator('.pelak-detail-close').click();
   // Existing social stats/comments and native share are real controls, not placeholders.
   const social=car.locator('.ps-feed-bar');await social.waitFor({state:'visible'});await car.locator('.pelak-bookmark').waitFor();const vehicleFooter=await footerGeometry(car);
   await social.locator('[data-action=comments]').click();const comments=p.locator('dialog.ps-sheet');await comments.waitFor();
@@ -206,6 +234,7 @@ try{
   if(process.env.PELAK_PREVIEW_DIR)await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/post5-cards-'+engine+'-'+width+(pwa?'-pwa':'')+'.png'});
   await media.press('ArrowLeft');await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();gateOriginal={path:art.photo_paths[0],wait:new Promise(r=>releaseOriginal=r)};const artT=Date.now(),artPreviousGets=mediaRequests.filter(x=>x.includes(gateOriginal.path)&&x.includes('/render/')).length;
   await cat.getByRole('button',{name:/مشاهده آگهی کامل/}).click();const cd=p.locator('dialog.pelak-category-dialog');await cd.waitFor();const categoryTextMs=Date.now()-artT;await cd.locator('.pelak-category-instant-cover').waitFor({state:'visible',timeout:3000});const categoryPreviewMs=Date.now()-artT;assert.equal(await cd.locator('img[data-pelak-frame="0"]').count(),0);assert.equal(mediaRequests.filter(x=>x.includes(gateOriginal.path)&&x.includes('/render/')).length,artPreviousGets);await new Promise(r=>setTimeout(r,350));releaseOriginal();await cd.locator('img[data-pelak-frame="0"]').waitFor();const categoryOriginalMs=Date.now()-artT;assert.equal(await cd.locator('.pelak-category-instant-cover').count(),0);gateOriginal=null;await cd.locator('.pelak-category-contact summary').click();assert.equal(await cd.locator('a[href^="tel:"]').getAttribute('href'),'tel:'+art.contact_phone);assert.equal(await cd.locator('a[href^="sms:"]').getAttribute('href'),'sms:'+art.contact_phone);
+  if(!earlyMode&&engine==='chromium')await fullscreenCheck(cd,'.pelak-category-card-media','category',3);
   await socialParity(cat,cd);await cd.locator('.pelak-detail-socialbar [data-action=comments]').click();await comments.getByText('نظر نمونه دسته خدمات',{exact:true}).waitFor();await comments.locator('.ps-close').click();
   await cd.locator('.pelak-detail-socialbar .pelak-category-share:not(.pelak-category-bookmark-shared)').click();assert.equal(await p.evaluate(()=>qaShared.at(-1)?.url),'https://pelakauto.ir/market/ad/'+art.id+'/#share');
   await cd.locator('.pelak-category-detail-close').click();
