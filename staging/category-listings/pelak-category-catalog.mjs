@@ -1,6 +1,6 @@
 import {marketGroupForRow,matchesPartsCompatibility} from './pelak-market-groups.mjs';
 import {restoreBrowseField} from './pelak-browse-filters.mjs';
-import {geographicMatch,annotateGeography} from '../../pelak-geography-core.mjs';
+import {geographicMatch,annotateGeography,withPublicPointFields} from '../../pelak-geography-core.mjs';
 import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
 import {applySearchLocation} from './pelak-all-category-search.mjs';
@@ -15,7 +15,7 @@ export function parseCatalogAmount(s){const v=String(s??'').trim().replace(/[۰-
 export function publicCatalogQuery(db,{category,intent='offer',query='',city='',location,sort='newest',offset=0,storefrontId=null,storefrontOnly=false,minPrice,maxPrice,propertyDeal='',propertyType='',pageSize=9,marketCombined=false}={}){
  if(!allowed.has(category)||marketCombined&&(category!=='services'||storefrontId!==null||storefrontOnly))throw Error('این دسته برای انتشار فعال نیست.');if(category==='car_wanted')intent='wanted';
  if(!(marketCombined?['all','offer','wanted']:['offer','wanted']).includes(intent)||(!priced.has(category)&&intent!=='offer')||!['newest','cheap','expensive'].includes(sort)||!Number.isSafeInteger(offset)||offset<0)throw Error('درخواست جست‌وجو معتبر نیست.');
- let q=db.from(table).select(fields);q=marketCombined?q.in('category',['services','parts']):q.eq('category',category);if(intent!=='all')q=q.eq('intent',intent);
+ let q=db.from(table).select(withPublicPointFields(fields,location));q=marketCombined?q.in('category',['services','parts']):q.eq('category',category);if(intent!=='all')q=q.eq('intent',intent);
  if(storefrontOnly){q=q.not('storefront_id','is',null);}
  if(storefrontId!==null){if(!uuid.test(String(storefrontId)))throw Error('شناسهٔ فروشگاه معتبر نیست.');q=q.eq('storefront_id',storefrontId);}
  const phrase=searchText(query);if(phrase)q=q.or('title.ilike.%'+phrase+'%,details.ilike.%'+phrase+'%');

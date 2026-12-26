@@ -1,4 +1,4 @@
-import {localityIndex,kmBetween,geoName} from './pelak-geography-core.mjs?v=1';
+import {localityIndex,kmBetween,geoName} from './pelak-geography-core.mjs?v=2';
 let promise;
 const getIndex=()=>promise??=(fetch('/pelak-geography-data.json?v=1',{cache:'force-cache',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('نقشه دریافت نشد.');return r.json();}).then(localityIndex).catch(e=>{promise=null;throw e;}));
 const NS='http://www.w3.org/2000/svg';
@@ -14,7 +14,7 @@ async function mountSchematicMap(root,{read,onChoose,registry,registration=false
   const center=initialPoint?[initialPoint.latitude,initialPoint.longitude]:(idx.anchor(v.province,v.city,v.neighborhood)||provinceCenter);
   let secondary=null,closed=false;
   try{
-   const street=await import('./pelak-street-point-map.mjs?v=4');
+   const street=await import('./pelak-street-point-map.mjs?v=5');
    const use=await street.mountStreetPointMap(root,{center,initialPoint,read,pointSelection,displayPoint,startZoom:c?14:v.province?9:5,
     onFallback:async()=>{const next=await mountGeographyMap(root,{read,onChoose,registry,registration,pointSelection,initialPoint,pointOnly,displayPoint,forceSchematic:true});if(closed)next?.();else secondary=next;}});
    if(use)return Object.assign(()=>{closed=true;use();secondary?.();root.replaceChildren();},{refresh:()=>{if(secondary)secondary.refresh?.();else use.refresh?.();}});
@@ -166,13 +166,13 @@ async function mountSchematicMap(root,{read,onChoose,registry,registration=false
 }
 /** Exact street preview for visual navigation only. Existing city/area filters remain approximate. */
 export async function mountGeographyMap(root,options={}){
- const {read,registration=false,pointSelection}=options;
+ const {read,registration=false,pointSelection,onPointConfirm}=options;
  // Preserve existing explicit point picker contract; precise persistence has a separate schema-gated release.
  if(options.pointOnly||options.displayPoint||typeof pointSelection==='function')return mountSchematicMap(root,options);
  const doc=root.ownerDocument;
  const preview=doc.createElement('div'),legacy=doc.createElement('div'),details=doc.createElement('details'),summary=doc.createElement('summary'),notice=doc.createElement('p');
  summary.textContent=registration?'انتخاب شهر و محله':'فیلتر شهر، محله و محدوده تقریبی';
- notice.className='pelak-location-note';notice.textContent=registration?'نقشه خیابانی فقط برای مشاهده است؛ فعلاً تنها استان و شهر یا محله ثبت می‌شوند.':'نقطه دقیق نقشه فقط برای مشاهده است؛ فیلتر آگهی‌ها بر اساس شهر، محله و محدوده تقریبی کار می‌کند.';
+ notice.className='pelak-location-note';notice.textContent=registration?'نقشه خیابانی فقط برای مشاهده است؛ فعلاً تنها استان و شهر یا محله ثبت می‌شوند.':'پین را روی موقعیت قرار بده. آگهی‌های دارای موقعیت دقیق بر اساس فاصله، و سایر آگهی‌ها بر اساس محدوده تقریبی نمایش داده می‌شوند.';
  details.append(summary,legacy);details.open=false;root.replaceChildren(preview,notice,details);
  let active=true,street=null,loading=false,generation=0,fallback=null,fallbackTask=null,manualOpen=false;
  let lastKey='';const locationKey=()=>{const v=read?.()??{};return [v.province,v.city,v.neighborhood].join('|');};
@@ -198,10 +198,22 @@ export async function mountGeographyMap(root,options={}){
   try{
    const idx=await getIndex(),v=read?.()??{},c=idx.find(v.province,v.city);
    const p=idx.cities.filter(x=>x[0]===v.province);
-   const center=idx.anchor(v.province,v.city,v.neighborhood)||(p.length?[p.reduce((sum,x)=>sum+x[2],0)/p.length,p.reduce((sum,x)=>sum+x[3],0)/p.length]:[32.5,53.7]);
-   const mod=await import('./pelak-street-point-map.mjs?v=4');
+   const existing=!registration&&v.searchPoint&&Number.isFinite(v.searchPoint.latitude)&&Number.isFinite(v.searchPoint.longitude)?v.searchPoint:null;
+   const center=existing?[existing.latitude,existing.longitude]:idx.anchor(v.province,v.city,v.neighborhood)||(p.length?[p.reduce((sum,x)=>sum+x[2],0)/p.length,p.reduce((sum,x)=>sum+x[3],0)/p.length]:[32.5,53.7]);
+   const mod=await import('./pelak-street-point-map.mjs?v=5');
    if(!active||!preview.isConnected){loading=false;return;}
-   ok=await mod.mountStreetPointMap(preview,{center,read,previewOnly:true,startZoom:c?14:v.province?9:5,onFallback:()=>{if(active&&epoch===generation)showFallback();}});
+   const confirm=point=>{
+    if(!active||epoch!==generation||registration)return;
+    const nearest=idx.nearest([point.latitude,point.longitude]);
+    if(!nearest||nearest.distance>80){notice.textContent='موقعیت نزدیک شهرهای شناخته‌شده نیست؛ شهر یا نقطه دیگری انتخاب کن.';return;}
+    const [province,city]=nearest.city,prior=read?.()??{},radiusKm=[5,10,20,50,100].includes(Number(prior.radiusKm))?Number(prior.radiusKm):5;
+    if(options.registry&&!options.registry.cities(province).includes(city)){notice.textContent='شهر این موقعیت در فهرست موجود نیست؛ شهر یا نقطه دیگری انتخاب کن.';return;}
+    const range=idx.scopedRangeAt(province,city,[point.latitude,point.longitude],radiusKm);
+    const next={province,city,neighborhood:'',radiusKm,...range,searchPoint:{...point}};
+    options.onChoose?.(next);notice.textContent='موقعیت انتخاب شد؛ آگهی‌های بدون مختصات با محدوده تقریبی نمایش داده می‌شوند.';
+    lastKey=locationKey();onPointConfirm?.(next);
+   };
+   ok=await mod.mountStreetPointMap(preview,{center,initialPoint:existing,read,previewOnly:registration,pointSelection:registration?null:confirm,confirmLabel:'تأیید موقعیت',startZoom:c?14:v.province?9:5,onFallback:()=>{if(active&&epoch===generation)showFallback();}});
   }catch{}
   loading=false;
   if(!active||epoch!==generation){ok?.();return;}

@@ -2404,7 +2404,7 @@ function pelakGlobalSearchFilters(){
   if(!Number.isFinite(n)||n<0)throw Error('بازه عددی جست‌وجو معتبر نیست.');
   f[key]=n;
  }
- const local=window.PelakLocation?.get();if(local?.cities?.length){f._pelakCities=local.cities;f.country='ایران';if(local.neighborhood||local.radiusKm)f._pelakArea=[local.neighborhood||'',local.radiusKm||0];}
+ const local=window.PelakLocation?.get();if(local?.cities?.length){f._pelakCities=local.cities;f.country='ایران';if(local.neighborhood||local.radiusKm)f._pelakArea=[local.neighborhood||'',local.radiusKm||0];if(local.searchPoint)f._pelakPoint={...local.searchPoint};}
  if(('min_price' in f||'max_price' in f)&&!f.currency)throw Error('برای فیلتر قیمت، ارز را انتخاب کنید.');
  for(const k of ['year','cc','hp','price'])if(f['min_'+k]!=null&&f['max_'+k]!=null&&f['min_'+k]>f['max_'+k])throw Error('حداقل بازه نباید بیشتر از حداکثر باشد.');
  return f;
@@ -2466,7 +2466,7 @@ function pelakDistinctListingBatch(existing,batch){
 }
 function pelakRenderGlobalSearch(){
  const state=pelakGlobalSearch,grid=$('carsGrid');
- const visible=state.rows;
+ const location=window.PelakLocation,hasPoint=!!location?.get()?.searchPoint;const visible=hasPoint&&typeof location.matches==='function'?state.rows.filter(r=>location.matches(r)):state.rows;
  window.pelakVisiblePublicRows=visible;
  if(!visible.length){
   pelakRenderedFeed={key:null,entries:[]};
@@ -2483,7 +2483,7 @@ function pelakRenderGlobalSearch(){
    if(radarSearch){radarSearch.classList.add('span-all');grid.append(radarSearch);}
   });
  }
- const nextPage=visible.length?state.page+1:0;
+ const nextPage=state.rows.length?state.page+1:0;
  const show=state.more||!!(state.failed&&state.key)||(visible.length>0&&state.page>0);
  pelakMoreControl(grid,{show,busy:state.busy,retry:!!state.failed,status:state.failed&&visible.length?state.failed:!state.more&&visible.length&&state.page>0?'همهٔ نتیجه‌ها نمایش داده شدند.':'',onMore:((state.more||state.failed)&&state.key)?()=>pelakLoadGlobalSearchPage(nextPage):null});
 }
@@ -2495,7 +2495,7 @@ async function pelakLoadGlobalSearchPage(page){
   const offset=page*PELAK_PAGE_SIZE;
   const cols=window.pelakPublicFetchColumns;
   if(!cols||cols==='*')throw Error('ستون‌های جست‌وجو آماده نیستند.');
-  const {_pelakCities,_pelakArea,...filters}=JSON.parse(key);let query=db.rpc('pelak_search_public_v1',{p_filters:filters}).select(cols);if(_pelakCities?.length)query=query.in('city',_pelakCities);
+  const {_pelakCities,_pelakArea,_pelakPoint,...filters}=JSON.parse(key);const fields=_pelakPoint&&!cols.includes('public_latitude')?cols+',public_latitude,public_longitude':cols;let query=db.rpc('pelak_search_public_v1',{p_filters:filters}).select(fields);if(_pelakCities?.length)query=query.in('city',_pelakCities);
   if(state.sort!=='newest')query=query.order('price',{ascending:state.sort==='cheap',nullsFirst:false});
   const {data,error}=await query.order('created_at',{ascending:false}).order('id',{ascending:false}).range(offset,offset+PELAK_PAGE_SIZE);
   if(gen!==state.generation||key!==state.key)return;
@@ -2894,7 +2894,7 @@ let pelakNewDraftAttempt=null;
 let pelakAutoPointEditor=null;
 let pelakAutoPointImport;
 function pelakLoadAutoPoint(){
- return pelakAutoPointImport??=import('/pelak-public-point.mjs?v=3').catch(e=>{pelakAutoPointImport=null;throw e;});
+ return pelakAutoPointImport??=import('/pelak-public-point.mjs?v=4').catch(e=>{pelakAutoPointImport=null;throw e;});
 }
 function pelakAutoPointLocation(){
  return {country:$('country')?.value||'',province:$('cityProvince')?.value||'',city:$('city')?.value?.trim()||'',neighborhood:''};
@@ -7198,8 +7198,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 65;</script>
-<script src="./pelak-platform-downloads.js?v=65" defer></script>
+<script>window.pelakLoadedWebBuild = 66;</script>
+<script src="./pelak-platform-downloads.js?v=66" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=35">
 <style id="pelak-footer-social-style">
@@ -7209,7 +7209,7 @@ footer.foot .pelak-footer-social a:focus-visible{outline:2px solid currentColor;
 </style>
 <script src="./pelak-visual-polish.js?v=37" defer></script>
 <script src="./pelak-price-entry.js?v=20261217-1" defer></script>
-<script src="./pelak-discovery-entry.js?v=65" defer></script>
+<script src="./pelak-discovery-entry.js?v=66" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
@@ -7824,8 +7824,8 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 })();
 </script>
 
-<script src="/pelak-location.js?v=9" defer></script>
-<script src="/pelak-category-live.js?v=56" defer></script>
+<script src="/pelak-location.js?v=10" defer></script>
+<script src="/pelak-category-live.js?v=57" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

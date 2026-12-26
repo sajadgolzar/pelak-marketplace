@@ -1,5 +1,5 @@
 import {restoreBrowseField} from './pelak-browse-filters.mjs';
-import {geographicMatch,annotateGeography} from '../../pelak-geography-core.mjs';
+import {geographicMatch,annotateGeography,withPublicPointFields} from '../../pelak-geography-core.mjs';
 import {applySearchLocation} from './pelak-all-category-search.mjs';
 import {bindNearEnd} from './pelak-near-end.mjs';
 import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
@@ -81,7 +81,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   message.textContent=seen.size?'':hasMore?'در حال بررسی آگهی‌های بیشتر…':kind==='jobs'?'فرصت شغلی با این فیلترها پیدا نشد.':'هنوز در این بخش آگهی منتشر نشده.';
  }
  async function fetchPage(){const turn=active,old=offset,k=kind;message.textContent='در حال دریافت آگهی‌ها…';
-  try{let q=db.from('pelak_category_public_listings').select('id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at,expires_at,storefront_id');q=k==='lost_items'?q.in('category',['lost_items','lost_documents']):q.eq('category',k);
+  try{let q=db.from('pelak_category_public_listings').select(withPublicPointFields('id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at,expires_at,storefront_id',location));q=k==='lost_items'?q.in('category',['lost_items','lost_documents']):q.eq('category',k);
    if(location)q=applySearchLocation(q,location);else if(jobCity.value)q=q.eq('city',jobCity.value);
    {const term=String(jobSearch.value).normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100);if(term){const ids=(k==='jobs'?findTrades(term):[]).slice(0,8).map(x=>x.id).filter(x=>/^[a-z0-9-]+$/.test(x));q=q.or(['title','details'].map(f=>f+'.ilike.%'+term+'%').concat(ids.map(x=>'details.ilike.%'+x+'%')).join(','));}if(k==='jobs'&&trade.value)q=q.ilike('details','%'+trade.value+'%');if(k==='jobs'&&work.value)q=q.ilike('details','%'+work.value+'%');}
    const r=await q.order('published_at',{ascending:false}).order('id',{ascending:false}).range(old,old+9);if(!alive||turn!==active)return false;if(r.error||!Array.isArray(r.data))throw new Error('دریافت آگهی‌ها ناموفق بود.');const batch=r.data.slice(0,9);offset=old+batch.length;hasMore=r.data.length>9;draw(batch);return hasMore;
