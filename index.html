@@ -4061,6 +4061,8 @@ function show(view, options={}){
  if(view==='mine' && typeof user!=='undefined' && user && typeof loadMine==='function'){
   setTimeout(()=>{if(!document.getElementById('pelakMineSection')?.classList.contains('hidden'))loadMine();},30);
  }
+ const resumeBrowse=view==='listings'&&viewNow!=='listings'&&Boolean(window.pelakBrowseCanResume?.());
+ if(viewNow==='listings'&&view!=='listings')window.dispatchEvent(new Event('pelak:browse-leaving'));
  if(view!==viewNow&&!options.noHistory){history.push(viewNow);if(history.length>20)history.shift();}
  viewNow=view;
  if(document.documentElement.classList.contains('pelak-pwa-mode'))document.body.dataset.pelakPwaView=view;
@@ -4090,7 +4092,7 @@ function show(view, options={}){
    window.dispatchEvent(new Event('pelak:dealer-panel-open'));
    window.dispatchEvent(new Event('pelakProOpen'));
  },60);
- if(options.scroll!==false){if(view==='mine'&&typeof user!=='undefined'&&user)setTimeout(()=>$('pelakMineSection')?.scrollIntoView({behavior:'smooth',block:'start'}),80);
+ if(options.scroll!==false&&!resumeBrowse){if(view==='mine'&&typeof user!=='undefined'&&user)setTimeout(()=>$('pelakMineSection')?.scrollIntoView({behavior:'smooth',block:'start'}),80);
  else if(view==='search')setTimeout(()=>box?.scrollIntoView({behavior:'smooth',block:'start'}),80);
  else if(view==='auth')setTimeout(()=>$('authPanel')?.scrollIntoView({behavior:'smooth',block:'start'}),60);
  else {const signedIn=(typeof user!=='undefined'&&!!user);const target=view==='sell'?(signedIn?$('sellerPanel'):$('authPanel')):visible[view]?.map(id=>$(id)).find(Boolean);setTimeout(()=>target?.scrollIntoView({behavior:'smooth',block:'start'}),80);}}

@@ -144,7 +144,7 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
   // Keep the original non-car card styling: the home vehicle grid has
   // direct-child vehicle styling rules. A display-contents wrapper retains
   // its position in the very same CSS grid without inheriting those rules.
-  const append=node=>{annotateGeography(node,row,location);node.dataset.pelakAllId=mark;if(store||key==='auto')target.append(node);else{const slot=el('div');slot.style.display='contents';slot.append(node);target.append(slot);}};
+  const append=node=>{annotateGeography(node,row,location);node.dataset.pelakAllId=mark;if(!store)node.dataset.pelakPublicExpiry=row.expires_at===null?'never':String(Date.parse(row.expires_at));if(store||key==='auto')target.append(node);else{const slot=el('div');slot.style.display='contents';slot.append(node);target.append(slot);}};
   if(key==='auto'&&!store&&typeof window.pelakRenderMarketplaceCarCard==='function'){
    const same=window.pelakRenderMarketplaceCarCard(row);if(same){items.push(same);append(same.node);same.activate();return;}
   }

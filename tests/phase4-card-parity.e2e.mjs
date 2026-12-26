@@ -76,6 +76,30 @@ try{
   const homeFrames=await p.evaluate(()=>qaHomeFrames);assert.ok(homeFrames.samples>0);
   assert.equal(homeFrames.carOnly,0,'no visible old vehicle feed before All');assert.equal(homeFrames.wrongTab,0,'no transient vehicle tab before All');
 
+
+  // Short public browsing return: preserve actual DOM, decoded gallery and scroll.
+  const resumeCard=initialFeed.locator('[data-pelak-all-id="car:'+cars[0].id+'"]'),resumeMedia=resumeCard.locator('.car-photo');
+  await resumeCard.scrollIntoViewIfNeeded();await resumeMedia.locator('img[data-pelak-frame="0"]').waitFor({state:'visible'});
+  await resumeMedia.press('ArrowLeft');await resumeMedia.locator('img[data-pelak-frame="1"]').waitFor({state:'visible'});
+  const feedRequests=()=>initialRequests.filter(x=>x.endsWith('/pelak_search_public_v1')||x.endsWith('/pelak_category_public_listings')).length;
+  const beforeResumeRequests=feedRequests(),beforePhotoRequests=mediaRequests.filter(x=>x.includes(cars[0].image_paths[1])).length,savedScroll=await resumeCard.evaluate(e=>{window.qaResumeNode=e;return window.scrollY;});
+  await p.evaluate(()=>window.pelakNavigate('about',{scroll:false}));
+  await p.locator('#pelakRealCategoryHost').waitFor({state:'hidden'});await p.evaluate(()=>window.pelakGoBack());
+  await resumeMedia.locator('img[data-pelak-frame="1"]').waitFor({state:'visible'});
+  await p.waitForFunction(y=>Math.abs(window.scrollY-y)<5,savedScroll);
+  assert.equal(await p.evaluate(()=>qaResumeNode.isConnected),true,'same-document return keeps original public card');assert.equal(feedRequests(),beforeResumeRequests,'no duplicate public feed load on short return');assert.equal(mediaRequests.filter(x=>x.includes(cars[0].image_paths[1])).length,beforePhotoRequests,'no duplicate decoded current-photo download');
+  // Simulated page lifecycle events use the same event handlers as mobile BFCache.
+  await p.evaluate(()=>{dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});
+  assert.equal(await p.evaluate(()=>qaResumeNode.isConnected),true);assert.equal(feedRequests(),beforeResumeRequests);
+  // A stale page return must remount from the public endpoint; never reuse an old card.
+  await p.evaluate(()=>{dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));const now=Date.now,base=now();Date.now=()=>base+21000;try{dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));}finally{Date.now=now;}});
+  await p.waitForFunction(()=>!qaResumeNode.isConnected);await initialFeed.locator('[data-pelak-all-id="car:'+cars[0].id+'"]').waitFor({state:'visible'});assert.ok(feedRequests()>beforeResumeRequests,'stale return refreshed from current public feed');
+  // Expiry overrides a short BFCache return, and location invalidates a suspended browse.
+  await resumeCard.evaluate(e=>{window.qaExpiredNode=e;e.dataset.pelakPublicExpiry=String(Date.now()-1);dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));});
+  await p.waitForFunction(()=>!qaExpiredNode.isConnected);await resumeCard.waitFor({state:'visible'});
+  await resumeCard.evaluate(e=>{window.qaGeoNode=e;window.pelakNavigate('about',{scroll:false});});await p.locator('#pelakRealCategoryHost').waitFor({state:'hidden'});await p.evaluate(()=>{window.dispatchEvent(new Event('pelak:location-change'));window.pelakGoBack();});
+  await p.waitForFunction(()=>!qaGeoNode.isConnected);await resumeCard.waitFor({state:'visible'});
+
   await p.locator('#pelakRealCategoryTabs [data-category=auto]').click();
   assert.equal(await p.locator('#pelakRealCategoryTabs [data-category=auto]').getAttribute('aria-pressed'),'true');
 
