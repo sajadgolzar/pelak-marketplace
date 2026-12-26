@@ -17,7 +17,7 @@ try{
  for(const [width,pwa] of configs){
   const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',hasTouch:width<600});
   const p=await ctx.newPage(),errors=[],writes=[],cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'};
-  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);let gateOriginal=null,releaseOriginal=null;const mediaRequests=[];
+  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);let gateOriginal=null,releaseOriginal=null;const mediaRequests=[],initialRequests=[];
   await p.addInitScript(pwa=>{if(pwa)Object.defineProperty(navigator,'standalone',{value:true});
     window.qaShared=[];Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>window.qaShared.push(payload)});
     window.qaHomeFrames={samples:0,carOnly:0,wrongTab:0};
@@ -27,7 +27,7 @@ try{
     };requestAnimationFrame(checkHome);
   },pwa);
   await p.route('**/*',async r=>{
-   const req=r.request(),u=new URL(req.url()),n=u.pathname,b=req.postDataJSON?.();
+   const req=r.request(),u=new URL(req.url()),n=u.pathname,b=req.postDataJSON?.();initialRequests.push(n);
    if(n==='/api/public-feed')return r.fulfill({json:{v:1,snapshot:'2026-12-23T00:00:00Z',rows:cars,hasMore:false}});
    if(u.origin===origin)return r.continue();
    if(!u.hostname.endsWith('supabase.co'))return r.abort();
@@ -65,6 +65,7 @@ try{
   await initialFeed.locator('[data-pelak-all-id="car:'+cars[0].id+'"]').waitFor({state:'visible'});
   assert.equal(await p.locator('#cars').isVisible(),false,'vehicle-only feed hidden on All');
   assert.equal(await p.locator('#pelakApprovedTools').isVisible(),true,'tools remain on home All');
+  assert.equal(initialRequests.filter(x=>x==='/api/public-feed').length,0,'no duplicate hidden vehicle startup feed');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_search_public_v1')).length,1,'one prefetched mixed vehicle query');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_category_public_listings')).length,1,'one prefetched category query');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_public_showroom_directory')).length,0,'hidden showroom strip does not compete at startup');
   const homeFrames=await p.evaluate(()=>qaHomeFrames);assert.ok(homeFrames.samples>0);
   assert.equal(homeFrames.carOnly,0,'no visible old vehicle feed before All');assert.equal(homeFrames.wrongTab,0,'no transient vehicle tab before All');
 
@@ -84,6 +85,8 @@ try{
    const a=await view(cardRow),b=await view(detailRow),keys=['like','dislike','comments','share','bookmark'];
    for(const controls of [a,b]){assert.deepEqual(controls.map(c=>c.key),keys);assert.ok(controls.every(c=>c.w>=43.5&&c.h>=43.5));assert.ok(controls.every(c=>Math.abs(c.y-controls[0].y)<4),JSON.stringify(controls));}
    assert.deepEqual(b.map(({key,color,background,icon,count})=>({key,color,background,icon,count})),a.map(({key,color,background,icon,count})=>({key,color,background,icon,count})));
+   const layout=await detailRow.evaluate(e=>{const box=e.getBoundingClientRect(),buttons=[...e.querySelectorAll('button')].filter(b=>b.getClientRects().length),first=buttons.reduce((a,b)=>a.getBoundingClientRect().left<b.getBoundingClientRect().left?a:b);return {firstOffset:first.getBoundingClientRect().left-box.left,direction:getComputedStyle(e).direction,borders:buttons.map(b=>getComputedStyle(b).borderTopWidth)};});
+   assert.equal(layout.direction,'ltr');assert.ok(Math.abs(layout.firstOffset)<=3,JSON.stringify(layout));assert.ok(layout.borders.every(x=>x==='0px'),JSON.stringify(layout));
    assert.equal(await dialog.locator('.pelak-detail-socialbar').count(),1);
   };
   const a=await geometry(car,'.car-photo');assert.equal(a.overflow,false);

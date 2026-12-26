@@ -13,7 +13,7 @@ const PELAK_STATIC = new Set([
   '/pelak-app-icon-v6-180.png', '/pelak-app-icon-v6-maskable.png',
   '/apple-touch-icon.png', '/apple-touch-icon-180x180.png', '/apple-touch-icon-precomposed.png',
   '/pelak-category-live.js', '/pelak-share-entry.js', '/pelak-public-card-core.js', '/pelak-category-shell.css', '/pelak-location.js', '/pelak-location.css', '/pelak-geography-core.mjs', '/pelak-geography-map.mjs', '/pelak-geography-data.json',
-  '/pelak-support-chat.js', '/pelak-local-draft-recovery.mjs', '/pelak-listing-image.mjs', '/pelak-heic-worker.mjs',
+  '/pelak-support-chat.js', '/pelak-local-draft-recovery.mjs', '/pelak-listing-image.mjs', '/pelak-listing-intake.mjs', '/pelak-heic-worker.mjs',
   '/pelak-font.css', '/fonts/Vazirmatn-variable.woff2', '/discovery.css', '/pelak-car-price.css'
 ]);
 

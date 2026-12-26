@@ -43,6 +43,7 @@ jobs:
           # Keep all 48 original cases and timeouts; isolate each viewport to avoid browser CPU contention.
           for width in 320 390 1365; do QA_WIDTHS=$width QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs; done
           QA_NETWORK=1 QA_EDGE=1 QA_INVALID=1 QA_CASE=none QA_WIDTHS=390 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
+          QA_INTAKE=1 QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
       - name: Upload mobile and desktop previews
         if: always()
         uses: actions/upload-artifact@v4

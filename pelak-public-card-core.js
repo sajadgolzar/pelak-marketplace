@@ -35,7 +35,7 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   }
   const request=()=>Promise.resolve().then(()=>db.storage.from(bucket).createSignedUrl(path,store?120:600,opts)).then(r=>{if(r?.error||!r?.data?.signedUrl)throw Error('photo unavailable');return r.data.signedUrl;});
   let pending=null;const early=G.pelakEarlyPublicCover;
-  if(!force&&cacheable&&category==='auto'&&!store&&opts?.transform&&early?.until>now&&early.id===row.id&&early.path===path&&JSON.stringify(early.transform)===JSON.stringify(opts.transform)){G.pelakEarlyPublicCover=null;early.claimed=true;claimed={path,opts,task:early.imageTask};pending=early.task.catch(()=>request());}
+  if(!force&&cacheable&&category==='auto'&&!store&&opts?.transform&&early?.task&&early?.until>now&&early.id===row.id&&early.path===path&&JSON.stringify(early.transform)===JSON.stringify(opts.transform)){G.pelakEarlyPublicCover=null;early.claimed=true;claimed={path,opts,task:early.imageTask};pending=early.task.catch(()=>request());}
   const task=(pending||request()).then(url=>{if(generation!==s.generation||expires<=Date.now())throw Error('photo unavailable');return url;});
   if(cacheable){while(s.cache.size>=120)s.cache.delete(s.cache.keys().next().value);s.cache.set(k,{task,until:Math.min(now+120000,expires)});task.catch(()=>{if(s.cache.get(k)?.task===task)s.cache.delete(k);});}
   return task;
@@ -53,9 +53,9 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   const list=category==='auto'?row.image_paths:row.photo_paths,i=Array.isArray(list)?list.indexOf(path):-1;
   if(i<0||i>7)return '';const origin=G.location?.hostname==='pelakauto.com'||G.location?.hostname==='www.pelakauto.com'?'https://pelakauto.ir':G.location?.hostname==='pelakauto.ir'||G.location?.hostname==='www.pelakauto.ir'?'':'';
   if(!origin&&!['pelakauto.ir','www.pelakauto.ir'].includes(G.location?.hostname))return '';
-  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'')+([480,640].includes(opts?.transform?.width)?'&preview='+opts.transform.width:'');
+  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'')+([480,640].includes(opts?.transform?.width)?'&preview='+opts.transform.width+'&card=1':'');
  }
- return {sign,scope,invalidate,primeOriginals,relay,takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
+ return {sign,scope,invalidate,primeOriginals,relay,hasDirectEarly(path,opts){const early=G.pelakEarlyPublicCover;return Boolean(scope()!==null&&early?.task&&early.id===row.id&&early.path===path&&early.until>Date.now()&&JSON.stringify(early.transform)===JSON.stringify(opts?.transform));},takeEarlyRelay(path,opts,url){const early=G.pelakEarlyPublicCover;if(!eligible||scope()===null||early?.id!==row.id||early.path!==path||early?.relayURL!==url||early.until<=Date.now()||JSON.stringify(early.transform)!==JSON.stringify(opts?.transform))return null;G.pelakEarlyPublicCover=null;early.claimed=true;return early.imageTask;},takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
 }
 function publishLabel(r){const raw=r.published_at||null,date=new Date(raw||r.created_at||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':number(days)+' روز پیش');}
 function previewOptions({full=false,narrow=false,connection}={}){if(full)return undefined;const small=narrow||connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:{width:small?480:640,quality:small?58:68,resize:'contain'}};}
@@ -165,21 +165,28 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   const bounded=(task,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('image connection timeout')),ms);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},err=>{clearTimeout(timer);reject(err);});});
   const fetchImage=async(original,useRelay=false)=>{
    const o=original?undefined:opts();let url;
-   try{const signature=useRelay?Promise.resolve(signer.relay?.(paths[i],o)):signer.sign(paths[i],o,force),earlyImage=useRelay?null:signer.takeEarlyImage?.(paths[i],o);url=await (signer.relay?.(paths[i])?bounded(signature,5000):signature);if(!url)throw Error('photo unavailable');if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
+   try{const signature=useRelay?Promise.resolve(signer.relay?.(paths[i],o)):signer.sign(paths[i],o,force),earlyImage=useRelay?signer.takeEarlyRelay?.(paths[i],o,signer.relay?.(paths[i],o)):signer.takeEarlyImage?.(paths[i],o);url=await (signer.relay?.(paths[i])?bounded(signature,5000):signature);if(!url)throw Error('photo unavailable');if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
     if(i===0&&e.priority!=='high')await waitForTransfer();
     if(e.cancel||!active())throw Error('gallery inactive');
-    if(earlyImage){try{const warmed=await (signer.relay?.(paths[i])?bounded(earlyImage,6000):earlyImage);if(warmed?.naturalWidth&&warmed.src===url&&!e.cancel&&active()&&(e.scope===null||e.scope===scope())){e.img=warmed;return warmed;}}catch(err){if(!e.cancel&&active()&&e.priority==='high'&&i===current&&signer.relay?.(paths[i]))throw err;}}
+    if(earlyImage){try{const warmed=await (signer.relay?.(paths[i])?bounded(earlyImage,6000):earlyImage);if(warmed?.naturalWidth&&warmed.src===new URL(url,doc.baseURI).href&&!e.cancel&&active()&&(e.scope===null||e.scope===scope())){e.img=warmed;return warmed;}}catch(err){if(!e.cancel&&active()&&e.priority==='high'&&i===current&&signer.relay?.(paths[i]))throw err;}}
     const candidate=makeImage?makeImage():doc.createElement('img');e.img=candidate;candidate.loading='eager';candidate.decoding='async';candidate.draggable=false;candidate.fetchPriority=e.priority;
-    await new Promise((resolve,reject)=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);candidate.onload=candidate.onerror=null;if(ok)resolve();else{candidate.removeAttribute('src');reject(Error('image load'));}};const timer=signer.relay?.(paths[i])?setTimeout(()=>finish(false),useRelay?12000:6000):null;candidate.onload=()=>finish(true);candidate.onerror=()=>finish(false);candidate.src=url;if(candidate.complete&&candidate.naturalWidth)finish(true);});
+    await new Promise((resolve,reject)=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);candidate.onload=candidate.onerror=null;if(ok)resolve();else{candidate.removeAttribute('src');reject(Error('image load'));}};const timer=signer.relay?.(paths[i])?setTimeout(()=>finish(false),useRelay?(original?12000:8000):6000):null;candidate.onload=()=>finish(true);candidate.onerror=()=>finish(false);candidate.src=url;if(candidate.complete&&candidate.naturalWidth)finish(true);});
     if(candidate.decode)try{const decoding=candidate.decode();await (signer.relay?.(paths[i])?bounded(decoding,2000):decoding);}catch{if(!candidate.naturalWidth)throw Error('image decode');}
     if(e.cancel||!active()||e.scope!==null&&e.scope!==scope()||!candidate.naturalWidth)throw Error('gallery inactive');
     return candidate;
-   }catch(err){if(!e.cancel&&active())signer.invalidate(paths[i],o);if(!e.cancel&&active()){if(!useRelay&&!e.relayAttempted&&e.priority==='high'&&i===current&&signer.relay?.(paths[i])){e.relayAttempted=true;try{return await fetchImage(original,true);}catch{}}if(!original&&!useRelay)return fetchImage(true);}throw err;}
+   }catch(err){if(!e.cancel&&active())signer.invalidate(paths[i],o);if(!e.cancel&&active()){if(!useRelay&&!e.relayAttempted&&e.priority==='high'&&i===current&&signer.relay?.(paths[i])){e.relayAttempted=true;try{return await fetchImage(original,true);}catch{}}if(!original&&!useRelay&&e.priority==='high'&&i===current)return fetchImage(true);}throw err;}
   };
   if(initialAvailable&&i===0&&!force&&image?.getAttribute('src')){
    initialAvailable=false;e.img=image;
    e.task=new Promise((resolve,reject)=>{let timer=null,settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);image.removeEventListener('load',loaded);image.removeEventListener('error',failed);if(ok)resolve(image);else reject(Error('cover unavailable'));};const loaded=()=>finish(true),failed=()=>finish(false);if(image.complete){finish(Boolean(image.naturalWidth));return;}image.addEventListener('load',loaded,{once:true});image.addEventListener('error',failed,{once:true});if(signer.relay?.(paths[i]))timer=setTimeout(failed,6000);}).then(async im=>{if(im.decode)try{const decoding=im.decode();await (signer.relay?.(paths[i])?bounded(decoding,2000):decoding);}catch{}if(!im.naturalWidth)throw Error('cover unavailable');return im;}).catch(()=>{if(!e.cancel&&active()&&!e.relayAttempted&&e.priority==='high'&&i===current&&signer.relay?.(paths[i])){e.relayAttempted=true;if(!image.naturalWidth)image.removeAttribute('src');return fetchImage(full,true).catch(()=>fetchImage(full));}return fetchImage(full);}).then(img=>{e.ready=true;return img;});
-  }else e.task=fetchImage(full).then(img=>{e.ready=true;return img;});
+  }else{
+   // Begin with the existing public, revalidated bounded preview, not a series
+   // of direct signing and transfer timeouts. Originals remain detail-only
+   // except recovery from a genuine visible preview failure.
+   const firstRelay=!full&&!force&&!signer.hasDirectEarly?.(paths[i],opts())&&signer.relay?.(paths[i],opts());
+   if(firstRelay){e.relayAttempted=true;e.task=fetchImage(false,true).catch(err=>{if(e.cancel||!active())throw err;return fetchImage(false);}).then(img=>{e.ready=true;return img;});}
+   else e.task=fetchImage(full).then(img=>{e.ready=true;return img;});
+  }
   e.task.catch(()=>{if(entries.get(i)===e)evict(i);});
   return e;
  }

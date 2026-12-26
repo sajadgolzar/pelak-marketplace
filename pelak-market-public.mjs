@@ -2,7 +2,7 @@ import {marketGroupForRow} from './staging/category-listings/pelak-market-groups
 import {storefrontPublicCategory} from './staging/category-listings/pelak-storefront-routing.mjs';
 /* Anonymous read-only SSR and sitemap for approved marketplace projections. */
 import {detailBreadcrumbs} from "./pelak-detail-seo.mjs";
-import {publicListingPreview,relayPublicListingPhoto} from "./pelak-listing-preview.mjs";
+import {publicListingPreview,relayPublicListingPhoto,strictPublicCardPreview} from "./pelak-listing-preview.mjs";
 const SITE='https://pelakauto.ir';
 const API='https://wzhnkciopeqdbnbknwun.supabase.co';
 const KEY='sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d';
@@ -91,7 +91,7 @@ function categoryCoverPath(row,index=0){
  const parts=path.split('/');
  return parts.length===2&&parts[0]===row.id&&parts[1].endsWith('.jpg')&&validId(parts[1].slice(0,-4))?path:null;
 }
-export async function marketCover(rawId,fetcher=defaultFetch,now=Date.now(),photoIndex=0,relay=false,previewWidth=0){
+export async function marketCover(rawId,fetcher=defaultFetch,now=Date.now(),photoIndex=0,relay=false,previewWidth=0,cardOptions=null){
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
  const reply=status=>new Response(null,{status,headers});
  if(!validId(rawId)||!Number.isInteger(photoIndex)||photoIndex<0||photoIndex>=8)return reply(404);
@@ -104,6 +104,10 @@ export async function marketCover(rawId,fetcher=defaultFetch,now=Date.now(),phot
   if(!validAd(row,now,shop)||NOINDEX.has(row.category)||!clean(row.title)||!clean(row.city))return reply(404);
   const path=categoryCoverPath(row,photoIndex);
   if(!path)return reply(404);
+  if(cardOptions?.strict&&relay){
+   const expiry=row.expires_at===null?Infinity:Date.parse(row.expires_at);
+   return strictPublicCardPreview({path,bucket:'pelak-category-photos',width:previewWidth,expires:expiry,version:row.published_at,acceptWebp:cardOptions.acceptWebp===true,cache:cardOptions.cache,fetcher,now});
+  }
   // Card rescue uses the same bounded thumbnail size as the direct card request.
   // The exact approved, non-expired attachment and no-store relay checks above remain mandatory.
   // Full-resolution details and explicit compatibility fallback retain the existing original route.
@@ -151,7 +155,7 @@ export async function marketDetail(request,kind,rawId,fetcher=defaultFetch,now=D
   // The cover is the only eager image. Additional slots remain simple links until selected.
   const photos=image?row.photo_paths.slice(0,8).flatMap((_,i)=>categoryCoverPath(row,i)?[canonical+'cover'+(i?'?photo='+(i+1):'')]:[]):[];
   const cover=image?'<figure '+(photos.length>1?'data-pelak-public-gallery data-pelak-expiry="'+escape(row.expires_at||'')+'" ':'')+'style="margin:12px auto;max-width:640px;border-radius:16px;overflow:hidden;background:#e8edf2;position:relative;touch-action:pan-y pinch-zoom"><img src="'+escape(image)+'" alt="'+escape('عکس '+title)+'" width="640" height="480" loading="eager" fetchpriority="high" decoding="async" style="display:block;width:100%;height:auto;aspect-ratio:4/3;object-fit:contain">'+(photos.length>1?'<span hidden data-pelak-public-count aria-live="polite" style="position:absolute;bottom:8px;left:50%;transform:translateX(-50%);background:#10233fe6;color:white;font-size:11px;padding:3px 7px;border-radius:12px"></span>':'')+'</figure>':'';
-  const gallery=photos.length>1?'<details><summary>مشاهدهٔ '+digits.format(photos.length-1)+' عکس دیگر</summary>'+photos.slice(1).map((src,i)=>'<a data-pelak-gallery-alternative class="button secondary" href="'+escape(src)+'">عکس '+digits.format(i+2)+'</a>').join(' ')+'</details><script defer src="/pelak-public-card-core.js?v=9"></script><script defer src="/pelak-public-detail-gallery.js?v=2"></script>':'';
+  const gallery=photos.length>1?'<details><summary>مشاهدهٔ '+digits.format(photos.length-1)+' عکس دیگر</summary>'+photos.slice(1).map((src,i)=>'<a data-pelak-gallery-alternative class="button secondary" href="'+escape(src)+'">عکس '+digits.format(i+2)+'</a>').join(' ')+'</details><script defer src="/pelak-public-card-core.js?v=11"></script><script defer src="/pelak-public-detail-gallery.js?v=2"></script>':'';
   const direct=incoming.searchParams.get('src')==='share'||(request.headers.get('sec-fetch-mode')==='navigate'&&request.headers.get('sec-fetch-dest')==='document'&&['cross-site','none'].includes(request.headers.get('sec-fetch-site')));
   const entry='<script defer src="/pelak-share-entry.js?v=1" data-share-target="'+escape(sharedBrowseURL(kind,row))+'" data-share-auto="'+(direct?"1":"0")+'"></script>';
   const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="'+categoryPath+'">'+category+'</a></nav><h1>'+escape(title)+'</h1><p class="lead">'+escape(desc)+'</p>'+cover+gallery+'<section class="panel"><h2>مشخصات '+(kind==='shop'?'فروشگاه':'آگهی')+'</h2><dl>'+info+'</dl><div class="actions"><a class="button" href="'+escape(sharedBrowseURL(kind,row))+'">مشاهدهٔ همین مورد در همه آگهی‌ها</a><a class="button secondary" href="'+escape(browseURL(kind,row))+'">'+button+'</a></div>'+storeLink+'</section>'+entry;

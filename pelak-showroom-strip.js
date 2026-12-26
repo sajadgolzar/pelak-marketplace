@@ -240,11 +240,12 @@
     finally { clearPending(); }
   }
   function schedule() {
-    if (queued || typeof db === 'undefined' || !db) return;
+    if (queued || window.pelakVehicleFeedDeferred || typeof db === 'undefined' || !db) return;
     queued = true;
     window.setTimeout(load, 700);
   }
   window.addEventListener('pelak:db-ready', schedule, { once: true });
+  window.addEventListener('pelak:vehicle-feed-request', schedule);
   schedule();
   if (!queued) window.addEventListener('pelak:startup-settled', () => { if (!queued) clearPending(); }, { once: true });
 })();

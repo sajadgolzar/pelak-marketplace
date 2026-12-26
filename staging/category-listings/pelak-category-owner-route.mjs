@@ -15,7 +15,7 @@ export function readOwnerCategory(params) {
 }
 
 // Existing authenticated client only. Server RLS is authoritative.
-export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(location.search),mediaEnabled=false,initialIntent='offer',mountSeller=mountCategorySeller,mountStore=mountStorefrontOwner,onSignIn}={}) {
+export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(location.search),mediaEnabled=false,initialIntent='offer',mountSeller=mountCategorySeller,mountStore=mountStorefrontOwner,onSignIn,initialIntake=null,onIntakeApplied,onIntakeBlocked}={}) {
  const node=(tag,text)=>{const a=root.ownerDocument.createElement(tag);if(text)a.textContent=text;return a;};
  installCategoryFormStyle(root.ownerDocument);
  const shell=node('div'),head=node('div');
@@ -45,7 +45,7 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
   if(closed||seq!==epoch)return;
   actor=res&&!res.error?res.data?.user?.id??null:null;
   if(!actor){status.textContent=storeRegistration?'برای ثبت کسب‌وکار مجازی وارد حساب پلاک شو.':registrationOnly?'برای ثبت آگهی وارد پلاک شو.':'برای مدیریت آگهی و فروشگاه وارد پلاک شو.';if(onSignIn){const b=node('button','ورود به پلاک');b.type='button';b.className='pelak-owner-shell__signin';b.onclick=onSignIn;view.append(b);}return;}
-  const mount=selected.panel==='store'?mountStore:mountSeller;
+  const mount=selected.panel==='store'?mountStore:mountSeller;const intakeArgs=registrationOnly&&selected.panel==='listing'?{initialIntake,onIntakeApplied:()=>{initialIntake=null;intakeArgs.initialIntake=null;onIntakeApplied?.();},onIntakeBlocked}:{};
   const childRoot=node('div');view.replaceChildren(childRoot);status.textContent='';head.hidden=registrationOnly;if(!registrationOnly)build();
   if(selected.panel==='listing'&&['lost_items','lost_documents'].includes(selected.category)){
    const select=node('select'),label=node('label'),legend=node('span','نوع مورد'),panes=new Map();let type=registrationOnly&&selected.category==='lost_items'?'':selected.category;
@@ -53,10 +53,10 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
    for(const [key,text] of [['','انتخاب نوع مورد'],['lost_items','وسیله'],['lost_documents','مدرک']]){const opt=node('option',text);opt.value=key;select.append(opt);}
    const box=node('div');box.className='pelak-ad-editor pelak-lost-kind';const header=node('section');header.className='pelak-ad-editor__section';header.append(node('h3','گمشده و پیداشده'),label);box.append(header);childRoot.append(box);
    function chooseType(next){if(writeInProgress()){select.value=type;return;}type=next;select.value=type;for(const [k,p] of panes)p.root.hidden=k!==type;if(!type)return;selected.category=type;
-    if(!panes.has(type)){const pane=node('div');pane.className='pelak-lost-kind-pane';childRoot.append(pane);try{const cleanup=mountSeller(pane,db,{category:type,mediaEnabled,initialIntent,registrationOnly});panes.set(type,{root:pane,cleanup});}catch{pane.remove();head.hidden=false;status.textContent='این بخش در دسترس نیست.';}}
+    if(!panes.has(type)){const pane=node('div');pane.className='pelak-lost-kind-pane';childRoot.append(pane);try{const cleanup=mountSeller(pane,db,{category:type,mediaEnabled,initialIntent,registrationOnly,...intakeArgs});panes.set(type,{root:pane,cleanup});}catch{pane.remove();head.hidden=false;status.textContent='این بخش در دسترس نیست.';}}
    }
    select.onchange=()=>chooseType(select.value);chooseType(type);child=()=>{for(const p of panes.values())p.cleanup?.();panes.clear();childRoot.replaceChildren();};
-  }else try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly,marketGroup});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
+  }else try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly,marketGroup,...intakeArgs});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
  }
  const listener=db.auth.onAuthStateChange?.((event,session)=>{
   const uid=session?.user?.id??null;
