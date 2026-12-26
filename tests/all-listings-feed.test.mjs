@@ -52,3 +52,11 @@ test('initial mixed page prefetch is consumed only for identical capability, geo
  assert.equal(matchAllFirstPage(initial,fewer,{location:loc}).car,initial.car);assert.equal(matchAllFirstPage(initial,fewer,{location:loc}).catalog,null);
  assert.deepEqual(matchAllFirstPage(initial,same,{location:{city:'تهران'}}),{});assert.deepEqual(matchAllFirstPage(initial,same,{location:loc,term:'خودرو'}),{});assert.deepEqual(matchAllFirstPage(initial,same,{location:loc,now:initial.created+21000}),{});
 });
+
+test('valid early anonymous page supplies both streams without SDK requests; failure falls back exactly once each',async()=>{
+ const calls=[];const q=()=>{let proxy;proxy=new Proxy({},{get(_t,k){if(k==='then')return resolve=>{calls.push('execute');resolve({data:[],error:null});};return ()=>proxy;}});return proxy;};
+ const db={rpc:()=>q(),from:()=>q()},caps={public:['motor','parts','property','business','car_wanted','newspaper']};const src=buildAllCategoryQueries(db,{capabilities:caps});
+ const columns='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,seller_phone,seller_whatsapp,seller_contact_consent';const p={v:1,snapshot:new Date().toISOString(),propertyReady:true,columns,categoryKey:[...src.categories].sort().join('|'),car:[],catalog:[]};let canceled=0;
+ const fast=beginAllFirstPage(db,{capabilities:caps,early:{started:Date.now(),task:Promise.resolve(p),cancel:()=>canceled++}});assert.equal(await fast.verified,p);assert.deepEqual(await Promise.all([fast.car,fast.catalog]),[{data:[],error:null},{data:[],error:null}]);assert.equal(calls.length,0);assert.equal(canceled,0);
+ const fallback=beginAllFirstPage(db,{capabilities:caps,early:{started:Date.now(),task:Promise.resolve(null),cancel:()=>canceled++}});await Promise.all([fallback.car,fallback.catalog]);assert.equal(calls.length,2);assert.equal(canceled,1);
+});

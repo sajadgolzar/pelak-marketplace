@@ -88,10 +88,23 @@ export function takeMergedAds(buffers,pages,limit=12){
 // Begin public feed requests while the feature capability check runs.
 // Only consume a page for the exact same public categories/location/columns.
 const categoryKey=v=>[...v].sort().join('|');
-export function beginAllFirstPage(db,{capabilities={},location={}}={}){
+// Only an exact, fresh, anonymous unfiltered early page can replace the existing
+// two public queries. A timeout, unsupported mirror, filtered user or invalid
+// response takes the unchanged SDK path. Never mark a failed source as exhausted.
+export function takeEarlyAllPage(early,{location={},columns,categories,now=Date.now(),graceMs=625}={}){
+ if(!early?.task||!Number.isFinite(early.started)||now<early.started||now-early.started>20000||location?.province||location?.city||location?.neighborhood||location?.radiusKm||location?.cities?.length||location?.rangeCities?.length){early?.cancel?.();return Promise.resolve(null);}
+ let timer;const grace=Math.max(0,graceMs-(now-early.started));
+ const validate=p=>{const t=Date.parse(p?.snapshot),valid=(a,kind,limit)=>Array.isArray(a)&&a.length<=limit&&a.every(r=>uuid.test(String(r?.id))&&Object.hasOwn(r,'published_at')&&(r.published_at===null||validTime(r.published_at))&&Object.hasOwn(r,'expires_at')&&(r.expires_at===null||Date.parse(r.expires_at)>Date.now())&&(kind==='car'?r.listing_status==='published':categories.has(r.category)));
+  return p?.v===1&&p.propertyReady===true&&p.columns===columns&&p.categoryKey===categoryKey(categories)&&Number.isFinite(t)&&Math.abs(Date.now()-t)<=20000&&valid(p.car,'car',13)&&valid(p.catalog,'catalog',25)?p:null;};
+ return Promise.race([Promise.resolve(early.task).then(validate).catch(()=>null),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),grace)})]).then(p=>{clearTimeout(timer);if(!p)early.cancel?.();return p;});
+}
+export function beginAllFirstPage(db,{capabilities={},location={},early=null}={}){
  try{const source=buildAllCategoryQueries(db,{capabilities,location,pages:{shops:{done:true}}});
   const task=q=>q?Promise.resolve(q).catch(error=>({data:null,error})):null;
-  return {created:Date.now(),locationKey:JSON.stringify(location??{}),categoryKey:categoryKey(source.categories),columns:carColumns(),car:task(source.car),catalog:task(source.catalog)};
+  const columns=carColumns(),verified=takeEarlyAllPage(early,{location,columns,categories:source.categories});
+  // Use one verified result for both streams; avoid a second copy of the same query.
+  const start=(kind,q)=>q?verified.then(p=>p?{data:p[kind],error:null}:task(q)):null;
+  return {created:Date.now(),locationKey:JSON.stringify(location??{}),categoryKey:categoryKey(source.categories),columns,verified,car:start('car',source.car),catalog:start('catalog',source.catalog)};
  }catch{return null;}
 }
 export function matchAllFirstPage(page,source,{location={},term='',now=Date.now()}={}){
