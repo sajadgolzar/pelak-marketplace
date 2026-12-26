@@ -1,4 +1,4 @@
-import {annotateGeography} from '../../pelak-geography-core.mjs';
+import {annotateGeography,geographicMatch} from '../../pelak-geography-core.mjs';
 import {createLocationRegistry,createLocationStore,normalizeLocation,applyLocationQuery,bindRegistrationLocation} from './pelak-location-core.mjs';
 import provinces from './iran-provinces-cities.json';
 const registry=createLocationRegistry(provinces);let storage;try{storage=window.localStorage;}catch{}
@@ -26,7 +26,7 @@ function bindCityInput(input){
 }
 function legacyInvalid(id){const input=document.getElementById(id);return input?bindCityInput(input)?.invalid()??null:null;}
 function syncLegacy(id){const input=document.getElementById(id);if(input)bindCityInput(input)?.sync();}
-window.PelakLocation=Object.freeze({...store,applyQuery:applyLocationQuery,bindCityInput,bindRegistrationSelect:(province,city)=>bindRegistrationLocation(registry,province,city),legacyInvalid,syncLegacy,annotate:(node,row)=>annotateGeography(node,row,store.get())});
+window.PelakLocation=Object.freeze({...store,applyQuery:applyLocationQuery,bindCityInput,bindRegistrationSelect:(province,city)=>bindRegistrationLocation(registry,province,city),legacyInvalid,syncLegacy,annotate:(node,row)=>annotateGeography(node,row,store.get()),matches:row=>geographicMatch(row,store.get())!=='outside'});
 document.addEventListener('focusin',e=>{if(['city','pelakProfileCity'].includes(e.target?.id))syncLegacy(e.target.id);});
 function mountRegistrationFields(){for(const id of ['city','pelakProfileCity'])syncLegacy(id);}
 function mount(){
@@ -48,7 +48,7 @@ function mount(){
   const clearScope=()=>{scope={province:province.value,city:city.value};disposeMap?.refresh?.();};
   function onChoose(next){province.value=next.province;search.value='';updateCities(next.city);scope={...next};}
   province.onchange=()=>{search.value='';updateCities();clearScope();};search.oninput=()=>{const old=city.value;updateCities(old);if(old!==city.value)clearScope();};city.onchange=()=>{note.textContent=registry.state({province:province.value,city:city.value}).ambiguous?'برخی آگهی‌های قدیمی شهرهای هم‌نام به‌دقت تفکیک نمی‌شوند.':'';clearScope();};updateCities(chosen.city);
-  mapButton.onclick=async()=>{if(loadingMap)return;mapRoot.hidden=!mapRoot.hidden;if(mapRoot.hidden){mapButton.textContent='انتخاب محله یا روی نقشه';return;}mapButton.textContent='بستن نقشه';if(disposeMap){disposeMap.refresh();return;}loadingMap=true;mapRoot.textContent='در حال آماده‌سازی نقشه محلی…';try{const m=await import('/pelak-geography-map.mjs?v=6');if(!dialog.isConnected)return;disposeMap=await m.mountGeographyMap(mapRoot,{read,onChoose,registry});}catch{mapRoot.textContent='نقشه فعلاً در دسترس نیست؛ انتخاب استان و شهر همچنان قابل استفاده است.';}finally{loadingMap=false;}};
+  mapButton.onclick=async()=>{if(loadingMap)return;mapRoot.hidden=!mapRoot.hidden;if(mapRoot.hidden){mapButton.textContent='انتخاب محله یا روی نقشه';return;}mapButton.textContent='بستن نقشه';if(disposeMap){disposeMap.refresh();return;}loadingMap=true;mapRoot.textContent='در حال آماده‌سازی نقشه محلی…';try{const m=await import('/pelak-geography-map.mjs?v=7');if(!dialog.isConnected)return;disposeMap=await m.mountGeographyMap(mapRoot,{read,onChoose,registry,onPointConfirm:()=>{store.set(read());dialog.close();}});}catch{mapRoot.textContent='نقشه فعلاً در دسترس نیست؛ انتخاب استان و شهر همچنان قابل استفاده است.';}finally{loadingMap=false;}};
   apply.onclick=()=>{store.set(read());dialog.close();};const head=el('div');head.className='pelak-location-dialog-head';head.append(title,close);dialog.append(head,el('label','استان'),province,el('label','شهر'),search,city,note,mapButton,mapRoot,apply);document.body.append(dialog);dialog.addEventListener('close',()=>{disposeMap?.();dialog.remove();select.focus();},{once:true});dialog.showModal();
   if(chosen.neighborhood||chosen.radiusKm)mapButton.click();};
  if(new URLSearchParams(location.search).get('pelakGeo')==='1')queueMicrotask(()=>{select.click();const u=new URL(location.href);u.searchParams.delete('pelakGeo');history.replaceState(null,'',u.pathname+u.search+u.hash);});

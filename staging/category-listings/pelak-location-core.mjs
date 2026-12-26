@@ -18,6 +18,7 @@ export function createLocationRegistry(raw){
  if(neighborhood){result.neighborhood=neighborhood;if(Array.isArray(value.neighborhoodNames))result.neighborhoodNames=value.neighborhoodNames.slice(0,500).filter(n=>typeof n==='string'&&n.length<=65);}
  if(radiusKm&&rangeCities.length){
   result.radiusKm=radiusKm;result.rangeCities=rangeCities;
+  const p=value?.searchPoint,a=Number(p?.latitude),b=Number(p?.longitude);if(p&&p.latitude!=null&&p.longitude!=null&&Number.isFinite(a)&&Number.isFinite(b)&&a>=24&&a<=41&&b>=43&&b<=65)result.searchPoint={latitude:+a.toFixed(5),longitude:+b.toFixed(5)};
   const allowed=new Set(rangeCities.map(x=>x.join('\0')));
   if(Array.isArray(value.rangeAreas))result.rangeAreas=value.rangeAreas.slice(0,180).filter(x=>Array.isArray(x)&&x.length===4&&allowed.has([x[0],x[1]].join('\0'))).map(([p,c,yes,no])=>[p,c,...[yes,no].map(a=>Array.isArray(a)?a.slice(0,500).filter(n=>typeof n==='string'&&n.length<=65):[])]);
  }
@@ -27,8 +28,8 @@ export function createLocationRegistry(raw){
  return {provinces,cities:province=>map[normalizeLocation(province)]||[],state};
 }
 export function createLocationStore(registry,storage,key='pelakLocationV1'){
- let current;try{current=registry.state(JSON.parse(storage?.getItem(key)||'null'));}catch{current=registry.state(null);}
- const listeners=new Set();const copy=()=>({...current,cities:[...current.cities],...(current.neighborhoodNames?{neighborhoodNames:[...current.neighborhoodNames]}:{}),...(current.rangeCities?{rangeCities:current.rangeCities.map(x=>[...x]),rangeAreas:current.rangeAreas?.map(x=>[x[0],x[1],[...x[2]],[...x[3]]])}:{})});
+ let current;try{current=registry.state({...JSON.parse(storage?.getItem(key)||'null'),searchPoint:undefined});}catch{current=registry.state(null);}
+ const listeners=new Set();const copy=()=>({...current,cities:[...current.cities],...(current.searchPoint?{searchPoint:{...current.searchPoint}}:{}),...(current.neighborhoodNames?{neighborhoodNames:[...current.neighborhoodNames]}:{}),...(current.rangeCities?{rangeCities:current.rangeCities.map(x=>[...x]),rangeAreas:current.rangeAreas?.map(x=>[x[0],x[1],[...x[2]],[...x[3]]])}:{})});
  return {get:copy,set(value){const next=registry.state(value);if(JSON.stringify(current)===JSON.stringify(next))return false;current=next;
  // Only chosen public place names are persisted. GPS readings and device accuracy never enter this store.
  try{storage?.setItem(key,JSON.stringify({province:next.province,city:next.city,neighborhood:next.neighborhood,neighborhoodNames:next.neighborhoodNames,radiusKm:next.radiusKm,rangeCities:next.rangeCities,rangeAreas:next.rangeAreas}));}catch{}for(const fn of [...listeners])fn(copy());return true;},subscribe(fn){listeners.add(fn);return ()=>listeners.delete(fn);}};

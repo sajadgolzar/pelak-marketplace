@@ -2,7 +2,7 @@ import {activeStorefrontCounts,storefrontCountLabel,createStorefrontProfile,shar
 import {draftPublicPointFields,publicPointReady,publicPointFields,mountPublicPointPicker,mountPublishedPoint} from '../../pelak-public-point.mjs';
 import {storefrontPublicScope} from './pelak-storefront-routing.mjs';
 import {restoreBrowseField} from './pelak-browse-filters.mjs';
-import {geographicMatch,annotateGeography} from '../../pelak-geography-core.mjs';
+import {geographicMatch,annotateGeography,withPublicPointFields} from '../../pelak-geography-core.mjs';
 import {installCategoryFormStyle} from './pelak-category-form-style.mjs';
 import {applySearchLocation} from './pelak-all-category-search.mjs';
 import {storefrontAvatarReady,enrichStorefrontAvatars,validAvatar,inspectAvatarJpeg} from './pelak-storefront-avatar.mjs';
@@ -88,13 +88,13 @@ export function storefrontAPI(db){
   async pending(k){await this.counts();return unpack(await db.from(table).select(cols(await storefrontAvatarReady(db),await publicPointReady(db,table))).eq('category',key(k)).eq('status','pending').order('created_at',{ascending:true}).limit(50))??[];},
   async markAvatarReviewed(id,path){await actor();if(!validAvatar(path,id))throw Error('مسیر عکس نامعتبر است.');const result=unpack(await db.rpc('pelak_storefront_avatar_review_v1',{p_id:id,p_path:path}));if(result!==true)throw Error('بررسی عکس ثبت نشد.');},
   async publish(id,on){await actor();return unpack(await db.rpc('pelak_storefront_publish',{p_id:id,p_publish:on===true}));},
-  async directory(k,location){key(k);if(k==='stay')return [];let q=storefrontPublicScope(db.from(pub).select(publicCols(await storefrontAvatarReady(db),'id,category,name,city,neighborhood,description,contact_phone,trade_key')),k);if(location)q=applySearchLocation(q,location);return unpack(await q.order('city').order('name').limit(100))??[];},
+  async directory(k,location){key(k);if(k==='stay')return [];let q=storefrontPublicScope(db.from(pub).select(publicCols(await storefrontAvatarReady(db),withPublicPointFields('id,category,name,city,neighborhood,description,contact_phone,trade_key',location))),k);if(location)q=applySearchLocation(q,location);return unpack(await q.order('city').order('name').limit(100))??[];},
   async searchDirectory(k,{query='',trade='',city='',offset=0,limit=25,location}={}){
    key(k);if(k==='stay')return [];const text=String(query??'').trim().slice(0,100);const matches=k==='business'&&text?findTrades(text).slice(0,30).map(t=>t.id):[];
    if(k==='property'||k==='business'||location?.city||location?.province||location?.cities?.length){
     const clean=x=>String(x??'').normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim();
     const term=clean(text),cityTerm=clean(city).slice(0,80);
-    let q=storefrontPublicScope(db.from(pub).select(publicCols(await storefrontAvatarReady(db),'id,category,name,city,neighborhood,description,contact_phone,trade_key')),k);
+    let q=storefrontPublicScope(db.from(pub).select(publicCols(await storefrontAvatarReady(db),withPublicPointFields('id,category,name,city,neighborhood,description,contact_phone,trade_key',location))),k);
     if(location)q=applySearchLocation(q,location);if(cityTerm)q=q.ilike('city','%'+cityTerm+'%');if(trade)q=q.eq('trade_key',trade);
     if(term)q=q.or(['name','city','neighborhood','description'].map(f=>f+'.ilike.%'+term+'%').concat(matches.filter(t=>/^[a-z0-9-]+$/.test(t)).map(t=>'trade_key.eq.'+t)).join(','));
     return unpack(await q.order('city').order('name').order('id').range(offset,offset+limit-1))??[];
@@ -208,7 +208,7 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
  function syncMap(){if(!mapPanel.hidden)mapCleanup?.refresh?.();}
  async function toggleMap(){if(mapLoading||!location)return;mapPanel.hidden=!mapPanel.hidden;mapDone.hidden=mapPanel.hidden;mapToggle.setAttribute('aria-expanded',String(!mapPanel.hidden));if(mapPanel.hidden)return;
   if(mapCleanup){mapCleanup.refresh?.();return;}mapLoading=true;mapPanel.textContent='در حال آماده‌سازی نقشه…';
-  try{const source='/pelak-geography-map.mjs?v=6',module=await import(source);if(!active||!mapPanel.isConnected)return;
+  try{const source='/pelak-geography-map.mjs?v=7',module=await import(source);if(!active||!mapPanel.isConnected)return;
    mapCleanup=await module.mountGeographyMap(mapPanel,{registration:true,read:()=>({province:fields.province.value,city:fields.city.value,neighborhood:fields.neighborhood.value}),onChoose:next=>{
     if(!next.city){fields.province.value=next.province;fields.province.dispatchEvent(new Event('change',{bubbles:true}));}
     else location.setCity(next.city,next.province);

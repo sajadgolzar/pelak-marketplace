@@ -8,14 +8,15 @@ export function localityIndex(data){
  const find=(province,city)=>byKey.get(province+'\0'+city)||null;
  const nearest=(point,province='')=>{let best=null,min=Infinity;for(const c of cities){if(province&&c[0]!==province)continue;const d=kmBetween(point,c.slice(2,4));if(d<min){best=c;min=d;}}return best?{city:best,distance:min}:null;};
  const anchor=(province,city,neighborhood='')=>{const c=find(province,city);if(!c)return null;const a=neighborhood&&c[5].find(i=>geoName(i[0])===geoName(neighborhood));return a?a.slice(1,3):c.slice(2,4);};
- const scopedRange=(province,city,neighborhood,radiusKm)=>{
-  const a=anchor(province,city,neighborhood),radius=Number(radiusKm);if(!a||![5,10,20,50,100].includes(radius))return {rangeCities:[],rangeAreas:[]};
+ const scopedRangeAt=(province,city,a,radiusKm)=>{
+  const radius=Number(radiusKm);if(!a||![5,10,20,50,100].includes(radius))return {rangeCities:[],rangeAreas:[]};
   const items=cities.map(c=>{const d=kmBetween(a,c.slice(2,4)),inside=[],outside=[];for(const ar of c[5]){(kmBetween(a,ar.slice(1,3))<=radius?inside:outside).push(ar[0]);}return {c,d,inside,outside};})
    .filter(x=>x.d<=radius||x.inside.length||x.c[0]===province&&x.c[1]===city).sort((a,b)=>a.d-b.d).slice(0,180);
   return {rangeCities:items.map(x=>x.c.slice(0,2)),rangeAreas:items.filter(x=>x.inside.length||x.outside.length).map(x=>[x.c[0],x.c[1],x.inside,x.outside])};
  };
+ const scopedRange=(province,city,neighborhood,radiusKm)=>scopedRangeAt(province,city,anchor(province,city,neighborhood),radiusKm);
  const range=(...args)=>scopedRange(...args).rangeCities;
- return {cities,outline:data.outline,find,nearest,anchor,range,scopedRange};
+ return {cities,outline:data.outline,find,nearest,anchor,range,scopedRange,scopedRangeAt};
 }
 function publicArea(row){
  if(typeof row?.neighborhood==='string'&&row.neighborhood.trim())return row.neighborhood;
@@ -24,7 +25,11 @@ function publicArea(row){
  return '';
 }
 // Existing listings often have only a city. Keep them available and explicitly distinguish unknown area.
+export function exactGeoPoint(latitude,longitude){const a=Number(latitude),b=Number(longitude);return latitude!=null&&longitude!=null&&latitude!==''&&longitude!==''&&Number.isFinite(a)&&Number.isFinite(b)&&a>=24&&a<=41&&b>=43&&b<=65?[a,b]:null;}
+export function withPublicPointFields(columns,location){return location?.searchPoint?columns==='*'||columns.includes('public_latitude')?columns:columns+',public_latitude,public_longitude':columns;}
 export function geographicMatch(row,location){
+ const center=exactGeoPoint(location?.searchPoint?.latitude,location?.searchPoint?.longitude),point=exactGeoPoint(row?.public_latitude,row?.public_longitude);
+ if(center&&point&&[5,10,20,50,100].includes(Number(location.radiusKm)))return kmBetween(center,point)<=Number(location.radiusKm)?'exact':'outside';
  if(!location?.neighborhood&&!location?.radiusKm)return 'ordinary';
  if(location.radiusKm){
   const area=geoName(publicArea(row));if(!area)return 'city-only';
@@ -42,6 +47,6 @@ export function geographicMatch(row,location){
 export function annotateGeography(node,row,location){
  const match=geographicMatch(row,location);if(match==='ordinary'||match==='outside'||!node?.ownerDocument||node.querySelector('.pelak-geography-badge'))return;
  const badge=node.ownerDocument.createElement('span');badge.className='pelak-geography-badge';
- badge.textContent=match==='match'?location.radiusKm?'محله در محدوده تقریبی':'محله مطابق جستجو':match==='unknown'?'محله نامشخص؛ نمایش بر اساس شهر':'مکان تقریبی در سطح شهر';
+ badge.textContent=match==='exact'?'موقعیت دقیق در محدوده انتخابی':match==='match'?location.radiusKm?'محله در محدوده تقریبی':'محله مطابق جستجو':match==='unknown'?'محله نامشخص؛ نمایش بر اساس شهر':'مکان تقریبی در سطح شهر';
  (node.querySelector('.pelak-category-card-copy,.card-body,.pelak-card-main,.car-body')||node).append(badge);
 }
