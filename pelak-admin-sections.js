@@ -1,7 +1,7 @@
 (function(){'use strict';
  const titles={
-  fa:{followup:'✎ ثبت‌های ناتمام',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 درخواست‌های کسب‌وکار و نمایشگاه',approvedBusinesses:'✅ کسب‌وکارها و نمایشگاه‌های تأییدشده',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
-  en:{followup:'✎ Unfinished listings',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Business and showroom review',approvedBusinesses:'✅ Approved businesses and showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
+  fa:{followup:'✎ ثبت‌های ناتمام و سوابق',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 درخواست‌های کسب‌وکار و نمایشگاه',approvedBusinesses:'✅ کسب‌وکارها و نمایشگاه‌های تأییدشده',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
+  en:{followup:'✎ Unfinished listings and records',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Business and showroom review',approvedBusinesses:'✅ Approved businesses and showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
   ar:{followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 مراجعة المتاجر والمعارض',approvedBusinesses:'✅ المتاجر والمعارض المعتمدة',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
   ka:{followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ბიზნესებისა და შოურუმების განხილვა',approvedBusinesses:'✅ დამტკიცებული ბიზნესები და შოურუმები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
  };
@@ -221,13 +221,9 @@
   const showroomSearch=document.createElement('input');showroomSearch.type='search';
   showroomSearch.placeholder='جست‌وجوی نام نمایشگاه، شهر یا ایمیل';
   showroomSearch.setAttribute('aria-label','جست‌وجوی نمایشگاه');
-  const showroomFilter=document.createElement('select');showroomFilter.setAttribute('aria-label','فیلتر وضعیت نمایشگاه');
-  for(const [value,label] of [['pending','در انتظار بررسی'],['rejected','ردشده'],['approved','تأییدشده']]){
-   const option=document.createElement('option');option.value=value;option.textContent=label;if(value==='approved')option.hidden=true;showroomFilter.append(option);
-  }
   const showroomRefresh=document.createElement('button');showroomRefresh.type='button';
   showroomRefresh.className='btn outline mini';showroomRefresh.textContent='🔄 به‌روزرسانی نمایشگاه‌ها';
-  showroomControls.append(showroomSearch,showroomFilter,showroomRefresh);
+  showroomControls.append(showroomSearch,showroomRefresh);
   const showroomNotice=document.createElement('p');showroomNotice.className='hint';showroomNotice.setAttribute('role','status');
   const showroomList=document.createElement('div');showroomList.className='pelak-admin-showroom-list';
   const showroomArea=document.createElement('section');
@@ -256,29 +252,14 @@
   function storeEl(tag,caption,cls){const node=document.createElement(tag);if(caption!==undefined)node.textContent=caption;if(cls)node.className=cls;return node;}
   const storeHeading=storeEl('h3','مدیریت فروشگاه‌ها');
   const storeControls=storeEl('div',undefined,'pelak-admin-showroom-controls');
-  const storeStatus=storeEl('select');storeStatus.setAttribute('aria-label','وضعیت درخواست فروشگاه');
-  const moreOption=storeEl('option','سایر وضعیت‌ها');moreOption.value='';moreOption.disabled=true;storeStatus.append(moreOption);
-  for(const [key,label] of Object.entries(storeStates)){if(key==='pending'||key==='approved')continue;const o=storeEl('option',label);o.value=key;if(key==='archived')o.hidden=true;storeStatus.append(o);}
-  let storeState='pending', storeStateCounts=null;
-  const storeStatusTabs=storeEl('div',undefined,'pelak-storefront-status-tabs');
-  storeStatusTabs.setAttribute('role','group');storeStatusTabs.setAttribute('aria-label','وضعیت تأیید کسب‌وکار');
-  const storeStatusLabels={pending:'در انتظار تأیید',approved:'تأییدشده‌ها'};
-  const storeStatusButtons={};
-  function paintStoreStatus(){
-   for(const [key,caption] of Object.entries(storeStatusLabels)){
-    const b=storeStatusButtons[key], count=storeStateCounts?.[key];
-    b.textContent=caption+' · '+(count==null?'—':count.toLocaleString('fa-IR'));
-    b.setAttribute('aria-pressed',String(storeState===key));
-   }
-   storeStatus.value=Object.hasOwn(storeStatusLabels,storeState)?'':storeState;
-  }
-  for(const [key,caption] of Object.entries(storeStatusLabels)){
-   const b=storeEl('button',caption,'btn outline mini');b.type='button';b.setAttribute('aria-controls','pelakAdminStorefrontRows');storeStatusButtons[key]=b;
-   b.onclick=()=>{if(storeState===key)return;show(key==='approved'?'approvedBusinesses':'showrooms',businessCategory,key);};
-   storeStatusTabs.append(b);
-  }
+  let storeState='pending';
+  // Non-actionable drafts and archived requests live with unfinished registrations.
+  // This is a separate records disclosure, never a status switch in either queue.
+  const businessRecords=storeEl('details');businessRecords.id='pelakBusinessRecords';
+  const recordsLabel=storeEl('summary','پیش‌نویس و بایگانی کسب‌وکارها');businessRecords.append(recordsLabel);
+  panes.followup.append(businessRecords);
   const storeRefresh=storeEl('button','🔄 به‌روزرسانی','btn outline mini');storeRefresh.type='button';
-  storeControls.append(storeStatusTabs,storeStatus,storeRefresh);
+  storeControls.append(storeRefresh);
   const storeNotice=storeEl('p','','hint');storeNotice.setAttribute('role','status');
   const storeRows=storeEl('div',undefined,'pelak-admin-showroom-list');storeRows.id='pelakAdminStorefrontRows';
   const pageBar=storeEl('div',undefined,'pelak-storefront-page');
@@ -287,17 +268,18 @@
   storefrontArea.append(storeHeading,storeControls,storeNotice,storeRows,pageBar);
   const businessStyle=storeEl('style');
   businessStyle.textContent='#pelakBusinessReviewTabs{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 16px}#pelakBusinessReviewTabs button{flex:1 1 124px;min-height:44px;font:inherit;font-weight:700}#pelakBusinessReviewTabs button[aria-pressed=true]{background:#10233f;color:#fff;border-color:#10233f}#pelakAdminStorefrontReview[hidden],[data-pelak-showroom-area][hidden]{display:none!important}.pelak-storefront-page{display:flex;gap:8px;justify-content:space-between;margin-top:12px}#pelakAdminStorefrontReview article{overflow-wrap:anywhere}#pelakAdminStorefrontReview select{max-width:100%;min-height:44px}';
-  businessStyle.textContent+='.pelak-storefront-status-tabs{display:flex;flex-wrap:wrap;gap:6px;max-width:100%}.pelak-storefront-status-tabs button{min-height:44px}.pelak-storefront-status-tabs button[aria-pressed=true]{background:#10233f;color:#fff;border-color:#10233f}';
-  paintStoreStatus();
+  businessStyle.textContent+='#pelakBusinessReviewTabs button[hidden]{display:none!important}#pelakBusinessRecords{border:1px solid #d6e0eb;border-radius:12px;padding:12px;margin:12px 0;background:#f7f9fc}#pelakBusinessRecords>summary{cursor:pointer;font-weight:750;color:#16304d}';
   showroomArea.dataset.pelakShowroomArea='1';
   document.head.append(businessStyle);
   function paintBusinessTabs(){
    for(const [key,label] of Object.entries({showroom:'نمایشگاه خودرو',...storefrontLabels})){
     const b=storeTabButtons[key];if(!b)continue;
+    const records=active==='followup'&&businessRecords.open;
+    b.hidden=records&&key==='showroom';
     const approved=active==='approvedBusinesses';
     const value=key==='showroom'?(approved?showroomState?.approvedCount:showroomState?.count):(approved?approvedStoreCounts?.[key]:storeCounts?.[key]);
     const count=value===undefined||value===null?'—':(key==='showroom'&&showroomState?.capped?'حداقل ':'')+value.toLocaleString('fa-IR');
-    const caption=label+' · '+count;
+    const caption=records?label:label+' · '+count;
     if(b.textContent!==caption)b.textContent=caption;
     b.setAttribute('aria-pressed',String(businessCategory===key));
    }
@@ -308,8 +290,8 @@
   function storeCurrent(epoch,actor){return showroomAllowed()&&adminUser()===actor&&isBusinessPane()&&businessCategory!=='showroom'&&epoch===storePageEpoch;}
   function clearStorePage(){++storePageEpoch;storeBusy=false;clearStorePhotos();storeRows.replaceChildren();storeNotice.textContent='';storeRefresh.disabled=false;prevStore.disabled=nextStore.disabled=true;}
   function clearStorefrontState(){
-   ++storeCountEpoch;storeCountBusy=false;storeCountAgain=false;storeCountActor=null;storeCheckedAt=0;storeCounts=null;approvedStoreCounts=null;propertyReady=false;storeStateCounts=null;
-   clearStorePage();paintBusinessTabs();paintStoreStatus();
+   ++storeCountEpoch;storeCountBusy=false;storeCountAgain=false;storeCountActor=null;storeCheckedAt=0;storeCounts=null;approvedStoreCounts=null;propertyReady=false;
+   clearStorePage();paintBusinessTabs();
   }
   async function checkStoreRole(actor){
    if(!showroomAllowed()||adminUser()!==actor)throw Error('دسترسی مدیریت در دسترس نیست.');
@@ -339,18 +321,19 @@
    }catch{if(current()){storeCounts=Object.fromEntries(storeKeys.map(key=>[key,null]));propertyReady=false;if(active==='approvedBusinesses')approvedStoreCounts=null;}}
    finally{if(current()){storeCountBusy=false;paintShowroomBadge();if(storeCountAgain){storeCountAgain=false;void loadStoreCounts(true);}}}
   }
-  function isBusinessPane(id=active){return id==='showrooms'||id==='approvedBusinesses';}
+  function isBusinessPane(id=active){return id==='showrooms'||id==='approvedBusinesses'||id==='followup'&&businessRecords.open;}
   function selectBusinessCategory(key,requestedState=null){
    if(key!=='showroom'&&!Object.hasOwn(storefrontLabels,key))return;
    if(!showroomAllowed()||!isBusinessPane())return;
    clearStorePage();businessCategory=key;showroomArea.hidden=key!=='showroom';storefrontArea.hidden=key==='showroom';paintBusinessTabs();
-   if(key==='showroom'){showroomFilter.value=active==='approvedBusinesses'?'approved':'pending';showroomFilter.hidden=active==='approvedBusinesses';showroomTitle.textContent=active==='approvedBusinesses'?'🏬 نمایشگاه‌های تأییدشده':'🏬 درخواست‌های نمایشگاه';if(typeof showroomState?.count==='number')renderShowrooms();maybeLoadShowrooms();return;}
-   storePage=0;storeState=active==='approvedBusinesses'?'approved':(requestedState&&requestedState!=='approved'?requestedState:'pending');storeStateCounts=null;paintStoreStatus();storeHeading.textContent=(active==='approvedBusinesses'?'تأییدشده‌ها: ':'مدیریت ')+storefrontLabels[key];void loadStorePage();
+   if(key==='showroom'&&active==='followup')return;
+   if(key==='showroom'){showroomTitle.textContent=active==='approvedBusinesses'?'🏬 نمایشگاه‌های تأییدشده':'🏬 درخواست‌های نمایشگاه';if(typeof showroomState?.count==='number')renderShowrooms();maybeLoadShowrooms();return;}
+   storePage=0;storeState=active==='approvedBusinesses'?'approved':active==='followup'?'records':'pending';storeHeading.textContent=(active==='approvedBusinesses'?'تأییدشده‌ها: ':'مدیریت ')+storefrontLabels[key];void loadStorePage();
   }
   async function loadStorePage(){
    if(!showroomAllowed()||!isBusinessPane()||businessCategory==='showroom')return;
    const epoch=++storePageEpoch,actor=adminUser(),key=businessCategory,status=storeState;
-   if(!Object.hasOwn(storeStates,status))return;
+   if(!['pending','approved','records'].includes(status))return;
    storeBusy=true;storeRefresh.disabled=true;prevStore.disabled=nextStore.disabled=true;clearStorePhotos();storeRows.replaceChildren();storeNotice.textContent='در حال دریافت درخواست‌ها…';
    try{
     await checkStoreRole(actor);if(!storeCurrent(epoch,actor))return;
@@ -359,21 +342,15 @@
     // must not be interpreted as a known no-photo row or bypass the review gate.
     let avatarReady=false;const [cap,moderation,revision]=await Promise.all([db.rpc('pelak_storefront_avatar_ready_v1'),Promise.resolve(db.rpc('pelak_storefront_moderation_ready_v1')).catch(()=>null),Promise.resolve(db.rpc('pelak_storefront_revision_ready_v1')).catch(()=>null)]);if(!storeCurrent(epoch,actor))return;
     const moderationReady=moderation?.data===true&&!moderation.error;
-    storeStatus.querySelector('option[value="archived"]').hidden=!moderationReady;
-    if(status==='archived'&&!moderationReady){storeState='pending';storePage=0;paintStoreStatus();return void loadStorePage();}
     if(cap?.error){if(cap.error.code!=='PGRST202'&&cap.error.code!=='42883')throw Error('وضعیت بررسی تصویر مشخص نیست.');}
     else if(cap?.data===true)avatarReady=true;else if(cap?.data!==false)throw Error('وضعیت بررسی تصویر مشخص نیست.');
-    // Head-only exact counts, independently scoped by category and state.
-    // Count failure never hides the list or masquerades as zero.
-    storeStateCounts=null;paintStoreStatus();
-    void Promise.all(Object.keys(storeStatusLabels).map(async state=>{
-     try{const result=await db.from('pelak_storefront_drafts').select('id',{head:true,count:'exact'}).eq('category',key).eq('status',state);return [state,result.error?null:normalCount(result.count)];}
-     catch{return [state,null];}
-    })).then(counts=>{if(storeCurrent(epoch,actor)){storeStateCounts=Object.fromEntries(counts);paintStoreStatus();}});
-    // Query only fields needed for moderation, behind existing RLS.
-    const {data,error}=await db.from('pelak_storefront_drafts').select('id,category,trade_key,name,city,neighborhood,description,status,share_verified_phone,created_at'+(avatarReady?',avatar_path':'')).eq('category',key).eq('status',status).order('created_at',{ascending:true}).order('id',{ascending:true}).range(storePage*30,storePage*30+30);
+    // Pending & returned share one stable page; draft/archive are records only.
+    const allowed=status==='pending'?['pending','returned']:status==='approved'?['approved']:moderationReady?['draft','archived']:['draft'];
+    let query=db.from('pelak_storefront_drafts').select('id,category,trade_key,name,city,neighborhood,description,status,share_verified_phone,created_at'+(avatarReady?',avatar_path':'')).eq('category',key);
+    query=allowed.length===1?query.eq('status',allowed[0]):query.in('status',allowed);
+    const {data,error}=await query.order('created_at',{ascending:true}).order('id',{ascending:true}).range(storePage*30,storePage*30+30);
     if(!storeCurrent(epoch,actor))return;
-    if(error||!Array.isArray(data)||data.some(r=>r.category!==key||r.status!==status||(avatarReady&&!Object.hasOwn(r,'avatar_path'))))throw Error('پاسخ فهرست معتبر نیست.');
+    if(error||!Array.isArray(data)||data.some(r=>r.category!==key||!allowed.includes(r.status)||(avatarReady&&!Object.hasOwn(r,'avatar_path'))))throw Error('پاسخ فهرست معتبر نیست.');
     if(!data.length&&storePage>0){storePage--;return void loadStorePage();}
     const rows=data.slice(0,30);let revisionIds=new Set();
     if(revision?.data===true&&!revision.error&&status!=='approved'&&rows.length){try{const published=await db.from('pelak_public_category_storefronts').select('id').in('id',rows.map(r=>r.id));if(!storeCurrent(epoch,actor))return;if(!published.error&&Array.isArray(published.data))revisionIds=new Set(published.data.map(r=>r.id));}catch{if(!storeCurrent(epoch,actor))return;}}
@@ -403,7 +380,7 @@
       };
       if(photoGate){storePhotoGates.set(b,photoGate);b.disabled=storeBusy||!photoGate();}return b;
      };
-     if(status==='pending'){
+     if(row.status==='pending'){
       const manual=key==='business'&&(!Object.hasOwn(storefrontTrades,row.trade_key)||storefrontTrades[row.trade_key][1]);
       // Property publication depends on the existing server capability. No new
       // eligibility is conferred by this console, and stay remains review-only.
@@ -435,15 +412,15 @@
       actions.append(action('برگرداندن برای اصلاح','pelak_storefront_review',{p_id:row.id,p_return:true}));
        if(moderationReady)actions.append(action('حذف از صف (بایگانی)','pelak_storefront_archive_v1',{p_id:row.id,p_restore:false}));
      }
-     if(status==='approved')actions.append(action('توقف نمایش عمومی','pelak_storefront_publish',{p_id:row.id,p_publish:false}));
-      if(status==='archived'&&moderationReady)actions.append(action('بازگردانی برای اصلاح','pelak_storefront_archive_v1',{p_id:row.id,p_restore:true}));
-     card.append(actions);return card;
+     if(row.status==='approved')actions.append(action('توقف نمایش عمومی','pelak_storefront_publish',{p_id:row.id,p_publish:false}));
+      if(row.status==='archived'&&moderationReady)actions.append(action('بازگردانی برای اصلاح','pelak_storefront_archive_v1',{p_id:row.id,p_restore:true}));
+     if(row.status==='returned')card.append(storeEl('p','در انتظار اصلاح و ارسال مجدد مالک؛ نیاز به تأیید مدیر ندارد.','hint'));
+     if(actions.children.length)card.append(actions);return card;
     }));
     prevStore.disabled=storePage===0;nextStore.disabled=data.length<=30;
    }catch{if(storeCurrent(epoch,actor)){storeRows.replaceChildren();storeNotice.textContent='فهرست درخواست‌ها دریافت نشد؛ دوباره تلاش کن.';}}
    finally{if(storeCurrent(epoch,actor)){storeBusy=false;syncStoreButtons();storeRefresh.disabled=false;}}
   }
-  storeStatus.onchange=()=>{if(!storeStatus.value)return;const state=storeStatus.value;if(active==='approvedBusinesses'){show('showrooms',businessCategory,state);return;}storeState=state;storePage=0;paintStoreStatus();void loadStorePage();};
   storeRefresh.onclick=()=>{void loadStoreCounts(true);void loadStorePage();};
   prevStore.onclick=()=>{if(storePage>0&&!storeBusy){storePage--;void loadStorePage();}};
   nextStore.onclick=()=>{if(!storeBusy&&!nextStore.disabled){storePage++;void loadStorePage();}};
@@ -480,10 +457,10 @@
    showroomList.replaceChildren();
    const term=showroomSearch.value.trim().toLocaleLowerCase();
    const matches=showroomRows.filter(p=>
-    (p.status===(active==='approvedBusinesses'?'approved':(showroomFilter.value==='rejected'?'rejected':'pending')))
+    (active==='approvedBusinesses'?p.status==='approved':['pending','rejected'].includes(p.status))
     && (!term||[p.business_name,p.city,p.owner_email,p.slug].some(v=>String(v||'').toLocaleLowerCase().includes(term)))
    );
-   showroomNotice.textContent='نمایش '+matches.length.toLocaleString('fa-IR')+' مورد از '+showroomRows.filter(r=>r.status===(active==='approvedBusinesses'?'approved':(showroomFilter.value==='rejected'?'rejected':'pending'))).length.toLocaleString('fa-IR')+' نمایشگاه در این وضعیت';
+   showroomNotice.textContent='نمایش '+matches.length.toLocaleString('fa-IR')+' مورد از '+showroomRows.filter(r=>active==='approvedBusinesses'?r.status==='approved':['pending','rejected'].includes(r.status)).length.toLocaleString('fa-IR')+' نمایشگاه در این وضعیت';
    if(!matches.length){
     const empty=document.createElement('p');empty.className='hint';empty.textContent='نمایشگاهی با این فیلتر پیدا نشد.';
     showroomList.append(empty);return;
@@ -570,7 +547,7 @@
     actions.append(detailBtn);
     let busy=false;
     async function apply(action,nextStatus=null){
-     if(busy||!showroomAllowed())return;
+     if(busy||!showroomAllowed()||(r.status==='rejected'&&nextStatus==='approved'))return;
      let description='';
      if(action==='enable_public')description='نمایشگاه «'+r.business_name+'» برای همه بازدیدکنندگان عمومی شود؟ این کار تأیید مدیریت ایجاد نمی‌کند.';
      else if(action==='disable_public')description='نمایش عمومی رایگان «'+r.business_name+'» غیرفعال شود؟';
@@ -610,7 +587,7 @@
      ['pending','🕒 در انتظار بررسی'],
      ['rejected','⛔ رد نمایشگاه']
     ]){
-     if(r.status!==status){
+     if(r.status!==status&&!(r.status==='rejected'&&status==='approved')){
       manageActions.append(makeButton(label,'outline',()=>apply('set_status',status)));
      }
     }
@@ -712,7 +689,6 @@
   }
   showroomRefresh.addEventListener('click',loadShowrooms);
   showroomSearch.addEventListener('input',()=>{if(showroomRows.length)renderShowrooms();});
-  showroomFilter.addEventListener('change',()=>{if(showroomRows.length)renderShowrooms();});
   main.append(nav);
   const adminNotice=document.getElementById('adminMessage');
   if(adminNotice)main.append(adminNotice);
@@ -771,6 +747,7 @@
    if(active===id){if(isBusinessPane()&&requestedState){selectBusinessCategory(category,requestedState);}return;}
    if(active==='listings'){pilotOpen=false;disposePilot();}
    if(isBusinessPane())clearStorePage();
+   if(active==='followup')businessRecords.open=false;
    active=id;
    for(const key of Object.keys(panes)){
     const on=key===id;panes[key].hidden=!on;
@@ -781,10 +758,10 @@
     for(const button of statusButtons)button.setAttribute('aria-pressed',String(button.dataset.status==='pending'));
    }
    syncDraftArea();
-   if(isBusinessPane(id)){
+   if(id==='showrooms'||id==='approvedBusinesses'){
     panes[id].append(businessNav,showroomArea,storefrontArea);
     showroomSearch.value='';
-    showroomHint.textContent=id==='approvedBusinesses'?'فقط نمایشگاه‌های تأییدشده؛ امکان مدیریت و تغییر وضعیت محفوظ است.':'فقط درخواست‌های در انتظار بررسی؛ موارد ردشده در فیلتر جداگانه هستند.';
+    showroomHint.textContent=id==='approvedBusinesses'?'فقط نمایشگاه‌های تأییدشده؛ امکان مدیریت و تغییر وضعیت محفوظ است.':'درخواست‌های در انتظار بررسی و موارد ردشده؛ شمارنده فقط درخواست‌های نیازمند بررسی را نشان می‌دهد.';
     selectBusinessCategory(category,requestedState);void loadStoreCounts(id==='approvedBusinesses');
     maybeLoadShowrooms();
    }
@@ -792,6 +769,12 @@
    window.dispatchEvent(new CustomEvent('pelak:admin-section',{detail:{section:id==='followup'?'listing-followup':id}}));
    paintListingCounts();
   }
+  businessRecords.addEventListener('toggle',()=>{
+   if(active!=='followup'||!showroomAllowed())return;
+   if(!businessRecords.open){clearStorePage();return;}
+   businessRecords.append(businessNav,showroomArea,storefrontArea);
+   selectBusinessCategory('business');
+  });
   function closeActive(restoreFocus=false){
    const previous=active;
    if(!previous)return;
@@ -836,7 +819,7 @@
    tabs.showrooms.hidden=hidden;tabs.approvedBusinesses.hidden=hidden;
    if(hidden&&!draftArea.hidden)syncDraftArea();
    tabs.accounts.hidden=hidden||!panes.accounts.dataset.accountActivityMounted;
-   tabs.followup.hidden=hidden||typeof window.pelakMountListingFollowup!=='function';
+   tabs.followup.hidden=hidden;
    for(const [id,panelId,toggleId] of [['stats','pelakAnalyticsPanel','pelakAnalyticsToggle'],['reports','pelakOwnerReportsPanel','pelakOwnerReportsToggle']]){
     const panel=document.getElementById(panelId),toggle=document.getElementById(toggleId);
     const ready=!!(panel?.dataset.adminPaneReady&&toggle);

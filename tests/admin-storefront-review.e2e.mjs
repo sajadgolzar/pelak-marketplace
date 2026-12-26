@@ -53,14 +53,14 @@ try {
    },storage:{from:bucket=>({createSignedUrl:async(path,ttl)=>{assertFixture(bucket==='pelak-storefront-avatars'&&ttl===120);return {data:{signedUrl:'https://fixture.invalid/'+((path.startsWith('11111111-2222-4333-8444-555555555555/')||path.startsWith('11111111-2222-4333-8444-555555555557/'))?'good':'bad')}};}})},from:(table)=>{
     if(table==='pelak_public_category_storefronts')return {select:()=>({in:async()=>({data:[{id:'manual'}]})})};
     if(table!=='pelak_storefront_drafts')throw Error('wrong table');
-    let head=false;const filters={};const matched=()=>window.fixture.rows.filter(r=>Object.entries(filters).every(([k,v])=>r[k]===v));
-    const q={select:(_,options)=>(head=options?.head===true,q),eq:(k,v)=>(filters[k]=v,q),order:()=>q,
+    let head=false;const filters={};const matched=()=>window.fixture.rows.filter(r=>Object.entries(filters).every(([k,v])=>Array.isArray(v)?v.includes(r[k]):r[k]===v));
+    const q={select:(_,options)=>(head=options?.head===true,q),eq:(k,v)=>(filters[k]=v,q),in:(k,v)=>(filters[k]=v,q),order:()=>q,
      then(resolve){assertFixture(head&&window.fixture.role==='super_admin');window.fixture.calls.push({name:'exact-count',filters:{...filters}});
        resolve(window.fixture.bad?{error:{message:'unavailable'}}:{count:matched().length});},
      range:async(a,b)=>{
      assertFixture(window.fixture.role==='super_admin');
      window.fixture.calls.push({name:'select',filters:{...filters}});
-     return {data:window.fixture.rows.filter(r=>Object.entries(filters).every(([k,v])=>r[k]===v)).slice(a,b+1)};
+     return {data:matched().slice(a,b+1)};
     }};return q;
    }};
    function assertFixture(v){if(!v)throw Error('fixture assertion failed');}
@@ -75,7 +75,7 @@ try {
   assert.ok(await page.getByText('نمایشگاه خودرو آزمایشی',{exact:true}).isVisible());
   const approvedMain=page.locator('#pelakAdminButton-approvedBusinesses');
   assert.equal(await page.getByText('نمایشگاه تأییدشده آزمایشی',{exact:true}).count(),0);
-  assert.equal(await page.getByText('نمایشگاه ردشده آزمایشی',{exact:true}).count(),0);
+  assert.equal(await page.getByText('نمایشگاه ردشده آزمایشی',{exact:true}).count(),1);
   await approvedMain.click();
   await page.getByText('نمایشگاه تأییدشده آزمایشی',{exact:true}).waitFor();
   assert.equal(await main.getAttribute('aria-expanded'),'false');
@@ -93,17 +93,10 @@ try {
 
   await nav.getByRole('button',{name:'کسب‌وکارها · ۴',exact:true}).click();
   const panel=page.locator('#pelakAdminStorefrontReview');
-  const approved=panel.getByRole('button',{name:/^تأییدشده‌ها ·/});
-  const pending=panel.getByRole('button',{name:/^در انتظار تأیید ·/});
-  await panel.getByRole('button',{name:'در انتظار تأیید · ۴',exact:true}).waitFor();
-  await panel.getByRole('button',{name:'تأییدشده‌ها · ۱',exact:true}).waitFor();
+  assert.equal(await panel.locator('.pelak-storefront-status-tabs,select').count(),0);
   await panel.getByText('ویرایش شده • نسخهٔ قبلی فعال است',{exact:true}).waitFor();
   assert.equal(await panel.getByText('تأیید قبلی آزمایشی',{exact:true}).count(),0);
-  await approved.click();
-  await panel.getByText('تأیید قبلی آزمایشی',{exact:true}).waitFor();
-  assert.equal(await panel.getByText('رسته نیازمند بررسی',{exact:true}).count(),0);
-  assert.equal(await approved.getAttribute('aria-pressed'),'true');
-  await pending.click();
+  assert.equal(await panel.getByText('پیش‌نویس آزمایشی',{exact:true}).count(),0);
   const art=panel.locator('article').filter({hasText:'فروشگاه هنر آزمایشی'});
   const manual=panel.locator('article').filter({hasText:'رسته نیازمند بررسی'});
   await art.getByText('فروشگاه هنر آزمایشی',{exact:true}).waitFor();
@@ -128,21 +121,22 @@ try {
   await manual.getByRole('button',{name:/حذف از صف/}).click();
   await page.waitForFunction(()=>fixture.rows.find(r=>r.id==='manual').status==='archived');
   await nav.getByRole('button',{name:'کسب‌وکارها · ۱',exact:true}).waitFor();
-  await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('archived');
+  const followup=page.locator('#pelakAdminButton-followup');
+  await followup.click();await page.locator('#pelakBusinessRecords>summary').click();
   await manual.getByRole('button',{name:'بازگردانی برای اصلاح',exact:true}).click();
   await page.waitForFunction(()=>fixture.rows.find(r=>r.id==='manual').status==='returned');
-  await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('returned');
-  await manual.getByText('رسته نیازمند بررسی',{exact:true}).waitFor();
+  await panel.getByText('پیش‌نویس آزمایشی',{exact:true}).waitFor();
+  assert.equal(await panel.getByText('رسته نیازمند بررسی',{exact:true}).count(),0);
+  await main.click();await nav.getByRole('button',{name:'کسب‌وکارها · ۱',exact:true}).click();
+  await manual.getByText('برگشت برای اصلاح',{exact:true}).waitFor();
+  assert.equal(await manual.locator('button').count(),0);
   assert.equal(await panel.getByText('تأیید قبلی آزمایشی',{exact:true}).count(),0);
-  await approved.click();
-  await panel.getByRole('button',{name:'تأییدشده‌ها · ۳',exact:true}).waitFor();
-  assert.equal(await manual.count(),0);
+  await approvedMain.click();await nav.getByRole('button',{name:'کسب‌وکارها · ۳',exact:true}).click();
   await panel.getByText('فروشگاه هنر آزمایشی',{exact:true}).waitFor();
+  assert.equal(await manual.count(),0);
   assert.ok(await art.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
   assert.ok(await real.getByRole('button',{name:'توقف نمایش عمومی',exact:true}).isVisible());
-  await panel.getByLabel('وضعیت درخواست فروشگاه').selectOption('draft');
-  await panel.getByText('پیش‌نویس آزمایشی',{exact:true}).waitFor();
-  assert.equal(await panel.locator('article button').count(),0);
+  await main.click();
   await nav.getByRole('button',{name:'مشاوران املاک · ۱',exact:true}).click();
   await panel.getByText('دفتر آزمایشی',{exact:true}).waitFor();
   assert.ok(await panel.getByRole('button',{name:/تأیید و نمایش عمومی/}).isVisible());
@@ -154,10 +148,20 @@ try {
   await nav.getByRole('button',{name:'اقامتگاه‌ها · ۱',exact:true}).click();
   await panel.getByText('اقامتگاه آزمایشی',{exact:true}).waitFor();
   assert.equal(await panel.getByRole('button',{name:/تأیید و نمایش عمومی/}).count(),0);
+  // Combined queue paginates without mixing approved/draft; returned rows cannot be approved.
+  await nav.getByRole('button',{name:'کسب‌وکارها · ۱',exact:true}).click();
+  await page.evaluate(()=>{for(let i=0;i<31;i++)fixture.rows.push({id:'extra-'+i,category:'business',trade_key:'craftshop',name:'اصلاح '+i,status:'returned',avatar_path:null});});
+  await panel.getByRole('button',{name:/به‌روزرسانی/}).click();
+  await panel.locator('article').nth(29).waitFor();
+  assert.equal(await panel.locator('article').count(),30);
+  await panel.getByRole('button',{name:'بعدی',exact:true}).click();
+  await panel.getByText('اصلاح 30',{exact:true}).waitFor();
+  assert.equal(await panel.locator('article').count(),3);assert.equal(await panel.locator('article button').count(),0);
+  await page.evaluate(()=>{fixture.rows=fixture.rows.filter(r=>!r.id.startsWith('extra-'));});
+  await nav.getByRole('button',{name:'اقامتگاه‌ها · ۱',exact:true}).click();
   await page.evaluate(()=>fixture.bad=true);
   await panel.getByRole('button',{name:/به‌روزرسانی/}).click();
   await nav.getByRole('button',{name:'کسب‌وکارها · —',exact:true}).waitFor();
-  await panel.getByRole('button',{name:'تأییدشده‌ها · —',exact:true}).waitFor();
   assert.match(await badge.innerText(),/حداقل ۱/);
   const calls=await page.evaluate(()=>fixture.calls);
   assert.equal(calls.filter(x=>x.name==='pelak_storefront_avatar_review_v1').length,3);
@@ -165,17 +169,19 @@ try {
   await page.evaluate(()=>fixture.bad=false);
   await nav.getByRole('button',{name:'نمایشگاه خودرو · ۱',exact:true}).click();
   const showroomPanel=page.locator('[data-pelak-showroom-area]');
-  await showroomPanel.locator('summary').click();
-  await showroomPanel.getByRole('button',{name:'✅ تأیید نمایشگاه',exact:true}).click();
+  const pendingShowroom=showroomPanel.locator('article').filter({hasText:'نمایشگاه خودرو آزمایشی'});const rejectedShowroom=showroomPanel.locator('article').filter({hasText:'نمایشگاه ردشده آزمایشی'});
+  assert.equal(await rejectedShowroom.getByRole('button',{name:'✅ تأیید نمایشگاه',exact:true}).count(),0);
+  await pendingShowroom.locator('summary').click();
+  await pendingShowroom.getByRole('button',{name:'✅ تأیید نمایشگاه',exact:true}).click();
   await page.waitForFunction(()=>fixture.showrooms.find(r=>r.user_id==='car1').status==='approved');
-  await showroomPanel.getByText('نمایشگاهی با این فیلتر پیدا نشد.',{exact:true}).waitFor();
-  assert.equal(await showroomPanel.locator('article').count(),0);
+  await showroomPanel.getByText('نمایشگاه ردشده آزمایشی',{exact:true}).waitFor();
+  assert.equal(await showroomPanel.locator('article').count(),1);
   await approvedMain.click();
   await showroomPanel.getByText('نمایشگاه خودرو آزمایشی',{exact:true}).waitFor();
   assert.equal(await showroomPanel.locator('article').count(),2);
   assert.equal(await showroomPanel.getByText('نمایشگاه ردشده آزمایشی',{exact:true}).count(),0);
   await main.click();
-  await showroomPanel.getByLabel('فیلتر وضعیت نمایشگاه').selectOption('rejected');
+  assert.equal(await showroomPanel.locator('select').count(),0);
   await showroomPanel.getByText('نمایشگاه ردشده آزمایشی',{exact:true}).waitFor();
   assert.equal(await showroomPanel.locator('article').count(),1);
   await page.evaluate(()=>{fixture.role='admin';user=null;document.getElementById('adminOwnerTools').classList.add('hidden');window.dispatchEvent(new CustomEvent('pelak:admin-role',{detail:{role:null}}));});
