@@ -156,9 +156,11 @@ export async function mountGeographyMap(root,options={}){
  notice.className='pelak-location-note';notice.textContent=registration?'نقشه خیابانی فقط برای مشاهده است؛ فعلاً تنها استان و شهر یا محله ثبت می‌شوند.':'نقطه دقیق نقشه فقط برای مشاهده است؛ فیلتر آگهی‌ها بر اساس شهر، محله و محدوده تقریبی کار می‌کند.';
  details.append(summary,legacy);details.open=true;root.replaceChildren(preview,notice,details);
  const fallback=await mountSchematicMap(legacy,options);
- let active=true,street=null;
+ let active=true,street=null,loading=false,generation=0;
+ let lastKey='';const locationKey=()=>{const v=read?.()??{};return [v.province,v.city,v.neighborhood].join('|');};
  async function tryStreet(){
-  if(!active)return;
+  if(!active||loading)return;
+  loading=true;const epoch=++generation;lastKey=locationKey();
   preview.textContent='در حال آماده‌سازی نقشه خیابانی…';
   let ok=null;
   try{
@@ -166,11 +168,13 @@ export async function mountGeographyMap(root,options={}){
    const p=idx.cities.filter(x=>x[0]===v.province);
    const center=idx.anchor(v.province,v.city,v.neighborhood)||(p.length?[p.reduce((sum,x)=>sum+x[2],0)/p.length,p.reduce((sum,x)=>sum+x[3],0)/p.length]:[32.5,53.7]);
    const mod=await import('./pelak-street-point-map.mjs?v=1');
-   if(!active||!preview.isConnected)return;
+   if(!active||!preview.isConnected){loading=false;return;}
    ok=await mod.mountStreetPointMap(preview,{center,read,previewOnly:true,startZoom:c?14:v.province?9:5,onFallback:showFallback});
   }catch{}
-  if(!active){ok?.();return;}
+  loading=false;
+  if(!active||epoch!==generation){ok?.();return;}
   street=ok;
+  if(lastKey!==locationKey()){street?.();street=null;void tryStreet();return;}
   if(ok){details.open=false;}else showFallback();
  }
  function showFallback(){
@@ -179,5 +183,5 @@ export async function mountGeographyMap(root,options={}){
   const retry=doc.createElement('button');retry.type='button';retry.textContent='تلاش دوباره برای نقشه خیابانی';retry.onclick=tryStreet;preview.append(msg,retry);
  }
  void tryStreet();
- return Object.assign(()=>{active=false;street?.();fallback?.();root.replaceChildren();},{refresh:()=>{fallback?.refresh?.();street?.refresh?.();}});
+ return Object.assign(()=>{active=false;street?.();fallback?.();root.replaceChildren();},{refresh:()=>{fallback?.refresh?.();if(lastKey!==locationKey()&&!loading){street?.();street=null;void tryStreet();}else street?.refresh?.();}});
 }
