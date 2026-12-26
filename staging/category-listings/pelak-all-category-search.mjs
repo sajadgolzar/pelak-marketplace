@@ -98,13 +98,26 @@ export function takeEarlyAllPage(early,{location={},columns,categories,now=Date.
   return p?.v===1&&p.propertyReady===true&&p.columns===columns&&p.categoryKey===categoryKey(categories)&&Number.isFinite(t)&&Math.abs(Date.now()-t)<=20000&&valid(p.car,'car',13)&&valid(p.catalog,'catalog',25)?p:null;};
  return Promise.race([Promise.resolve(early.task).then(validate).catch(()=>null),new Promise(resolve=>{timer=setTimeout(()=>resolve(null),grace)})]).then(p=>{clearTimeout(timer);if(!p)early.cancel?.();return p;});
 }
+// A late but valid edge response may still beat the SDK over a slow connection.
+// The two listing streams and property capability always come from one winner.
+// Start the existing SDK fallback after a short grace, and cancel only the loser.
+export function raceAllFirstPage(early,{source,columns,location,db,graceMs=625,deadlineMs=8500,now=Date.now()}={}){
+ const ctrl=new AbortController();let timer=null,started=false,settled=false,directResult=null,earlyPending=true;
+ const task=q=>{try{return q?Promise.resolve(typeof q.abortSignal==='function'?q.abortSignal(ctrl.signal):q).catch(error=>({data:null,error})):Promise.resolve(null);}catch(error){return Promise.resolve({data:null,error});}};
+ let edgeCanceled=false;const cancelEdge=()=>{if(!edgeCanceled){edgeCanceled=true;early?.cancel?.();}};const edge=takeEarlyAllPage(early?{...early,cancel:cancelEdge}:null,{location,columns,categories:source.categories,now,graceMs:deadlineMs});
+ return new Promise(resolve=>{
+  const finish=result=>{if(settled)return;settled=true;clearTimeout(timer);if(result.edge)ctrl.abort();else cancelEdge();resolve(result);};
+  const fallback=()=>{if(started||settled)return;started=true;clearTimeout(timer);let property;try{property=task(db.rpc('pelak_property_market_ready_v1'));}catch(error){property=Promise.resolve({data:null,error});}
+   Promise.all([task(source.car),task(source.catalog),property]).then(([car,catalog,property])=>{if(settled)return;directResult={edge:null,car,catalog,property};const usable=(!source.car||!car?.error&&Array.isArray(car?.data))&&(!source.catalog||!catalog?.error&&Array.isArray(catalog?.data));if(usable||!earlyPending)finish(directResult);});
+  };
+  edge.then(p=>{earlyPending=false;if(settled)return;if(p){finish({edge:p,car:{data:p.car,error:null},catalog:{data:p.catalog,error:null},property:{data:true,error:null}});return;}if(directResult)finish(directResult);else fallback();});
+  if(!early?.task)fallback();else timer=setTimeout(fallback,Math.max(0,graceMs-(now-early.started)));
+ });
+}
 export function beginAllFirstPage(db,{capabilities={},location={},early=null}={}){
- try{const source=buildAllCategoryQueries(db,{capabilities,location,pages:{shops:{done:true}}});
-  const task=q=>q?Promise.resolve(q).catch(error=>({data:null,error})):null;
-  const columns=carColumns(),verified=takeEarlyAllPage(early,{location,columns,categories:source.categories});
-  // Use one verified result for both streams; avoid a second copy of the same query.
-  const start=(kind,q)=>q?verified.then(p=>p?{data:p[kind],error:null}:task(q)):null;
-  return {created:Date.now(),locationKey:JSON.stringify(location??{}),categoryKey:categoryKey(source.categories),columns,verified,car:start('car',source.car),catalog:start('catalog',source.catalog)};
+ try{const source=buildAllCategoryQueries(db,{capabilities,location,pages:{shops:{done:true}}});const columns=carColumns();
+  const winner=raceAllFirstPage(early,{source,columns,location,db});
+  return {created:Date.now(),locationKey:JSON.stringify(location??{}),categoryKey:categoryKey(source.categories),columns,verified:winner.then(x=>x.edge),property:winner.then(x=>x.property),car:source.car?winner.then(x=>x.car):null,catalog:source.catalog?winner.then(x=>x.catalog):null};
  }catch{return null;}
 }
 export function matchAllFirstPage(page,source,{location={},term='',now=Date.now()}={}){

@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';
 import {publicAllFeed} from '../functions/api/public-all-feed.js';
-import {takeEarlyAllPage} from '../staging/category-listings/pelak-all-category-search.mjs';
+import {takeEarlyAllPage,raceAllFirstPage} from '../staging/category-listings/pelak-all-category-search.mjs';
 const now=new Date('2026-12-26T01:00:00Z'),id=n=>'00000000-0000-4000-8000-'+String(n).padStart(12,'0');
 const car={id:id(2),listing_status:'published',published_at:'2026-12-26T00:00:00.123456Z',expires_at:'2027-01-01T00:00:00Z',image_paths:['safe/original.jpg'],seller_phone:'09000000000',seller_contact_consent:false,private_field:'do not expose'};
 const ad={id:id(4),category:'services',published_at:'2026-12-26T00:00:00.000000Z',expires_at:null,photo_paths:['safe/public.jpg'],private_field:'do not expose'};
@@ -20,3 +20,15 @@ test('head begins only unfiltered default All, before SDK, and warms only newest
 
 // An edge handler is not reachable unless Cloudflare Pages includes its exact route.
 test('public All feed is explicitly routed to the deployed Pages function',async()=>{const {readFile}=await import('node:fs/promises');const routes=JSON.parse(await readFile('_routes.json','utf8'));assert.ok(routes.include.includes('/api/public-all-feed'));assert.ok(!routes.exclude.includes('/api/public-all-feed'));assert.ok(!routes.exclude.includes('/api/*'));});
+
+function delayedRace({edgeDelay=10,directDelay=80,edgeOK=true,now=Date.now()}={}){
+ const calls=[],aborted=[];let edgeCancelled=0;const actual=new Date(now),columns='exact',categories=new Set(['services']);
+ const edge={started:now,task:new Promise(resolve=>setTimeout(()=>resolve(edgeOK?{v:1,snapshot:actual.toISOString(),propertyReady:true,columns,categoryKey:'services',car:[{...car,expires_at:null}],catalog:[ad]}:null),edgeDelay)),cancel:()=>edgeCancelled++};
+ const query=(name,rows)=>({abortSignal(signal){return new Promise(resolve=>{calls.push(name);const t=setTimeout(()=>resolve({data:rows,error:null}),directDelay);signal.addEventListener('abort',()=>{clearTimeout(t);aborted.push(name);resolve({data:null,error:new Error('aborted')});},{once:true});});}});
+ const source={categories,car:query('car',[{id:'direct'}]),catalog:query('catalog',[])};const db={rpc:()=>query('property',true)};
+ return {edge,source,db,columns,calls,aborted,get cancelled(){return edgeCancelled;}};
+}
+test('immediate edge feed wins without any SDK requests',async()=>{const f=delayedRace({edgeDelay:1});const result=await raceAllFirstPage(f.edge,{...f,graceMs:25,deadlineMs:250});assert.ok(result.edge);assert.equal(result.property.data,true);assert.equal(f.calls.length,0);});
+test('late edge feed can win after SDK fallback begins; cancel losing in-flight reads',async()=>{const f=delayedRace({edgeDelay:50,directDelay:120});const result=await raceAllFirstPage(f.edge,{...f,graceMs:10,deadlineMs:250});assert.ok(result.edge);assert.equal(result.car.data[0].id,car.id);assert.equal(result.catalog.data[0].id,ad.id);assert.deepEqual(f.calls,['property','car','catalog']);assert.equal(f.aborted.length,3);});
+test('fast SDK fallback wins atomically and cancels slower edge',async()=>{const f=delayedRace({edgeDelay:150,directDelay:15});const result=await raceAllFirstPage(f.edge,{...f,graceMs:10,deadlineMs:300});assert.equal(result.edge,null);assert.equal(result.car.data[0].id,'direct');assert.equal(result.property.data,true);assert.ok(f.cancelled>0);});
+test('invalid or absent edge starts the SDK without waiting for the deadline',async()=>{for(const noEdge of [false,true]){const f=delayedRace({edgeOK:false,edgeDelay:2,directDelay:5});const r=await raceAllFirstPage(noEdge?null:f.edge,{...f,graceMs:100,deadlineMs:150});assert.equal(r.edge,null);assert.equal(r.car.data[0].id,'direct');assert.equal(f.calls.length,3);}});
