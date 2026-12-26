@@ -15,7 +15,7 @@ export function listingShareCover(id, paths) {
 
 export async function publicListingPreview(paths, fetcher, {thumbnail=false,thumbnailWidth=640,originalExpiresIn=86400,bucket="car-images"}={}) {
   const path = firstPath(paths);
-  const width=thumbnailWidth===480?480:640;
+  const width=[320,400,480,640].includes(thumbnailWidth)?thumbnailWidth:640;
   if (!path || !buckets.has(bucket)) return null;
   const imageRoute = "/object/sign/"+bucket+"/";
   const renderedRoute = "/render/image/sign/"+bucket+"/";
@@ -25,7 +25,7 @@ export async function publicListingPreview(paths, fetcher, {thumbnail=false,thum
       method: "POST",
       headers: {apikey: publicKey, "Content-Type": "application/json"},
       body: JSON.stringify(thumbnail
-        ? {expiresIn: 120, transform: {width, quality: width===480?58:68, resize: "contain"}}
+        ? {expiresIn: 120, transform: [320,400].includes(width)?{width,height:width,quality:68,resize:"contain"}:{width,quality:width===480?58:68,resize:"contain"}}
         : {expiresIn: originalExpiresIn}),
       signal: AbortSignal.timeout(2500),
     });
@@ -105,7 +105,7 @@ function publishPreviewTiming(response,measurements){
 }
 export async function strictPublicCardPreview({path,bucket,width,expires,version,acceptWebp=false,cache=publicCardPreviewCache,fetcher,now=Date.now(),publicationMs}){
  const fail=()=>new Response(null,{status:503,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Pelak-Photo-Result':'preview-unavailable'}});
- if(!firstPath([path])||!buckets.has(bucket)||![480,640].includes(width)||!(expires>now))return fail();
+ if(!firstPath([path])||!buckets.has(bucket)||![320,400,480,640].includes(width)||!(expires>now))return fail();
  const key=JSON.stringify([bucket,path,width,version??'',acceptWebp]);
  let signMs,mediaMs;const start=previewClock();
  const response=await cache.getOrLoad(key,{now,expires},async()=>{

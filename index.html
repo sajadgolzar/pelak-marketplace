@@ -117,7 +117,7 @@ if(window.pelakVehicleFeedDeferred){
   const isCar=!!car&&(!cat||rank(car)>rank(cat)||(rank(car)===rank(cat)&&(frac(car)>frac(cat)||(frac(car)===frac(cat)&&String(car.id).toLowerCase()>=String(cat.id).toLowerCase()))));
   const row=isCar?car:cat,path=(isCar?row?.image_paths:row?.photo_paths)?.[0];
   if(!row||!/^([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(row.id)||typeof path!=='string'||path.length>500||path.includes('..')||/^[a-z][a-z0-9+.-]*:|[\\?#]/i.test(path)||!Object.hasOwn(row,'expires_at')||(row.expires_at!==null&&!(Date.parse(row.expires_at)>Date.now()))||(isCar?row.listing_status!=='published':!['motor','parts','services','property','car_wanted','newspaper','jobs'].includes(row.category)))return;
-  const small=matchMedia('(max-width:720px)').matches||['3g'].includes(c?.effectiveType),transform={width:small?480:640,quality:small?58:68,resize:'contain'},relayURL=origin+(isCar?'/ads/':'/market/ad/')+row.id+'/cover?relay=1&preview='+transform.width+'&card=1',entry={id:row.id,path,transform,relayURL,until:Date.now()+20000};
+  const transform=!c?.saveData&&!['slow-2g','2g','3g'].includes(c?.effectiveType)&&window.devicePixelRatio>2.25?{width:400,height:400,quality:68,resize:'contain'}:{width:320,height:320,quality:68,resize:'contain'},relayURL=origin+(isCar?'/ads/':'/market/ad/')+row.id+'/cover?relay=1&preview='+transform.width+'&card=1',entry={id:row.id,path,transform,relayURL,until:Date.now()+20000};
   window.pelakEarlyPublicCover=entry;entry.imageTask=new Promise((resolve,reject)=>{const im=new Image();im.decoding='async';im.fetchPriority='high';let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(t);im.onload=im.onerror=null;if(ok)resolve(im);else{im.removeAttribute('src');reject(Error('cover unavailable'));}};const t=setTimeout(()=>finish(false),7500);im.onload=()=>finish(true);im.onerror=()=>finish(false);im.src=relayURL;});entry.imageTask.catch(()=>{});setTimeout(()=>{if(window.pelakEarlyPublicCover===entry)window.pelakEarlyPublicCover=null;},20000);
  }catch{}}
  window.pelakStartedAllFeed={started:Date.now(),cancel:()=>ac.abort(),task:fetch(origin+'/api/public-all-feed',{credentials:'omit',cache:'no-store',signal:ac.signal,headers:{Accept:'application/json'}}).then(async r=>{if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))return null;const p=await r.json();if(p?.v!==1||p.propertyReady!==true||!Array.isArray(p.car)||p.car.length>13||!Array.isArray(p.catalog)||p.catalog.length>25||!Number.isFinite(Date.parse(p.snapshot))||Math.abs(Date.now()-Date.parse(p.snapshot))>20000)return null;warmMixed(p);return p;}).catch(()=>null).finally(()=>clearTimeout(timer))};return;
@@ -134,8 +134,8 @@ function warmFirstCover(payload){
   if(document.visibilityState==='hidden'||localStorage.getItem('sb-wzhnkciopeqdbnbknwun-auth-token'))return;
   const row=payload.rows[0],path=row?.image_paths?.[0];
   if(!row||row.listing_status!=='published'||!Object.hasOwn(row,'expires_at')||(row.expires_at!==null&&!(Date.parse(row.expires_at)>Date.now()))||!/^[a-f0-9-]{36}$/i.test(row.id)||typeof path!=='string'||path.includes('..')||path.length>500||!path.trim())return;
-  const c=navigator.connection,small=matchMedia('(max-width:720px)').matches||c?.saveData||['slow-2g','2g','3g'].includes(c?.effectiveType);
-  const transform={width:small?480:640,quality:small?58:68,resize:'contain'};
+  const c=navigator.connection;
+  const transform=!c?.saveData&&!['slow-2g','2g','3g'].includes(c?.effectiveType)&&window.devicePixelRatio>2.25?{width:400,height:400,quality:68,resize:'contain'}:{width:320,height:320,quality:68,resize:'contain'};
   // On the actual public domains, warm the same revalidated thumbnail used by the visible card.
   // Never start both a direct storage transfer and a relay request for the same cover.
   if(['pelakauto.ir','www.pelakauto.ir','pelakauto.com','www.pelakauto.com'].includes(location.hostname)){
@@ -1831,12 +1831,14 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   const list=category==='auto'?row.image_paths:row.photo_paths,i=Array.isArray(list)?list.indexOf(path):-1;
   if(i<0||i>7)return '';const origin=G.location?.hostname==='pelakauto.com'||G.location?.hostname==='www.pelakauto.com'?'https://pelakauto.ir':G.location?.hostname==='pelakauto.ir'||G.location?.hostname==='www.pelakauto.ir'?'':'';
   if(!origin&&!['pelakauto.ir','www.pelakauto.ir'].includes(G.location?.hostname))return '';
-  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'')+([480,640].includes(opts?.transform?.width)?'&preview='+opts.transform.width+'&card=1':'');
+  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'')+([320,400,480,640].includes(opts?.transform?.width)?'&preview='+opts.transform.width+'&card=1':'');
  }
  return {sign,scope,invalidate,primeOriginals,relay,hasDirectEarly(path,opts){const early=G.pelakEarlyPublicCover;return Boolean(scope()!==null&&early?.task&&early.id===row.id&&early.path===path&&early.until>Date.now()&&JSON.stringify(early.transform)===JSON.stringify(opts?.transform));},takeEarlyRelay(path,opts,url){const early=G.pelakEarlyPublicCover;if(!eligible||scope()===null||early?.id!==row.id||early.path!==path||early?.relayURL!==url||early.until<=Date.now()||JSON.stringify(early.transform)!==JSON.stringify(opts?.transform))return null;G.pelakEarlyPublicCover=null;early.claimed=true;return early.imageTask;},takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
 }
 function publishLabel(r){const raw=r.published_at||null,date=new Date(raw||r.created_at||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':number(days)+' روز پیش');}
-function previewOptions({full=false,narrow=false,connection}={}){if(full)return undefined;const small=narrow||connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:{width:small?480:640,quality:small?58:68,resize:'contain'}};}
+// Cards render into square ~140 CSS-pixel media. Bound both axes of the
+// new thumbnails; use 400px on high-density screens and preserve originals.
+function previewOptions({full=false,connection,devicePixelRatio=1}={}){if(full)return undefined;const constrained=connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:!constrained&&devicePixelRatio>2.25?{width:400,height:400,quality:68,resize:'contain'}:{width:320,height:320,quality:68,resize:'contain'}};}
 // RTL photo order: first dot on the right, later dots to the left.
 // Physical drag right = next (left neighbor), drag left = previous.
 // Arrow keys move the indicator spatially: ArrowLeft = next.
@@ -1941,7 +1943,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
  const reduced=()=>win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const wrap=i=>(i+paths.length)%paths.length;
  const active=()=>!dead&&connected(media)&&visible();const inView=()=>viewObserver?view:viewport(media);
- const opts=()=>previewOptions({full,narrow:win.matchMedia?.('(max-width: 720px)').matches,connection:win.navigator?.connection});
+ const opts=()=>previewOptions({full,connection:win.navigator?.connection,devicePixelRatio:win.devicePixelRatio});
  const scope=()=>signer.scope();
  // The directional edge follows the finger even before the next image exists.
  // The wait wave never substitutes a blank or fake image, and animates only during an actual request.
@@ -7089,8 +7091,8 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
   document.body.append(simple);
 })();
 </script>
-<script>window.pelakLoadedWebBuild = 62;</script>
-<script src="./pelak-platform-downloads.js?v=62" defer></script>
+<script>window.pelakLoadedWebBuild = 63;</script>
+<script src="./pelak-platform-downloads.js?v=63" defer></script>
 <!-- PELAK approved classic design: cosmetic/accessible improvements only, NO hero. -->
 <link rel="stylesheet" href="./pelak-visual-polish.css?v=35">
 <style id="pelak-footer-social-style">
@@ -7100,7 +7102,7 @@ footer.foot .pelak-footer-social a:focus-visible{outline:2px solid currentColor;
 </style>
 <script src="./pelak-visual-polish.js?v=37" defer></script>
 <script src="./pelak-price-entry.js?v=20261217-1" defer></script>
-<script src="./pelak-discovery-entry.js?v=62" defer></script>
+<script src="./pelak-discovery-entry.js?v=63" defer></script>
 <style id="pelak-pwa-native-layout">
 html.pelak-pwa-mode{background:#f4f6f9;scroll-padding-bottom:calc(82px + env(safe-area-inset-bottom))}
 html.pelak-pwa-mode body{background:#f4f6f9;padding-bottom:calc(76px + env(safe-area-inset-bottom))!important}
@@ -7716,7 +7718,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=9" defer></script>
-<script src="/pelak-category-live.js?v=53" defer></script>
+<script src="/pelak-category-live.js?v=54" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>
