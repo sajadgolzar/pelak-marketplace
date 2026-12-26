@@ -74,28 +74,20 @@ export async function relayPublicListingPhoto(signedURL,fetcher,{acceptWebp=fals
 // and attachment on EVERY request before consulting this cache. It never contains URLs,
 // tokens, private drafts, original images, or persisted public-cache headers.
 export function createRevalidatedPreviewCache({maxBytes=4*1024*1024,maxEntries=32,ttl=90000,maxEntryBytes=256*1024}={}){
- const entries=new Map(),pending=new Map();let total=0;
+ const entries=new Map();let total=0;
  const remove=key=>{const e=entries.get(key);if(e){entries.delete(key);total-=e.bytes.byteLength;}};
- const response=(e,cacheState)=>new Response(e.bytes.slice(),{headers:{'Content-Type':e.type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'cross-origin','X-Pelak-Preview-Cache':cacheState}});
+ const response=(e,hit)=>new Response(e.bytes.slice(),{headers:{'Content-Type':e.type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'cross-origin','X-Pelak-Preview-Cache':hit?'HIT':'MISS'}});
  return Object.freeze({
   async getOrLoad(key,{now=Date.now(),expires=Infinity}={},load){
    for(const [k,e] of entries)if(e.until<=now)remove(k);
-   const hit=entries.get(key);if(hit&&hit.until<=expires){entries.delete(key);entries.set(key,hit);return response(hit,'HIT');}if(hit)remove(key);
-   // Only join after EACH caller has independently checked current publication/path.
-   // Keep in-flight keys bounded, and do not coalesce different expiry boundaries.
-   const pendingKey=JSON.stringify([key,String(expires)]),known=pending.get(pendingKey);
-   async function loadEntry(){
-    const loaded=await load();if(!loaded?.ok)return {failure:loaded?{status:loaded.status,headers:[...loaded.headers]}:null};
-    const type=(loaded.headers.get('Content-Type')||'').split(';')[0].toLowerCase();
-    if(!['image/jpeg','image/webp','image/png','image/avif'].includes(type))return {failure:{status:503,headers:[['Cache-Control','no-store'],['X-Content-Type-Options','nosniff']]}};
-    const bytes=new Uint8Array(await loaded.arrayBuffer()),entry={bytes,type,until:Math.min(now+ttl,expires)};
-    if(bytes.byteLength&&bytes.byteLength<=maxEntryBytes&&entry.until>now){remove(key);while(entries.size&&(entries.size>=maxEntries||total+bytes.byteLength>maxBytes))remove(entries.keys().next().value);if(bytes.byteLength<=maxBytes){entries.set(key,entry);total+=bytes.byteLength;}}
-    return {entry};
-   }
-   const task=known||loadEntry();
-   if(!known&&pending.size<maxEntries){pending.set(pendingKey,task);const cleanup=()=>{if(pending.get(pendingKey)===task)pending.delete(pendingKey);};task.then(cleanup,cleanup);}
-   const result=await task;
-   return result.entry?response(result.entry,known?'COALESCED':'MISS'):new Response(null,result.failure||{status:503,headers:{'Cache-Control':'no-store'}});
+   const hit=entries.get(key);if(hit&&hit.until<=expires){entries.delete(key);entries.set(key,hit);return response(hit,true);}if(hit)remove(key);
+   const loaded=await load();if(!loaded?.ok)return loaded;
+   const type=(loaded.headers.get('Content-Type')||'').split(';')[0].toLowerCase();
+   if(!['image/jpeg','image/webp','image/png','image/avif'].includes(type))return loaded;
+   const buffer=await loaded.arrayBuffer(),bytes=new Uint8Array(buffer);
+   const entry={bytes,type,until:Math.min(now+ttl,expires)};
+   if(bytes.byteLength&&bytes.byteLength<=maxEntryBytes&&entry.until>now){remove(key);while(entries.size&&(entries.size>=maxEntries||total+bytes.byteLength>maxBytes))remove(entries.keys().next().value);if(bytes.byteLength<=maxBytes){entries.set(key,entry);total+=bytes.byteLength;}}
+   return response(entry,false);
   }
  });
 }
