@@ -163,7 +163,7 @@ async function open(p,c){
  }else{
   if(['services','parts'].includes(c.k)){
    await p.locator('#pelakRealCategoryTabs button[data-category=services]').click();
-   await p.locator('#pelakRealCategoryHost [data-market-subgroup='+c.k+']').click();
+   await p.locator('#pelakRealCategoryHost [data-market-subgroup='+(c.marketGroup||c.k)+']').click();
    if(c.k==='parts')await p.getByRole('button',{name:views.parts,exact:true}).click();
   }else{
    await p.locator('#pelakRealCategoryTabs button[data-category='+c.k+']').click();
@@ -191,12 +191,12 @@ async function fillDetails(f,c){
    const canonical=wrapper.locator('select');
    assert.equal(await canonical.count(),1);assert.equal(await canonical.isVisible(),false);
    const options=await canonical.locator('option').evaluateAll(es=>es.map(e=>({value:e.value,label:e.label})).filter(o=>o.value));
-   const choice=options.find(v=>/electric|plumb|repair/i.test(v.value))||options[0];
+   const choice=c.marketGroup==='goods'?options.find(v=>v.value==='craftshop'):options.find(v=>/electric|plumb|repair/i.test(v.value))||options[0];
    assert(choice,'no valid trade option');
    await n.focus();assert.equal(await wrapper.locator('[data-trade-id]').count(),options.length);
    await n.fill('نام نامعتبر و بدون رسته');assert.equal(await canonical.inputValue(),'');assert.equal(await n.evaluate(e=>e.checkValidity()),false);
    assert(await wrapper.getByText('رسته‌ای پیدا نشد.',{exact:false}).isVisible());
-   await n.fill(choice.label.slice(0,Math.min(5,choice.label.length)));
+   await n.fill(c.marketGroup==='goods'?'سیاه قلم':choice.label.slice(0,Math.min(5,choice.label.length)));
    const button=wrapper.locator('[data-trade-id="'+choice.value+'"]');assert(await button.isVisible());await button.click();
    assert.equal(await canonical.inputValue(),choice.value);assert.equal(await n.inputValue(),choice.label);assert(await n.evaluate(e=>e.checkValidity()));
    await n.fill(choice.label);assert.equal(await canonical.inputValue(),'');await n.press('ArrowDown');await button.focus();await button.press('Enter');
@@ -287,7 +287,7 @@ async function assertReturnedEditAndManager(p,c,row){
  await p.locator('dialog.pelak-real-category-dialog').getByRole('button',{name:'بستن',exact:true}).click();
 }
 async function runCase(p,c,width){
- const label=c.k+' '+(c.intent??'offer')+' '+(c.deal??'');
+ const label=(c.marketGroup||c.k)+' '+(c.intent??'offer')+' '+(c.deal??'');
  try{
   await p.evaluate(()=>{window.qa.reset();window.qa.auth(window.qa.A);});
   const form=await open(p,c);
@@ -433,7 +433,7 @@ async function intakePhotoCase(p,width){
 
 try{
  const widths=process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(Number):[320,390,1365];
- const chosen=process.env.QA_CASE?cases.filter(c=>c.k===process.env.QA_CASE):cases;
+ const chosen=process.env.QA_TRADE_GOODS==='1'?[{k:'services',intent:'offer',marketGroup:'goods'},{k:'services',intent:'wanted',marketGroup:'goods'}]:process.env.QA_CASE?cases.filter(c=>c.k===process.env.QA_CASE):cases;
  await Promise.all(widths.map(async width=>{
   const p=await browser.newPage({viewport:{width,height:900}});p.setDefaultTimeout(5000);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
