@@ -129,7 +129,7 @@ const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1');
  if(u.pathname==='/fixture'){
   res.setHeader('content-type','text/html; charset=utf-8');
-  return res.end(`<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<link rel="stylesheet" href="/pelak-location.css"><body><header class="nav pelak-premium-header"></header><main id="home"><nav id="pelakVehicleSubtabs"></nav><nav id="pelakMenuItems"></nav><section id="cars"></section><section id="pelakMineSection"></section></main><main id="queue"></main><script src="/pelak-location.js"></script><script src="/pelak-category-live.js"></script><script>(${fixture.toString()})();</script></body></html>`);
+  return res.end(`<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<link rel="stylesheet" href="/pelak-location.css"><body><header class="nav pelak-premium-header"></header><main id="home"><nav id="pelakVehicleSubtabs"></nav><nav id="pelakMenuItems"></nav><button id="pelakHomeFreeListing" data-pelak-view="sell">ثبت آگهی</button><section id="cars"></section><section id="pelakMineSection"></section></main><main id="queue"></main><script src="/pelak-location.js"></script><script src="/pelak-category-live.js"></script><script>(${fixture.toString()})();</script></body></html>`);
  }
  try{const p=path.resolve(root,'.'+u.pathname);if(!p.startsWith(root+'/'))throw Error();res.setHeader('content-type',u.pathname.endsWith('.mjs')||u.pathname.endsWith('.js')?'text/javascript':u.pathname.endsWith('.css')?'text/css':'application/octet-stream');res.end(await readFile(p));}catch{res.statusCode=404;res.end();}
 });
@@ -373,6 +373,42 @@ async function invalidDetailsCases(p,width){
  }
 }
 
+async function intakePhotoCase(p,width){
+ await p.evaluate(()=>{window.qa.reset();window.qa.auth(window.qa.A);});
+ const title='فروش آپارتمان آزمایشی رشت';
+ await p.locator('#pelakHomeFreeListing').click();
+ const intake=p.locator('dialog.pelak-intake-dialog[open]');await intake.getByLabel('انتخاب عکس آگهی').waitFor();
+ await photoFile(p,intake);await intake.locator('figure').waitFor({state:'visible'});
+ if(width===390&&process.env.PELAK_PREVIEW_DIR)await intake.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/intake-photos.png'});
+ assert.equal((await p.evaluate(()=>qa.calls())).filter(c=>c.kind==='upload').length,0,'no upload before category selection');
+ await intake.getByRole('button',{name:'ادامه',exact:true}).click();
+ await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);
+ if(width===390&&process.env.PELAK_PREVIEW_DIR)await intake.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/intake-title.png'});
+ await intake.getByRole('button',{name:'ادامه',exact:true}).click();const suggestion=intake.locator('[data-choice=property]');
+ assert.match(await suggestion.innerText(),/پیشنهاد/);assert.equal(await suggestion.getAttribute('aria-pressed'),'false');
+ if(width===390&&process.env.PELAK_PREVIEW_DIR)await intake.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/intake-category.png'});
+ await intake.getByRole('button',{name:'قبلی',exact:true}).click();assert.equal(await intake.getByLabel('عنوان آگهی',{exact:true}).inputValue(),title);
+ await intake.getByRole('button',{name:'قبلی',exact:true}).click();assert.equal(await intake.locator('figure').count(),1);
+ await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.getByRole('button',{name:'ادامه',exact:true}).click();
+ await suggestion.click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();
+ const f=p.getByRole('form',{name:'فرم ثبت آگهی'}).filter({visible:true});await f.waitFor();await p.waitForFunction(()=>![...document.querySelectorAll('form[aria-label="فرم ثبت آگهی"]')].some(f=>f.offsetParent&&f.inert));
+ const input=f.locator('input[required]:visible').first();assert.equal(await input.inputValue(),title);
+ await f.getByRole('button',{name:'مرحلهٔ قبل',exact:true}).click();
+ const c={k:'property',intent:'offer',deal:'فروش',photo:false};const preview=await fillForm(p,f,c,{validation:true,title});
+ await submit(p,preview);await status(p).filter({hasText:'آگهی برای بررسی ارسال شد'}).waitFor({state:'visible'});
+ const records=await rowData(p);assert.equal(records.length,1);assert.equal(records[0].title,title);assert.equal(records[0].photo_paths.length,1);assert.equal(records[0].status,'pending');
+ assert.equal((await p.evaluate(()=>qa.calls())).filter(x=>x.kind==='upload').length,1);
+ await close(p,c);
+ // A second intake cannot overwrite an existing category draft.
+ async function initialForm(title){await p.locator('#pelakHomeFreeListing').click();await intake.getByRole('button',{name:'ادامه بدون عکس',exact:true}).click();await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.locator('[data-choice=property]').click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();await f.waitFor();await p.waitForFunction(()=>![...document.querySelectorAll('form[aria-label="فرم ثبت آگهی"]')].some(f=>f.offsetParent&&f.inert));}
+ await initialForm('پیش‌نویس قبلی ملک');assert.equal(await f.locator('input[required]:visible').first().inputValue(),'پیش‌نویس قبلی ملک');await close(p,c);
+ await initialForm('عنوان جدید حساب اول');assert.equal(await f.locator('input[required]:visible').first().inputValue(),'پیش‌نویس قبلی ملک');await status(p).filter({hasText:'پیش‌نویس قبلی بازیابی شد'}).waitFor({state:'visible'});await close(p,c);
+ await p.locator('#pelakHomeFreeListing').click();await intake.getByText('عنوان جدید حساب اول',{exact:true}).waitFor();await intake.getByRole('button',{name:'بستن',exact:true}).click();
+ // Switching accounts never exposes the prior owner's initial information.
+ await p.evaluate(()=>qa.auth(null));await p.evaluate(()=>qa.auth(qa.B));await p.locator('#pelakHomeFreeListing').click();await intake.getByRole('button',{name:'ادامه بدون عکس',exact:true}).click();assert.equal(await intake.getByLabel('عنوان آگهی',{exact:true}).inputValue(),'');
+ await intake.getByRole('button',{name:'بستن',exact:true}).click();await p.evaluate(()=>qa.auth(qa.A));console.log('PASS',width,'photo-first intake, suggestion, owner handoff, upload/review, no cross-account data');
+}
+
 try{
  const widths=process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(Number):[320,390,1365];
  const chosen=process.env.QA_CASE?cases.filter(c=>c.k===process.env.QA_CASE):cases;
@@ -385,7 +421,8 @@ try{
   await p.locator('#pelakRealCategoryTabs button[data-category=property]').click();await p.getByRole('button',{name:'＋ ثبت آگهی'}).click();
   await p.getByRole('button',{name:'ورود به پلاک'}).click();await p.waitForFunction(()=>window.qa.lastRoute==='auth');
   assert.equal((await rowData(p)).length,0);console.log('PASS',width,'anonymous gate');
-  for(const c of chosen)await runCase(p,c,width);
+  if(process.env.QA_INTAKE==='1')await intakePhotoCase(p,width);
+  if(process.env.QA_INTAKE!=='1')for(const c of chosen)await runCase(p,c,width);
   if(process.env.QA_NETWORK==='1')await networkCases(p,width);
   if(process.env.QA_EDGE==='1')await edgeCases(p,width);
   if(process.env.QA_INVALID==='1')await invalidDetailsCases(p,width);
