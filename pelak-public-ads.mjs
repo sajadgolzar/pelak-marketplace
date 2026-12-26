@@ -59,6 +59,7 @@ export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...arg
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
  const reply=(status)=>new Response(null,{status,headers});
  if(!UUID.test(id??'')||!Number.isInteger(photoIndex)||photoIndex<0||photoIndex>=8)return reply(404);
+ const publicationStart=performance.now();
  try{
   const canonicalId=id.toLowerCase();
   const rows=await query({id:'eq.'+canonicalId,limit:'1',select:'id,listing_status,expires_at,image_paths'},fetcher,now);
@@ -67,7 +68,7 @@ export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...arg
   const paths=[row.image_paths[photoIndex]];
   if(cardOptions?.strict&&relay){
    const expiry=row.expires_at===null?Infinity:Date.parse(row.expires_at);
-   return strictPublicCardPreview({path:paths[0],bucket:'car-images',width:previewWidth,expires:expiry,version:row.id,acceptWebp:cardOptions.acceptWebp===true,cache:cardOptions.cache,fetcher,now});
+   return strictPublicCardPreview({path:paths[0],bucket:'car-images',width:previewWidth,expires:expiry,version:row.id,acceptWebp:cardOptions.acceptWebp===true,cache:cardOptions.cache,fetcher,now,publicationMs:performance.now()-publicationStart});
   }
   // Card rescue uses the same bounded thumbnail size as the direct card request.
   // The exact approved, non-expired attachment and no-store relay checks above remain mandatory.
