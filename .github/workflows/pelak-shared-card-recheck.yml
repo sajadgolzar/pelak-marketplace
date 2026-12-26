@@ -43,6 +43,10 @@ jobs:
         if: matrix.engine == 'chromium'
         env:
           PELAK_ENGINE: chromium
+      - if: matrix.engine == 'chromium'
+        run: node tests/rapid-cover-lookahead.e2e.mjs
+        env:
+          PELAK_ENGINE: chromium
       - run: node scripts/qa-shared-card-scale.cjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}

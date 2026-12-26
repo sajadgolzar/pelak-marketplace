@@ -1893,8 +1893,41 @@ function bindGesture(media,step,feedback=()=>{},anticipate=()=>{}){
  media.addEventListener('click',e=>{if(suppress&&!control(e)){suppress=false;e.preventDefault();e.stopImmediatePropagation();}},true);
  media.addEventListener('keydown',e=>{if(e.target!==media||!['ArrowLeft','ArrowRight'].includes(e.key))return;e.preventDefault();e.stopPropagation();feedback(0);step(e.key==='ArrowLeft'?1:-1);});
 }
-// Two observers per document, not two per card. Each gallery owns only its subscription.
-function watch(doc,media,kind,fn){const win=doc.defaultView;if(typeof win.IntersectionObserver!=='function')return null;let state=watchers.get(doc);if(!state){state={};for(const k of ['view','near']){const targets=new Map();const observer=new win.IntersectionObserver(entries=>{for(const e of entries)targets.get(e.target)?.(e);},{threshold:0,rootMargin:k==='near'?'180px 0px':'0px'});state[k]={targets,observer};}watchers.set(doc,state);}const s=state[kind];s.targets.set(media,fn);s.observer.observe(media);return {disconnect(){if(s.targets.get(media)===fn){s.targets.delete(media);s.observer.unobserve(media);}}};}
+// Keep the established near/view observers. A third, shared lookahead only
+// becomes active after a real visible cover has decoded on a suitable link.
+// It authorizes no new media: the additional jobs require the same strict
+// public preview relay, never a private or full-size image.
+function lookLimit(doc){const c=doc.defaultView.navigator?.connection;if(doc.visibilityState==='hidden'||c?.saveData||['slow-2g','2g','3g'].includes(c?.effectiveType)||Number.isFinite(c?.downlink)&&c.downlink<2||Number.isFinite(c?.rtt)&&c.rtt>350)return 0;return c?.effectiveType==='4g'?2:1;}
+function lookDistance(media){const b=media.getBoundingClientRect(),w=media.ownerDocument.defaultView;if(!connected(media)||!b.width||!b.height||b.right<=0||b.left>=w.innerWidth)return Infinity;return b.top>=w.innerHeight?b.top-w.innerHeight:b.bottom<=0?-b.bottom:0;}
+function lookHorizon(doc){return Math.min(700,Math.round(doc.defaultView.innerHeight*.8));}
+function pumpLook(doc){const s=watchers.get(doc);if(!s?.lookReady||s.pumpQueued)return;s.pumpQueued=true;queueMicrotask(()=>{s.pumpQueued=false;const cap=lookLimit(doc),horizon=lookHorizon(doc);
+ for(const [media,cancel] of s.speculative){if(!viewport(media)&&(!cap||lookDistance(media)>horizon+180))cancel();}
+ for(const media of s.coverPending)if(!connected(media)){s.coverPending.delete(media);s.speculative.delete(media);}
+ if(!cap||visiblePending.size)return;
+ // View observer dispatch can lag a scroll tick; never queue ahead of an
+ // unstarted card whose live bounding box is already visible.
+ for(const media of s.near.targets.keys())if(viewport(media))return;
+ let busy=[...s.coverPending].filter(media=>!viewport(media)).length;if(busy>=cap)return;
+ const candidates=[...s.lookCandidates].filter(media=>s.near.targets.has(media)&&lookDistance(media)<=horizon&&!viewport(media)).sort((a,b)=>lookDistance(a)-lookDistance(b));
+ for(const media of candidates){if(busy>=cap)break;const sub=s.near.targets.get(media);if(!sub?.eligible?.())continue;if(sub.fn({target:media,isIntersecting:true,boundingClientRect:media.getBoundingClientRect()},true))busy++;}
+ });}
+function decodedCover(media,elapsed){const doc=media.ownerDocument,s=watchers.get(doc);if(!s||s.lookReady||!viewport(media)||!lookLimit(doc))return;
+ // On Safari/other browsers without Network Information, use a measured
+ // successful quick visible transfer and allow just one lookahead.
+ if(!doc.defaultView.navigator?.connection?.effectiveType&&elapsed>1200)return;
+ s.lookReady=true;s.look=new doc.defaultView.IntersectionObserver(entries=>{for(const e of entries){if(e.isIntersecting&&s.near.targets.has(e.target))s.lookCandidates.add(e.target);else s.lookCandidates.delete(e.target);}pumpLook(doc);},{threshold:0,rootMargin:'180px 0px '+lookHorizon(doc)+'px 0px'});
+ for(const target of s.near.targets.keys())s.look.observe(target);pumpLook(doc);
+}
+function coverStart(media,cancel){const s=watchers.get(media.ownerDocument);if(!s)return;s.coverPending.add(media);if(cancel)s.speculative.set(media,cancel);}
+function coverPromote(media){watchers.get(media.ownerDocument)?.speculative.delete(media);}
+function coverDone(media){const doc=media.ownerDocument,s=watchers.get(doc);if(!s)return;s.coverPending.delete(media);s.speculative.delete(media);pumpLook(doc);}
+function watch(doc,media,kind,fn,eligible){const win=doc.defaultView;if(typeof win.IntersectionObserver!=='function')return null;let state=watchers.get(doc);if(!state){state={lookReady:false,lookCandidates:new Set(),coverPending:new Set(),speculative:new Map()};for(const k of ['view','near']){const targets=new Map();const observer=new win.IntersectionObserver(entries=>{for(const e of entries){const sub=targets.get(e.target);if(!sub)continue;
+ // Once lookahead is active, also bound ordinary eligible near covers.
+ // Visible and ineligible/weak-link baseline behavior stays unchanged.
+ if(k==='near'&&e.isIntersecting&&state.lookReady&&lookLimit(doc)&&!viewport(e.target)&&sub.eligible?.()){state.lookCandidates.add(e.target);pumpLook(doc);}else sub.fn(e,false);
+ }if(k==='view')pumpLook(doc);},{threshold:0,rootMargin:k==='near'?'180px 0px':'0px'});state[k]={targets,observer};}
+ watchers.set(doc,state);doc.addEventListener('visibilitychange',()=>pumpLook(doc));win.navigator?.connection?.addEventListener?.('change',()=>pumpLook(doc));}
+ const s=state[kind],sub={fn,eligible};s.targets.set(media,sub);s.observer.observe(media);if(kind==='near'&&state.look)state.look.observe(media);return {disconnect(){if(s.targets.get(media)===sub){s.targets.delete(media);s.observer.unobserve(media);if(kind==='near'){state.look?.unobserve(media);state.lookCandidates.delete(media);}}}};}
 function viewport(media){const b=media.getBoundingClientRect();const w=media.ownerDocument.defaultView;return b.width>0&&b.height>0&&b.bottom>0&&b.top<w.innerHeight&&b.right>0&&b.left<w.innerWidth;}
 function canWarm(media,inView){const c=media.ownerDocument.defaultView.navigator?.connection;return (inView??viewport(media))&&!c?.saveData&&!['2g','slow-2g'].includes(c?.effectiveType)&&media.ownerDocument.visibilityState!=='hidden';}
 function reserve(entry){prepared.delete(entry);prepared.add(entry);while(prepared.size>6){const first=prepared.values().next().value;prepared.delete(first);first.evict();}}
@@ -1932,13 +1965,13 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
  function clearWait(){if(waiting)waiting.hidden=true;pendingDirection=0;media.removeAttribute('aria-busy');hideWave();}
 
  const valid=e=>e&&e.scope!==null&&scope()===e.scope&&Date.now()-e.time<120000;
- function evict(i){const e=entries.get(i);if(!e)return;if(drag?.neighbor===e.img)feedback(0);prepared.delete(e);entries.delete(i);e.cancel=true;if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;}
+ function evict(i){const e=entries.get(i);if(!e)return;if(drag?.neighbor===e.img)feedback(0);prepared.delete(e);entries.delete(i);e.cancel=true;e.cancelTransfer?.();if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;}
  function trim(){for(const [i,e] of entries)if(i!==displayed&&i!==current)evict(i);}
  function clearWarm(){clock++;for(const i of [...entries.keys()])if(i!==displayed&&i!==current)evict(i);}
- function build(i,priority,force=false){
+ function build(i,priority,force=false,speculative=false){
   let e=entries.get(i);if(!force&&valid(e)){e.priority=priority;if(e.img)e.img.fetchPriority=priority;return e;}
   if(e)evict(i);
-  e={scope:scope(),time:Date.now(),img:null,cancel:false,priority,relayAttempted:false};entries.set(i,e);
+  e={scope:scope(),time:Date.now(),img:null,cancel:false,priority,relayAttempted:false,speculative};entries.set(i,e);
   e.evict=()=>{if(entries.get(i)===e&&i!==displayed&&i!==current)evict(i);};
   const bounded=(task,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('image connection timeout')),ms);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},err=>{clearTimeout(timer);reject(err);});});
   const fetchImage=async(original,useRelay=false)=>{
@@ -1948,7 +1981,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
     if(e.cancel||!active())throw Error('gallery inactive');
     if(earlyImage){try{const warmed=await (signer.relay?.(paths[i])?bounded(earlyImage,6000):earlyImage);if(warmed?.naturalWidth&&warmed.src===new URL(url,doc.baseURI).href&&!e.cancel&&active()&&(e.scope===null||e.scope===scope())){e.img=warmed;return warmed;}}catch(err){if(!e.cancel&&active()&&e.priority==='high'&&i===current&&signer.relay?.(paths[i]))throw err;}}
     const candidate=makeImage?makeImage():doc.createElement('img');e.img=candidate;candidate.loading='eager';candidate.decoding='async';candidate.draggable=false;candidate.fetchPriority=e.priority;
-    await new Promise((resolve,reject)=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);candidate.onload=candidate.onerror=null;if(ok)resolve();else{candidate.removeAttribute('src');reject(Error('image load'));}};const timer=signer.relay?.(paths[i])?setTimeout(()=>finish(false),useRelay?(original?12000:8000):6000):null;candidate.onload=()=>finish(true);candidate.onerror=()=>finish(false);candidate.src=url;if(candidate.complete&&candidate.naturalWidth)finish(true);});
+    await new Promise((resolve,reject)=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);candidate.onload=candidate.onerror=null;if(ok)resolve();else{candidate.removeAttribute('src');reject(Error('image load'));}};const timer=signer.relay?.(paths[i])?setTimeout(()=>finish(false),useRelay?(original?12000:8000):6000):null;candidate.onload=()=>finish(true);candidate.onerror=()=>finish(false);if(speculative)e.cancelTransfer=()=>finish(false);candidate.src=url;if(candidate.complete&&candidate.naturalWidth)finish(true);});
     if(candidate.decode)try{const decoding=candidate.decode();await (signer.relay?.(paths[i])?bounded(decoding,2000):decoding);}catch{if(!candidate.naturalWidth)throw Error('image decode');}
     if(e.cancel||!active()||e.scope!==null&&e.scope!==scope()||!candidate.naturalWidth)throw Error('gallery inactive');
     return candidate;
@@ -1962,7 +1995,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
    // of direct signing and transfer timeouts. Originals remain detail-only
    // except recovery from a genuine visible preview failure.
    const firstRelay=!full&&!force&&!signer.hasDirectEarly?.(paths[i],opts())&&signer.relay?.(paths[i],opts());
-   if(firstRelay){e.relayAttempted=true;e.task=fetchImage(false,true).catch(err=>{if(e.cancel||!active())throw err;return fetchImage(false);}).then(img=>{e.ready=true;return img;});}
+   if(firstRelay){e.relayAttempted=true;e.task=fetchImage(false,true).catch(err=>{if(e.cancel||!active()||e.speculative&&!inView())throw err;return fetchImage(false);}).then(img=>{e.ready=true;return img;});}
    else e.task=fetchImage(full).then(img=>{e.ready=true;return img;});
   }
   e.task.catch(()=>{if(entries.get(i)===e)evict(i);});
@@ -1994,7 +2027,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   feedback(0);const old=displayed,oldEntry=entries.get(old);candidate.hidden=false;candidate.alt='عکس '+number(i+1)+' از '+number(paths.length)+' آگهی';
   candidate.dataset.pelakLoadedPhoto=paths[i];candidate.dataset.pelakFrame=String(i);
   if(image?.parentNode===media&&image!==candidate)image.replaceWith(candidate);else if(!candidate.isConnected)media.prepend(candidate);
-  image=candidate;displayed=i;loadedScope=e.scope;clearWait();releaseCover(media);prepared.delete(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;paintGalleryDots(counter,i,paths.length);
+  image=candidate;displayed=i;loadedScope=e.scope;clearWait();releaseCover(media);if(i===0){coverDone(media);if(!full&&scope()!==null&&signer.relay?.(paths[0],opts()))decodedCover(media,Date.now()-e.time);}prepared.delete(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;paintGalleryDots(counter,i,paths.length);
   if(old>=0&&old!==i&&direction&&!reduced())showWave('settle',direction);
   if(retry)retry.hidden=true;media.classList.remove('pelak-image-waiting');onPaint(candidate,i,old);
   // One previous frame (bounded globally) makes reverse swipe instant. No duplicate download.
@@ -2003,7 +2036,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   for(const [j] of entries)if(j!==0&&j!==i&&j!==old&&j!==wrap(i+1))evict(j);
   schedule(i);if(queuedStep){const delta=queuedStep;queuedStep=0;queueMicrotask(()=>step(delta));}
  }
- async function choose(next,force=false,manual=true,direction=0){
+ async function choose(next,force=false,manual=true,direction=0,speculative=false){
   if(!active()||!paths.length)return;
   started=true;firstObserver?.disconnect();if(primeOriginals&&seq===0)signer.primeOriginals?.(paths);current=Math.max(0,Math.min(paths.length-1,next));const n=++seq,i=current;
   if(manual){lastUser=Date.now();clock++;}
@@ -2011,9 +2044,9 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   const old=entries.get(i);
   // Cached decoded image is swapped synchronously, including its counter.
   if(!force&&valid(old)&&old.img?.complete&&old.img.naturalWidth&&old.ready){paint(i,old.img,old,n,direction);return;}
-  if(manual)setWait(i,direction);onLoading(i,displayed);if(displayed<0&&inView())visiblePending.add(media);const priority=manual||inView()||full?'high':initialPriority==='high'?'high':'low';const e=build(i,priority,force);
+  if(manual)setWait(i,direction);onLoading(i,displayed);if(displayed<0&&inView())visiblePending.add(media);const priority=manual||inView()||full?'high':initialPriority==='high'?'high':'low';const e=build(i,priority,force,speculative);if(i===0&&!full&&displayed<0)coverStart(media,speculative?cancelLook:null);
   if(full&&paths.length>1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=wrap(i+1);if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
-  try{const img=await e.task;e.ready=true;paint(i,img,e,n,direction);}catch{if(active()&&n===seq){queuedStep=0;clearWait();releaseCover(media);if(retry)retry.hidden=false;onError(i,displayed);}}
+  try{const img=await e.task;e.ready=true;paint(i,img,e,n,direction);}catch{if(active()&&n===seq){queuedStep=0;clearWait();releaseCover(media);if(i===0)coverDone(media);if(e.speculative&&!inView()){started=false;return;}if(retry)retry.hidden=false;onError(i,displayed);}}finally{if(i===0&&n===seq)coverDone(media);}
  }
  function anticipate(delta){
   if(displayed<0||!active()||!canWarm(media,inView())||scope()===null||paths.length<2)return;
@@ -2028,8 +2061,9 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   const next=wrap(displayed+delta);if(next===current&&displayed!==current&&entries.has(next))return;
   if(next!==displayed)void choose(next,false,true,delta);
  }
- function dispose(){if(dead)return;feedback(0);clearWait();queuedStep=0;dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
- function authChanged(){feedback(0);clearWait();queuedStep=0;coverRetry=false;seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);if(scope()!==null&&inView())void choose(current,false,false);}}
+ function cancelLook(){const e=entries.get(0);if(!e?.speculative||viewport(media)||displayed>=0)return;seq++;clock++;evict(0);started=false;releaseCover(media);coverDone(media);}
+ function dispose(){if(dead)return;coverDone(media);feedback(0);clearWait();queuedStep=0;dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
+ function authChanged(){coverDone(media);feedback(0);clearWait();queuedStep=0;coverRetry=false;seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);if(scope()!==null&&inView())void choose(current,false,false);}}
  function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));paintGalleryDots(counter,Math.max(0,displayed),paths.length);if(paths.length>1&&!gestureBound){bindGesture(media,step,feedback,anticipate);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
  const ctl={choose,step,dispose,authChanged,updatePaths,scope:()=>loadedScope,loaded:()=>displayed,image:()=>image,cover(path){
   // Only a still-authorized decoded first frame from this active public gallery.
@@ -2039,11 +2073,12 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
  if(retry)retry.onclick=()=>void choose(current,true,true);
  paintGalleryDots(counter,0,paths.length);
  if(paths.length>1){bindGesture(media,step,feedback,anticipate);gestureBound=true;}
- function start(entry){if(started||!active()||!media.getClientRects().length)return;started=true;view=viewport(media);if(image)image.fetchPriority=view?'high':'low';onStart(entry);void choose(0,false,false);}
+ const canLook=()=>!full&&!prime&&!started&&active()&&scope()!==null&&Boolean(signer.relay?.(paths[0],opts()))&&!signer.hasDirectEarly?.(paths[0],opts());
+ function start(entry,speculative=false){if(started||!active()||!media.getClientRects().length||speculative&&!canLook())return false;started=true;view=viewport(media);if(image)image.fetchPriority=view?'high':'low';onStart(entry);void choose(0,false,false,0,speculative&&!view);return true;}
  if(paths.length){
   if(typeof win.IntersectionObserver==='function'){
-   viewObserver=watch(doc,media,'view',x=>{view=x.isIntersecting;if(view){if(!started)start(x);else if(displayed>=0)schedule(displayed);else if(entries.get(current)&&!entries.get(current).ready)visiblePending.add(media);else if(!entries.has(current)&&!coverRetry&&scope()!==null){coverRetry=true;void choose(current,false,false);}const pending=entries.get(current);if(pending){pending.priority='high';if(pending.img)pending.img.fetchPriority='high';}coverWaits.get(media)?.();}else{releaseCover(media);clearWarm();}});
-   if(full||prime)queueMicrotask(()=>start());else firstObserver=watch(doc,media,'near',e=>{if(e.isIntersecting){firstObserver?.disconnect();start(e);}});
+   viewObserver=watch(doc,media,'view',x=>{view=x.isIntersecting;if(view){if(!started)start(x);else if(displayed>=0)schedule(displayed);else if(entries.get(current)&&!entries.get(current).ready)visiblePending.add(media);else if(!entries.has(current)&&!coverRetry&&scope()!==null){coverRetry=true;void choose(current,false,false);}const pending=entries.get(current);if(pending){pending.priority='high';pending.speculative=false;coverPromote(media);if(pending.img)pending.img.fetchPriority='high';}coverWaits.get(media)?.();}else{releaseCover(media);clearWarm();}});
+   if(full||prime)queueMicrotask(()=>start());else firstObserver=watch(doc,media,'near',(e,speculative)=>{if(e.isIntersecting&&start(e,speculative)){firstObserver?.disconnect();return true;}return false;},canLook);
   }else queueMicrotask(()=>start());
  }
  return ctl;
@@ -4063,6 +4098,8 @@ function show(view, options={}){
  if(view==='mine' && typeof user!=='undefined' && user && typeof loadMine==='function'){
   setTimeout(()=>{if(!document.getElementById('pelakMineSection')?.classList.contains('hidden'))loadMine();},30);
  }
+ const resumeBrowse=view==='listings'&&viewNow!=='listings'&&Boolean(window.pelakBrowseCanResume?.());
+ if(viewNow==='listings'&&view!=='listings')window.dispatchEvent(new Event('pelak:browse-leaving'));
  if(view!==viewNow&&!options.noHistory){history.push(viewNow);if(history.length>20)history.shift();}
  viewNow=view;
  if(document.documentElement.classList.contains('pelak-pwa-mode'))document.body.dataset.pelakPwaView=view;
@@ -4092,7 +4129,7 @@ function show(view, options={}){
    window.dispatchEvent(new Event('pelak:dealer-panel-open'));
    window.dispatchEvent(new Event('pelakProOpen'));
  },60);
- if(options.scroll!==false){if(view==='mine'&&typeof user!=='undefined'&&user)setTimeout(()=>$('pelakMineSection')?.scrollIntoView({behavior:'smooth',block:'start'}),80);
+ if(options.scroll!==false&&!resumeBrowse){if(view==='mine'&&typeof user!=='undefined'&&user)setTimeout(()=>$('pelakMineSection')?.scrollIntoView({behavior:'smooth',block:'start'}),80);
  else if(view==='search')setTimeout(()=>box?.scrollIntoView({behavior:'smooth',block:'start'}),80);
  else if(view==='auth')setTimeout(()=>$('authPanel')?.scrollIntoView({behavior:'smooth',block:'start'}),60);
  else {const signedIn=(typeof user!=='undefined'&&!!user);const target=view==='sell'?(signedIn?$('sellerPanel'):$('authPanel')):visible[view]?.map(id=>$(id)).find(Boolean);setTimeout(()=>target?.scrollIntoView({behavior:'smooth',block:'start'}),80);}}
@@ -7601,7 +7638,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=7" defer></script>
-<script src="/pelak-category-live.js?v=43" defer></script>
+<script src="/pelak-category-live.js?v=48" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

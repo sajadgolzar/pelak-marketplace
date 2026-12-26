@@ -3,6 +3,8 @@ import {captureBrowseFilters} from './pelak-browse-filters.mjs';
 import {categoryShellDescriptors,installCategoryShellStyles} from './pelak-category-shell.mjs';
 import {mountLiveCategoryEntry,publicRoutes,categoryViews} from './pelak-category-live-entry.mjs';
 import {mountAllCategorySearch} from './pelak-all-category-search.mjs';
+import {closeCategoryDetail} from './pelak-category-card.mjs';
+import {RESUME_HINT_KEY,makePublicResumeHint,decodePublicResumeHint} from './pelak-browse-return-hint.mjs';
 import {mountCategoryCatalog} from './pelak-category-catalog.mjs';
 import {categoryDirectoryLoaders} from './pelak-category-directory-loaders.mjs';
 import {mountStorefrontStrip} from './pelak-storefront-strip.mjs';
@@ -24,7 +26,64 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
  const byCategory={},selectedViews={};const vehicleTabs=doc.getElementById('pelakVehicleSubtabs');let current='auto',activeView='ads',marketSection='all',newspaperSection='newspaper',stop=null,compactStop=null,version=0,closed=false,stripStop=null,loadingStores=false;
  const root=doc.documentElement,defaultAll=root.classList.contains('pelak-home-all-pending');const nav=win.pelakNavigate;const getLocation=()=>win.PelakLocation?.get();const payment=doc.getElementById('pelakPaymentServices'),originalPaymentHidden=payment?.hidden??false;if(payment)payment.hidden=true;
  const loaders=categoryDirectoryLoaders(db);
- function close(){++version;stripStop?.();stripStop=null;compactStop?.();compactStop=null;stop?.();stop=null;contents.replaceChildren();banner.replaceChildren();host.hidden=true;root.classList.remove('pelak-real-category-active','pelak-payments-active','pelak-home-all-active','pelak-home-all-pending');if(payment)payment.hidden=true;current='auto';paint();}
+ // Same-document public All state only. Never persist rows, signed URLs, or account data.
+ let browseSuspended=null,parkedAt=0,browseIdentity;
+ const SHORT_RETURN_MS=20000;
+ const hasExpired=()=>[...contents.querySelectorAll('[data-pelak-public-expiry]')].some(n=>n.dataset.pelakPublicExpiry!=='never'&&(!Number.isFinite(Number(n.dataset.pelakPublicExpiry))||Number(n.dataset.pelakPublicExpiry)<=Date.now()));
+ const stale=s=>!s||s.invalid||Date.now()-s.time>SHORT_RETURN_MS||Date.now()<s.time||hasExpired();
+ const refreshAll=term=>{select('all',null,null,term,{},false);win.scrollTo(0,0);};
+ const browseTerm=()=>contents.querySelector('.pelak-all-search-input')?.value??'';
+ function suspendBrowse(){
+  if(browseSuspended){tabs.hidden=true;return;}
+  if(current!=='all'||!stop){close();tabs.hidden=true;return;}
+  browseSuspended={time:Date.now(),scroll:win.scrollY,term:browseTerm(),invalid:false};
+  closeCategoryDetail();host.hidden=true;tabs.hidden=true;root.classList.remove('pelak-real-category-active','pelak-home-all-active','pelak-home-all-pending');paint();
+ }
+ function resumeBrowse({fallback=false}={}){
+  tabs.hidden=false;const saved=browseSuspended;browseSuspended=null;
+  if(saved){if(stale(saved)){refreshAll(saved.term);return;}host.hidden=false;root.classList.add('pelak-real-category-active','pelak-home-all-active');paint();win.requestAnimationFrame(()=>{if(!closed&&current==='all'&&!host.hidden&&!browseSuspended)win.scrollTo({top:saved.scroll,behavior:'instant'});});return;}
+  if(fallback&&defaultAll&&current==='auto')select('all',null,null,'',{},false);paint();
+ }
+ const browseCanResume=()=>Boolean(browseSuspended);win.pelakBrowseCanResume=browseCanResume;
+ function invalidateBrowse(){if(browseSuspended){browseSuspended.invalid=true;return;}if(current==='all'&&!host.hidden)refreshAll(browseTerm());}
+ // Restore a fresh document ONLY when browser history explicitly says back_forward.
+ // An ordinary new/reloaded/PWA launch continues to default All and fresh data.
+ let pendingHint=null,hintTimer=null,hintObserver=null;
+ const clearHint=()=>{pendingHint=null;clearTimeout(hintTimer);hintObserver?.disconnect();hintObserver=null;try{win.sessionStorage.removeItem(RESUME_HINT_KEY);}catch{}};
+ const anonymousUnfiltered=()=>{const l=getLocation();return !!l&&browseIdentity===null&&!browseTerm().trim()&&!l.province&&!l.city&&!l.neighborhood&&!l.radiusKm&&!(l.cities?.length);};
+ function storeHint(){
+  // Never save any private or signed state, and never remember a filtered or owner view.
+  try{win.sessionStorage.removeItem(RESUME_HINT_KEY);}catch{}
+  if(current!=='all'||host.hidden||browseSuspended||!anonymousUnfiltered())return;
+  for(const n of contents.querySelectorAll('[data-pelak-all-id][data-pelak-public-kind]')){
+   const r=n.getBoundingClientRect();if(!(r.bottom>0&&r.top<win.innerHeight&&r.height>0))continue;
+   const candidate={key:n.dataset.pelakAllId,kind:n.dataset.pelakPublicKind,offset:Math.round(r.top)};
+   const hint=makePublicResumeHint(candidate);if(!hint)continue;try{win.sessionStorage.setItem(RESUME_HINT_KEY,JSON.stringify(hint));}catch{}break;
+  }
+ }
+ function restoreHint(){
+  if(!pendingHint||browseIdentity===undefined||current!=='all'||host.hidden)return;
+  if(!anonymousUnfiltered()){clearHint();return;}
+  const wanted=pendingHint,node=[...contents.querySelectorAll('[data-pelak-all-id][data-pelak-public-kind]')].find(n=>n.dataset.pelakAllId===wanted.key&&n.dataset.pelakPublicKind===wanted.kind);
+  // Only a freshly queried/currently published matching card can be restored.
+  if(!node||!node.getClientRects().length)return;
+  if(node.dataset.pelakPublicExpiry!=='never'&&(!Number.isFinite(Number(node.dataset.pelakPublicExpiry))||Number(node.dataset.pelakPublicExpiry)<=Date.now())){clearHint();return;}
+  clearHint();win.requestAnimationFrame(()=>{if(!closed&&current==='all'&&!host.hidden&&node.isConnected&&anonymousUnfiltered())win.scrollTo({top:Math.max(0,win.scrollY+node.getBoundingClientRect().top-wanted.offset),behavior:'instant'});});
+ }
+ try{const navigationType=win.performance?.getEntriesByType?.('navigation')?.[0]?.type;pendingHint=decodePublicResumeHint(win.sessionStorage.getItem(RESUME_HINT_KEY),navigationType);win.sessionStorage.removeItem(RESUME_HINT_KEY);}catch{}
+ if(pendingHint){hintObserver=new MutationObserver(restoreHint);hintObserver.observe(contents,{childList:true,subtree:true});hintTimer=setTimeout(clearHint,20000);}
+ const cancelHint=e=>{if(pendingHint&&(!e||e.isTrusted))clearHint();};
+ for(const name of ['pointerdown','touchstart','wheel','keydown','input'])doc.addEventListener(name,cancelHint,true);
+ const onLeaveBrowse=()=>{cancelHint();suspendBrowse();};win.addEventListener('pelak:browse-leaving',onLeaveBrowse);
+ // A short background/BFCache return keeps the already-mounted card and its decoded frame.
+ // A long or expired return must revalidate via the existing anonymous query pipeline.
+ const onHidePage=()=>{if(!parkedAt)parkedAt=Date.now();};
+ const onShowPage=()=>{if(!parkedAt)return;const t=parkedAt;parkedAt=0;if(stale({time:t}))invalidateBrowse();};
+ const onVisibility=()=>{if(doc.hidden)onHidePage();else onShowPage();};
+ const onPageShow=e=>{if(e.persisted){clearHint();onShowPage();}};
+ doc.addEventListener('visibilitychange',onVisibility);const onPageHide=()=>{onHidePage();storeHint();};win.addEventListener('pagehide',onPageHide);win.addEventListener('pageshow',onPageShow);
+ const browseAuth=db.auth.onAuthStateChange?.((event,session)=>{const identity=session?.user?.id??null;if(event==='INITIAL_SESSION'){browseIdentity=identity;if(identity!==null)clearHint();else queueMicrotask(restoreHint);return;}if(!['SIGNED_IN','SIGNED_OUT','USER_UPDATED','PASSWORD_RECOVERY'].includes(event))return;if(event==='SIGNED_IN'&&browseIdentity===identity)return;browseIdentity=identity;clearHint();queueMicrotask(()=>{if(!closed)invalidateBrowse();});});
+ function close(){browseSuspended=null;parkedAt=0;++version;stripStop?.();stripStop=null;compactStop?.();compactStop=null;stop?.();stop=null;contents.replaceChildren();banner.replaceChildren();host.hidden=true;root.classList.remove('pelak-real-category-active','pelak-payments-active','pelak-home-all-active','pelak-home-all-pending');if(payment)payment.hidden=true;current='auto';paint();}
  function paint(){for(const [k,b] of Object.entries(byCategory))b.setAttribute('aria-pressed',String(k===(current==='car_wanted'?'auto':current)));if(vehicleTabs)vehicleTabs.hidden=current!=='auto'||tabs.hidden;}
  function modal(view,category='motor',initialIntent='offer',panel='listing',registrationOnly=false,marketGroup='',intakeOptions={}){
   if(view==='owner'&&!capabilities.owner||view==='admin'&&!capabilities.review)return;
@@ -55,6 +114,7 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
  }
  const newspaperSections=new Set(['jobs','lost_items','lost_documents','roommates']);
  function select(k,storeId=null,section=null,initialTerm='',initialFilters={},navigate=true){
+  if(navigate)clearHint();
   if(['business','parts'].includes(k)){section=k;if(k==='parts'&&!storeId)selectedViews.services='ads';k='services';}if(closed||!live.includes(k)&&k!=='car_wanted')return;
   if(k==='auto'){close();nav?.('listings',{scroll:false});win.pelakEnsureVehicleFeed?.();return;}
   if(k==='payments'){close();nav?.('listings',{scroll:false});current='payments';paint();doc.documentElement.classList.add('pelak-real-category-active','pelak-payments-active');if(payment){payment.hidden=false;payment.open=true;payment.scrollIntoView({block:'center'});}return;}
@@ -80,8 +140,8 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
   const menu=doc.getElementById('pelakMenuItems');if(capabilities.public.includes('car_wanted')&&menu&&!menu.contains(wantedBtn)){const sell=menu.querySelector('button[data-target="sell"]');if(sell)sell.after(wantedBtn);else menu.append(wantedBtn);}
  }
  const ob=new MutationObserver(relocate);ob.observe(home,{childList:true,subtree:true});relocate();
- let wasHidden=cars.classList.contains('hidden');const watcher=new MutationObserver(()=>{const hidden=cars.classList.contains('hidden');if(hidden===wasHidden)return;wasHidden=hidden;if(hidden){close();tabs.hidden=true;}else{tabs.hidden=false;if(defaultAll&&current==='auto')select('all',null,null,'',{},false);}paint();});watcher.observe(cars,{attributes:true,attributeFilter:['class']});
- const onRoute=e=>{const show=e.detail?.view==='listings';const locationBar=doc.getElementById('pelakLocationBar');if(locationBar)locationBar.hidden=!show;if(!show){close();tabs.hidden=true;}else tabs.hidden=false;paint();};win.addEventListener('pelak:pwa-route',onRoute);const onLocation=()=>{if(current!=='auto'&&current!=='payments')select(current,null,current==='newspaper'?newspaperSection:current==='services'?marketSection:null,current==='all'?contents.querySelector('.pelak-all-search-input')?.value??'':'',captureBrowseFilters(contents));};win.addEventListener('pelak:location-change',onLocation);
+ let wasHidden=cars.classList.contains('hidden');const watcher=new MutationObserver(()=>{const hidden=cars.classList.contains('hidden');if(hidden===wasHidden)return;wasHidden=hidden;if(hidden)suspendBrowse();else resumeBrowse({fallback:true});});watcher.observe(cars,{attributes:true,attributeFilter:['class']});
+ const onRoute=e=>{const show=e.detail?.view==='listings';const locationBar=doc.getElementById('pelakLocationBar');if(locationBar)locationBar.hidden=!show;if(!show)suspendBrowse();else resumeBrowse();};win.addEventListener('pelak:pwa-route',onRoute);const onLocation=()=>{clearHint();if(browseSuspended){browseSuspended.invalid=true;return;}if(current!=='auto'&&current!=='payments')select(current,null,current==='newspaper'?newspaperSection:current==='services'?marketSection:null,current==='all'?contents.querySelector('.pelak-all-search-input')?.value??'':'',captureBrowseFilters(contents));};win.addEventListener('pelak:location-change',onLocation);
  if(win.location?.hash==='#pelakPaymentServices')queueMicrotask(()=>select('payments'));
 
  const linkedNav=new URLSearchParams(win.location?.search||'').get('pelakCategoryNav');
@@ -137,6 +197,6 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
  const intakeAuth=db.auth.onAuthStateChange?.((event,session)=>{if(event==='SIGNED_OUT'||intakeOwner&&session?.user?.id!==intakeOwner){++intakeGeneration;clearTimeout(intakeSaveTimer);intakeDialog?.close();intakeDialog=null;intakeState=null;intakeOwner=null;intakeRecovery=null;}});
  if(linkedNav==='register')queueMicrotask(()=>chooseRegistration());
  const click=e=>{const target=e.target.closest?.('[data-route="sell"],[data-pelak-view="sell"],[data-target="sell"]');if(capabilities.owner&&target&&target.id==='pelakHomeFreeListing'){e.preventDefault();e.stopImmediatePropagation();chooseRegistration();return;}if(capabilities.owner&&target&&target.matches('[data-route="sell"],[data-target="sell"]')){e.preventDefault();e.stopImmediatePropagation();chooseRegistration();return;}if(capabilities.owner&&current!=='auto'&&target){e.preventDefault();e.stopImmediatePropagation();if(['all','payments'].includes(current)||current==='services'&&marketSection==='all')chooseRegistration();else if(current==='services'&&marketSection==='parts')modal('owner','parts','offer',activeView==='stores'?'store':'listing',true);else if(categoryViews[current]&&activeView==='stores')modal('owner',categoryViews[current].store,'offer','store',true);else if(current==='services')modal('owner','services','offer','listing',true,marketSection);else{const k=current==='newspaper'?(contents.querySelector('[data-newspaper-category][aria-pressed="true"]')?.dataset.newspaperCategory||'newspaper'):current;modal('owner',k,k==='car_wanted'?'wanted':'offer','listing',true);}return;}if(current!=='auto'&&e.target.closest?.('[data-target],[data-route]')&&!tabs.contains(e.target))close();};doc.addEventListener('click',click,true);
- return ()=>{closed=true;intakeDialog?.close();intakeAuth?.data?.subscription?.unsubscribe?.();if(win.pelakResumeListingIntakeAfterLogin===resumeIntake)delete win.pelakResumeListingIntakeAfterLogin;if(win.pelakResumeCategoryAfterLogin===resumeAfterLogin)delete win.pelakResumeCategoryAfterLogin;close();ob.disconnect();watcher.disconnect();doc.removeEventListener('click',click,true);win.removeEventListener('pelak:pwa-route',onRoute);win.removeEventListener('pelak:location-change',onLocation);accountBtn.remove();legacyReviewBtn.remove();wantedBtn.remove();tabs.remove();host.remove();style.remove();if(payment)payment.hidden=originalPaymentHidden;};
+ return ()=>{closed=true;intakeDialog?.close();intakeAuth?.data?.subscription?.unsubscribe?.();if(win.pelakResumeListingIntakeAfterLogin===resumeIntake)delete win.pelakResumeListingIntakeAfterLogin;if(win.pelakResumeCategoryAfterLogin===resumeAfterLogin)delete win.pelakResumeCategoryAfterLogin;close();ob.disconnect();watcher.disconnect();doc.removeEventListener('click',click,true);win.removeEventListener('pelak:pwa-route',onRoute);win.removeEventListener('pelak:location-change',onLocation);win.removeEventListener('pelak:browse-leaving',onLeaveBrowse);doc.removeEventListener('visibilitychange',onVisibility);win.removeEventListener('pagehide',onPageHide);win.removeEventListener('pageshow',onPageShow);browseAuth?.data?.subscription?.unsubscribe?.();clearHint();for(const name of ['pointerdown','touchstart','wheel','keydown','input'])doc.removeEventListener(name,cancelHint,true);if(win.pelakBrowseCanResume===browseCanResume)delete win.pelakBrowseCanResume;accountBtn.remove();legacyReviewBtn.remove();wantedBtn.remove();tabs.remove();host.remove();style.remove();if(payment)payment.hidden=originalPaymentHidden;};
 }
 
