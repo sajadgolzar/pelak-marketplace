@@ -3,7 +3,7 @@ let promise;
 const getIndex=()=>promise??=(fetch('/pelak-geography-data.json?v=1',{cache:'force-cache',credentials:'same-origin'}).then(r=>{if(!r.ok)throw Error('نقشه دریافت نشد.');return r.json();}).then(localityIndex).catch(e=>{promise=null;throw e;}));
 const NS='http://www.w3.org/2000/svg';
 function svg(doc,tag,attrs={}){const n=doc.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;}
-export async function mountGeographyMap(root,{read,onChoose,registry,registration=false,pointSelection=null}) {
+async function mountSchematicMap(root,{read,onChoose,registry,registration=false,pointSelection=null}) {
  const doc=root.ownerDocument,idx=await getIndex();
  if(!root.isConnected)return ()=>{};
  const make=(tag,text)=>{const a=doc.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
@@ -143,4 +143,41 @@ export async function mountGeographyMap(root,{read,onChoose,registry,registratio
  search.oninput=()=>sync(false);area.onchange=()=>{const v=read();choose(v.province,v.city,area.value,Number(radius.value));};radius.onchange=()=>{const v=read();choose(v.province,v.city,area.value,Number(radius.value));};
  sync(true);
  return Object.assign(()=>{dead=true;generation++;if(frame)cancelAnimationFrame(frame);pointers.clear();root.replaceChildren();},{refresh:()=>sync(true)});
+}
+
+/** Exact street preview for visual navigation only. Existing city/area filters remain approximate. */
+export async function mountGeographyMap(root,options={}){
+ const {read,registration=false,pointSelection}=options;
+ // Preserve existing explicit point picker contract; precise persistence has a separate schema-gated release.
+ if(typeof pointSelection==='function')return mountSchematicMap(root,options);
+ const doc=root.ownerDocument;
+ const preview=doc.createElement('div'),legacy=doc.createElement('div'),details=doc.createElement('details'),summary=doc.createElement('summary'),notice=doc.createElement('p');
+ summary.textContent=registration?'انتخاب شهر و محله':'فیلتر شهر، محله و محدوده تقریبی';
+ notice.className='pelak-location-note';notice.textContent=registration?'نقشه خیابانی فقط برای مشاهده است؛ فعلاً تنها استان و شهر یا محله ثبت می‌شوند.':'نقطه دقیق نقشه فقط برای مشاهده است؛ فیلتر آگهی‌ها بر اساس شهر، محله و محدوده تقریبی کار می‌کند.';
+ details.append(summary,legacy);details.open=true;root.replaceChildren(preview,notice,details);
+ const fallback=await mountSchematicMap(legacy,options);
+ let active=true,street=null;
+ async function tryStreet(){
+  if(!active)return;
+  preview.textContent='در حال آماده‌سازی نقشه خیابانی…';
+  let ok=null;
+  try{
+   const idx=await getIndex(),v=read?.()??{},c=idx.find(v.province,v.city);
+   const p=idx.cities.filter(x=>x[0]===v.province);
+   const center=idx.anchor(v.province,v.city,v.neighborhood)||(p.length?[p.reduce((sum,x)=>sum+x[2],0)/p.length,p.reduce((sum,x)=>sum+x[3],0)/p.length]:[32.5,53.7]);
+   const mod=await import('./pelak-street-point-map.mjs?v=1');
+   if(!active||!preview.isConnected)return;
+   ok=await mod.mountStreetPointMap(preview,{center,read,previewOnly:true,startZoom:c?14:v.province?9:5,onFallback:showFallback});
+  }catch{}
+  if(!active){ok?.();return;}
+  street=ok;
+  if(ok){details.open=false;}else showFallback();
+ }
+ function showFallback(){
+  if(!active)return;street=null;preview.replaceChildren();details.open=true;
+  const msg=doc.createElement('p');msg.className='pelak-location-note';msg.textContent='نقشه خیابانی دریافت نشد؛ انتخاب شهر و محله همچنان فعال است.';
+  const retry=doc.createElement('button');retry.type='button';retry.textContent='تلاش دوباره برای نقشه خیابانی';retry.onclick=tryStreet;preview.append(msg,retry);
+ }
+ void tryStreet();
+ return Object.assign(()=>{active=false;street?.();fallback?.();root.replaceChildren();},{refresh:()=>{fallback?.refresh?.();street?.refresh?.();}});
 }
