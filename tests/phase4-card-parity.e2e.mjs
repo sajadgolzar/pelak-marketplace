@@ -84,8 +84,8 @@ try{
   await resumeCard.scrollIntoViewIfNeeded();await resumeMedia.locator('img[data-pelak-frame="0"]').waitFor({state:'visible'});
   await resumeMedia.press('ArrowLeft');await resumeMedia.locator('img[data-pelak-frame="1"]').waitFor({state:'visible'});
   const feedRequests=()=>initialRequests.filter(x=>x.endsWith('/pelak_search_public_v1')||x.endsWith('/pelak_category_public_listings')).length;
-  const beforeResumeRequests=feedRequests(),beforePhotoRequests=mediaRequests.filter(x=>x.includes(cars[0].image_paths[1])).length,savedScroll=await resumeCard.evaluate(e=>{window.qaResumeNode=e;return window.scrollY;});
-  await p.locator('#pelakMenuTrigger').click();await p.locator('#pelakMenuItems button[data-target=about]').click();
+  const beforeResumeRequests=feedRequests(),beforePhotoRequests=mediaRequests.filter(x=>x.includes(cars[0].image_paths[1])).length;await resumeCard.evaluate(e=>{window.qaResumeNode=e;});
+  await p.locator('#pelakMenuTrigger').click();const aboutRoute=p.locator('#pelakMenuItems button[data-target=about]');if(!await aboutRoute.isVisible())await p.locator('#pelakMenuItems > .pelak-menu-group-title[data-pelak-menu-group=services]').click();await aboutRoute.waitFor({state:'visible'});const savedScroll=await p.evaluate(()=>window.scrollY);await aboutRoute.click();
   await p.locator('#pelakRealCategoryHost').waitFor({state:'hidden'});await p.waitForTimeout(300);await p.evaluate(()=>window.pelakGoBack());
   await resumeMedia.locator('img[data-pelak-frame="1"]').waitFor({state:'visible'});
   await p.waitForFunction(y=>Math.abs(window.scrollY-y)<5,savedScroll);
