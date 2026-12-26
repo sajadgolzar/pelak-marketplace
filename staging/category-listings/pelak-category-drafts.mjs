@@ -299,7 +299,28 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  const basics=section(++step,'مشخصات اصلی'),basicsGrid=node('div');basicsGrid.className='pelak-ad-editor__grid';
  if(canWant&&k!=='car_wanted')basicsGrid.append(field('نوع آگهی',intent));
  basicsGrid.append(field(k==='newspaper'?'تیتر آگهی':k==='jobs'?'عنوان موقعیت شغلی':'عنوان آگهی',title),field('استان محل آگهی *',province),field('شهر محل آگهی *',city));
- basics.append(basicsGrid);form.append(basics);
+
+ // Street preview never persists a precise point or claims the pin is part of the ad.
+ // Keep all province/city validation and the shared photo-first wizard intact.
+ if(new Set(['services','motor','parts','property','stay']).has(k)){
+  const mapButton=node('button','مشاهده موقعیت روی نقشه'),mapBox=node('div');
+  mapButton.type='button';mapButton.setAttribute('aria-expanded','false');mapBox.hidden=true;let mapDispose=null,opening=false;
+  mapButton.onclick=async()=>{
+   if(opening)return;
+   if(!mapBox.hidden){mapDispose?.();mapDispose=null;mapBox.hidden=true;mapButton.setAttribute('aria-expanded','false');return;}
+   mapBox.hidden=false;mapButton.setAttribute('aria-expanded','true');mapBox.textContent='در حال آماده‌سازی نقشه…';opening=true;
+   try{const m=await import('/pelak-geography-map.mjs?v=4');if(!mapBox.isConnected||closed)return;
+    mapDispose=await m.mountGeographyMap(mapBox,{registration:true,read:()=>({province:province.value,city:city.value,neighborhood:''}),onChoose:next=>{
+     province.value=next.province;province.dispatchEvent(new Event('change',{bubbles:true}));city.value=next.city;city.dispatchEvent(new Event('change',{bubbles:true}));
+    }});
+   }catch{mapBox.textContent='نقشه فعلاً در دسترس نیست؛ انتخاب استان و شهر همچنان ممکن است.';}finally{opening=false;}
+  };
+  province.addEventListener('change',()=>mapDispose?.refresh?.());city.addEventListener('change',()=>mapDispose?.refresh?.());
+  const releaseMap=()=>{mapDispose?.();mapDispose=null;mapBox.hidden=true;mapButton.setAttribute('aria-expanded','false');};
+  form.addEventListener('reset',releaseMap);
+  basics.append(basicsGrid,mapButton,mapBox);
+ }else basics.append(basicsGrid);
+ form.append(basics);
  const specs=section(++step,'جزئیات آگهی');specs.append(detailBox,amountLabel);form.append(specs);
  intent.addEventListener('change',()=>{const values=Object.fromEntries(Object.entries(details).map(([field,input])=>[field,input.value]));paintFields(values);paintPhotos();});paintFields();
  if(media&&submissionCategories.has(k)){
