@@ -33,7 +33,7 @@ try{
    else if(n.endsWith('/pelak_my_admin_role'))json=null;
    else if(n.endsWith('/pelak_social_api_v1'))json={enabled:false};
    if(n.startsWith('/storage/v1/')&&m==='POST')writes.push(n);
-   if(n==='/rest/v1/listings'&&m!=='GET')writes.push(n);
+   if(n==='/rest/v1/listings'&&!['GET','HEAD','OPTIONS'].includes(m))writes.push(n);
    return r.fulfill({json,headers:cors});
   });
   let t=Date.now();

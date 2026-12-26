@@ -61,7 +61,7 @@ try{
   const errors=[],mapRequests=[],external=[];
   p.on('pageerror',e=>errors.push(e.message));
   await p.addInitScript(()=>{window.geoCalls=0;window.geoDeny=false;Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){window.geoCalls++;if(window.geoDeny)fail({code:1});else ok({coords:{latitude:37.28123456,longitude:49.58123456,accuracy:19}});}}});});
-  await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.origin!==origin){external.push(u.origin);return r.abort();}if(u.pathname.startsWith('/pelak-geography-'))mapRequests.push(u.pathname);return r.continue();});
+  await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname==='tile.openstreetmap.org')return r.abort();if(u.origin!==origin){external.push(u.origin);return r.abort();}if(u.pathname.startsWith('/pelak-geography-'))mapRequests.push(u.pathname);return r.continue();});
   await p.goto(origin+'/fixture?'+entry);await p.waitForFunction(()=>window.ready);
   const grid=p.locator('.pelak-unified-ad-feed');await grid.locator('[data-pelak-all-id]').first().waitFor();
   assert.equal(mapRequests.length,0,'map assets must not load before opening the map');assert.equal(await p.evaluate(()=>geoCalls),0);
@@ -70,7 +70,7 @@ try{
   await p.locator('#pelakLocationBar .pelak-location-trigger').click();
   const dia=p.locator('#pelakLocationDialog');await dia.getByLabel('استان',{exact:true}).selectOption('گیلان');await dia.getByLabel('شهر',{exact:true}).selectOption('رشت');
   assert.equal(mapRequests.length,0);
-  await dia.getByRole('button',{name:'انتخاب محله یا روی نقشه'}).click();await dia.locator('.pelak-geo-map').waitFor();
+  await dia.getByRole('button',{name:'انتخاب محله یا روی نقشه'}).click();await dia.locator('svg.pelak-geo-map').waitFor();await dia.getByText('نقشه خیابانی دریافت نشد؛ انتخاب شهر و محله همچنان فعال است.',{exact:true}).waitFor();
   assert.ok(mapRequests.includes('/pelak-geography-data.json'));
   assert.equal(await p.evaluate(()=>geoCalls),0);
   const marker=dia.locator('[data-map-name="گلسار"]');await marker.waitFor();
@@ -88,7 +88,7 @@ try{
   assert.ok(await grid.locator('.pelak-geography-badge').count()>0);
   // Denied permissions do not reset selection; actual allowed geo stays local and snaps to city.
   await p.evaluate(()=>{window.geoDeny=true});await p.locator('#pelakLocationBar .pelak-location-trigger').click();
-  const d2=p.locator('#pelakLocationDialog');await d2.getByRole('button',{name:'نزدیک من'}).waitFor();await d2.getByRole('button',{name:'نزدیک من'}).click();
+  const d2=p.locator('#pelakLocationDialog');await d2.getByText('نقشه خیابانی دریافت نشد؛ انتخاب شهر و محله همچنان فعال است.',{exact:true}).waitFor();await d2.getByRole('button',{name:'نزدیک من'}).waitFor();await d2.getByRole('button',{name:'نزدیک من'}).click();
   await d2.getByText('اجازه یا موقعیت دریافت نشد؛ انتخاب دستی همچنان فعال است.').waitFor();assert.equal(await p.evaluate(()=>geoCalls),1);
   await p.evaluate(()=>{window.geoDeny=false});await d2.getByRole('button',{name:'نزدیک من'}).click();await d2.getByText(/محدوده تقریبی نزدیک رشت انتخاب شد/).waitFor();
   await d2.getByRole('button',{name:'نمایش آگهی‌ها'}).click();await p.waitForTimeout(450);
