@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {createServer} from 'node:http';import path from 'node:path';import {createRequire} from 'node:module';
-const PW=createRequire(import.meta.url)('playwright'),engine=process.env.PELAK_ENGINE||'chromium',root=process.cwd();
+const PW=createRequire(import.meta.url)('playwright'),engine=process.env.PELAK_ENGINE||'chromium',root=process.cwd(),earlyMode=process.env.QA_EARLY_ALL==='1';
 const id=n=>'11111111-2222-4333-8444-'+String(n).padStart(12,'0');
 const cars=[1,2].map(n=>({id:id(n),user_id:id(100+n),listing_status:'published',expires_at:'2099-01-01T00:00:00Z',created_at:'2026-12-10T00:00:00Z',published_at:'2026-12-10T00:00:00Z',title:'خودرو آزمایشی '+n,make:'BMW',model:'320',trim:'',year:2022,price:200000000,currency:'IRR',city:'رشت',country:'ایران',vehicle_status:'ready',description:'توضیحات واقعی آزمایشی',mileage_km:12000,seller_phone:'+989999999999',seller_contact_consent:n===1,seller_whatsapp:n===1,image_paths:n===1?[id(n)+'/one.jpg',id(n)+'/two.jpg',id(n)+'/three.jpg']:[id(n)+'/one.jpg']}));
 const art={id:id(9),category:'services',intent:'offer',title:'نقاشی آزمایشی',city:'رشت',details:JSON.stringify({'رستهٔ شغلی':'craftshop','شرح خدمات':'تابلوی نقاشی','محدودهٔ خدمت':'گیلان'}),amount_toman:20000,photo_paths:[id(9)+'/one.jpg',id(9)+'/two.jpg',id(9)+'/three.jpg'],contact_phone:'+989888888888',published_at:'2026-12-12T00:00:00Z',expires_at:'2099-01-01T00:00:00Z',storefront_id:null};
@@ -10,14 +10,14 @@ const server=createServer(async(req,res)=>{try{
  const ext=path.extname(f),type={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'}[ext]||'application/octet-stream';
  res.setHeader('content-type',type);res.end(await readFile(f));
 }catch{res.statusCode=404;res.end();}});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const localOrigin='http://127.0.0.1:'+server.address().port,origin=earlyMode?'https://pelakauto.ir':localOrigin;
 const browser=await PW[engine].launch({...(engine==='chromium'&&process.env.PELAK_CHROME?{executablePath:process.env.PELAK_CHROME}:{}),...(engine==='chromium'?{args:['--no-sandbox','--disable-dev-shm-usage']}:{} )});
 try{
  const configs=engine==='chromium'?[[320,false],[390,false],[390,true],[1280,false]]:engine==='webkit'?[[390,false],[390,true],[1280,false]]:[[390,false],[1280,false]];
  for(const [width,pwa] of configs){
   const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',hasTouch:width<600});
   const p=await ctx.newPage(),errors=[],writes=[],cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'};
-  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);let gateOriginal=null,releaseOriginal=null;const mediaRequests=[],initialRequests=[];
+  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);let gateOriginal=null,releaseOriginal=null,homeVerified=false;const mediaRequests=[],initialRequests=[];
   await p.addInitScript(pwa=>{if(pwa)Object.defineProperty(navigator,'standalone',{value:true});
     window.qaShared=[];Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>window.qaShared.push(payload)});
     window.qaHomeFrames={samples:0,carOnly:0,wrongTab:0};
@@ -29,6 +29,10 @@ try{
   await p.route('**/*',async r=>{
    const req=r.request(),u=new URL(req.url()),n=u.pathname,b=req.postDataJSON?.();initialRequests.push(n);
    if(n==='/api/public-feed')return r.fulfill({json:{v:1,snapshot:'2026-12-23T00:00:00Z',rows:cars,hasMore:false}});
+   if(earlyMode&&n==='/api/public-all-feed'){
+    const columns='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,seller_phone,seller_whatsapp,seller_contact_consent';return r.fulfill({json:{v:1,propertyReady:true,snapshot:new Date().toISOString(),columns,categoryKey:'car_wanted|jobs|lost_documents|lost_items|motor|newspaper|parts|property|roommates|services',car:[...cars].reverse(),catalog:[art]}});
+   }
+   if(earlyMode&&u.origin===origin){if(/\/cover$/.test(n)&&u.searchParams.get('card')==='1')return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480"><rect width="480" height="480" fill="green"/></svg>'});try{const local=await fetch(localOrigin+u.pathname+u.search);return r.fulfill({status:local.status,contentType:local.headers.get('content-type')||'application/octet-stream',body:Buffer.from(await local.arrayBuffer())});}catch{return r.abort();}}
    if(u.origin===origin)return r.continue();
    if(!u.hostname.endsWith('supabase.co'))return r.abort();
    if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
@@ -43,6 +47,7 @@ try{
     if(req.headers()['accept']?.includes('vnd.pgrst.object')&&json.length===1)json=json[0];
    } else if(n.endsWith('/pelak_category_public_listings'))json=[art];
    else if(n.endsWith('/pelak_property_market_ready_v1')||n.endsWith('/pelak_category_safety_ready_v1'))json=true;
+   else if(n.endsWith('/pelak_search_storefronts_v1')&&!homeVerified)return r.fulfill({status:503,json:{message:'unrelated storefront readiness unavailable'},headers:cors});
    else if(n.endsWith('/pelak_category_social_api_v1')){
     if(b?.p_action==='status')json={enabled:true};
     else if(b?.p_action==='stats'){assert.equal(b.p_data.listing_id,art.id);json={likes:2,dislikes:1,comments:1,my_vote:0,is_owner:false,bookmarked:false};}
@@ -65,7 +70,9 @@ try{
   await initialFeed.locator('[data-pelak-all-id="car:'+cars[0].id+'"]').waitFor({state:'visible'});
   assert.equal(await p.locator('#cars').isVisible(),false,'vehicle-only feed hidden on All');
   assert.equal(await p.locator('#pelakApprovedTools').isVisible(),true,'tools remain on home All');
-  assert.equal(initialRequests.filter(x=>x==='/api/public-feed').length,0,'no duplicate hidden vehicle startup feed');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_search_public_v1')).length,1,'one prefetched mixed vehicle query');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_category_public_listings')).length,1,'one prefetched category query');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_public_showroom_directory')).length,0,'hidden showroom strip does not compete at startup');
+  assert.equal(initialRequests.filter(x=>x==='/api/public-feed').length,0,'no duplicate hidden vehicle startup feed');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_search_public_v1')).length,earlyMode?0:1,'exactly one initial source path');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_category_public_listings')).length,earlyMode?0:1,'no duplicate category query');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_public_showroom_directory')).length,0,'hidden showroom strip does not compete at startup');
+  if(earlyMode){assert.equal(initialRequests.filter(x=>x==='/api/public-all-feed').length,1);assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_property_market_ready_v1')).length,0,'property ready verified by exact endpoint');await p.waitForFunction(()=>document.querySelector('.pelak-unified-ad-feed .pelak-category-card-media img')?.naturalWidth>0);assert.ok(initialRequests.includes('/market/ad/'+art.id+'/cover'),'newest category thumbnail warmed before SDK');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_search_storefronts_v1')).length,0);assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);console.log('PASS early All',engine,width,pwa,'single approved public feed and thumbnail, no gated RPC or writes');await ctx.close();continue;}
+  assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_search_storefronts_v1')).length,0,'unrelated storefront readiness must not gate All');homeVerified=true;
   const homeFrames=await p.evaluate(()=>qaHomeFrames);assert.ok(homeFrames.samples>0);
   assert.equal(homeFrames.carOnly,0,'no visible old vehicle feed before All');assert.equal(homeFrames.wrongTab,0,'no transient vehicle tab before All');
 
@@ -77,6 +84,18 @@ try{
   await car.scrollIntoViewIfNeeded();
   const geometry=async(card,selector)=>card.evaluate((el,sel)=>{const a=el.getBoundingClientRect(),m=el.querySelector(sel).getBoundingClientRect();return {width:a.width,radius:getComputedStyle(el).borderRadius,mediaWidth:m.width,mediaHeight:m.height,overflow:el.scrollWidth>el.clientWidth+1};},selector);
   const footerGeometry=async(card)=>{const x=await card.evaluate(e=>{const f=e.querySelector('.pelak-shared-card-footer'),r=f.getBoundingClientRect(),cta=f.querySelector('.pelak-card-open,.pelak-category-open'),controls=[...f.querySelectorAll('.pelak-shared-card-social button')].filter(n=>n.getClientRects().length),a=cta.getBoundingClientRect();return{fit:controls.every(n=>{const b=n.getBoundingClientRect();return b.width>=43.5&&b.height>=43.5&&b.left>=r.left-1&&b.right<=r.right+1&&b.top>=r.top-1&&b.bottom<=r.bottom+1})&&a.width>=44&&a.height>=44,controls:controls.length,oneRow:controls.every(n=>Math.abs(n.getBoundingClientRect().y-a.y)<5),fullWidth:Math.abs(a.width-r.width)<=2,socialWidths:controls.map(n=>n.getBoundingClientRect().width),cta:getComputedStyle(cta).backgroundColor,price:getComputedStyle(e.querySelector('.price,strong')).color};});assert.equal(x.fit,true,JSON.stringify(x));assert.equal(x.controls,5);assert.equal(x.cta,'rgb(228, 244, 235)');assert.equal(x.price,'rgb(17, 36, 61)');if(width===390)assert.equal(x.oneRow,true,'standard mobile card has one continuous action row '+JSON.stringify(x));if(width===320){assert.equal(x.fullWidth,true,'narrow CTA spans footer');assert.ok(Math.max(...x.socialWidths)-Math.min(...x.socialWidths)<=6,'narrow controls distributed evenly '+JSON.stringify(x));}return x;};
+  const socialParity=async(card,dialog)=>{
+   const cardRow=card.locator('.pelak-shared-card-social'),detailRow=dialog.locator('.pelak-detail-socialbar');
+   await detailRow.locator('button[data-action=comments]').waitFor({state:'visible'});
+   await detailRow.locator('button:is(.pelak-bookmark,.pelak-category-bookmark-shared)').waitFor({state:'visible'});
+   const view=row=>row.evaluate(e=>Array.from(e.querySelectorAll('button')).filter(b=>b.getClientRects().length).map(b=>{const r=b.getBoundingClientRect(),s=getComputedStyle(b),svg=b.querySelector('svg'),key=b.classList.contains('pelak-bookmark')||b.classList.contains('pelak-category-bookmark-shared')?'bookmark':b.classList.contains('pelak-feed-share')||b.classList.contains('pelak-category-share')?'share':b.dataset.action;return {key,x:r.x,y:r.y,w:r.width,h:r.height,color:s.color,background:s.backgroundColor,icon:svg?getComputedStyle(svg).width:null,count:b.querySelector('.ps-action-count')?getComputedStyle(b.querySelector('.ps-action-count')).fontSize:null}}).sort((a,b)=>a.x-b.x));
+   const a=await view(cardRow),b=await view(detailRow),keys=['like','dislike','comments','share','bookmark'];
+   for(const controls of [a,b]){assert.deepEqual(controls.map(c=>c.key),keys);assert.ok(controls.every(c=>c.w>=43.5&&c.h>=43.5));assert.ok(controls.every(c=>Math.abs(c.y-controls[0].y)<4),JSON.stringify(controls));}
+   assert.deepEqual(b.map(({key,color,background,icon,count})=>({key,color,background,icon,count})),a.map(({key,color,background,icon,count})=>({key,color,background,icon,count})));
+   const layout=await detailRow.evaluate(e=>{const box=e.getBoundingClientRect(),buttons=[...e.querySelectorAll('button')].filter(b=>b.getClientRects().length),first=buttons.reduce((a,b)=>a.getBoundingClientRect().left<b.getBoundingClientRect().left?a:b);return {firstOffset:first.getBoundingClientRect().left-box.left,direction:getComputedStyle(e).direction,borders:buttons.map(b=>getComputedStyle(b).borderTopWidth)};});
+   assert.equal(layout.direction,'ltr');assert.ok(Math.abs(layout.firstOffset)<=3,JSON.stringify(layout));assert.ok(layout.borders.every(x=>x==='0px'),JSON.stringify(layout));
+   assert.equal(await dialog.locator('.pelak-detail-socialbar').count(),1);
+  };
   const a=await geometry(car,'.car-photo');assert.equal(a.overflow,false);
   assert.ok(Math.abs(a.mediaWidth/(a.width-18)-.42)<.025,'approved right-side image ratio');assert.ok(Math.abs(a.mediaHeight-a.mediaWidth)<=2,'stable square contain media '+JSON.stringify(a));
   const ccount=car.locator('.pelak-photo-count');await ccount.waitFor({state:'visible'});assert.match(await ccount.textContent(),/۱ از ۳/);
@@ -105,6 +124,10 @@ try{
   await social.locator('[data-action=comments]').click();const comments=p.locator('dialog.ps-sheet');await comments.waitFor();
   await comments.getByText('نظر آزمایشی',{exact:true}).waitFor();await comments.locator('.ps-close').click();
   await car.locator('.pelak-feed-share').click();assert.match(await p.evaluate(()=>qaShared.at(-1)?.url),/https:\/\/pelakauto\.ir\//);
+  await car.locator('.pelak-card-open').click();await detail.waitFor();await socialParity(car,detail);
+  await detail.locator('.pelak-detail-socialbar [data-action=comments]').click();await comments.getByText('نظر آزمایشی',{exact:true}).waitFor();await comments.locator('.ps-close').click();
+  await detail.locator('.pelak-detail-socialbar .pelak-feed-share').click();assert.match(await p.evaluate(()=>qaShared.at(-1)?.url),/https:\/\/pelakauto\.ir\//);
+  await detail.locator('.pelak-detail-close').click();
   // Existing vehicle bookmark and user-visible favorites/comparison remain functional.
   const mark=car.locator('.pelak-bookmark');await mark.waitFor();await mark.click();assert.equal(await mark.getAttribute('aria-pressed'),'true');
   const dock=p.locator('#pelakPwaBottomNav [data-route=favorites]');
@@ -140,6 +163,8 @@ try{
   if(process.env.PELAK_PREVIEW_DIR)await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/post5-cards-'+engine+'-'+width+(pwa?'-pwa':'')+'.png'});
   await media.press('ArrowLeft');await cat.locator('.pelak-card-count').filter({hasText:'۲ از ۳'}).waitFor();gateOriginal={path:art.photo_paths[0],wait:new Promise(r=>releaseOriginal=r)};const artT=Date.now(),artPreviousGets=mediaRequests.filter(x=>x.includes(gateOriginal.path)&&x.includes('/render/')).length;
   await cat.getByRole('button',{name:/مشاهده آگهی کامل/}).click();const cd=p.locator('dialog.pelak-category-dialog');await cd.waitFor();const categoryTextMs=Date.now()-artT;await cd.locator('.pelak-category-instant-cover').waitFor({state:'visible',timeout:3000});const categoryPreviewMs=Date.now()-artT;assert.equal(await cd.locator('img[data-pelak-frame="0"]').count(),0);assert.equal(mediaRequests.filter(x=>x.includes(gateOriginal.path)&&x.includes('/render/')).length,artPreviousGets);await new Promise(r=>setTimeout(r,350));releaseOriginal();await cd.locator('img[data-pelak-frame="0"]').waitFor();const categoryOriginalMs=Date.now()-artT;assert.equal(await cd.locator('.pelak-category-instant-cover').count(),0);gateOriginal=null;await cd.locator('.pelak-category-contact summary').click();assert.equal(await cd.locator('a[href^="tel:"]').getAttribute('href'),'tel:'+art.contact_phone);assert.equal(await cd.locator('a[href^="sms:"]').getAttribute('href'),'sms:'+art.contact_phone);
+  await socialParity(cat,cd);await cd.locator('.pelak-detail-socialbar [data-action=comments]').click();await comments.getByText('نظر نمونه دسته خدمات',{exact:true}).waitFor();await comments.locator('.ps-close').click();
+  await cd.locator('.pelak-detail-socialbar .pelak-category-share:not(.pelak-category-bookmark-shared)').click();assert.equal(await p.evaluate(()=>qaShared.at(-1)?.url),'https://pelakauto.ir/market/ad/'+art.id+'/#share');
   await cd.locator('.pelak-category-detail-close').click();
   await p.locator('#pelakRealCategoryTabs [data-category=services]').click();if(await p.locator('[data-market-subgroup=goods]').count()){if(!(await p.locator('[data-market-subgroup=goods]').isVisible()))await p.locator('#pelakCompactFilterToggle').click();await p.locator('[data-market-subgroup=goods]').click();if(await p.locator('#pelakCompactFilterToggle').getAttribute('aria-expanded')==='true')await p.locator('#pelakCompactFilterToggle').click();}const single=p.locator('#pelakRealCategoryHost .pelak-category-card--listing').first();await single.waitFor();
   const s=await geometry(single,'.pelak-category-card-media');assert.equal(s.overflow,false);if(width<760){assert.equal(Math.round(s.mediaWidth),Math.round(b.mediaWidth));assert.equal(Math.round(s.mediaHeight),Math.round(b.mediaHeight));}
