@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {applyPublishedCursor,applySearchLocation,buildAllCategoryQueries,comparePublishedAds,takeMergedAds} from '../staging/category-listings/pelak-all-category-search.mjs';
+import {applyPublishedCursor,applySearchLocation,buildAllCategoryQueries,comparePublishedAds,takeMergedAds,beginAllFirstPage,matchAllFirstPage} from '../staging/category-listings/pelak-all-category-search.mjs';
 const id=n=>'11111111-2222-4333-8444-'+String(n).padStart(12,'0');
 const row=(n,date)=>({id:id(n),published_at:date});
 test('published-at ordering retains microseconds, UUID ties and nulls last',()=>{
@@ -40,4 +40,15 @@ test('all active category capability gates, geography, search, expiry and page o
  assert(q.catalog.ops.some(op=>op[0]==='or'&&op[1].includes('نقاشی')));
  const empty=buildAllCategoryQueries(db,{capabilities:{public:[]}});assert.equal(empty.catalog,null);assert.equal(empty.shops,null);
  const p=query();applySearchLocation(p,{province:'گیلان',cities:['رشت','انزلی']});assert.deepEqual(p.ops,[['in','city',['رشت','انزلی']]]);
+});
+
+test('initial mixed page prefetch is consumed only for identical capability, geography, title and fresh window',async()=>{
+ const calls=[];const q=()=>{let proxy;proxy=new Proxy({},{get(_t,k){if(k==='then')return resolve=>{calls.push('execute');resolve({data:[],error:null});};return ()=>proxy;}});return proxy;};
+ const db={rpc:()=>q(),from:()=>q()},caps={public:['motor','property']},loc={province:'گیلان',city:'رشت',cities:['رشت']};
+ const initial=beginAllFirstPage(db,{capabilities:caps,location:loc});await Promise.all([initial.car,initial.catalog]);assert.equal(calls.length,2);
+ const same=buildAllCategoryQueries(db,{capabilities:caps,location:loc,pages:{shops:{done:true}}});
+ assert.equal(matchAllFirstPage(initial,same,{location:loc}).car,initial.car);assert.equal(matchAllFirstPage(initial,same,{location:loc}).catalog,initial.catalog);
+ const fewer=buildAllCategoryQueries(db,{capabilities:{public:['motor']},location:loc,pages:{shops:{done:true}}});
+ assert.equal(matchAllFirstPage(initial,fewer,{location:loc}).car,initial.car);assert.equal(matchAllFirstPage(initial,fewer,{location:loc}).catalog,null);
+ assert.deepEqual(matchAllFirstPage(initial,same,{location:{city:'تهران'}}),{});assert.deepEqual(matchAllFirstPage(initial,same,{location:loc,term:'خودرو'}),{});assert.deepEqual(matchAllFirstPage(initial,same,{location:loc,now:initial.created+21000}),{});
 });
