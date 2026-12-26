@@ -103,7 +103,25 @@ window.pelakLoadScreenScript=(url)=>{
  assets.set(url,task);task.catch(()=>{if(assets.get(url)===task)assets.delete(url);});return task;
 };
 const params=new URLSearchParams(location.search);
-if(window.pelakVehicleFeedDeferred)return;
+if(window.pelakVehicleFeedDeferred){
+ // Start the first anonymous mixed page before the SDK/feature bundles, only
+ // for a plain unfiltered homepage. The existing queries are the fallback.
+ const actual=['pelakauto.ir','www.pelakauto.ir','pelakauto.com','www.pelakauto.com'].includes(location.hostname);
+ if(!actual||location.search||location.hash)return;
+ try{const saved=JSON.parse(localStorage.getItem('pelakLocationV1')||'null');if(localStorage.getItem('sb-wzhnkciopeqdbnbknwun-auth-token')||saved?.province||saved?.city||saved?.neighborhood||saved?.radiusKm||saved?.rangeCities?.length)return;}catch{return;}
+ const ac=new AbortController(),timer=setTimeout(()=>ac.abort(),4200),origin=location.hostname.endsWith('.com')?'https://pelakauto.ir':'';
+ function warmMixed(p){try{
+  if(document.visibilityState==='hidden'||localStorage.getItem('sb-wzhnkciopeqdbnbknwun-auth-token'))return;
+  const c=navigator.connection;if(c?.saveData||['2g','slow-2g'].includes(c?.effectiveType))return;
+  const car=p.car[0],cat=p.catalog[0],rank=r=>r?.published_at?Date.parse(r.published_at):-Infinity,frac=r=>(String(r?.published_at||'').match(/\.(\d+)/)?.[1]||'').padEnd(9,'0');
+  const isCar=!!car&&(!cat||rank(car)>rank(cat)||(rank(car)===rank(cat)&&(frac(car)>frac(cat)||(frac(car)===frac(cat)&&String(car.id).toLowerCase()>=String(cat.id).toLowerCase()))));
+  const row=isCar?car:cat,path=(isCar?row?.image_paths:row?.photo_paths)?.[0];
+  if(!row||!/^([a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12})$/i.test(row.id)||typeof path!=='string'||path.length>500||path.includes('..')||/^[a-z][a-z0-9+.-]*:|[\\?#]/i.test(path)||!Object.hasOwn(row,'expires_at')||(row.expires_at!==null&&!(Date.parse(row.expires_at)>Date.now()))||(isCar?row.listing_status!=='published':!['motor','parts','services','property','car_wanted','newspaper','jobs'].includes(row.category)))return;
+  const small=matchMedia('(max-width:720px)').matches||['3g'].includes(c?.effectiveType),transform={width:small?480:640,quality:small?58:68,resize:'contain'},relayURL=origin+(isCar?'/ads/':'/market/ad/')+row.id+'/cover?relay=1&preview='+transform.width+'&card=1',entry={id:row.id,path,transform,relayURL,until:Date.now()+20000};
+  window.pelakEarlyPublicCover=entry;entry.imageTask=new Promise((resolve,reject)=>{const im=new Image();im.decoding='async';im.fetchPriority='high';let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(t);im.onload=im.onerror=null;if(ok)resolve(im);else{im.removeAttribute('src');reject(Error('cover unavailable'));}};const t=setTimeout(()=>finish(false),7500);im.onload=()=>finish(true);im.onerror=()=>finish(false);im.src=relayURL;});entry.imageTask.catch(()=>{});setTimeout(()=>{if(window.pelakEarlyPublicCover===entry)window.pelakEarlyPublicCover=null;},20000);
+ }catch{}}
+ window.pelakStartedAllFeed={started:Date.now(),cancel:()=>ac.abort(),task:fetch(origin+'/api/public-all-feed',{credentials:'omit',cache:'no-store',signal:ac.signal,headers:{Accept:'application/json'}}).then(async r=>{if(!r.ok||!r.headers.get('content-type')?.includes('application/json'))return null;const p=await r.json();if(p?.v!==1||p.propertyReady!==true||!Array.isArray(p.car)||p.car.length>13||!Array.isArray(p.catalog)||p.catalog.length>25||!Number.isFinite(Date.parse(p.snapshot))||Math.abs(Date.now()-Date.parse(p.snapshot))>20000)return null;warmMixed(p);return p;}).catch(()=>null).finally(()=>clearTimeout(timer))};return;
+}
 if(!['/','/index.html'].includes(location.pathname)||['listing','showroom','notification','q','pelakView'].some(k=>params.has(k)))return;
 const endpoint=location.hostname==='pelakauto.com'?'https://pelakauto.ir/api/public-feed':'/api/public-feed';
 const controller=new AbortController();
@@ -7581,7 +7599,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=7" defer></script>
-<script src="/pelak-category-live.js?v=39" defer></script>
+<script src="/pelak-category-live.js?v=40" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>
