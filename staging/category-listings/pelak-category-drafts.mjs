@@ -1,7 +1,7 @@
 import {draftPublicPointFields,publicPointReady,publicPointFields,hasPublicPoint,mountPublicPointPicker} from '../../pelak-public-point.mjs';
 import {installCategoryFormStyle} from './pelak-category-form-style.mjs';
 import {marketGroupForRow} from './pelak-market-groups.mjs';
-import {tradeGroups} from './pelak-trade-taxonomy.mjs';
+import {tradeGroups,tradeById,findTrades} from './pelak-trade-taxonomy.mjs';
 import {createLocalDraftRecovery} from '../../pelak-local-draft-recovery.mjs';
 import {isListingImageCandidate} from '../../pelak-listing-image.mjs';
 import { createCategoryMediaAPI, makeListingJpeg } from './pelak-category-media.mjs';
@@ -22,6 +22,7 @@ export const categoryFields = Object.freeze({
  roommates:['نوع درخواست','محلهٔ تقریبی','سهم ماهانه (تومان)','توضیحات']
 });
 const table='pelak_category_listing_drafts';
+let tradeSearchSerial=0;
 function exactCategory(key){if(!Object.hasOwn(categoryLabels,key))throw new Error('دستهٔ آگهی معتبر نیست.');return key;}
 function tidy(value,min,max){if(typeof value!=='string')throw new Error('ورودی معتبر نیست.');const s=value.trim();if(s.length<min||s.length>max)throw new Error('طول ورودی معتبر نیست.');return s;}
 function dataOrThrow(res){if(res.error){const e=new Error(res.error.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'?'PELAK_VERIFIED_IR_PHONE_REQUIRED':res.error.message==='PELAK_PROPERTY_FIELDS_REQUIRED'?'نوع معامله و ملک را تکمیل کن.':({'A valid body is required':'متن آگهی باید حداقل ۱۰ نویسه باشد.','Item details required':'نوع وسیله و وضعیت را تکمیل کن.','Roommate details required':'نوع درخواست و محله را وارد کن.','Document identification is not allowed':'شمارهٔ شناسایی و ایمیل در آگهی مدارک مجاز نیست.','Notice text is invalid':'توضیحات آگهی معتبر نیست.','Contact consent is required':'تأیید نمایش شمارهٔ تماس برای ارسال لازم است.','Do not attach photos or identifiers to document notices':'در آگهی مدارک فقط نوع مدرک، محدودهٔ تقریبی و توضیحات مجاز است.','Job details required':'مشخصات شغلی را کامل کن.','A valid job profile is required':'مشخصات شغلی را کامل کن.','A valid photo is required':'عکس‌های آگهی باید کامل بارگذاری شده باشند.','PELAK_RESERVATION_EXPIRED':'مهلت پیش‌نویس خصوصی تمام شده؛ اطلاعات و عکس‌ها روی دستگاه باقی مانده‌اند.','PELAK_RESERVATION_LIMIT':'تعداد پیش‌نویس‌های خصوصی به حد مجاز رسیده است.','Service details required':'شرح خدمات را کامل کن.','Choose a valid trade':'رستهٔ شغلی معتبر را انتخاب کن.'}[res.error.message]??'دریافت یا ذخیره انجام نشد. اتصال اینترنت را بررسی کن و دوباره تلاش کن.')); e.code=res.error.code;throw e;}return res.data;}
@@ -91,6 +92,41 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
   if(['نام کارفرما','نوع وسیله','محلهٔ تقریبی'].includes(s)){input.required=true;input.minLength=2;input.maxLength=s==='نام کارفرما'?100:80;}
   return input;
  };
+ function searchableTrade(select){
+  select.hidden=true;select.required=false;select.tabIndex=-1;select.setAttribute('aria-hidden','true');
+  const allowed=new Set([...select.options].map(o=>o.value).filter(Boolean));
+  const id='pelak-draft-trade-matches-'+(++tradeSearchSerial);
+  const btn=(text,action)=>{const a=node('button',text);a.type='button';a.onclick=action;return a;};
+  const tradeSearch=node('input'),matches=node('div'),tradeField=node('div'),caption=node('span','رستهٔ شغلی'),star=node('span',' *'),toggle=btn('⌄',()=>{if(matches.hidden){tradeSearch.focus();openTrades(select.value?'':tradeSearch.value);}else closeTrades();}),inputRow=node('div');
+  tradeField.className='pelak-ad-editor__field pelak-ad-editor__field--wide pelak-store-trade-field';
+  star.className='pelak-required-star';star.setAttribute('aria-hidden','true');caption.append(star);
+  tradeSearch.type='search';tradeSearch.required=true;tradeSearch.autocomplete='off';tradeSearch.placeholder='جست‌وجو: نقاشی، تعمیرگاه، آرایشگاه…';tradeSearch.setAttribute('aria-label','جست‌وجوی رستهٔ شغلی');tradeSearch.setAttribute('aria-controls',id);tradeSearch.setAttribute('aria-expanded','false');
+  inputRow.className='pelak-store-trade-input';toggle.setAttribute('aria-label','نمایش فهرست کامل رسته‌ها');toggle.setAttribute('aria-controls',id);toggle.setAttribute('aria-expanded','false');
+  matches.id=id;matches.className='pelak-store-trade-matches';matches.setAttribute('aria-label','نتایج جست‌وجوی رسته');matches.hidden=true;
+  const empty=node('p','رسته‌ای پیدا نشد. عبارت دیگری بنویس.');
+  function validity(){tradeSearch.setCustomValidity(select.value?'':'یک رسته را از نتایج انتخاب کن.');}
+  function closeTrades(){matches.hidden=true;tradeSearch.setAttribute('aria-expanded','false');toggle.setAttribute('aria-expanded','false');}
+  function syncSelection(){tradeSearch.value=tradeById[select.value]?.label||'';validity();closeTrades();}
+  function pickTrade(id){if(!allowed.has(id))return;select.value=id;syncSelection();tradeSearch.focus();closeTrades();select.dispatchEvent(new Event('change',{bubbles:true}));}
+  function openTrades(query=''){
+   matches.replaceChildren();const found=findTrades(query).filter(t=>allowed.has(t.id));
+   for(const t of found){const choice=btn(t.label,()=>pickTrade(t.id));choice.dataset.tradeId=t.id;choice.setAttribute('aria-pressed',String(select.value===t.id));choice.append(node('small',tradeGroups.find(g=>g.id===t.group)?.label||''));matches.append(choice);}
+   if(!found.length)matches.append(empty);
+   matches.hidden=false;tradeSearch.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');matches.scrollTop=0;
+  }
+  tradeSearch.addEventListener('focus',()=>{if(matches.hidden)openTrades(select.value?'':tradeSearch.value);});
+  tradeSearch.addEventListener('click',()=>{if(matches.hidden)openTrades(select.value?'':tradeSearch.value);});
+  tradeSearch.addEventListener('input',()=>{select.value='';validity();openTrades(tradeSearch.value);});
+  tradeSearch.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeTrades();}else if(e.key==='ArrowDown'){e.preventDefault();if(matches.hidden)openTrades(select.value?'':tradeSearch.value);matches.querySelector('button')?.focus();}else if(e.key==='Enter'&&!matches.hidden){e.preventDefault();const choices=matches.querySelectorAll('button');if(choices.length===1)choices[0].click();else choices[0]?.focus();}});
+  matches.addEventListener('keydown',e=>{const choices=[...matches.querySelectorAll('button')],i=choices.indexOf(e.target);if(e.key==='Escape'||e.key==='ArrowUp'&&i===0){e.preventDefault();e.stopPropagation();tradeSearch.focus();if(e.key==='Escape')closeTrades();}else if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();choices[Math.max(0,Math.min(choices.length-1,i+(e.key==='ArrowDown'?1:-1)))]?.focus();}});
+  // Safari touch buttons may not receive focus; keep the list alive until their click.
+  matches.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault();});
+  toggle.addEventListener('pointerdown',e=>e.preventDefault());
+  tradeField.addEventListener('focusout',e=>{if(!tradeField.contains(e.relatedTarget))closeTrades();});
+  select.addEventListener('change',syncSelection);
+  const inputLabel=node('label');inputLabel.className='pelak-store-trade-label';inputLabel.append(caption,tradeSearch);
+  inputRow.append(inputLabel,toggle);tradeField.append(inputRow,select,matches);syncSelection();return tradeField;
+ }
  const form=node('form'),list=node('div'),status=node('p'),title=node('input'),province=node('select'),city=node('select'),detailBox=node('div'),intent=node('select'),amount=node('input');
  const isPriced=canWant;
  const buyerFields={services:categoryFields.services,car_wanted:categoryFields.car_wanted,motor:['مدل موردنظر','حدود سال ساخت','توضیحات'],parts:['نام قطعه','سازگار با چه خودرویی؟','وضعیت موردنظر','توضیحات'],property:['نوع درخواست خرید یا اجاره','نوع ملک','محله','متراژ موردنظر','تعداد اتاق','حداکثر ودیعه (تومان)','حداکثر اجاره ماهانه (تومان)','توضیحات'],stay:['نوع اقامتگاه','ظرفیت','تاریخ مدنظر','توضیحات']};
@@ -103,7 +139,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  const amountLabel=node('label');const amountText=node('span');amountLabel.append(amountText,amount);
  function paintFields(values={}){
   details=Object.fromEntries((canWant&&intent.value==='wanted'?buyerFields[k]:offerFields).map(s=>[s,draftField(s,values[s])]));
-  detailBox.replaceChildren(...Object.entries(details).map(([s,a])=>{a.value=typeof values[s]==='string'?values[s]:'';return field(goods&&s==='شرح خدمات'?'شرح کالا و محصول':goods&&s==='محدودهٔ خدمت'?'محدودهٔ عرضه':s,a);}));
+  detailBox.replaceChildren(...Object.entries(details).map(([s,a])=>{a.value=typeof values[s]==='string'?values[s]:'';return s==='رستهٔ شغلی'&&a.tagName==='SELECT'?searchableTrade(a):field(goods&&s==='شرح خدمات'?'شرح کالا و محصول':goods&&s==='محدودهٔ خدمت'?'محدودهٔ عرضه':s,a);}));
   amountText.textContent=intent.value==='wanted'?'حداکثر بودجه (تومان، اختیاری)':k==='services'?(goods?'قیمت پیشنهادی (تومان، اختیاری)':'دستمزد تقریبی (تومان، اختیاری)'):k==='property'?'قیمت فروش (تومان، اختیاری)':'قیمت پیشنهادی (تومان، اختیاری)';
   amountLabel.hidden=!isPriced;
   if(k==='property'){const deal=details['نوع معامله']||details['نوع درخواست خرید یا اجاره'];const adapt=()=>{const rental=deal?.value==='رهن و اجاره';amountLabel.hidden=rental;for(const [name,input] of Object.entries(details))if(/ودیعه|اجاره ماهانه/.test(name))input.closest('label').hidden=!rental;};deal?.addEventListener('change',adapt);adapt();}

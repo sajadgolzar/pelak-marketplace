@@ -40,7 +40,7 @@ jobs:
         env:
           PELAK_ENGINE: ${{matrix.engine}}
       - if: matrix.engine == 'chromium'
-        run: node tests/street-point-map.e2e.mjs && node tests/street-map-preview.e2e.mjs && node tests/auto-public-point.e2e.mjs && node tests/registration-location.e2e.mjs && QA_MAP=1 QA_CASE=services QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
+        run: node tests/street-point-map.e2e.mjs && node tests/street-map-preview.e2e.mjs && node tests/auto-public-point.e2e.mjs && node tests/registration-location.e2e.mjs && QA_MAP=1 QA_CASE=services QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs && QA_MAP=1 QA_TRADE_GOODS=1 QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
       - run: node scripts/qa-shared-card-scale.cjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
