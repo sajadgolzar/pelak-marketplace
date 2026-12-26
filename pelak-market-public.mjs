@@ -95,6 +95,7 @@ export async function marketCover(rawId,fetcher=defaultFetch,now=Date.now(),phot
  const headers={'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'};
  const reply=status=>new Response(null,{status,headers});
  if(!validId(rawId)||!Number.isInteger(photoIndex)||photoIndex<0||photoIndex>=8)return reply(404);
+ const publicationStart=performance.now();
  try{
   const id=rawId.toLowerCase(),abort=signal();
   const rows=await query('ad',{select:META_FIELDS.ad+',title,city,photo_paths',id:'eq.'+id,limit:'1'},fetcher,abort);
@@ -106,7 +107,7 @@ export async function marketCover(rawId,fetcher=defaultFetch,now=Date.now(),phot
   if(!path)return reply(404);
   if(cardOptions?.strict&&relay){
    const expiry=row.expires_at===null?Infinity:Date.parse(row.expires_at);
-   return strictPublicCardPreview({path,bucket:'pelak-category-photos',width:previewWidth,expires:expiry,version:row.published_at,acceptWebp:cardOptions.acceptWebp===true,cache:cardOptions.cache,fetcher,now});
+   return strictPublicCardPreview({path,bucket:'pelak-category-photos',width:previewWidth,expires:expiry,version:row.published_at,acceptWebp:cardOptions.acceptWebp===true,cache:cardOptions.cache,fetcher,now,publicationMs:performance.now()-publicationStart});
   }
   // Card rescue uses the same bounded thumbnail size as the direct card request.
   // The exact approved, non-expired attachment and no-store relay checks above remain mandatory.

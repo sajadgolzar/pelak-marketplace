@@ -92,12 +92,25 @@ export function createRevalidatedPreviewCache({maxBytes=4*1024*1024,maxEntries=3
  });
 }
 export const publicCardPreviewCache=createRevalidatedPreviewCache();
-export async function strictPublicCardPreview({path,bucket,width,expires,version,acceptWebp=false,cache=publicCardPreviewCache,fetcher,now=Date.now()}){
+// Coarse timing of already authorized public previews only. No path, token,
+// failure existence details, or private information are emitted. A cache hit
+// has no signing/transform timings, since no upstream media was requested.
+const previewClock=()=>performance.now();
+function publishPreviewTiming(response,measurements){
+ if(!response?.ok)return response;
+ const headers=new Headers(response.headers);
+ const timing=measurements.filter(([,v])=>Number.isFinite(v)&&v>=0).map(([name,v])=>name+';dur='+Math.round(v)).join(', ');
+ if(timing)headers.set('Server-Timing',timing);
+ return new Response(response.body,{status:response.status,statusText:response.statusText,headers});
+}
+export async function strictPublicCardPreview({path,bucket,width,expires,version,acceptWebp=false,cache=publicCardPreviewCache,fetcher,now=Date.now(),publicationMs}){
  const fail=()=>new Response(null,{status:503,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Pelak-Photo-Result':'preview-unavailable'}});
  if(!firstPath([path])||!buckets.has(bucket)||![480,640].includes(width)||!(expires>now))return fail();
  const key=JSON.stringify([bucket,path,width,version??'',acceptWebp]);
- return cache.getOrLoad(key,{now,expires},async()=>{
-  const signed=await publicListingPreview([path],fetcher,{bucket,thumbnail:true,thumbnailWidth:width});
-  return signed?relayPublicListingPhoto(signed,fetcher,{acceptWebp,maxBytes:512*1024}):fail();
+ let signMs,mediaMs;const start=previewClock();
+ const response=await cache.getOrLoad(key,{now,expires},async()=>{
+  const signStart=previewClock();const signed=await publicListingPreview([path],fetcher,{bucket,thumbnail:true,thumbnailWidth:width});signMs=previewClock()-signStart;
+  if(!signed)return fail();const mediaStart=previewClock();const result=await relayPublicListingPhoto(signed,fetcher,{acceptWebp,maxBytes:512*1024});mediaMs=previewClock()-mediaStart;return result;
  });
+ return publishPreviewTiming(response,[['publication',publicationMs],['sign',signMs],['media',mediaMs],['preview',previewClock()-start]]);
 }
