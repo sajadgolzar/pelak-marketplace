@@ -103,5 +103,8 @@
     "message_id": 33,
     "rows": 220,
     "status": "sent"
+  },
+  "2026-12-26:local": {
+    "status": "attempting"
   }
 }
