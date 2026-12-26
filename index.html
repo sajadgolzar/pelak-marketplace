@@ -1965,8 +1965,10 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
   const width=media.getBoundingClientRect().width;if(!width)return;
   const target=wrap(displayed+(dx>0?1:-1)),e=entries.get(target),neighbor=valid(e)&&e.ready&&e.img?.complete&&e.img.naturalWidth?e.img:null;
   if(!drag||drag.image!==image||drag.neighbor!==neighbor){feedback(0);drag={image,transform:image.style.transform,transition:image.style.transition,neighbor,neighborStyle:neighbor?.style.cssText};if(neighbor){const r=image.getBoundingClientRect(),b=media.getBoundingClientRect(),fit=win.getComputedStyle(image).objectFit;neighbor.style.cssText='position:absolute;pointer-events:none;left:'+(r.left-b.left)+'px;top:'+(r.top-b.top)+'px;width:'+r.width+'px;height:'+r.height+'px;max-width:none;max-height:none;object-fit:'+fit+';z-index:1;transition:none;';neighbor.setAttribute('aria-hidden','true');neighbor.hidden=false;media.append(neighbor);}}
-  const shift=Math.sign(dx)*Math.min(Math.abs(dx),neighbor?width:Math.min(width*.12,16));
-  showWave('drag',dx);image.style.transition='none';image.style.transform='translate3d('+shift+'px,0,0)';
+  // Never drag the old image into an empty slot and snap it back when a slow next photo is still decoding.
+  // The directional wave acknowledges intent until a real decoded neighbor can move with the finger.
+  const shift=neighbor?Math.sign(dx)*Math.min(Math.abs(dx),width):0;
+  showWave('drag',dx);if(neighbor){image.style.transition='none';image.style.transform='translate3d('+shift+'px,0,0)';}
   if(neighbor)neighbor.style.transform='translate3d('+(shift+(dx<0?width:-width))+'px,0,0)';
  }
  function paint(i,candidate,e,n,direction=0){
