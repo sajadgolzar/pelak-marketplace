@@ -73,7 +73,7 @@ export async function listingCover(id,fetcher=(...args)=>globalThis.fetch(...arg
   // Card rescue uses the same bounded thumbnail size as the direct card request.
   // The exact approved, non-expired attachment and no-store relay checks above remain mandatory.
   // Full-resolution details and explicit compatibility fallback retain the existing original route.
-  if(relay&&(previewWidth===480||previewWidth===640)){
+  if(relay&&[320,400,480,640].includes(previewWidth)){
    const preview=await publicListingPreview(paths,fetcher,{thumbnail:true,thumbnailWidth:previewWidth});
    if(preview){const response=await relayPublicListingPhoto(preview,fetcher);if(response.ok)return response;}
   }
