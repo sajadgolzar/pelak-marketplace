@@ -22,19 +22,6 @@ function bindCityInput(input){
  country?.addEventListener('change',()=>{input.value='';picker.reset();sync();});
  input.form?.addEventListener('reset',()=>queueMicrotask(()=>{picker.reset();sync();}));
  function invalid(){sync();if(domestic&&!picker.valid())return !province.value?province:city;if(!domestic&&!input.value.trim())return input;return null;}
-
- // Vehicle editor: map is a transient street preview, while validated city/province fields remain the stored location.
- if(input.id==='city'&&input.closest('#listingForm')){
-  const button=doc.createElement('button'),mapRoot=doc.createElement('div');button.type='button';button.className='pelak-map-launch';button.textContent='مشاهده موقعیت روی نقشه';button.setAttribute('aria-expanded','false');mapRoot.hidden=true;let dispose=null,opening=false;
-  wrap.append(button,mapRoot);
-  const close=()=>{dispose?.();dispose=null;mapRoot.hidden=true;button.setAttribute('aria-expanded','false');};
-  button.onclick=async()=>{if(opening)return;if(!mapRoot.hidden){close();return;}mapRoot.hidden=false;button.setAttribute('aria-expanded','true');mapRoot.textContent='در حال آماده‌سازی نقشه…';opening=true;try{
-   const mod=await import('/pelak-geography-map.mjs?v=4');if(!wrap.isConnected||country?.value!=='ایران')return;
-   const control=await mod.mountGeographyMap(mapRoot,{registration:true,read:()=>({province:province.value,city:city.value,neighborhood:''}),onChoose:next=>{province.value=next.province;province.dispatchEvent(new Event('change',{bubbles:true}));city.value=next.city;city.dispatchEvent(new Event('change',{bubbles:true}));}});
-   if(mapRoot.hidden||country?.value!=='ایران')control?.();else dispose=control;
-  }catch{mapRoot.textContent='نقشه فعلاً در دسترس نیست؛ انتخاب استان و شهر همچنان ممکن است.';}finally{opening=false;}};
-  province.addEventListener('change',()=>dispose?.refresh?.());city.addEventListener('change',()=>dispose?.refresh?.());country?.addEventListener('change',close);input.form?.addEventListener('reset',close);
- }
  const control={sync,invalid};legacy.set(input,control);sync();return control;
 }
 function legacyInvalid(id){const input=document.getElementById(id);return input?bindCityInput(input)?.invalid()??null:null;}
@@ -61,7 +48,7 @@ function mount(){
   const clearScope=()=>{scope={province:province.value,city:city.value};disposeMap?.refresh?.();};
   function onChoose(next){province.value=next.province;search.value='';updateCities(next.city);scope={...next};}
   province.onchange=()=>{search.value='';updateCities();clearScope();};search.oninput=()=>{const old=city.value;updateCities(old);if(old!==city.value)clearScope();};city.onchange=()=>{note.textContent=registry.state({province:province.value,city:city.value}).ambiguous?'برخی آگهی‌های قدیمی شهرهای هم‌نام به‌دقت تفکیک نمی‌شوند.':'';clearScope();};updateCities(chosen.city);
-  mapButton.onclick=async()=>{if(loadingMap)return;mapRoot.hidden=!mapRoot.hidden;if(mapRoot.hidden){mapButton.textContent='انتخاب محله یا روی نقشه';return;}mapButton.textContent='بستن نقشه';if(disposeMap){disposeMap.refresh();return;}loadingMap=true;mapRoot.textContent='در حال آماده‌سازی نقشه محلی…';try{const m=await import('/pelak-geography-map.mjs?v=4');if(!dialog.isConnected)return;disposeMap=await m.mountGeographyMap(mapRoot,{read,onChoose,registry});}catch{mapRoot.textContent='نقشه فعلاً در دسترس نیست؛ انتخاب استان و شهر همچنان قابل استفاده است.';}finally{loadingMap=false;}};
+  mapButton.onclick=async()=>{if(loadingMap)return;mapRoot.hidden=!mapRoot.hidden;if(mapRoot.hidden){mapButton.textContent='انتخاب محله یا روی نقشه';return;}mapButton.textContent='بستن نقشه';if(disposeMap){disposeMap.refresh();return;}loadingMap=true;mapRoot.textContent='در حال آماده‌سازی نقشه محلی…';try{const m=await import('/pelak-geography-map.mjs?v=5');if(!dialog.isConnected)return;disposeMap=await m.mountGeographyMap(mapRoot,{read,onChoose,registry});}catch{mapRoot.textContent='نقشه فعلاً در دسترس نیست؛ انتخاب استان و شهر همچنان قابل استفاده است.';}finally{loadingMap=false;}};
   apply.onclick=()=>{store.set(read());dialog.close();};const head=el('div');head.className='pelak-location-dialog-head';head.append(title,close);dialog.append(head,el('label','استان'),province,el('label','شهر'),search,city,note,mapButton,mapRoot,apply);document.body.append(dialog);dialog.addEventListener('close',()=>{disposeMap?.();dialog.remove();select.focus();},{once:true});dialog.showModal();
   if(chosen.neighborhood||chosen.radiusKm)mapButton.click();};
  if(new URLSearchParams(location.search).get('pelakGeo')==='1')queueMicrotask(()=>{select.click();const u=new URL(location.href);u.searchParams.delete('pelakGeo');history.replaceState(null,'',u.pathname+u.search+u.hash);});
