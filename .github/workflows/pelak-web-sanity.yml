@@ -14,6 +14,10 @@ on:
       - '_routes.json'
       - 'functions/api/public-all-feed.js'
       - 'tests/public-all-feed.test.mjs'
+      - 'pelak-listing-preview.mjs'
+      - 'pelak-public-ads.mjs'
+      - 'pelak-market-public.mjs'
+      - 'tests/public-preview-cache.test.mjs'
       - 'pelak-google-sale-funnel.js'
       - 'tests/google-sale-funnel.test.mjs'
       - 'pelak-platform-downloads.js'
@@ -32,6 +36,10 @@ on:
       - '_routes.json'
       - 'functions/api/public-all-feed.js'
       - 'tests/public-all-feed.test.mjs'
+      - 'pelak-listing-preview.mjs'
+      - 'pelak-public-ads.mjs'
+      - 'pelak-market-public.mjs'
+      - 'tests/public-preview-cache.test.mjs'
       - 'pelak-google-sale-funnel.js'
       - 'tests/google-sale-funnel.test.mjs'
       - 'pelak-platform-downloads.js'
@@ -85,6 +93,8 @@ jobs:
         run: node --test tests/google-sale-funnel.test.mjs
       - name: Test public feed privacy, fallback and deployed edge route
         run: node --test tests/public-all-feed.test.mjs
+      - name: Test strict preview cache and non-sensitive server timing
+        run: node --test tests/public-preview-cache.test.mjs
       - name: Verify website entrypoints exist
         run: |
           set -euo pipefail
