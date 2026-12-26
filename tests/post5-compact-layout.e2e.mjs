@@ -99,7 +99,7 @@ try{
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
   if(width===390&&!pwa){
-   const pill=defaultMarket.locator('.pelak-real-store-pill');const pathBefore=await pill.locator('img').getAttribute('src');await pill.click();const profilePhoto=defaultMarket.locator('img.pelak-storefront-avatar');await profilePhoto.waitFor({state:'visible'});assert.equal(new URL(await profilePhoto.getAttribute('src')).pathname,new URL(pathBefore).pathname,'same profile photo in ticker and storefront');await saveShot('stage76-merchant-avatar-profile');
+   const pill=defaultMarket.locator('.pelak-real-store-pill');const pathBefore=await pill.locator('img').getAttribute('src');await pill.click();const profilePhoto=defaultMarket.locator('.pelak-store-profile-avatar img');await profilePhoto.waitFor({state:'visible'});assert.equal(new URL(await profilePhoto.getAttribute('src')).pathname,new URL(pathBefore).pathname,'same profile photo in ticker and storefront');await saveShot('stage76-merchant-avatar-profile');
    legacyShop=true;await p.locator('#pelakRealCategoryTabs [data-category=services]').click();await defaultMarket.locator('.pelak-real-store-pill').waitFor({state:'visible'});assert.match(await defaultMarket.locator('.pelak-real-store-pill').innerText(),/فروشگاه آزمایشی/);assert.equal(await defaultMarket.locator('.pelak-real-store-pill img').isVisible(),false);assert.equal(await defaultMarket.locator('.pelak-real-store-pill svg').isVisible(),true);legacyShop=false;
    await p.goto(origin+'/services/?section=goods',{waitUntil:'domcontentloaded'});
    const stand=p.locator('#pelakStandaloneToolbar');await stand.locator('input').waitFor();

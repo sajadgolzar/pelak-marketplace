@@ -1,3 +1,4 @@
+import {storefrontTradeLabel,storefrontIcon,storefrontCountLabel} from './pelak-storefront-profile.mjs';
 import {mountPublishedPoint} from '../../pelak-public-point.mjs';
 import {marketGroupForRow} from './pelak-market-groups.mjs';
 import '../../pelak-public-card-core.js';
@@ -103,9 +104,22 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
 .pelak-category-contact-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
 .pelak-category-contact-choices>a{display:flex;justify-content:center;align-items:center;gap:6px;min-height:46px;box-sizing:border-box;padding:9px 6px;border:1px solid #dce5ed;border-radius:10px;background:#f1f5f9;color:#173451;font-weight:800;font-size:14px;text-decoration:none!important}
 .pelak-category-contact-choices svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
-.pelak-category-card:not(.pelak-category-card--full):is(.pelak-category-card--no-media,.pelak-category-card--store){display:grid;grid-template-columns:100px minmax(0,1fr);align-items:start;padding:9px!important}
-.pelak-category-card:not(.pelak-category-card--full):is(.pelak-category-card--no-media,.pelak-category-card--store) .pelak-category-card-media{width:100px;height:100px;border-radius:10px;aspect-ratio:1}
-.pelak-category-card:not(.pelak-category-card--full):is(.pelak-category-card--no-media,.pelak-category-card--store) .pelak-category-card-copy{padding:2px 10px}
+.pelak-category-card:not(.pelak-category-card--full).pelak-category-card--no-media:not(.pelak-category-card--store){display:grid;grid-template-columns:100px minmax(0,1fr);align-items:start;padding:9px!important}
+.pelak-category-card:not(.pelak-category-card--full).pelak-category-card--no-media:not(.pelak-category-card--store) .pelak-category-card-media{width:100px;height:100px;border-radius:10px;aspect-ratio:1}
+.pelak-category-card:not(.pelak-category-card--full).pelak-category-card--no-media:not(.pelak-category-card--store) .pelak-category-card-copy{padding:2px 10px}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-category-card--store.pelak-shared-public-card.pelak-compact-card{grid-template-columns:40% minmax(0,1fr)!important;padding:0!important;border-color:#e1e7ee!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-category-card--store.pelak-shared-public-card.pelak-compact-card>.pelak-shared-card-media{border-radius:0!important;background:#eaf0f6!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-category-card--store.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-media>img{inset:7px;width:calc(100% - 14px)!important;height:calc(100% - 14px)!important;border-radius:11px;background:#fff}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-category-card--store.pelak-shared-public-card.pelak-compact-card>.pelak-shared-card-body{padding:10px 10px 6px!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-category-card--store.pelak-shared-public-card.pelak-compact-card>.pelak-shared-card-footer{margin:0!important;padding:5px 7px!important;border-color:#e1e7ee!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-category-card--store.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-actions .pelak-category-open{flex:1 1 0!important;min-width:44px!important;border:0!important}
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-category-card--store.pelak-shared-public-card.pelak-compact-card .pelak-store-share{flex:0 0 44px!important;width:44px!important;min-height:44px!important;background:transparent!important;color:#10233f!important;border:0!important;display:grid;place-items:center}
+.pelak-category-card--store .pelak-store-share svg,.pelak-category-card--store .pelak-store-location svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
+.pelak-category-card--store .pelak-store-location svg{width:15px;height:15px;flex:none}
+.pelak-category-card--store .pelak-store-location{display:flex;align-items:center;gap:4px;color:#51657e;font-size:12px}
+.pelak-category-card--store .pelak-store-trade{font-size:13px;font-weight:650;color:#36516d}
+.pelak-category-card--store .pelak-store-count{color:#10496b;font-weight:750;font-size:13px}.pelak-category-card--store .pelak-store-count:empty{display:none}
+.pelak-category-card--store .pelak-category-share-note:not(:empty){flex-basis:100%}
 .pelak-paper-grid .pelak-category-card{width:100%}
 @media(max-width:720px){.pelak-category-catalog-grid,.pelak-paper-grid{grid-template-columns:minmax(0,1fr)!important}.pelak-category-card:not(.pelak-category-card--full){box-shadow:none}.pelak-category-card-copy h3{font-size:16px}.pelak-category-dialog{width:calc(100% - 16px);max-width:calc(100% - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);padding:10px}.pelak-category-card--full .pelak-category-card-media{min-height:170px}.pelak-category-card--full.pelak-category-card--no-media .pelak-category-card-media{min-height:88px}}
 /* Match public vehicle cards without attaching the vehicle-only card handlers.
@@ -175,7 +189,8 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  const gallery=source.length&&db?.storage?.from?PublicCard.mountGallery({media,paths:source,signer,full,prime,primeOriginals:full&&!store,image,makeImage,counter:source.length>1?counter:null,retry:status,onAuthChanged(){discardPoster();fallback.hidden=false;},visible:()=>card.isConnected&&!closed, onPaint(candidate,i){image=candidate;fallback.hidden=true;discardPoster();status.hidden=true;},onLoading(i,shown){if(shown<0&&!poster)fallback.hidden=false;}}):null;
 
  const copy=el('div');copy.className='pelak-category-card-copy';const title=el('h3',row.title??row.name??'');title.dir='auto';if(category==='auto'&&!full&&idPattern.test(String(row.id))){const a=el('a',title.textContent);a.href='https://pelakauto.ir/ads/'+String(row.id).toLowerCase()+'/';a.style.color='inherit';a.style.textDecoration='none';title.replaceChildren(a);}copy.append(title);if(category!=='auto'){
-  if(full||store)copy.append(el('p',[row.city,categoryName,row.intent==='wanted'?wantedName:null].filter(Boolean).join(' · ')));
+  if(store){const trade=el('p',storefrontTradeLabel({...row,category})),place=el('p'),count=el('p',storefrontCountLabel(row.activeCount));trade.className='pelak-store-trade';place.className='pelak-store-location';count.className='pelak-store-count';const text=[row.city,row.neighborhood].filter(Boolean).join('، ');if(text)place.append(storefrontIcon(document,'pin'),document.createTextNode(text));else place.hidden=true;copy.append(trade,place,count);}
+  else if(full)copy.append(el('p',[row.city,categoryName,row.intent==='wanted'?wantedName:null].filter(Boolean).join(' · ')));
   else{const chips=el('div');chips.className='pelak-category-chips';for(const value of [categoryName,row.city,row.intent==='wanted'?wantedName:null].filter(Boolean))chips.append(el('span',value));copy.append(chips);}
  }
  if(category==='auto'&&!full){const specs=[row.make,row.model,row.year].filter(Boolean);if(specs.length)copy.append(el('p',specs.join(' · ')));const chips=el('div');chips.className='pelak-category-car-chips pelak-category-chips';for(const value of [row.country,row.city,({'ready_delivery':'آماده تحویل','preorder':'پیش‌فروش'}[row.vehicle_status]||(/^[\u0600-\u06ff\s]+$/.test(row.vehicle_status||'')?row.vehicle_status:null)),row.mileage_km==null?null:Number(row.mileage_km).toLocaleString('fa-IR')+' کیلومتر'].filter(Boolean)){const label=el('span',value);chips.append(label);}copy.append(chips);}
@@ -206,7 +221,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(link);feedback.textContent='لینک کپی شد';return;}}catch{}
    if(!field){field=el('input');field.readOnly=true;field.setAttribute('aria-label','لینک آگهی');(shareBar||menuActions).append(field);}field.value=link;field.focus();field.select();feedback.textContent='لینک آمادهٔ کپی است.';
   });
-  if(shareBar){b.className='pelak-category-share';b.setAttribute('aria-label','اشتراک‌گذاری');b.title='اشتراک‌گذاری';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d','M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10');svg.append(p);b.replaceChildren(svg);}
+  if(store){b.className='pelak-store-share pelak-category-share';b.setAttribute('aria-label','اشتراک‌گذاری');b.title='اشتراک‌گذاری';b.replaceChildren(storefrontIcon(document,'share'));}else if(shareBar){b.className='pelak-category-share';b.setAttribute('aria-label','اشتراک‌گذاری');b.title='اشتراک‌گذاری';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d','M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10');svg.append(p);b.replaceChildren(svg);}
   (shareBar||menuActions).append(feedback,b);
  }
  let reportButton=null;const enableReport=()=>{if(closed||reportButton||!full||store||category==='auto'||!idPattern.test(String(row.id))||!window.PelakCategorySafetyReady)return;reportButton=btn('گزارش',()=>void showCategoryReport(db,row.id));reportButton.setAttribute('aria-label','گزارش تخلف آگهی');menuActions.append(reportButton);};

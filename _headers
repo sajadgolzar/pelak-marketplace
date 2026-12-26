@@ -29,3 +29,8 @@
   Cache-Control: no-cache, must-revalidate
 /pelak-startup-intro.js
   Cache-Control: no-cache, must-revalidate
+
+/pelak-showroom-profile.js
+  Cache-Control: no-cache, must-revalidate
+/pelak-showroom-inventory.js
+  Cache-Control: no-cache, must-revalidate

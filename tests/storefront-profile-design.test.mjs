@@ -1,0 +1,8 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {activeStorefrontCounts,storefrontTradeLabel,storefrontCountLabel} from '../staging/category-listings/pelak-storefront-profile.mjs';
+const a='aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa',b='bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb',id='cccccccc-cccc-cccc-cccc-cccccccccccc';
+test('uses canonical trade label, known category fallback and real zero',()=>{assert.notEqual(storefrontTradeLabel({category:'business',trade_key:'craftshop'}),'کسب‌وکار');assert.equal(storefrontTradeLabel({category:'property'}),'مشاور املاک');assert.equal(storefrontCountLabel(0),'۰ آگهی فعال');assert.equal(storefrontCountLabel(null),'');});
+function client(response){let calls=0;const db={from(t){calls++;assert.equal(t,'pelak_category_public_listings');const q={select(c,o){assert.equal(c,'id,storefront_id');assert.equal(o.count,'exact');return q;},in(c,v){assert.equal(c,'storefront_id');assert.deepEqual(v,[a,b]);return q;},eq(c,v){assert.equal(c,'intent');assert.equal(v,'offer');return q;},or(){return q;},order(){return q;},range(){return Promise.resolve(response);}};return q;}};return {db,calls:()=>calls};}
+test('batch exact counts only once per page; zero confirmed',async()=>{const f=client({count:1,data:[{id,storefront_id:a}]});const r=await activeStorefrontCounts(f.db,[{id:a},{id:b}]);assert.equal(f.calls(),1);assert.deepEqual([...r],[[a,1],[b,0]]);});
+test('failed, capped, incomplete response never displays invented count',async()=>{for(const r of [{error:{}},{count:3001,data:[]},{count:2,data:[{id,storefront_id:a}]}])assert.equal((await activeStorefrontCounts(client(r).db,[{id:a},{id:b}])).size,0);});

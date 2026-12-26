@@ -1,3 +1,4 @@
+import {activeStorefrontCounts,storefrontCountLabel,createStorefrontProfile,shareStorefront,storefrontIcon} from './pelak-storefront-profile.mjs';
 import {draftPublicPointFields,publicPointReady,publicPointFields,mountPublicPointPicker,mountPublishedPoint} from '../../pelak-public-point.mjs';
 import {storefrontPublicScope} from './pelak-storefront-routing.mjs';
 import {restoreBrowseField} from './pelak-browse-filters.mjs';
@@ -104,7 +105,7 @@ export function storefrontAPI(db){
 }
 export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,location,heading,initialFilters={},onRegister}){
  const k=key(category),api=storefrontAPI(db),message=el('p'),grid=el('div'),detail=el('section'),registration=el('section'),search=el('input'),city=el('input'),suggestions=el('div');
- let active=true,epoch=0,offset=0,timer=null,cleanup=null,cards=[],inventoryCleanup=null,storePointCleanup=null;
+ let active=true,epoch=0,offset=0,timer=null,cleanup=null,cards=[],inventoryCleanup=null,storePointCleanup=null,profileCleanup=null;const countsById=new Map();
  search.type='search';search.placeholder=k==='business'?'جست‌وجوی نام یا رستهٔ کسب‌وکار':'جست‌وجوی نام';search.setAttribute('aria-label','جست‌وجوی کسب‌وکار');
  city.type='search';city.placeholder='شهر (اختیاری)';city.setAttribute('aria-label','شهر');message.setAttribute('role','status');
  suggestions.className='pelak-category-subtabs pelak-storefront-trade-suggestions';suggestions.setAttribute('aria-label','رسته‌های مرتبط');
@@ -112,13 +113,18 @@ export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,l
  const more=btn('فروشگاه‌های بیشتر',()=>{});more.onclick=null;const pager=bindNearEnd(more,fetchPage);
  function paintSuggestions(){suggestions.replaceChildren();if(k!=='business'||!search.value.trim()||sector.value)return;for(const t of findTrades(search.value).slice(0,6)){suggestions.append(btn(t.label,()=>{sector.value=t.id;search.value='';reset();}));}}
  function clearCards(){cards.splice(0).forEach(c=>c.dispose());grid.replaceChildren();}
- function openStore(x,card){++epoch;inventoryCleanup?.();inventoryCleanup=null;storePointCleanup?.();storePointCleanup=null;grid.hidden=true;pager.reset(false);const back=btn('بازگشت به فهرست',()=>{inventoryCleanup?.();inventoryCleanup=null;storePointCleanup?.();storePointCleanup=null;detail.replaceChildren();if(initialStoreId){initialStoreId=null;reset();}else{grid.hidden=false;pager.reset(more.dataset.available==='1');card?.node.querySelector('button')?.focus();}});
- const heading=el('h3',x.name);heading.tabIndex=-1;
- detail.replaceChildren(back,heading,el('p',[x.city,x.neighborhood,tradeById[x.trade_key]?.label].filter(Boolean).join(' · ')),el('p',x.description));
- const pointDetail=el('div');detail.append(pointDetail);void mountPublishedPoint(pointDetail,{db,table:pub,id:x.id,read:()=>({city:x.city,neighborhood:x.neighborhood})}).then(done=>{if(!active||!pointDetail.isConnected)done?.();else storePointCleanup=done;});
- if(validAvatar(x.avatar_path,x.id)){const photo=el('img');photo.alt='عکس پروفایل '+x.name;photo.className='pelak-storefront-avatar';photo.hidden=true;detail.prepend(photo);void api.avatarURL(x.avatar_path,x.id).then(url=>{if(active&&photo.isConnected&&url){photo.src=url;photo.hidden=false;}}).catch(()=>{});}
- if(digits.test(x.contact_phone??'')){const a=el('a','تماس با فروشگاه');a.href='tel:'+x.contact_phone;globalThis.PelakPublicCard.phoneButton?.(a,'تماس با فروشگاه');detail.append(a);}const stock=el('section');detail.append(stock);inventoryCleanup=mountCategoryCatalog(stock,db,{category:x.category==='business'?'services':k,storefrontId:x.id});heading.focus();}
- function draw(rows){for(const x of rows){if(geographicMatch(x,location)==='outside')continue;let card;card=createCategoryCard({...x,category:k},{db,category:k,store:true,onOpen:()=>openStore(x,card)});annotateGeography(card.node,x,location);cards.push(card);grid.append(card.node);}}
+ function closeProfile(){profileCleanup?.();profileCleanup=null;storePointCleanup?.();storePointCleanup=null;inventoryCleanup?.();inventoryCleanup=null;}
+ function openStore(x,card){++epoch;closeProfile();grid.hidden=true;directoryHead.hidden=true;suggestions.hidden=true;message.hidden=true;pager.reset(false);const back=btn('بازگشت به فهرست',()=>{closeProfile();detail.replaceChildren();directoryHead.hidden=false;suggestions.hidden=false;message.hidden=false;if(initialStoreId){initialStoreId=null;reset();}else{grid.hidden=false;pager.reset(more.dataset.available==='1');card?.node.querySelector('button')?.focus();}});back.className='pelak-store-back';
+ const profile=createStorefrontProfile(x,{db,kind:'store',key:x.id,count:countsById.get(x.id),avatarURL:validAvatar(x.avatar_path,x.id)?()=>api.avatarURL(x.avatar_path,x.id):null,onShare:feedback=>shareStorefront(x,'https://pelakauto.ir/market/shop/'+x.id.toLowerCase()+'/#share',feedback)});
+ profileCleanup=()=>profile.dispose();detail.replaceChildren(back,profile.node);
+ const pointDetail=el('div');pointDetail.className='pelak-store-map-slot';profile.node.append(pointDetail);void mountPublishedPoint(pointDetail,{db,table:pub,id:x.id,read:()=>({city:x.city,neighborhood:x.neighborhood})}).then(done=>{if(!active||!pointDetail.isConnected){done?.();return;}storePointCleanup=done;const button=pointDetail.querySelector('button');if(button){button.textContent='موقعیت';button.prepend(storefrontIcon(document,'pin'));profile.actions.append(button);}else pointDetail.remove();});
+ const stock=el('section');stock.append(el('h3','آگهی‌های فعال'));const inventory=el('div');stock.append(inventory);detail.append(stock);
+ inventoryCleanup=mountCategoryCatalog(inventory,db,{category:x.category==='business'?'services':k,storefrontId:x.id});profile.heading.focus();
+ void activeStorefrontCounts(db,[x]).then(counts=>{if(active&&profile.node.isConnected&&counts.has(x.id)){countsById.set(x.id,counts.get(x.id));profile.count(counts.get(x.id));}}).catch(()=>{});
+ }
+ function draw(rows){const visible=[];for(const x of rows){if(geographicMatch(x,location)==='outside')continue;let card;card=createCategoryCard({...x,category:k,activeCount:countsById.get(x.id)},{db,category:k,store:true,onOpen:()=>openStore(x,card)});annotateGeography(card.node,x,location);cards.push(card);grid.append(card.node);visible.push([x,card]);}
+ void activeStorefrontCounts(db,visible.map(([x])=>x)).then(counts=>{if(!active)return;for(const [x,card] of visible){if(!card.node.isConnected||!counts.has(x.id))continue;countsById.set(x.id,counts.get(x.id));const el=card.node.querySelector('.pelak-store-count');if(el)el.textContent=storefrontCountLabel(counts.get(x.id));}}).catch(()=>{});
+ }
  async function fetchPage(){
   const v=epoch,current=offset;message.textContent='در حال جست‌وجو…';
   try{const rows=await api.searchDirectory(k,{query:search.value,trade:k==='business'?sector.value:'',city:city.value,offset:current,limit:26,location});if(!active||v!==epoch)return false;
@@ -127,7 +133,7 @@ export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,l
    message.textContent=grid.children.length?'':'کسب‌وکار مرتبط ثبت و تأیید نشده است.';return rows.length>25;
   }catch(e){if(active&&v===epoch){message.textContent='دریافت کسب‌وکارها انجام نشد.';}throw e;}
  }
- function reset(){inventoryCleanup?.();inventoryCleanup=null;clearTimeout(timer);++epoch;offset=0;clearCards();detail.replaceChildren();grid.hidden=false;pager.reset();paintSuggestions();void pager.start();}
+ function reset(){closeProfile();directoryHead.hidden=false;suggestions.hidden=false;message.hidden=false;clearTimeout(timer);++epoch;offset=0;clearCards();detail.replaceChildren();grid.hidden=false;pager.reset();paintSuggestions();void pager.start();}
  function debounce(){clearTimeout(timer);epoch++;pager.reset(false);paintSuggestions();timer=setTimeout(reset,260);}
  search.addEventListener('input',debounce);city.addEventListener('input',debounce);sector.addEventListener('change',reset);
  installCategoryFormStyle(root.ownerDocument);
@@ -139,7 +145,7 @@ export function mountStorefrontDirectory(root,db,{category,initialStoreId=null,l
  root.replaceChildren(directoryHead,registration,suggestions,message,grid,more,detail);
  if(k==='stay')message.textContent='فهرست عمومی این بخش هنوز فعال نیست.';
  else if(initialStoreId&&/^[a-f0-9-]{36}$/i.test(initialStoreId)){const v=++epoch;message.textContent='در حال دریافت فروشگاه…';void storefrontAvatarReady(db).then(ready=>storefrontPublicScope(db.from(pub).select(publicCols(ready,'id,category,name,city,neighborhood,description,contact_phone,trade_key')),k).eq('id',initialStoreId).maybeSingle()).then(r=>{if(!active||epoch!==v)return;if(r.error||!r.data){message.textContent='فروشگاه در دسترس نیست.';return;}message.textContent='';openStore(r.data,null);}).catch(()=>{if(active)message.textContent='فروشگاه در دسترس نیست.';});}else reset();
- return ()=>{active=false;epoch++;clearTimeout(timer);pager.close();clearCards();inventoryCleanup?.();storePointCleanup?.();cleanup?.();root.replaceChildren();};
+ return ()=>{active=false;epoch++;clearTimeout(timer);pager.close();clearCards();closeProfile();cleanup?.();root.replaceChildren();};
 }
 export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=false,initialTrade=''}){
  const k=key(category),api=storefrontAPI(db),form=el('form'),status=el('p'),controls=el('div'),editor=el('div'),section=el('section'),grid=el('div');let row,active=true,busy=false,owner=null,registrationStarted=false,manageExisting=false,photoFile=null,photoRemove=false,objectURL='',photoReady=false,phoneBusy=false,pendingPhone='',avatarCleanupWarning=false;
