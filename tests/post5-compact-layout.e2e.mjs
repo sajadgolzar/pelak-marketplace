@@ -13,7 +13,15 @@ const server=createServer(async(req,res)=>{try{
  const u=new URL(req.url,'http://127.0.0.1'),relative=u.pathname.endsWith('/')?u.pathname+'index.html':u.pathname,f=path.resolve(root,'.'+relative);
  if(!f.startsWith(root+'/'))throw Error();
  const ext=path.extname(f),type={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'}[ext]||'application/octet-stream';
- res.setHeader('content-type',type);res.end(await readFile(f));
+  res.setHeader('content-type',type);
+ if(relative==='/index.html'){
+  const html=await readFile(process.env.PELAK_BRAND_BASELINE_HTML||f,'utf8');
+  // Deterministically exercise the real original asynchronous loader even if
+  // the brand-catalog wrapper has already mounted when this request resolves.
+  const marker='let pelakVehicleFeedTask=null;';assert.equal(html.split(marker).length,2);
+  return res.end(html.replace(marker,'window.qaRawVehicleLoad=loadPublic;'+marker));
+ }
+ res.end(await readFile(f));
 }catch{res.statusCode=404;res.end();}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
 const browser=await PW[engine].launch({...(engine==='chromium'&&process.env.PELAK_CHROME?{executablePath:process.env.PELAK_CHROME}:{}),...(engine==='chromium'?{args:['--no-sandbox','--disable-dev-shm-usage']}:{} )});
@@ -63,6 +71,22 @@ try{
 
   await p.goto(origin+'/?pelakCategory=auto',{waitUntil:'domcontentloaded'});
   await p.locator('#carsGrid .car-card').first().waitFor();await p.locator('#pelakRealCategoryTabs button').first().waitFor();
+  // The actual pre-wrapper feed loader must not erase the existing brand list.
+  // This is the deterministic race: a load started before wrapper installation
+  // completes after the brand picker already seeded its canonical options.
+  if(width===(engine==='chromium'?320:390)){
+   const race=await p.evaluate(async()=>{const make=document.getElementById('makeFilter'),brand='بی‌ام‌و';
+    const before=[...make.options].map(o=>o.value);const saved=make.value;
+    if(typeof window.qaRawVehicleLoad!=='function')throw Error('Missing original loader fixture');
+    const ok=await window.qaRawVehicleLoad();
+    return {before,after:[...make.options].map(o=>o.value),selected:make.value,saved,ok};
+   });
+   assert.equal(race.ok,true,'real original feed load completed');assert.ok(race.before.includes('بی‌ام‌و'),'initial canonical brand options present');
+   assert.ok(race.before.every(x=>race.after.includes(x)),JSON.stringify({error:'raw startup load erased canonical options',before:race.before.length,after:race.after.length,missing:race.before.filter(x=>!race.after.includes(x))}));
+   assert.equal(race.selected,race.saved);console.log(JSON.stringify({engine,width,earlyLoaderCanonicalBrands:race.before.length,after:race.after.length,preserved:true}));
+   if(process.env.QA_BRAND_RACE_ONLY==='1'){await ctx.close();break;}
+  }
+
   const toolbar=p.locator('#pelakSharedSearchToolbar'),toggle=p.locator('#pelakCompactFilterToggle'),loc=toolbar.locator('#pelakLocationBar .pelak-location-trigger');
   await loc.waitFor();assert.equal(await toolbar.locator('#pelakQuickQuery').count(),1);await p.waitForTimeout(500);assert.equal(await toggle.locator('[data-pelak-filter-count]').isVisible(),false,'no active filters at launch');assert.equal(await p.locator('#countryFilter').inputValue(),'','no implicit country search');assert.equal(await p.locator('#currencyFilter').inputValue(),'','no implicit currency search');
   const tabs=p.locator('#pelakRealCategoryTabs');assert.equal(await tabs.locator('button').count(),7);
