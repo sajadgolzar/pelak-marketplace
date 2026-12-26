@@ -1,3 +1,4 @@
+import {mountStorefrontFavorites,hookStorefrontModeration} from './pelak-storefront-social.mjs';
 import {createCategoryCard,openCategoryDetail} from './pelak-category-card.mjs';
 // Existing social UI, routed to the separately enabled category gateway.
 // No placeholders or writes until actual capability and published-listing stats succeed.
@@ -44,12 +45,13 @@ function mountFavorites({db,host,onLogin}={}){
  function reload(){if(disposed)return;epoch++;void load();}
  (async()=>{try{if(!await ready(db)||!await auth(db)||disposed)return;host.replaceChildren(heading,status,list);host.hidden=false;window.addEventListener('pelak:category-bookmark',reload);reload();}catch(_){dispose();}})();return {dispose};
 }
-if(typeof window!=='undefined'){window.PelakCategorySocial={bind,mountFavorites};window.dispatchEvent(new Event('pelak:category-social-ready'));}
+if(typeof window!=='undefined'){window.PelakCategorySocial={bind,mountFavorites,mountStorefrontFavorites};window.dispatchEvent(new Event('pelak:category-social-ready'));}
 export {bind,mountFavorites};
 
 // Integrate reported comments into the existing admin Reports screen, not a new tab.
 const adminHooks=new WeakSet();
 function hookCategorySocialModeration(db){
+ hookStorefrontModeration(db);
  if(!db?.rpc||adminHooks.has(db))return;adminHooks.add(db);
  let role=null,section='',generation=0,root=null;
  const allowed=()=>['super_admin','admin','moderator'].includes(role)&&section==='reports';
