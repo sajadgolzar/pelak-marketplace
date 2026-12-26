@@ -41,6 +41,14 @@ jobs:
           PELAK_ENGINE: ${{matrix.engine}}
       - if: matrix.engine == 'chromium'
         run: node tests/street-point-map.e2e.mjs && node tests/street-map-preview.e2e.mjs && node tests/auto-public-point.e2e.mjs && node tests/registration-location.e2e.mjs && QA_MAP=1 QA_CASE=services QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs && QA_MAP=1 QA_TRADE_GOODS=1 QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
+      - run: QA_SLOW_EARLY_COVER=1 node tests/phase4-card-parity.e2e.mjs
+        if: matrix.engine == 'chromium'
+        env:
+          PELAK_ENGINE: chromium
+      - run: QA_FAILED_EARLY_COVER=1 node tests/phase4-card-parity.e2e.mjs
+        if: matrix.engine == 'chromium'
+        env:
+          PELAK_ENGINE: chromium
       - run: QA_EARLY_LATE=1 node tests/phase4-card-parity.e2e.mjs
         if: matrix.engine == 'chromium'
         env:
