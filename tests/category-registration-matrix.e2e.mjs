@@ -22,7 +22,7 @@ function fixture(){
  function violation(row){
   const k=row.category,kind=row.intent;
   let d;try{d=JSON.parse(row.details)}catch{return 'Invalid details'}
-  if(!['services','car_wanted','motor','parts','property','newspaper','jobs','lost_items','lost_documents','roommates'].includes(k))return 'This category is not enabled for public listing';
+  if(!['services','car_wanted','motor','parts','property','newspaper','other','jobs','lost_items','lost_documents','roommates'].includes(k))return 'This category is not enabled for public listing';
   if(!row.share_verified_phone)return 'Contact consent is required';
   if(wantedOnly(k)&&kind!=='wanted')return 'Wrong intent';
   const photos=row.photo_paths??[];
@@ -31,7 +31,7 @@ function fixture(){
   }
   if(k==='property'&&(!['آپارتمان','خانه و ویلا','زمین','مغازه و تجاری','اداری','سایر'].includes(d['نوع ملک'])||!(kind==='wanted'?['خرید','رهن و اجاره'].includes(d['نوع درخواست خرید یا اجاره']):['فروش','رهن و اجاره'].includes(d['نوع معامله']))))return 'PELAK_PROPERTY_FIELDS_REQUIRED';
   const len=(v,min,max)=>typeof v==='string'&&v.trim().length>=min&&v.trim().length<=max;
-  if(k==='newspaper'&&!len(d['متن آگهی'],10,1300))return 'A valid body is required';
+  if(['newspaper','other'].includes(k)&&!len(d['متن آگهی'],10,1300))return 'A valid body is required';
   if(k==='jobs'&&(!len(d['نام کارفرما'],2,100)||!d['رستهٔ شغلی']||!['تمام‌وقت','پاره‌وقت','پروژه‌ای','کارآموزی'].includes(d['نوع همکاری'])||!['حضوری','دورکاری','ترکیبی'].includes(d['شیوهٔ کار'])||!len(d['شرح موقعیت'],10,1100)))return 'A valid job profile is required';
   if(k==='services'&&(!d['رستهٔ شغلی']||!len(d['شرح خدمات'],8,1100)))return 'Service details required';
   if(['lost_items','lost_documents','roommates'].includes(k)&&!len(d['توضیحات'],8,950))return 'Notice text is invalid';
@@ -418,6 +418,26 @@ async function intakeBusinessCase(p,width){
  await intake.getByRole('button',{name:'نمایشگاه خودرو',exact:true}).click();await p.waitForFunction(()=>qa.lastRoute==='dealer-register');assert.equal((await rowData(p)).length,0);
  console.log('PASS',width,'direct business store login/return and showroom route; retained listing intake without upload');
 }
+async function otherIntakeCase(p,width){
+ await p.evaluate(()=>{qa.reset();qa.auth(qa.A);});
+ const title='فرصت مشترک برای علاقه‌مندان به کتاب';
+ await p.locator('#pelakHomeFreeListing').click();
+ const intake=p.locator('dialog.pelak-intake-dialog[open]');await intake.getByLabel('انتخاب عکس آگهی').waitFor();
+ await photoFile(p,intake);await intake.locator('figure').waitFor();
+ await intake.getByRole('button',{name:'ادامه',exact:true}).click();
+ await intake.getByLabel('عنوان آگهی',{exact:true}).fill('فروش پژو ۲۰۷');await intake.getByRole('button',{name:'ادامه',exact:true}).click();
+ assert.match(await intake.locator('[data-choice=auto]').innerText(),/پیشنهاد/);
+ assert.equal(await intake.locator('[data-choice=other]').count(),1);assert.equal(await intake.locator('[data-choice=newspaper]').count(),1);
+ await intake.getByRole('button',{name:'قبلی',exact:true}).click();await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);
+ await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.locator('[data-choice=other]').click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();
+ const f=p.getByRole('form',{name:'فرم ثبت آگهی'}).filter({visible:true});await f.waitFor();await p.waitForFunction(()=>![...document.querySelectorAll('form[aria-label="فرم ثبت آگهی"]')].some(f=>f.offsetParent&&f.inert));
+ assert.equal(await f.locator('input[required]:visible').first().inputValue(),title);await f.getByRole('button',{name:'مرحلهٔ قبل',exact:true}).click();
+ const c={k:'other',photo:false};const preview=await fillForm(p,f,c,{validation:true,title});await submit(p,preview);
+ await status(p).filter({hasText:'آگهی برای بررسی ارسال شد'}).waitFor();
+ const records=await rowData(p);assert.equal(records.length,1);const row=records[0];assert.equal(row.category,'other');assert.equal(row.status,'pending');assert.equal(row.intent,'offer');assert.equal(row.photo_paths.length,1);assert.equal(row.title,title);
+ await close(p,c);await assertReturnedEditAndManager(p,c,row);
+ console.log('PASS',width,'independent Other even with suggestions; actual intake+photo+form+owner edit+admin approval');
+}
 async function intakePhotoCase(p,width){
  await p.evaluate(()=>{window.qa.reset();window.qa.auth(window.qa.A);});
  const title='فروش آپارتمان آزمایشی رشت';
@@ -467,8 +487,9 @@ try{
   await p.getByRole('button',{name:'ورود به پلاک'}).click();await p.waitForFunction(()=>window.qa.lastRoute==='auth');
   assert.equal((await rowData(p)).length,0);console.log('PASS',width,'anonymous gate');
   if(process.env.QA_INTAKE_BUSINESS==='1')await intakeBusinessCase(p,width);
+  else if(process.env.QA_OTHER==='1')await otherIntakeCase(p,width);
   else if(process.env.QA_INTAKE==='1')await intakePhotoCase(p,width);
-  if(process.env.QA_INTAKE!=='1'&&process.env.QA_INTAKE_BUSINESS!=='1')for(const c of chosen)await runCase(p,c,width);
+  if(process.env.QA_INTAKE!=='1'&&process.env.QA_INTAKE_BUSINESS!=='1'&&process.env.QA_OTHER!=='1')for(const c of chosen)await runCase(p,c,width);
   if(process.env.QA_NETWORK==='1')await networkCases(p,width);
   if(process.env.QA_EDGE==='1')await edgeCases(p,width);
   if(process.env.QA_INVALID==='1')await invalidDetailsCases(p,width);

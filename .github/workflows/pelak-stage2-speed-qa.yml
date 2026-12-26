@@ -53,6 +53,8 @@ jobs:
       - name: Verify the preinstalled browser engines
         run: |
           npm install --no-save --no-package-lock playwright@1.56.1 @electric-sql/pglite@0.3.15
+          node tests/other-category-local-stack.mjs
+          node tests/other-category-rollback-local.mjs
           node tests/category-social-isolated.mjs
           node tests/storefront-social-isolated.mjs
           node staging/category-listings/qa-storefront-moderation-hotfix.mjs

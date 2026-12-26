@@ -6,7 +6,7 @@ import {bindNearEnd} from './pelak-near-end.mjs';
 import {enrichStorefrontAvatars} from './pelak-storefront-avatar.mjs';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const terms=s=>String(s??'').normalize('NFKC').replace(/[^\p{L}\p{N}\s]/gu,' ').replace(/\s+/g,' ').trim().slice(0,100);
-const allowed=new Set(['motor','parts','property','car_wanted','services','newspaper','jobs','lost_items','lost_documents','roommates']);
+const allowed=new Set(['motor','parts','property','car_wanted','services','newspaper','other','jobs','lost_items','lost_documents','roommates']);
 const el=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
 const btn=(label,fn)=>{const b=el('button',label);b.type='button';if(fn)b.onclick=fn;return b;};
 const size={car:12,catalog:24,shops:12};

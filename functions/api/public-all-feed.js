@@ -3,7 +3,7 @@
 const ORIGIN='https://wzhnkciopeqdbnbknwun.supabase.co';
 const KEY='sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d';
 const ORIGINS=new Set(['https://pelakauto.ir','https://pelakauto.com']);
-const CATEGORIES=['motor','parts','services','newspaper','car_wanted','property','jobs','lost_items','lost_documents','roommates'];
+const CATEGORIES=['motor','parts','services','newspaper','other','car_wanted','property','jobs','lost_items','lost_documents','roommates'];
 const CAR='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,seller_phone,seller_whatsapp,seller_contact_consent';
 const CATALOG='id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at,expires_at,storefront_id';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;

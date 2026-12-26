@@ -3,7 +3,7 @@ import {createCategoryMediaAPI} from './pelak-category-media.mjs';
 
 export const queueLabels=Object.freeze({...categoryLabels});
 const statuses=Object.freeze({pending:['pending'],draft:['draft','returned']});
-const canPublish=new Set(['services','car_wanted','motor','parts','property','newspaper','jobs','lost_items','lost_documents','roommates']);
+const canPublish=new Set(['services','car_wanted','motor','parts','property','newspaper','other','jobs','lost_items','lost_documents','roommates']);
 const table='pelak_category_listing_drafts';
 function applyScope(query,status,category){
  const valid=statuses[status];

@@ -15,6 +15,7 @@ const META=Object.freeze({
  car_wanted:['درخواست خرید خودرو','/wanted-cars/',['برند و مدل موردنظر','حدود سال ساخت','توضیحات']],
  business:['کسب‌وکار','/businesses/',[]],
  newspaper:['آگهی روزنامه‌ای','/newspaper/',['متن آگهی']],
+ other:['سایر','/all/',['متن آگهی']],
  jobs:['فرصت شغلی','/newspaper/',['نام کارفرما','نوع همکاری','شیوهٔ کار','شرح موقعیت']],
  lost_items:['گمشده و پیداشده','/newspaper/',['وضعیت','نوع وسیله']],
  lost_documents:['مدارک مفقودی','/newspaper/',['نوع مدرک']],
@@ -43,6 +44,7 @@ function validAd(r,now,shop){
  return r.intent==='offer'&&validId(r.storefront_id)&&validShop(shop,now)&&shop.id.toLowerCase()===r.storefront_id.toLowerCase()&&(r.category===shop.category||(r.category==='services'&&shop.category==='business'));
 }
 function browseURL(kind,row){
+ if(kind==='ad'&&row.category==='other')return '/all/?focus=ad:'+row.id;
  const search=new URLSearchParams(kind==='shop'?{store:row.id}:{ad:row.id});
  if(PAPER_SECTIONS.has(row.category))search.set('section',row.category);
  return META[kind==='shop'?storefrontPublicCategory(row):row.category][1]+'?'+search;
