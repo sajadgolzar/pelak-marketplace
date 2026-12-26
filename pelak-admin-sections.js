@@ -1,9 +1,9 @@
 (function(){'use strict';
  const titles={
-  fa:{followup:'✎ ثبت‌های ناتمام و سوابق',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 درخواست‌های کسب‌وکار و نمایشگاه',approvedBusinesses:'✅ کسب‌وکارها و نمایشگاه‌های تأییدشده',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
-  en:{followup:'✎ Unfinished listings and records',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Business and showroom review',approvedBusinesses:'✅ Approved businesses and showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
-  ar:{followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 مراجعة المتاجر والمعارض',approvedBusinesses:'✅ المتاجر والمعارض المعتمدة',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
-  ka:{followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ბიზნესებისა და შოურუმების განხილვა',approvedBusinesses:'✅ დამტკიცებული ბიზნესები და შოურუმები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
+  fa:{removals:'🗑 درخواست‌های حذف',followup:'✎ ثبت‌های ناتمام و سوابق',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 درخواست‌های کسب‌وکار و نمایشگاه',approvedBusinesses:'✅ کسب‌وکارها و نمایشگاه‌های تأییدشده',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
+  en:{removals:'🗑 Removal requests',followup:'✎ Unfinished listings and records',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Business and showroom review',approvedBusinesses:'✅ Approved businesses and showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
+  ar:{removals:'🗑 طلبات الحذف',followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 مراجعة المتاجر والمعارض',approvedBusinesses:'✅ المتاجر والمعارض المعتمدة',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
+  ka:{removals:'🗑 წაშლის მოთხოვნები',followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ბიზნესებისა და შოურუმების განხილვა',approvedBusinesses:'✅ დამტკიცებული ბიზნესები და შოურუმები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
  };
  function init(){
   const root=document.getElementById('adminPanel');
@@ -18,7 +18,7 @@
   const nav=document.createElement('div');nav.id='pelakAdminTabs';nav.setAttribute('role','group');nav.setAttribute('aria-label','بخش‌های مدیریت');
   const panes={},tabs={},headings={},closers={};
   const adminRefresh=document.getElementById('adminRefresh');
-  const sections=['listings','stats','accounts','followup','showrooms','approvedBusinesses','reports','support','bugs','access'];
+  const sections=['listings','stats','removals','accounts','followup','showrooms','approvedBusinesses','reports','support','bugs','access'];
   for(const id of sections){
    const pane=document.createElement('section');pane.id='pelakAdminTab-'+id;pane.className='pelak-admin-pane';pane.hidden=true;panes[id]=pane;
    const tab=document.createElement('button');tab.type='button';tab.dataset.adminTab=id;tab.id='pelakAdminButton-'+id;tab.setAttribute('aria-controls',pane.id);tab.setAttribute('aria-expanded','false');tabs[id]=tab;nav.append(tab);
@@ -702,6 +702,49 @@
    if('ResizeObserver' in window)new ResizeObserver(syncHeader).observe(siteHeader);
    else window.addEventListener('resize',syncHeader,{passive:true});
   }
+  // The combined request history is read-only, scoped to the existing super_admin,
+  // and fetched only when its tab is opened. Never infer a category withdrawal
+  // from a returned moderation state, and never require new admin approval to hide an ad.
+  const removalBody=document.createElement('div'),removalNotice=document.createElement('p'),removalGrid=document.createElement('div'),removalPaging=document.createElement('nav');
+  removalBody.className='pelak-removal-history';removalNotice.setAttribute('role','status');removalNotice.setAttribute('aria-live','polite');removalNotice.className='hint';
+  removalGrid.className='pelak-removal-grid';removalPaging.className='row';removalPaging.setAttribute('aria-label','صفحه‌بندی درخواست‌های حذف');
+  const removalHint=document.createElement('p');removalHint.className='hint';removalHint.textContent='درخواست‌های حذف آگهی‌ها، فروشگاه‌ها و نمایشگاه‌ها؛ موارد منتشرشده پس از درخواست از نمایش عمومی خارج می‌شوند. سوابق غیرخودرو و فروشگاه‌ها از زمان فعال‌سازی ثبت می‌شوند.';
+  const removalRefresh=document.createElement('button');removalRefresh.type='button';removalRefresh.className='btn outline mini';removalRefresh.textContent='به‌روزرسانی';removalRefresh.onclick=()=>void loadRemovals(true);
+  removalBody.append(removalHint,removalRefresh,removalNotice,removalGrid,removalPaging);panes.removals.append(removalBody);
+  const removalStyle=document.createElement('style');removalStyle.textContent='.pelak-removal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}.pelak-removal-grid article{border:1px solid #d6e0eb;background:#fff;border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}.pelak-removal-grid article p{margin:5px 0;color:#526174;font-size:.88rem}.pelak-removal-history button{min-height:44px}.pelak-removal-grid strong{display:block;color:#10233f}';document.head.append(removalStyle);
+  const removalLabels={services:'خدمات / کالا',car_wanted:'درخواست خرید خودرو',motor:'موتورسیکلت',parts:'لوازم یدکی',property:'املاک',stay:'اقامت',newspaper:'روزنامه',jobs:'فرصت‌های شغلی',lost_items:'گمشده و پیداشده',lost_documents:'مدارک مفقودی',roommates:'هم‌خانه',other:'سایر'};
+  const removalStatus={hidden:'از نمایش عمومی خارج',published:'دوباره منتشر شده',approved:'دوباره تأییدشده',returned:'از نمایش خارج / قابل ویرایش',archived:'بایگانی‌شده',draft:'پیش‌نویس',pending:'در انتظار بررسی مجدد',sold:'فروخته‌شده / تکمیل‌شده'};
+  let removalEpoch=0,removalBefore=null,removalBusy=false;
+  function clearRemovals(){++removalEpoch;removalBefore=null;removalBusy=false;removalRefresh.disabled=false;removalGrid.replaceChildren();removalPaging.replaceChildren();removalNotice.textContent='';}
+  function removalAllowed(){return active==='removals'&&showroomAllowed()&&!tabs.removals.hidden;}
+  function removalElement(tag,txt){const el=document.createElement(tag);el.textContent=txt;return el;}
+  async function loadRemovals(reset=false){
+   if(!removalAllowed()||removalBusy)return;
+   if(reset)clearRemovals();
+   const actor=adminUser(),epoch=++removalEpoch,current=()=>removalAllowed()&&actor===adminUser()&&epoch===removalEpoch;
+   removalBusy=true;removalRefresh.disabled=true;removalNotice.textContent='در حال دریافت درخواست‌ها…';
+   try{
+    const role=await db.rpc('pelak_my_admin_role');if(!current())return;
+    if(role.error||role.data!=='super_admin'){clearRemovals();removalNotice.textContent='دسترسی مدیریت تأیید نشد.';return;}
+    const r=await db.rpc('pelak_admin_removal_requests_v1',{p_before:removalBefore,p_limit:31});if(!current())return;
+    if(r.error||!Array.isArray(r.data))throw Error('removal list unavailable');
+    const page=r.data.slice(0,30);
+    if(page.some(x=>!Number.isSafeInteger(x?.event_id)||x.event_id<=0||!['vehicle','category','storefront','showroom'].includes(x.source_kind)||typeof x.requested_at!=='string'||!Number.isFinite(Date.parse(x.requested_at))))throw Error('invalid removal response');
+    if(!removalBefore)removalGrid.replaceChildren();
+    for(const row of page){
+     const card=document.createElement('article');card.dataset.removalEvent=String(row.event_id);
+     const title=removalElement('strong',row.title||'مورد دیگر موجود نیست');title.dir='auto';
+     const kind=row.source_kind==='vehicle'?'آگهی خودرو':row.source_kind==='showroom'?'نمایشگاه خودرو':row.source_kind==='storefront'?'فروشگاه مجازی · '+(row.category==='business'?'کسب‌وکار':removalLabels[row.category]||'سایر'):'آگهی · '+(removalLabels[row.category]||'سایر');
+     const at=new Date(row.requested_at).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',dateStyle:'short',timeStyle:'short'});
+     card.append(title,removalElement('p','دسته: '+kind),removalElement('p','زمان درخواست: '+at),removalElement('p','نتیجه درخواست: ثبت و انجام شد'),removalElement('p','وضعیت فعلی: '+(row.current_status?removalStatus[row.current_status]||'نامشخص':'دیگر موجود نیست')));
+     removalGrid.append(card);
+    }
+    removalPaging.replaceChildren();
+    if(r.data.length>30&&page.length){removalBefore=page.at(-1).event_id;const next=removalElement('button','درخواست‌های بیشتر');next.type='button';next.className='btn outline mini';next.onclick=()=>void loadRemovals(false);removalPaging.append(next);}
+    removalNotice.textContent=removalGrid.children.length?'':'هنوز درخواست حذفی ثبت نشده است.';
+   }catch{if(current())removalNotice.textContent='فهرست درخواست‌ها دریافت نشد؛ اتصال و دسترسی را بررسی و دوباره تلاش کن.';}
+   finally{if(current()){removalBusy=false;removalRefresh.disabled=false;}}
+  }
   let active=null,scheduled=false,pilotEpoch=0,pilotUnmount=null;
   let pilotOpen=false;
   const pilotPanel=document.createElement('div');propertyDetails.append(pilotPanel);
@@ -746,6 +789,7 @@
    if(id&&(!panes[id]||tabs[id].hidden))return;
    if(active===id){if(isBusinessPane()&&requestedState){selectBusinessCategory(category,requestedState);}return;}
    if(active==='listings'){pilotOpen=false;disposePilot();}
+   if(active==='removals')clearRemovals();
    if(isBusinessPane())clearStorePage();
    if(active==='followup')businessRecords.open=false;
    active=id;
@@ -758,6 +802,7 @@
     for(const button of statusButtons)button.setAttribute('aria-pressed',String(button.dataset.status==='pending'));
    }
    syncDraftArea();
+   if(id==='removals')void loadRemovals(true);
    if(id==='showrooms'||id==='approvedBusinesses'){
     panes[id].append(businessNav,showroomArea,storefrontArea);
     showroomSearch.value='';
@@ -815,7 +860,7 @@
     else if(item&&note)note.remove();
    }
    const hidden=owner.classList.contains('hidden');
-   tabs.access.hidden=hidden;
+   tabs.access.hidden=hidden;tabs.removals.hidden=hidden;
    tabs.showrooms.hidden=hidden;tabs.approvedBusinesses.hidden=hidden;
    if(hidden&&!draftArea.hidden)syncDraftArea();
    tabs.accounts.hidden=hidden||!panes.accounts.dataset.accountActivityMounted;
@@ -841,7 +886,7 @@
   observer.observe(root,{childList:true,subtree:true});
   const ownerObserver=new MutationObserver(relocate);
   ownerObserver.observe(owner,{attributes:true,attributeFilter:['class']});
-  window.addEventListener('pelak:admin-role',e=>{clearListingCounts();clearStorefrontState();if(e.detail?.role)setTimeout(()=>void loadListingCounts(),0);setTimeout(relocate,0);});
+  window.addEventListener('pelak:admin-role',e=>{clearRemovals();if(active==='removals'&&e.detail?.role!=='super_admin')closeActive();else if(active==='removals'&&e.detail?.role==='super_admin')queueMicrotask(()=>void loadRemovals(true));clearListingCounts();clearStorefrontState();if(e.detail?.role)setTimeout(()=>void loadListingCounts(),0);setTimeout(relocate,0);});
   window.addEventListener('pelak:language-changed',translate);
   relocate();
   void loadListingCounts();
