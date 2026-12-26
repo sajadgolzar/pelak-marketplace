@@ -164,7 +164,7 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
  // One account-scoped intake. Never put photos, titles, or credentials in URL/sessionStorage.
  // A guest's selection stays in this tab while SMS login completes.
  let intakeDialog=null,intakeBusy=false,intakeState=null,intakeOwner=null,intakeRecovery=null,intakeGeneration=0,intakeSaveTimer=null;
- const intakeModuleURL='/pelak-listing-intake.mjs?v=1';let intakeModule=null;const loadIntake=()=>intakeModule??=(import(intakeModuleURL).catch(e=>{intakeModule=null;throw e;}));
+ const intakeModuleURL='/pelak-listing-intake.mjs?v=2';let intakeModule=null;const loadIntake=()=>intakeModule??=(import(intakeModuleURL).catch(e=>{intakeModule=null;throw e;}));
  async function currentIntakeOwner(){try{const res=await db.auth.getUser();if(res?.data?.user?.id&&!res.data.user.is_anonymous&&!res.error)return res.data.user.id;}catch{}return null;}
  function persistIntake(state,immediate=false){intakeState={step:state.step,title:state.title,selected:state.selected,files:[...(state.files??[])]};clearTimeout(intakeSaveTimer);if(intakeRecovery&&intakeOwner){const recovery=intakeRecovery,snapshot=intakeState,owner=intakeOwner;const save=()=>{if(owner===intakeOwner&&recovery===intakeRecovery)void recovery.save(snapshot).catch(()=>{});};if(immediate)save();else intakeSaveTimer=setTimeout(save,300);}}
  function clearIntake(actor){if(actor!==intakeOwner)return;clearTimeout(intakeSaveTimer);intakeState=null;void intakeRecovery?.clear().catch(()=>{});}
@@ -197,7 +197,7 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
    }
    if(closed)return;
    const state=intakeState??{};
-   const generation=++intakeGeneration;const guard=s=>{if(generation===intakeGeneration)persistIntake(s);};intakeDialog=openListingIntake({doc,choices:availableIntakeChoices(capabilities),state,onChange:guard,onClose:s=>{if(generation===intakeGeneration)persistIntake(s,true);},onContinue:handoffIntake,onBusiness:()=>{win.open('/businesses/?register=choose','_blank','noopener');}});
+   const generation=++intakeGeneration;const guard=s=>{if(generation===intakeGeneration)persistIntake(s);};intakeDialog=openListingIntake({doc,choices:availableIntakeChoices(capabilities),state,onChange:guard,onClose:s=>{if(generation===intakeGeneration)persistIntake(s,true);},onContinue:handoffIntake,onBusiness:(kind,state)=>{if(kind!=='store'&&kind!=='showroom')return false;guard(state);if(kind==='store'){if(!capabilities.owner||!capabilities.public.includes('business'))return false;intakeDialog?.close();modal('owner','business','offer','store',true);return true;}if(typeof nav!=='function')return false;intakeDialog?.close();close();nav('dealer-register');return true;}});
   }catch(e){if(!closed)win.alert?.('فرم ثبت آگهی آماده نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کن.');}finally{intakeBusy=false;}
  }
  const resumeIntake=async()=>{

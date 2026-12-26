@@ -401,6 +401,23 @@ async function invalidDetailsCases(p,width){
  }
 }
 
+async function intakeBusinessCase(p,width){
+ const intake=p.locator('dialog.pelak-intake-dialog[open]'), owner=p.locator('dialog.pelak-real-category-dialog[open]');
+ const title='عنوان مستقل برای آگهی';
+ async function choose(){await p.locator('#pelakHomeFreeListing').click();await intake.getByLabel('انتخاب عکس آگهی').waitFor();await photoFile(p,intake);await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);await intake.getByRole('button',{name:'ادامه',exact:true}).click();}
+ await p.evaluate(()=>{qa.reset();qa.auth(null);window.pelakRememberListingLogin=intent=>{qa.loginIntent=intent;};});
+ await choose();
+ await intake.getByRole('button',{name:'ثبت کسب‌وکار یا نمایشگاه مجازی',exact:true}).click();
+ await intake.getByRole('button',{name:'بازگشت به دسته‌ها',exact:true}).click();await intake.getByText(title,{exact:true}).waitFor();
+ await intake.getByRole('button',{name:'ثبت کسب‌وکار یا نمایشگاه مجازی',exact:true}).click();await intake.getByRole('button',{name:'کسب‌وکار مجازی',exact:true}).click();
+ await owner.getByRole('heading',{name:'ثبت کسب‌وکار مجازی',exact:true}).waitFor();await owner.getByRole('button',{name:'ورود به پلاک'}).click();
+ const saved=await p.evaluate(()=>qa.loginIntent);assert.equal(saved.category,'business');assert.equal(saved.panel,'store');assert.equal((await rowData(p)).length,0);
+ await p.evaluate(()=>{qa.auth(qa.A);window.pelakResumeCategoryAfterLogin(qa.loginIntent);});
+ await owner.getByRole('heading',{name:'ثبت کسب‌وکار مجازی',exact:true}).waitFor();await owner.getByRole('button',{name:'بستن',exact:true}).click();
+ await p.locator('#pelakHomeFreeListing').click();await intake.getByText(title,{exact:true}).waitFor();await intake.getByRole('button',{name:'ثبت کسب‌وکار یا نمایشگاه مجازی',exact:true}).click();
+ await intake.getByRole('button',{name:'نمایشگاه خودرو',exact:true}).click();await p.waitForFunction(()=>qa.lastRoute==='dealer-register');assert.equal((await rowData(p)).length,0);
+ console.log('PASS',width,'direct business store login/return and showroom route; retained listing intake without upload');
+}
 async function intakePhotoCase(p,width){
  await p.evaluate(()=>{window.qa.reset();window.qa.auth(window.qa.A);});
  const title='فروش آپارتمان آزمایشی رشت';
@@ -449,8 +466,9 @@ try{
   await p.locator('#pelakRealCategoryTabs button[data-category=property]').click();await p.getByRole('button',{name:'＋ ثبت آگهی'}).click();
   await p.getByRole('button',{name:'ورود به پلاک'}).click();await p.waitForFunction(()=>window.qa.lastRoute==='auth');
   assert.equal((await rowData(p)).length,0);console.log('PASS',width,'anonymous gate');
-  if(process.env.QA_INTAKE==='1')await intakePhotoCase(p,width);
-  if(process.env.QA_INTAKE!=='1')for(const c of chosen)await runCase(p,c,width);
+  if(process.env.QA_INTAKE_BUSINESS==='1')await intakeBusinessCase(p,width);
+  else if(process.env.QA_INTAKE==='1')await intakePhotoCase(p,width);
+  if(process.env.QA_INTAKE!=='1'&&process.env.QA_INTAKE_BUSINESS!=='1')for(const c of chosen)await runCase(p,c,width);
   if(process.env.QA_NETWORK==='1')await networkCases(p,width);
   if(process.env.QA_EDGE==='1')await edgeCases(p,width);
   if(process.env.QA_INVALID==='1')await invalidDetailsCases(p,width);
