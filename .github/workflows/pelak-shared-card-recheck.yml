@@ -39,6 +39,10 @@ jobs:
       - run: QA_EARLY_ALL=1 node tests/phase4-card-parity.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
+      - run: QA_EARLY_LATE=1 node tests/phase4-card-parity.e2e.mjs
+        if: matrix.engine == 'chromium'
+        env:
+          PELAK_ENGINE: chromium
       - run: node scripts/qa-shared-card-scale.cjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
