@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {readFile} from 'node:fs/promises';import {createServer} from 'node:http';import path from 'node:path';import {createRequire} from 'node:module';
-const PW=createRequire(import.meta.url)('playwright'),engine=process.env.PELAK_ENGINE||'chromium',root=process.cwd();
+const PW=createRequire(import.meta.url)('playwright'),engine=process.env.PELAK_ENGINE||'chromium',root=process.cwd(),earlyMode=process.env.QA_EARLY_ALL==='1';
 const id=n=>'11111111-2222-4333-8444-'+String(n).padStart(12,'0');
 const cars=[1,2].map(n=>({id:id(n),user_id:id(100+n),listing_status:'published',expires_at:'2099-01-01T00:00:00Z',created_at:'2026-12-10T00:00:00Z',published_at:'2026-12-10T00:00:00Z',title:'خودرو آزمایشی '+n,make:'BMW',model:'320',trim:'',year:2022,price:200000000,currency:'IRR',city:'رشت',country:'ایران',vehicle_status:'ready',description:'توضیحات واقعی آزمایشی',mileage_km:12000,seller_phone:'+989999999999',seller_contact_consent:n===1,seller_whatsapp:n===1,image_paths:n===1?[id(n)+'/one.jpg',id(n)+'/two.jpg',id(n)+'/three.jpg']:[id(n)+'/one.jpg']}));
 const art={id:id(9),category:'services',intent:'offer',title:'نقاشی آزمایشی',city:'رشت',details:JSON.stringify({'رستهٔ شغلی':'craftshop','شرح خدمات':'تابلوی نقاشی','محدودهٔ خدمت':'گیلان'}),amount_toman:20000,photo_paths:[id(9)+'/one.jpg',id(9)+'/two.jpg',id(9)+'/three.jpg'],contact_phone:'+989888888888',published_at:'2026-12-12T00:00:00Z',expires_at:'2099-01-01T00:00:00Z',storefront_id:null};
@@ -10,14 +10,14 @@ const server=createServer(async(req,res)=>{try{
  const ext=path.extname(f),type={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.woff2':'font/woff2','.png':'image/png','.webp':'image/webp','.jpg':'image/jpeg','.svg':'image/svg+xml','.webmanifest':'application/manifest+json'}[ext]||'application/octet-stream';
  res.setHeader('content-type',type);res.end(await readFile(f));
 }catch{res.statusCode=404;res.end();}});
-await new Promise(r=>server.listen(0,'127.0.0.1',r));const origin='http://127.0.0.1:'+server.address().port;
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const localOrigin='http://127.0.0.1:'+server.address().port,origin=earlyMode?'https://pelakauto.ir':localOrigin;
 const browser=await PW[engine].launch({...(engine==='chromium'&&process.env.PELAK_CHROME?{executablePath:process.env.PELAK_CHROME}:{}),...(engine==='chromium'?{args:['--no-sandbox','--disable-dev-shm-usage']}:{} )});
 try{
  const configs=engine==='chromium'?[[320,false],[390,false],[390,true],[1280,false]]:engine==='webkit'?[[390,false],[390,true],[1280,false]]:[[390,false],[1280,false]];
  for(const [width,pwa] of configs){
   const ctx=await browser.newContext({viewport:{width,height:844},serviceWorkers:'block',hasTouch:width<600});
   const p=await ctx.newPage(),errors=[],writes=[],cors={'access-control-allow-origin':'*','access-control-allow-methods':'GET,POST,OPTIONS','access-control-allow-headers':'*'};
-  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);let gateOriginal=null,releaseOriginal=null;const mediaRequests=[],initialRequests=[];
+  p.on('pageerror',e=>errors.push(e.message));p.setDefaultTimeout(20000);let gateOriginal=null,releaseOriginal=null,homeVerified=false;const mediaRequests=[],initialRequests=[];
   await p.addInitScript(pwa=>{if(pwa)Object.defineProperty(navigator,'standalone',{value:true});
     window.qaShared=[];Object.defineProperty(navigator,'share',{configurable:true,value:async payload=>window.qaShared.push(payload)});
     window.qaHomeFrames={samples:0,carOnly:0,wrongTab:0};
@@ -29,6 +29,10 @@ try{
   await p.route('**/*',async r=>{
    const req=r.request(),u=new URL(req.url()),n=u.pathname,b=req.postDataJSON?.();initialRequests.push(n);
    if(n==='/api/public-feed')return r.fulfill({json:{v:1,snapshot:'2026-12-23T00:00:00Z',rows:cars,hasMore:false}});
+   if(earlyMode&&n==='/api/public-all-feed'){
+    const columns='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,seller_phone,seller_whatsapp,seller_contact_consent';return r.fulfill({json:{v:1,propertyReady:true,snapshot:new Date().toISOString(),columns,categoryKey:'car_wanted|jobs|lost_documents|lost_items|motor|newspaper|parts|property|roommates|services',car:[...cars].reverse(),catalog:[art]}});
+   }
+   if(earlyMode&&u.origin===origin){if(/\/cover$/.test(n)&&u.searchParams.get('card')==='1')return r.fulfill({contentType:'image/svg+xml',body:'<svg xmlns="http://www.w3.org/2000/svg" width="480" height="480"><rect width="480" height="480" fill="green"/></svg>'});try{const local=await fetch(localOrigin+u.pathname+u.search);return r.fulfill({status:local.status,contentType:local.headers.get('content-type')||'application/octet-stream',body:Buffer.from(await local.arrayBuffer())});}catch{return r.abort();}}
    if(u.origin===origin)return r.continue();
    if(!u.hostname.endsWith('supabase.co'))return r.abort();
    if(req.method()==='OPTIONS')return r.fulfill({status:204,headers:cors});
@@ -43,6 +47,7 @@ try{
     if(req.headers()['accept']?.includes('vnd.pgrst.object')&&json.length===1)json=json[0];
    } else if(n.endsWith('/pelak_category_public_listings'))json=[art];
    else if(n.endsWith('/pelak_property_market_ready_v1')||n.endsWith('/pelak_category_safety_ready_v1'))json=true;
+   else if(n.endsWith('/pelak_search_storefronts_v1')&&!homeVerified)return r.fulfill({status:503,json:{message:'unrelated storefront readiness unavailable'},headers:cors});
    else if(n.endsWith('/pelak_category_social_api_v1')){
     if(b?.p_action==='status')json={enabled:true};
     else if(b?.p_action==='stats'){assert.equal(b.p_data.listing_id,art.id);json={likes:2,dislikes:1,comments:1,my_vote:0,is_owner:false,bookmarked:false};}
@@ -65,7 +70,9 @@ try{
   await initialFeed.locator('[data-pelak-all-id="car:'+cars[0].id+'"]').waitFor({state:'visible'});
   assert.equal(await p.locator('#cars').isVisible(),false,'vehicle-only feed hidden on All');
   assert.equal(await p.locator('#pelakApprovedTools').isVisible(),true,'tools remain on home All');
-  assert.equal(initialRequests.filter(x=>x==='/api/public-feed').length,0,'no duplicate hidden vehicle startup feed');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_search_public_v1')).length,1,'one prefetched mixed vehicle query');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_category_public_listings')).length,1,'one prefetched category query');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_public_showroom_directory')).length,0,'hidden showroom strip does not compete at startup');
+  assert.equal(initialRequests.filter(x=>x==='/api/public-feed').length,0,'no duplicate hidden vehicle startup feed');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_search_public_v1')).length,earlyMode?0:1,'exactly one initial source path');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_category_public_listings')).length,earlyMode?0:1,'no duplicate category query');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_public_showroom_directory')).length,0,'hidden showroom strip does not compete at startup');
+  if(earlyMode){assert.equal(initialRequests.filter(x=>x==='/api/public-all-feed').length,1);assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_property_market_ready_v1')).length,0,'property ready verified by exact endpoint');await p.waitForFunction(()=>document.querySelector('.pelak-unified-ad-feed .pelak-category-card-media img')?.naturalWidth>0);assert.ok(initialRequests.includes('/market/ad/'+art.id+'/cover'),'newest category thumbnail warmed before SDK');assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_search_storefronts_v1')).length,0);assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);console.log('PASS early All',engine,width,pwa,'single approved public feed and thumbnail, no gated RPC or writes');await ctx.close();continue;}
+  assert.equal(initialRequests.filter(x=>x.endsWith('/pelak_search_storefronts_v1')).length,0,'unrelated storefront readiness must not gate All');homeVerified=true;
   const homeFrames=await p.evaluate(()=>qaHomeFrames);assert.ok(homeFrames.samples>0);
   assert.equal(homeFrames.carOnly,0,'no visible old vehicle feed before All');assert.equal(homeFrames.wrongTab,0,'no transient vehicle tab before All');
 

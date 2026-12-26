@@ -11,6 +11,9 @@ on:
       - 'pelak-listing-reports.js'
       - 'pelak-listing-review.js'
       - 'index.html'
+      - '_routes.json'
+      - 'functions/api/public-all-feed.js'
+      - 'tests/public-all-feed.test.mjs'
       - 'pelak-google-sale-funnel.js'
       - 'tests/google-sale-funnel.test.mjs'
       - 'pelak-platform-downloads.js'
@@ -26,6 +29,9 @@ on:
       - 'pelak-listing-reports.js'
       - 'pelak-listing-review.js'
       - 'index.html'
+      - '_routes.json'
+      - 'functions/api/public-all-feed.js'
+      - 'tests/public-all-feed.test.mjs'
       - 'pelak-google-sale-funnel.js'
       - 'tests/google-sale-funnel.test.mjs'
       - 'pelak-platform-downloads.js'
@@ -77,6 +83,8 @@ jobs:
           PY
       - name: Test Google sale funnel and sign-in return flow
         run: node --test tests/google-sale-funnel.test.mjs
+      - name: Test public feed privacy, fallback and deployed edge route
+        run: node --test tests/public-all-feed.test.mjs
       - name: Verify website entrypoints exist
         run: |
           set -euo pipefail
