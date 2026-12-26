@@ -35,7 +35,7 @@ test('category secondary slots remain row-bound, noindex-protected and request-f
  assert.equal(requests.length,0);assert.match(html,/data-pelak-public-gallery/);assert.match(html,/data-pelak-public-count/);assert.match(html,/data-pelak-gallery-alternative[^>]+cover\?photo=2/);assert.doesNotMatch(html,/cover\?photo=3|<img[^>]+photo=2/);
  assert.equal((await marketCover(ID,fetcher,now,1)).status,307);assert.equal((await marketCover(ID,fetcher,now,2)).status,404);assert.equal((await marketCover(ID,fetcher,now,8)).status,404);assert.equal(requests.length,1);
  row={...row,category:'lost_documents'};assert.equal((await marketCover(ID,fetcher,now,1)).status,404);
- row={...ad,photo_paths:[path]};let single=await (await marketDetail(req,'ad',ID,fetcher,now)).text();assert.doesNotMatch(single,/data-pelak-public-count|data-pelak-public-gallery/);
+ row={...ad,photo_paths:[path]};let single=await (await marketDetail(req,'ad',ID,fetcher,now)).text();assert.doesNotMatch(single,/data-pelak-public-count|data-pelak-gallery-alternative/);assert.match(single,/data-pelak-public-gallery/);
 });
 
 test('category rescue fetch uses only the approved selected original, no thumbnail sign or upstream redirect',async()=>{
