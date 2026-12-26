@@ -4,6 +4,7 @@ const getIndex=()=>promise??=(fetch('/pelak-geography-data.json?v=1',{cache:'for
 const NS='http://www.w3.org/2000/svg';
 function svg(doc,tag,attrs={}){const n=doc.createElementNS(NS,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,String(v));return n;}
 async function mountSchematicMap(root,{read,onChoose,registry,registration=false,pointSelection=null,initialPoint=null,pointOnly=false,displayPoint=false,forceSchematic=false}) {
+ if((pointOnly||displayPoint)&&!forceSchematic)root.textContent='در حال آماده‌سازی نقشه خیابانی…';
  const doc=root.ownerDocument,idx=await getIndex();
  if(!root.isConnected)return ()=>{};
  if((pointOnly||displayPoint)&&!forceSchematic){
@@ -13,7 +14,7 @@ async function mountSchematicMap(root,{read,onChoose,registry,registration=false
   const center=initialPoint?[initialPoint.latitude,initialPoint.longitude]:(idx.anchor(v.province,v.city,v.neighborhood)||provinceCenter);
   let secondary=null,closed=false;
   try{
-   const street=await import('./pelak-street-point-map.mjs?v=3');
+   const street=await import('./pelak-street-point-map.mjs?v=4');
    const use=await street.mountStreetPointMap(root,{center,initialPoint,read,pointSelection,displayPoint,startZoom:c?14:v.province?9:5,
     onFallback:async()=>{const next=await mountGeographyMap(root,{read,onChoose,registry,registration,pointSelection,initialPoint,pointOnly,displayPoint,forceSchematic:true});if(closed)next?.();else secondary=next;}});
    if(use)return Object.assign(()=>{closed=true;use();secondary?.();root.replaceChildren();},{refresh:()=>{if(secondary)secondary.refresh?.();else use.refresh?.();}});
@@ -172,34 +173,48 @@ export async function mountGeographyMap(root,options={}){
  const preview=doc.createElement('div'),legacy=doc.createElement('div'),details=doc.createElement('details'),summary=doc.createElement('summary'),notice=doc.createElement('p');
  summary.textContent=registration?'انتخاب شهر و محله':'فیلتر شهر، محله و محدوده تقریبی';
  notice.className='pelak-location-note';notice.textContent=registration?'نقشه خیابانی فقط برای مشاهده است؛ فعلاً تنها استان و شهر یا محله ثبت می‌شوند.':'نقطه دقیق نقشه فقط برای مشاهده است؛ فیلتر آگهی‌ها بر اساس شهر، محله و محدوده تقریبی کار می‌کند.';
- details.append(summary,legacy);details.open=true;root.replaceChildren(preview,notice,details);
- const fallback=await mountSchematicMap(legacy,options);
- let active=true,street=null,loading=false,generation=0;
+ details.append(summary,legacy);details.open=false;root.replaceChildren(preview,notice,details);
+ let active=true,street=null,loading=false,generation=0,fallback=null,fallbackTask=null,manualOpen=false;
  let lastKey='';const locationKey=()=>{const v=read?.()??{};return [v.province,v.city,v.neighborhood].join('|');};
+ // The old schematic must never be shown or even constructed on the normal
+ // street-map startup path. An explicit expansion or actual failure mounts it.
+ async function ensureFallback(){
+  if(!active||!details.open||fallback)return;
+  if(fallbackTask)return fallbackTask;
+  legacy.textContent='در حال آماده‌سازی نقشه ساده…';
+  fallbackTask=(async()=>{try{const next=await mountSchematicMap(legacy,options);if(!active){next?.();return;}fallback=next;fallback?.refresh?.();}
+   catch{if(active)legacy.textContent='نقشه ساده دریافت نشد؛ برای تلاش دوباره این بخش را ببند و باز کن.';}
+   finally{fallbackTask=null;}})();
+  return fallbackTask;
+ }
+ summary.addEventListener('click',()=>{manualOpen=!details.open;});
+ details.addEventListener('toggle',()=>{if(details.open)void ensureFallback();});
  async function tryStreet(){
   if(!active||loading)return;
   loading=true;const epoch=++generation;lastKey=locationKey();
+  if(!manualOpen)details.open=false;
   preview.textContent='در حال آماده‌سازی نقشه خیابانی…';
   let ok=null;
   try{
    const idx=await getIndex(),v=read?.()??{},c=idx.find(v.province,v.city);
    const p=idx.cities.filter(x=>x[0]===v.province);
    const center=idx.anchor(v.province,v.city,v.neighborhood)||(p.length?[p.reduce((sum,x)=>sum+x[2],0)/p.length,p.reduce((sum,x)=>sum+x[3],0)/p.length]:[32.5,53.7]);
-   const mod=await import('./pelak-street-point-map.mjs?v=3');
+   const mod=await import('./pelak-street-point-map.mjs?v=4');
    if(!active||!preview.isConnected){loading=false;return;}
-   ok=await mod.mountStreetPointMap(preview,{center,read,previewOnly:true,startZoom:c?14:v.province?9:5,onFallback:showFallback});
+   ok=await mod.mountStreetPointMap(preview,{center,read,previewOnly:true,startZoom:c?14:v.province?9:5,onFallback:()=>{if(active&&epoch===generation)showFallback();}});
   }catch{}
   loading=false;
   if(!active||epoch!==generation){ok?.();return;}
   street=ok;
   if(lastKey!==locationKey()){street?.();street=null;void tryStreet();return;}
-  if(ok){details.open=false;}else showFallback();
+  if(!ok)showFallback();
  }
  function showFallback(){
   if(!active)return;street=null;preview.replaceChildren();details.open=true;
   const msg=doc.createElement('p');msg.className='pelak-location-note';msg.textContent='نقشه خیابانی دریافت نشد؛ انتخاب شهر و محله همچنان فعال است.';
   const retry=doc.createElement('button');retry.type='button';retry.textContent='تلاش دوباره برای نقشه خیابانی';retry.onclick=tryStreet;preview.append(msg,retry);
+  void ensureFallback();
  }
  void tryStreet();
- return Object.assign(()=>{active=false;street?.();fallback?.();root.replaceChildren();},{refresh:()=>{fallback?.refresh?.();if(lastKey!==locationKey()&&!loading){street?.();street=null;void tryStreet();}else street?.refresh?.();}});
+ return Object.assign(()=>{active=false;generation++;street?.();fallback?.();root.replaceChildren();},{refresh:()=>{fallback?.refresh?.();if(lastKey!==locationKey()&&!loading){street?.();street=null;void tryStreet();}else street?.refresh?.();}});
 }

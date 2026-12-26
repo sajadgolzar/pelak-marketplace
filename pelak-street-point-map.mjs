@@ -21,7 +21,7 @@ export async function mountStreetPointMap(root,{center,initialPoint,read,pointSe
  const panel=make('div');panel.className='pelak-geo-panel'+(!displayPoint?' pelak-street-picker':'');
  const controls=make('div');controls.className='pelak-geo-map-controls';
  const mapEl=make('div');mapEl.className='pelak-geo-map pelak-street-map';mapEl.setAttribute('aria-label','نقشه خیابانی OpenStreetMap');mapEl.style.height='min(400px,43vh)';mapEl.style.minHeight='248px';mapEl.style.touchAction='none';mapEl.style.direction='ltr';
- const status=make('p');status.className='pelak-location-note';status.setAttribute('role','status');
+ const status=make('p');status.className='pelak-location-note';status.setAttribute('role','status');status.textContent='در حال دریافت نقشه خیابانی…';
  const credit=make('div');credit.className='pelak-geo-attribution';const attribution=make('a','© OpenStreetMap contributors');attribution.href='https://www.openstreetmap.org/copyright';attribution.target='_blank';attribution.rel='noopener';credit.append(attribution);
  let disposed=false,marker=null,picked=initialPoint&&valid(initialPoint.latitude,initialPoint.longitude)?{latitude:initialPoint.latitude,longitude:initialPoint.longitude}:null;
  let pendingFallback=false,resolveFirst,gpsEpoch=0,gpsPending=null,gpsTimer=0,centeringGPS=false;const first=new Promise(r=>resolveFirst=r);
@@ -84,6 +84,6 @@ export async function mountStreetPointMap(root,{center,initialPoint,read,pointSe
  let timer=setTimeout(()=>resolveFirst(loaded>0),4200);layer.addTo(map);
  function dispose(){if(disposed)return;disposed=true;cancelGPS();clearTimeout(timer);map.remove();panel.remove();}
  const ok=await first;clearTimeout(timer);if(!ok){pendingFallback=true;dispose();return null;}
- locate.disabled=false;if(!displayPoint&&(previewOnly||typeof pointSelection==='function')&&!status.textContent)status.textContent=previewOnly?'نقشه خیابانی برای مشاهده موقعیت است؛ نقطه دقیق ذخیره نمی‌شود. موقعیت من با اجازه شما نقشه را متمرکز می‌کند.':'برای یافتن موقعیت، روی «موقعیت من» بزن؛ ناحیه نقشه از OpenStreetMap دریافت می‌شود. ثبت فقط پس از تأیید شماست.';
+ locate.disabled=false;if(status.textContent==='در حال دریافت نقشه خیابانی…')status.textContent='';if(!displayPoint&&(previewOnly||typeof pointSelection==='function')&&!status.textContent)status.textContent=previewOnly?'نقشه خیابانی برای مشاهده موقعیت است؛ نقطه دقیق ذخیره نمی‌شود. موقعیت من با اجازه شما نقشه را متمرکز می‌کند.':'برای یافتن موقعیت، روی «موقعیت من» بزن؛ ناحیه نقشه از OpenStreetMap دریافت می‌شود. ثبت فقط پس از تأیید شماست.';
  return Object.assign(dispose,{refresh:()=>map.invalidateSize()});
 }

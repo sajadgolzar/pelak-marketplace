@@ -51,7 +51,7 @@ export function mountPublicPointPicker(root,{read,onChange,value}={}){
  open.onclick=async()=>{if(dead)return;if(panel.open){close();return;}const scope=read?.()??{};
   if(!scope.province||!scope.city){summary.textContent='ابتدا استان و شهر را انتخاب کن.';return;}
   const token=++epoch;mapHost=el('section');const host=mapHost;panel.append(host);panel.showModal();open.setAttribute('aria-expanded','true');mapHost.textContent='در حال آماده‌سازی نقشه…';
-  try{const source=await import('/pelak-geography-map.mjs?v=5');if(dead||token!==epoch)return;
+  try{const source=await import('/pelak-geography-map.mjs?v=6');if(dead||token!==epoch)return;
    const done=await source.mountGeographyMap(host,{registration:true,read,onChoose:()=>{},pointSelection:commit,initialPoint:hasPublicPoint(p)?{latitude:p.public_latitude,longitude:p.public_longitude}:null,pointOnly:true});
    if(dead||token!==epoch){done?.();return;}stop=done;
   }catch{if(!dead&&token===epoch)mapHost.textContent='نقشه در دسترس نیست؛ بعداً دوباره امتحان کن.';}
@@ -68,6 +68,6 @@ export async function mountPublishedPoint(root,{db,table,id,read}={}){
  if(!root.isConnected||r.error||!hasPublicPoint(r.data))return ()=>{};
  const p=publicPointFields(r.data),doc=root.ownerDocument,open=doc.createElement('button'),panel=doc.createElement('section');open.type='button';open.className='pelak-map-launch';open.textContent='موقعیت روی نقشه';panel.hidden=true;
  let stop=null,dead=false,seq=0;
- open.onclick=async()=>{if(!panel.hidden){panel.hidden=true;seq++;stop?.();stop=null;return;}panel.hidden=false;const epoch=++seq;panel.textContent='در حال آماده‌سازی نقشه…';try{const m=await import('/pelak-geography-map.mjs?v=5');if(dead||seq!==epoch)return;const done=await m.mountGeographyMap(panel,{read:()=>({...read?.(),city:r.data.city}),initialPoint:{latitude:p.public_latitude,longitude:p.public_longitude},displayPoint:true,registration:true,onChoose:()=>{}});if(dead||seq!==epoch){done?.();return;}stop=done;}catch{if(!dead&&seq===epoch)panel.textContent='نقشه در دسترس نیست.';}};
+ open.onclick=async()=>{if(!panel.hidden){panel.hidden=true;seq++;stop?.();stop=null;return;}panel.hidden=false;const epoch=++seq;panel.textContent='در حال آماده‌سازی نقشه…';try{const m=await import('/pelak-geography-map.mjs?v=6');if(dead||seq!==epoch)return;const done=await m.mountGeographyMap(panel,{read:()=>({...read?.(),city:r.data.city}),initialPoint:{latitude:p.public_latitude,longitude:p.public_longitude},displayPoint:true,registration:true,onChoose:()=>{}});if(dead||seq!==epoch){done?.();return;}stop=done;}catch{if(!dead&&seq===epoch)panel.textContent='نقشه در دسترس نیست.';}};
  root.append(open,panel);return ()=>{dead=true;seq++;stop?.();panel.remove();open.remove();};
 }

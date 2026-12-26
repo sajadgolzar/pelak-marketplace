@@ -9,9 +9,9 @@ const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1');
  if(u.pathname==='/'){
   res.setHeader('content-type','text/html;charset=utf-8');return res.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href=/pelak-location.css><button id=open>باز کردن</button><main></main><script type=module>
- import {mountGeographyMap} from '/pelak-geography-map.mjs?v=5';
+ import {mountGeographyMap} from '/pelak-geography-map.mjs?v=6';
  window.changes=[];window.locationFilter={province:'گیلان',city:'رشت',neighborhood:''};
- document.querySelector('#open').onclick=()=>mountGeographyMap(document.querySelector('main'),{read:()=>window.locationFilter,registration:new URLSearchParams(location.search).has('registration'),onChoose:v=>{window.locationFilter=v;window.changes.push(v)}});
+ document.querySelector('#open').onclick=async()=>{window.mapController=await mountGeographyMap(document.querySelector('main'),{read:()=>window.locationFilter,registration:new URLSearchParams(location.search).has('registration'),onChoose:v=>{window.locationFilter=v;window.changes.push(v)}});};
  </script>`);
  }
  try{assert.match(u.pathname,/^\/pelak-[-a-z0-9.]+$/);const p=path.join(process.cwd(),u.pathname);res.setHeader('content-type',p.endsWith('.mjs')?'application/javascript':p.endsWith('.css')?'text/css':'application/json');return res.end(await readFile(p));}catch{res.statusCode=404;res.end();}
@@ -50,6 +50,33 @@ try {
  const page=await browser.newPage({viewport:{width:390,height:820}});await page.route('https://tile.openstreetmap.org/**',r=>r.abort());
  await page.goto('http://127.0.0.1:'+server.address().port);await page.locator('#open').click();
  await page.getByText('نقشه خیابانی دریافت نشد؛ انتخاب شهر و محله همچنان فعال است.',{exact:true}).waitFor({timeout:15000});
- assert(await page.locator('svg.pelak-geo-map').isVisible());assert.equal(await page.getByRole('button',{name:'ثبت و نمایش موقعیت'}).count(),0);
+ await page.locator('svg.pelak-geo-map').waitFor();assert.equal(await page.getByRole('button',{name:'ثبت و نمایش موقعیت'}).count(),0);
  assert.equal(await page.evaluate(()=>window.changes.length),0);console.log('Blocked street tiles retain approximate city/area fallback, no pin publication PASS');
+ // Delayed tiles must never flash schematic geometry. Explicit fallback
+ // remains usable during loading; it stays open if the user requested it.
+ const slow=await browser.newPage({viewport:{width:390,height:820}});let loadTiles=false,requests=0;
+ await slow.route('https://tile.openstreetmap.org/**',async r=>{requests++;while(!loadTiles)await new Promise(r=>setTimeout(r,25));return r.fulfill({status:200,contentType:'image/png',body:png}).catch(()=>{});});
+ await slow.goto('http://127.0.0.1:'+server.address().port);
+ await slow.locator('#open').click();await slow.waitForFunction(()=>window.mapController&&document.querySelector('.pelak-street-map'));
+ assert.equal(await slow.locator('details').evaluate(d=>d.open),false);
+ assert.equal(await slow.locator('svg.pelak-geo-map').count(),0);
+ await slow.getByText('در حال دریافت نقشه خیابانی…',{exact:true}).waitFor();await slow.waitForTimeout(600);
+ assert.equal(await slow.locator('svg.pelak-geo-map').count(),0);
+ await slow.locator('details > summary').click();await slow.locator('svg.pelak-geo-map').waitFor();
+ loadTiles=true;await slow.locator('.leaflet-tile-loaded').first().waitFor();
+ assert(await slow.locator('svg.pelak-geo-map').isVisible());
+ await slow.locator('details > summary').click();assert.equal(await slow.locator('details').evaluate(d=>d.open),false);
+ const before=requests;await slow.evaluate(()=>{window.locationFilter={province:'گیلان',city:'فومن',neighborhood:''};window.mapController.refresh();});
+ await slow.waitForFunction(()=>document.querySelector('.leaflet-tile-loaded'));
+ assert.equal(await slow.locator('details').evaluate(d=>d.open),false);assert.equal(await slow.locator('svg.pelak-geo-map').isVisible(),false);
+ await slow.waitForTimeout(200);assert(requests>before);await slow.close();
+ console.log('Delayed tiles: zero schematic flash; explicit expansion persists; city refresh preserves closed fallback PASS');
+ let failTiles=true;const retryPage=await browser.newPage({viewport:{width:320,height:820}});
+ await retryPage.route('https://tile.openstreetmap.org/**',r=>failTiles?r.abort():r.fulfill({status:200,contentType:'image/png',body:png}));
+ await retryPage.goto('http://127.0.0.1:'+server.address().port);await retryPage.locator('#open').click();
+ await retryPage.locator('svg.pelak-geo-map').waitFor({timeout:15000});
+ failTiles=false;await retryPage.getByRole('button',{name:'تلاش دوباره برای نقشه خیابانی'}).click();
+ assert.equal(await retryPage.locator('details').evaluate(d=>d.open),false);
+ await retryPage.locator('.leaflet-tile-loaded').first().waitFor();assert.equal(await retryPage.locator('svg.pelak-geo-map').isVisible(),false);
+ await retryPage.close();console.log('Failed tiles auto-open approximate fallback; retry closes auto fallback and restores street PASS');
 }finally{await browser.close();await new Promise(r=>server.close(r));}

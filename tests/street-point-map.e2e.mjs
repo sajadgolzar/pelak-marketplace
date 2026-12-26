@@ -9,7 +9,7 @@ const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1');
  if(u.pathname==='/'){
   res.setHeader('content-type','text/html;charset=utf-8');return res.end(`<!doctype html><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1"><link rel=stylesheet href=/pelak-location.css><button id=open>باز کردن</button><main></main><script type=module>
- import {mountGeographyMap} from '/pelak-geography-map.mjs?v=5';
+ import {mountGeographyMap} from '/pelak-geography-map.mjs?v=6';
  import {mountPublicPointPicker} from '/pelak-public-point.mjs';
  window.points=[];if(new URLSearchParams(location.search).has('picker')){mountPublicPointPicker(document.querySelector('main'),{read:()=>({province:'گیلان',city:'رشت'}),onChange:p=>window.points.push(p)});}else document.querySelector('#open').onclick=()=>mountGeographyMap(document.querySelector('main'),{read:()=>({province:'گیلان',city:'رشت'}),registration:true,pointOnly:!new URLSearchParams(location.search).has('display'),displayPoint:new URLSearchParams(location.search).has('display'),initialPoint:(new URLSearchParams(location.search).has('display')||new URLSearchParams(location.search).has('saved'))?{latitude:37.28,longitude:49.58}:null,pointSelection:p=>window.points.push(p),onChoose:()=>{}});
  </script>`);
@@ -131,4 +131,13 @@ try {
   await page.getByRole('button',{name:'بستن نقشه'}).click();await page.close();
   console.log(variant+' GPS no auto-pin/save PASS');
  }
+ const delayed=await browser.newPage({viewport:{width:390,height:820}});
+ await delayed.route('https://tile.openstreetmap.org/**',async r=>{await new Promise(r=>setTimeout(r,1100));return r.fulfill({status:200,contentType:'image/png',body:png}).catch(()=>{});});
+ await delayed.goto('http://127.0.0.1:'+server.address().port+'/?picker');
+ await delayed.getByRole('button',{name:'انتخاب موقعیت روی نقشه'}).click();await delayed.getByText('در حال دریافت نقشه خیابانی…',{exact:true}).waitFor();
+ assert.equal(await delayed.locator('svg.pelak-geo-map').count(),0);
+ assert.equal(await delayed.getByRole('button',{name:'ثبت و نمایش موقعیت'}).count(),0);
+ await delayed.locator('.leaflet-tile-loaded').first().waitFor();
+ assert.equal(await delayed.locator('svg.pelak-geo-map').count(),0);assert.deepEqual(await delayed.evaluate(()=>window.points),[]);
+ await delayed.getByRole('button',{name:'بستن نقشه'}).click();await delayed.close();console.log('Exact-form delayed street tiles: loading message, no schematic flash or automatic save PASS');
 }finally{await browser.close();server.close();}
