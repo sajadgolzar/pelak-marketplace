@@ -34,7 +34,7 @@ export async function readThumb(req,{enabled=false,token,resolve,reserveRead,dow
   return new Response(bytes,{headers:{...headers,'Content-Type':'image/webp','Cross-Origin-Resource-Policy':'cross-origin'}});
  }catch{return reply(503)}
 }
-export async function generateOne({enabled=false,candidates,resolve,claim,release,defer,download,encode,upload,deadlineMs=15000,clock=()=>Date.now()}){
+export async function generateOne({enabled=false,candidates,resolve,claim,release,defer,download,encode,transform,upload,deadlineMs=15000,clock=()=>Date.now()}){
  if(!enabled)return {result:'disabled'};
  const until=clock()+Math.min(15000,deadlineMs);let a=null,q=null,token=null,claimed=false;
  try{
@@ -48,8 +48,9 @@ export async function generateOne({enabled=false,candidates,resolve,claim,releas
   }
   if(!claimed)return {result:'none'};
   const current=await resolve(q);if(!sameSource(a,current)||derivativeOk(current,q.width)){await release(a.thumb_path,token);claimed=false;return {result:'changed'};}
-  const bytes=await download(a.source_bucket,a.source_path,5*1024*1024);if(!(bytes instanceof Uint8Array)||bytes.length>5*1024*1024||bytes.length!==Number(a.source_bytes)||clock()>=until)throw Error('bounded source');
-  const generated=encode(bytes,q.width);if(!webp(generated)||generated.length>maxBytes(q.width)||clock()>=until)throw Error('bounded derivative');
+  let generated;
+  if(typeof transform==='function'){generated=await transform(a,q.width,Math.max(1,until-clock()));}
+  else{const bytes=await download(a.source_bucket,a.source_path,5*1024*1024);if(!(bytes instanceof Uint8Array)||bytes.length>5*1024*1024||bytes.length!==Number(a.source_bytes)||clock()>=until)throw Error('bounded source');generated=encode(bytes,q.width);}if(!webp(generated)||generated.length>maxBytes(q.width)||clock()>=until)throw Error('bounded derivative');
   // Cannot publish old raw/pre-correction or previous object version.
   const after=await resolve(q);if(!sameSource(a,after)||derivativeOk(after,q.width)){await release(a.thumb_path,token);claimed=false;return {result:'changed'};}
   // Storage API enforces immutable upsert:false. Token lease reserves bytes before transform.
