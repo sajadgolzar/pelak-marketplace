@@ -56,7 +56,7 @@ export function openListingIntake({doc=document,choices=intakeChoices,state={},o
  const node=(t,txt,cls)=>{const a=doc.createElement(t);if(txt)a.textContent=txt;if(cls)a.className=cls;return a;};
  if(!doc.getElementById('pelak-intake-style')){const sheet=node('style');sheet.id='pelak-intake-style';sheet.textContent=style;doc.head.append(sheet);}
  const dialog=node('dialog',null,'pelak-intake-dialog');dialog.setAttribute('aria-label','ثبت آگهی');const body=node('div'),footer=node('div',null,'pelak-intake-actions'),status=node('p',null,'pelak-intake-status');status.setAttribute('role','status');
- let step=Math.max(0,Math.min(2,Number(state.step)||0)),files=Array.isArray(state.files)?state.files:[],title=String(state.title??'').slice(0,100),selected=choices.find(c=>c.id===state.selected)?.id??'',urls=[],handoff=false,busy=false;
+ let step=Math.max(0,Math.min(2,Number(state.step)||0)),files=Array.isArray(state.files)?state.files:[],title=String(state.title??'').slice(0,100),selected=choices.find(c=>c.id===state.selected)?.id??'',urls=[],handoff=false,busy=false,businessChoice=false;
  const cleanURLs=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls=[];};
  const snapshot=()=>({step,files:[...files],title,selected});
  const changed=()=>onChange(snapshot());
@@ -79,11 +79,16 @@ export function openListingIntake({doc=document,choices=intakeChoices,state={},o
    const next=button('ادامه',()=>{if(title.trim().length<3){setMessage('عنوانی با حداقل ۳ حرف وارد کن.');input.focus();return;}move(2);},'pelak-intake-primary');
    input.oninput=()=>{title=input.value;selected='';changed();};input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();next.click();}};
    footer.append(button('قبلی',()=>move(0)),next);queueMicrotask(()=>input.focus());
+  }else if(businessChoice){
+   body.append(node('h2','ثبت کسب‌وکار'),node('p','نوع فعالیت را انتخاب کن.'));
+   const types=node('div',null,'pelak-intake-options');
+   for(const [kind,label] of [['store','کسب‌وکار مجازی'],['showroom','نمایشگاه خودرو']])types.append(button(label,()=>{const accepted=onBusiness(kind,snapshot());if(accepted!==false&&dialog.open)dialog.close();}));body.append(types);
+   footer.append(button('بازگشت به دسته‌ها',()=>{businessChoice=false;render();}));
   }else{
    body.append(node('h2','دسته آگهی'),node('p',title));
    const suggested=suggestIntakeChoices(title,choices),options=node('div',null,'pelak-intake-options');if(suggested.length)body.append(node('div','پیشنهاد براساس عنوان؛ انتخاب با توست','pelak-intake-suggested'));else body.append(node('p','دسته مناسب را از فهرست انتخاب کن.'));
    for(const c of [...suggested,...choices.filter(c=>!suggested.includes(c))]){const b=button(c.label+(suggested.includes(c)?' · پیشنهاد':''),()=>{selected=c.id;changed();for(const el of options.children)el.setAttribute('aria-pressed',String(el.dataset.choice===selected));});b.dataset.choice=c.id;if(suggested.includes(c))b.dataset.suggested='1';b.setAttribute('aria-pressed',String(c.id===selected));options.append(b);}body.append(options);
-   if(onBusiness)body.append(button('ثبت کسب‌وکار یا نمایشگاه مجازی',()=>onBusiness(snapshot())));
+   if(onBusiness)body.append(button('ثبت کسب‌وکار یا نمایشگاه مجازی',()=>{businessChoice=true;render();}));
    const next=button('ادامه ثبت آگهی',async()=>{if(busy)return;const choice=choices.find(c=>c.id===selected);if(!choice){setMessage('یک دسته را انتخاب کن.');return;}if(choice.category==='auto'&&files.some(f=>f.size>10*1024*1024)){setMessage('برای آگهی خودرو، هر عکس باید حداکثر ۱۰ مگابایت باشد. به مرحله عکس‌ها برگرد.');return;}
     busy=true;next.disabled=true;close.disabled=true;try{const accepted=await onContinue({...snapshot(),choice});if(accepted!==false){handoff=true;dialog.close();}}catch(e){setMessage(e?.message||'ادامه ثبت ممکن نشد. اطلاعات حفظ شده است.');}finally{busy=false;next.disabled=false;close.disabled=false;}},'pelak-intake-primary');
    footer.append(button('قبلی',()=>move(1)),next);
