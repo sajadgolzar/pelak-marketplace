@@ -53,12 +53,14 @@ function createSigner(db,row,{category='auto',store=false,bucket=store?'pelak-st
   const list=category==='auto'?row.image_paths:row.photo_paths,i=Array.isArray(list)?list.indexOf(path):-1;
   if(i<0||i>7)return '';const origin=G.location?.hostname==='pelakauto.com'||G.location?.hostname==='www.pelakauto.com'?'https://pelakauto.ir':G.location?.hostname==='pelakauto.ir'||G.location?.hostname==='www.pelakauto.ir'?'':'';
   if(!origin&&!['pelakauto.ir','www.pelakauto.ir'].includes(G.location?.hostname))return '';
-  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'')+([480,640].includes(opts?.transform?.width)?'&preview='+opts.transform.width+'&card=1':'');
+  return origin+(category==='auto'?'/ads/':'/market/ad/')+row.id+'/cover?relay=1'+(i?'&photo='+(i+1):'')+([320,400,480,640].includes(opts?.transform?.width)?'&preview='+opts.transform.width+'&card=1':'');
  }
  return {sign,scope,invalidate,primeOriginals,relay,hasDirectEarly(path,opts){const early=G.pelakEarlyPublicCover;return Boolean(scope()!==null&&early?.task&&early.id===row.id&&early.path===path&&early.until>Date.now()&&JSON.stringify(early.transform)===JSON.stringify(opts?.transform));},takeEarlyRelay(path,opts,url){const early=G.pelakEarlyPublicCover;if(!eligible||scope()===null||early?.id!==row.id||early.path!==path||early?.relayURL!==url||early.until<=Date.now()||JSON.stringify(early.transform)!==JSON.stringify(opts?.transform))return null;G.pelakEarlyPublicCover=null;early.claimed=true;return early.imageTask;},takeEarlyImage(path,opts){if(claimed?.path!==path||JSON.stringify(claimed.opts)!==JSON.stringify(opts))return null;const p=claimed.task;claimed=null;return p;},subscribe(ctl){s.controllers.add(ctl);return()=>s.controllers.delete(ctl);}};
 }
 function publishLabel(r){const raw=r.published_at||null,date=new Date(raw||r.created_at||'');if(!Number.isFinite(date.valueOf()))return 'تاریخ نامشخص';const stamp=date.toLocaleDateString('fa-IR',{year:'numeric',month:'long',day:'numeric'});if(!raw)return 'ثبت اولیه: '+stamp+' • زمان انتشار ثبت نشده';const days=Math.max(0,Math.floor((Date.now()-date.getTime())/86400000));return 'انتشار: '+stamp+' • '+(days===0?'امروز':days===1?'دیروز':number(days)+' روز پیش');}
-function previewOptions({full=false,narrow=false,connection}={}){if(full)return undefined;const small=narrow||connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:{width:small?480:640,quality:small?58:68,resize:'contain'}};}
+// Cards render into square ~140 CSS-pixel media. Bound both axes of the
+// new thumbnails; use 400px on high-density screens and preserve originals.
+function previewOptions({full=false,connection,devicePixelRatio=1}={}){if(full)return undefined;const constrained=connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType);return {transform:!constrained&&devicePixelRatio>2.25?{width:400,height:400,quality:68,resize:'contain'}:{width:320,height:320,quality:68,resize:'contain'}};}
 // RTL photo order: first dot on the right, later dots to the left.
 // Physical drag right = next (left neighbor), drag left = previous.
 // Arrow keys move the indicator spatially: ArrowLeft = next.
@@ -163,7 +165,7 @@ function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>con
  const reduced=()=>win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const wrap=i=>(i+paths.length)%paths.length;
  const active=()=>!dead&&connected(media)&&visible();const inView=()=>viewObserver?view:viewport(media);
- const opts=()=>previewOptions({full,narrow:win.matchMedia?.('(max-width: 720px)').matches,connection:win.navigator?.connection});
+ const opts=()=>previewOptions({full,connection:win.navigator?.connection,devicePixelRatio:win.devicePixelRatio});
  const scope=()=>signer.scope();
  // The directional edge follows the finger even before the next image exists.
  // The wait wave never substitutes a blank or fake image, and animates only during an actual request.
