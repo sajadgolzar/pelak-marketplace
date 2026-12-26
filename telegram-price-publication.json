@@ -104,6 +104,9 @@
     "rows": 220,
     "status": "sent"
   },
+  "2026-12-26:imports": {
+    "status": "attempting"
+  },
   "2026-12-26:local": {
     "message_id": 37,
     "rows": 220,
