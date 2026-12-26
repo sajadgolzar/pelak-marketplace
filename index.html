@@ -5013,6 +5013,7 @@ function resetPublicShowroom(){
   const request=showroomModalSequence,live=()=>request===showroomModalSequence&&!overlay.hidden&&overlay.classList.contains('is-public-showroom');
   overlay.classList.add('is-public-showroom');document.body.classList.add('pelak-showroom-modal-open');
   overlayBody.scrollTop=0;$('pelakProOverlayClose').focus({preventScroll:true});
+  let profileTimer;const profileRequest=Promise.race([import('/pelak-showroom-profile.js?v=1').catch(()=>null),new Promise(resolve=>{profileTimer=setTimeout(()=>resolve(null),1800);})]).finally(()=>clearTimeout(profileTimer));
   try{
    let p=null;
    try{p=await rpc('pelak_free_showroom_public',{p_slug:slug});}
@@ -5029,6 +5030,12 @@ function resetPublicShowroom(){
    const intro=document.createElement('div');intro.className='pelak-pro-showroom';
    const avatar=$('pelakPublicShowroomAvatar'),identity=$('pelakPublicShowroomIdentity');
    const logo=p.avatar_path?db.storage.from('pelak-showrooms').getPublicUrl(p.avatar_path).data.publicUrl:p.logo;
+   const profileAPI=await profileRequest;if(!live())return;
+   let profile=null;try{const coverURL=p.cover_path&&db?.storage?db.storage.from('pelak-showrooms').getPublicUrl(p.cover_path).data.publicUrl:null;
+    profile=profileAPI?.mountVehicleStoreProfile({...p,slug,name:p.name||'نمایشگاه پلاک'},{avatarURL:logo,coverURL});
+   }catch(_){}
+   if(profile){intro.append(profile.node);intro._pelakStoreProfile=profile;overlayBody.append(intro);}
+   else{
    if(logo&&/^https:\/\//i.test(logo)){
     avatar.onerror=()=>{if(live())avatar.hidden=true;};
     avatar.src=logo;avatar.hidden=false;
@@ -5056,6 +5063,7 @@ function resetPublicShowroom(){
    if(p.map&&/^https:\/\//i.test(p.map)){const link=document.createElement('a');link.className='btn outline';link.href=p.map;link.target='_blank';link.rel='noopener noreferrer';link.textContent='موقعیت روی نقشه';actions.append(link);}
    actions.append(button('کپی لینک نمایشگاه',()=>copy(base+'?showroom='+slug),'outline'));
    intro.append(actions);overlayBody.append(intro);
+   }
    const listings=Array.isArray(p.listings)?p.listings:[];
    const sub=document.createElement('h3');sub.textContent='آگهی‌های منتشرشده';overlayBody.append(sub);
    if(!listings.length){
