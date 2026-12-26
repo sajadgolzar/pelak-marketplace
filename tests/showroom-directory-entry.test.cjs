@@ -22,8 +22,9 @@ function setup(responses){
     }});
   return {ids,calls};
 }
-test('Homepage opens the public directory and registration is a separate voluntary link',()=>{
-  assert.match(home, /href="\/showrooms\/"[^>]*><svg[\s\S]*?<span>نمایشگاه مجازی<\/span>/);
+test('Homepage opens unified public business directory and both registration choices are explicit',()=>{
+  assert.match(home, /href="\/businesses\/" id="pelakHomeBusinessRegister"[^>]*><svg[\s\S]*?<span>کسب‌وکار مجازی<\/span>/);
+  const hub=fs.readFileSync("businesses/index.html","utf8");assert.match(hub,/id="pelak-business-register-choice"/);assert.match(hub,/href="\/\?pelakView=dealer-register"/);assert.match(hub,/href="\/businesses\/\?register=1"/);assert.match(hub,/href="\/businesses\/\?kind=showroom"/);
   assert.match(html, /<h1 id="showroom-heading">نمایشگاه‌های آنلاین<\/h1>[\s\S]*?<a[^>]+href="\/\?pelakView=dealer-register">ثبت نمایشگاه جدید<\/a>/);
   assert.doesNotMatch(html, /http-equiv="refresh"|<form/);
   assert.match(home, /view==='dealer-register'\|\|view==='dealer-manage'/);

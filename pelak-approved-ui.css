@@ -246,7 +246,7 @@ html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main
   margin:0 0 5px!important;font-size:14px!important;
 }
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #pelakApprovedTools .pelak-tool-grid {
-  box-sizing:border-box!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;
+  box-sizing:border-box!important;grid-template-columns:repeat(5,minmax(0,1fr))!important;
   max-width:none!important;gap:4px!important;padding:4px!important;
   border:1px solid var(--p3-line)!important;border-radius:12px!important;background:#fff!important;
 }
@@ -322,7 +322,7 @@ html.pelak-real-category-active:not(.pelak-payments-active) body main#home .pela
 html.pelak-real-category-active .pelak-new-intro h1{position:absolute!important;width:1px;height:1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 html.pelak-real-category-active .pelak-new-intro .pelak-filter-chips,.pelak-filter-chips{display:none!important}
 #pelakApprovedTools .pelak-tool-grid>[data-pelak-view="search"]{display:none!important}
-html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 body>#pelakVehicleSubtabs,#cars .pelak-sort-row{display:none!important}
 #pelakVehicleFilterDialog[open] #searchBtn,#pelakVehicleFilterDialog[open] .field:has(#searchText){display:none!important}
 #pelakVehicleFilterDialog[open] #pelakVehicleSubtabs,#pelakVehicleFilterDialog[open] .pelak-sort-row{display:grid!important}
@@ -333,9 +333,11 @@ html body :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-p
 html body article.pelak-category-card--listing .pelak-category-open{background:#edf2f7!important;border:1px solid #dfe6ee!important;border-radius:10px!important;font-size:13px!important;font-weight:800!important;min-height:44px!important;color:#193450!important}
 
 
-html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(6,minmax(0,1fr))!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(5,minmax(0,1fr))!important}
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #cars .pelak-listing-heading{display:flex!important;align-items:center!important;justify-content:space-between!important;gap:8px!important;margin-bottom:8px!important;padding-block:0 6px!important}
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #cars .pelak-listing-heading .pelak-sort-title{display:block!important;min-width:0!important}
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #cars .pelak-listing-heading .pelak-sort-title h2{display:block!important;font-size:15px!important;margin:0!important;font-weight:800!important}
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #cars .pelak-listing-heading .pelak-sort-title p{display:none!important}
 @media(max-width:760px){html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main#home #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+
+@media(max-width:760px){#pelakApprovedTools #pelakHomeBusinessRegister{grid-column:span 2}}

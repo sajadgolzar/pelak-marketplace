@@ -7,7 +7,7 @@ test('PWA Account, My Listings and web drawer all point to the existing free sho
  assert.match(account,/makeButton\(showroomLabel,\(\)=>navigate\('dealer'\)\)/);
  assert.match(html,/id="pelakMyShowroomEntry"/);
  assert.match(html,/'pelakMyShowroomEntry'\)\?\.addEventListener\('click',\(\)=>show\('dealer'\)/);
- assert.match(html,/\['ثبت نمایشگاه','dealer-register'\],\['مدیریت نمایشگاه','dealer-manage'\]/);
+ assert.match(html,/\['ثبت کسب‌وکار مجازی','business-register'\],\['مدیریت نمایشگاه','dealer-manage'\]/);
  assert.match(html,/pelak_free_showroom_save/);
 });
 test('guest entering showroom can resume that route after signing in',()=>{

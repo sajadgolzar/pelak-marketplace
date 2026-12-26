@@ -4,10 +4,11 @@ import { readFileSync } from 'node:fs';
 const read = path => readFileSync(new URL('../' + path, import.meta.url), 'utf8');
 const html = read('index.html');
 const grid = html.match(/<section id="pelakApprovedTools"[^>]*>(.*?)<\/section>/s)?.[1];
-test('six homepage tools do not replace search or the free seller action', () => {
-  assert.equal([...grid.matchAll(/data-label-index="/g)].length, 6);
+test('five homepage tools with one business hub do not replace search or the free seller action', () => {
+  assert.equal([...grid.matchAll(/data-label-index="/g)].length, 5);
   assert.match(grid, /<button[^>]+data-pelak-view="search"[^>]*>.*?فیلتر خودرو<\/span><\/button>/);
-  assert.match(grid, /<a[^>]+href="\/showrooms\/"[^>]*>.*?نمایشگاه مجازی<\/span><\/a>/);
+  assert.match(grid, /<a[^>]+href="\/businesses\/"[^>]*id="pelakHomeBusinessRegister"[^>]*>.*?کسب‌وکار مجازی<\/span><\/a>/);
+  assert.doesNotMatch(grid, /href="\/showrooms\/"/);
   assert.equal([...grid.matchAll(/href="\/car-price"/g)].length, 1);
   assert.match(html, /id="pelakHomeFreeListing"[^>]*data-pelak-view="sell"/);
   assert.match(html, /id="pelakQuickQuery"/);

@@ -61,7 +61,7 @@ try{
    return r.fulfill({json,headers:cors});
   });
 
-  await p.goto(origin+'/',{waitUntil:'domcontentloaded'});
+  await p.goto(origin+'/?pelakCategory=auto',{waitUntil:'domcontentloaded'});
   await p.locator('#carsGrid .car-card').first().waitFor();await p.locator('#pelakRealCategoryTabs button').first().waitFor();
   const toolbar=p.locator('#pelakSharedSearchToolbar'),toggle=p.locator('#pelakCompactFilterToggle'),loc=toolbar.locator('#pelakLocationBar .pelak-location-trigger');
   await loc.waitFor();assert.equal(await toolbar.locator('#pelakQuickQuery').count(),1);await p.waitForTimeout(500);assert.equal(await toggle.locator('[data-pelak-filter-count]').isVisible(),false,'no active filters at launch');assert.equal(await p.locator('#countryFilter').inputValue(),'','no implicit country search');assert.equal(await p.locator('#currencyFilter').inputValue(),'','no implicit currency search');

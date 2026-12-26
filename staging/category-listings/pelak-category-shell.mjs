@@ -1,6 +1,6 @@
 const descriptors={
  all:['همه','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','/all/'],
- auto:['خودرو','M3 16v-4l2-5h14l2 5v4M3 12h18M5 16v3m14-3v3','/'],
+ auto:['خودرو','M3 16v-4l2-5h14l2 5v4M3 12h18M5 16v3m14-3v3','/?pelakCategory=auto'],
  property:['املاک','M3 11l9-8 9 8M5 10v11h14V10M9 21v-7h6v7','/property/'],
  motor:['موتورسیکلت','M7 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0m15 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M4 16l6-7h4l5 7','/motorcycles/'],
  services:['خدمات و کسب‌وکارها','M14 6 18 2a6 6 0 0 1-7 9l-7 7a2 2 0 0 0 3 3l7-7a6 6 0 0 0 8-8l-4 4z','/services/'],

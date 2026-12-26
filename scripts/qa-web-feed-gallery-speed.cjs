@@ -47,7 +47,7 @@ async function fixture(browser,options,label,after,standalone){
   img.push({name,original:true,at:now()-teststart});await wait(name==='one.jpg'?620:220);
   try{await r.fulfill({body:svg,contentType:'image/svg+xml',headers:{...cors,'cache-control':'max-age=120'}});}catch{}
  });
- await page.goto(host+'/',{waitUntil:'domcontentloaded'});
+ await page.goto(host+'/?pelakCategory=auto',{waitUntil:'domcontentloaded'});
  await page.waitForFunction(()=>window.__feedReady&&document.querySelector('#carsGrid .car-card'),null,{timeout:15000});
  const feed=Math.round(await page.evaluate(()=>window.__feedReady));
  await page.locator('#carsGrid .car-card').first().scrollIntoViewIfNeeded();
