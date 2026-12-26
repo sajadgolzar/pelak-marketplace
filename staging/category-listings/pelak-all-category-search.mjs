@@ -104,9 +104,9 @@ export function takeEarlyAllPage(early,{location={},columns,categories,now=Date.
 export function raceAllFirstPage(early,{source,columns,location,db,graceMs=625,deadlineMs=8500,now=Date.now()}={}){
  const ctrl=new AbortController();let timer=null,started=false,settled=false,directResult=null,earlyPending=true;
  const task=q=>{try{return q?Promise.resolve(typeof q.abortSignal==='function'?q.abortSignal(ctrl.signal):q).catch(error=>({data:null,error})):Promise.resolve(null);}catch(error){return Promise.resolve({data:null,error});}};
- const edge=takeEarlyAllPage(early,{location,columns,categories:source.categories,now,graceMs:deadlineMs});
+ let edgeCanceled=false;const cancelEdge=()=>{if(!edgeCanceled){edgeCanceled=true;early?.cancel?.();}};const edge=takeEarlyAllPage(early?{...early,cancel:cancelEdge}:null,{location,columns,categories:source.categories,now,graceMs:deadlineMs});
  return new Promise(resolve=>{
-  const finish=result=>{if(settled)return;settled=true;clearTimeout(timer);if(result.edge)ctrl.abort();else early?.cancel?.();resolve(result);};
+  const finish=result=>{if(settled)return;settled=true;clearTimeout(timer);if(result.edge)ctrl.abort();else cancelEdge();resolve(result);};
   const fallback=()=>{if(started||settled)return;started=true;clearTimeout(timer);let property;try{property=task(db.rpc('pelak_property_market_ready_v1'));}catch(error){property=Promise.resolve({data:null,error});}
    Promise.all([task(source.car),task(source.catalog),property]).then(([car,catalog,property])=>{if(settled)return;directResult={edge:null,car,catalog,property};const usable=(!source.car||!car?.error&&Array.isArray(car?.data))&&(!source.catalog||!catalog?.error&&Array.isArray(catalog?.data));if(usable||!earlyPending)finish(directResult);});
   };
