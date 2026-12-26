@@ -120,7 +120,7 @@ test('Shared web/PWA homepage mounts the reserved RTL strip after the header and
   assert.match(index, /<header class="nav pelak-premium-header"[^]*?<\/header>\s*<a id="pelakIntroLink"[^]*?<nav id="pelakInitialCategoryTabs"[^]*?<\/nav>[^]*?<aside id="pelakShowroomStrip" dir="rtl" lang="fa"[^>]* hidden>/);
   assert.match(index, /id="pelakSharedSearchToolbar"[^]*?id="pelakInitialLocationBar"[^]*?id="pelakCompactFilterToggle"/);
   assert.doesNotMatch(index, /id="pelakShowroom(?:Motion|StripTitle)"/);
-  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=7" defer>/);
+  assert.match(index, /<script src="\/pelak-showroom-strip\.js\?v=8" defer>/);
   assert.doesNotMatch(index, /id="pelakShowroomPlayback"/);
 });
 

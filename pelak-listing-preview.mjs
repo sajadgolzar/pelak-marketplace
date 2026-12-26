@@ -50,13 +50,13 @@ export async function publicListingPreview(paths, fetcher, {thumbnail=false,thum
 
 // Optional same-origin fallback for a verified public listing photo. It never accepts a caller URL
 // or storage path. The endpoint must revalidate the listing and sign its selected attachment first.
-export async function relayPublicListingPhoto(signedURL,fetcher){
+export async function relayPublicListingPhoto(signedURL,fetcher,{acceptWebp=false,maxBytes=6*1024*1024}={}){
  const reject=reason=>new Response(null,{status:503,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Pelak-Photo-Result':reason}});
  try{
   const url=new URL(signedURL);
   if(url.origin!==origin||!/^\/storage\/v1\/(?:render\/image\/sign|object\/sign)\/(?:car-images|pelak-category-photos)\//.test(url.pathname)||!url.searchParams.get('token'))return reject('invalid-source');
-  const response=await fetcher(url.href,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(6000)});
-  const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase(),limit=6*1024*1024;
+  const response=await fetcher(url.href,{method:'GET',redirect:'manual',signal:AbortSignal.timeout(6000),...(acceptWebp?{headers:{Accept:'image/webp,image/jpeg,image/png;q=0.8'}}:{})});
+  const type=(response.headers.get('content-type')||'').split(';')[0].trim().toLowerCase(),limit=Math.min(6*1024*1024,maxBytes);
   if(!response.ok)return reject(response.status>=300&&response.status<400?'upstream-redirect':response.status>=500?'upstream-5xx':'upstream-4xx');
   if(!['image/jpeg','image/webp','image/png','image/avif'].includes(type))return reject('invalid-media');
   if(Number(response.headers.get('content-length'))>limit)return reject('too-large');
@@ -67,4 +67,37 @@ export async function relayPublicListingPhoto(signedURL,fetcher){
   const bytes=new Uint8Array(total);let offset=0;for(const part of parts){bytes.set(part,offset);offset+=part.byteLength;}
   return new Response(bytes,{headers:{'Content-Type':type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'cross-origin'}});
  }catch(e){return reject(e?.name==='TimeoutError'||e?.name==='AbortError'?'upstream-timeout':'fetch-error');}
+}
+
+
+// Bounded, per-worker memory only. Callers must revalidate exact current publication
+// and attachment on EVERY request before consulting this cache. It never contains URLs,
+// tokens, private drafts, original images, or persisted public-cache headers.
+export function createRevalidatedPreviewCache({maxBytes=4*1024*1024,maxEntries=32,ttl=90000,maxEntryBytes=256*1024}={}){
+ const entries=new Map();let total=0;
+ const remove=key=>{const e=entries.get(key);if(e){entries.delete(key);total-=e.bytes.byteLength;}};
+ const response=(e,hit)=>new Response(e.bytes.slice(),{headers:{'Content-Type':e.type,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Cross-Origin-Resource-Policy':'cross-origin','X-Pelak-Preview-Cache':hit?'HIT':'MISS'}});
+ return Object.freeze({
+  async getOrLoad(key,{now=Date.now(),expires=Infinity}={},load){
+   for(const [k,e] of entries)if(e.until<=now)remove(k);
+   const hit=entries.get(key);if(hit&&hit.until<=expires){entries.delete(key);entries.set(key,hit);return response(hit,true);}if(hit)remove(key);
+   const loaded=await load();if(!loaded?.ok)return loaded;
+   const type=(loaded.headers.get('Content-Type')||'').split(';')[0].toLowerCase();
+   if(!['image/jpeg','image/webp','image/png','image/avif'].includes(type))return loaded;
+   const buffer=await loaded.arrayBuffer(),bytes=new Uint8Array(buffer);
+   const entry={bytes,type,until:Math.min(now+ttl,expires)};
+   if(bytes.byteLength&&bytes.byteLength<=maxEntryBytes&&entry.until>now){remove(key);while(entries.size&&(entries.size>=maxEntries||total+bytes.byteLength>maxBytes))remove(entries.keys().next().value);if(bytes.byteLength<=maxBytes){entries.set(key,entry);total+=bytes.byteLength;}}
+   return response(entry,false);
+  }
+ });
+}
+export const publicCardPreviewCache=createRevalidatedPreviewCache();
+export async function strictPublicCardPreview({path,bucket,width,expires,version,acceptWebp=false,cache=publicCardPreviewCache,fetcher,now=Date.now()}){
+ const fail=()=>new Response(null,{status:503,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','X-Pelak-Photo-Result':'preview-unavailable'}});
+ if(!firstPath([path])||!buckets.has(bucket)||![480,640].includes(width)||!(expires>now))return fail();
+ const key=JSON.stringify([bucket,path,width,version??'',acceptWebp]);
+ return cache.getOrLoad(key,{now,expires},async()=>{
+  const signed=await publicListingPreview([path],fetcher,{bucket,thumbnail:true,thumbnailWidth:width});
+  return signed?relayPublicListingPhoto(signed,fetcher,{acceptWebp,maxBytes:512*1024}):fail();
+ });
 }

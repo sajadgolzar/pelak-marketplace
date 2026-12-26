@@ -9,7 +9,7 @@ import {mountStorefrontStrip} from './pelak-storefront-strip.mjs';
 
 // Host receives PELAK's actual initialized authenticated db. No synthetic data or
 // new auth client. A release must supply an explicit capability allowlist.
-export function attachPelakCategoryHome({db,capabilities={},doc=document,win=window}={}){
+export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc=document,win=window}={}){
  if(!db?.auth?.getUser||!Array.isArray(capabilities.public)||!capabilities.public.length)return ()=>{};
  const cars=doc.getElementById('cars'),home=doc.getElementById('home'),header=doc.querySelector('header.nav.pelak-premium-header');
  if(!cars||!home||!header||doc.getElementById('pelakRealCategoryTabs'))return ()=>{};
@@ -55,11 +55,11 @@ export function attachPelakCategoryHome({db,capabilities={},doc=document,win=win
  const newspaperSections=new Set(['jobs','lost_items','lost_documents','roommates']);
  function select(k,storeId=null,section=null,initialTerm='',initialFilters={},navigate=true){
   if(['business','parts'].includes(k)){section=k;if(k==='parts'&&!storeId)selectedViews.services='ads';k='services';}if(closed||!live.includes(k)&&k!=='car_wanted')return;
-  if(k==='auto'){close();nav?.('listings',{scroll:false});return;}
+  if(k==='auto'){close();nav?.('listings',{scroll:false});win.pelakEnsureVehicleFeed?.();return;}
   if(k==='payments'){close();nav?.('listings',{scroll:false});current='payments';paint();doc.documentElement.classList.add('pelak-real-category-active','pelak-payments-active');if(payment){payment.hidden=false;payment.open=true;payment.scrollIntoView({block:'center'});}return;}
   if(k!=='all'&&!capabilities.public.includes(k)&&!capabilities.privateDrafts?.includes(k))return;
   if(navigate)nav?.('listings',{scroll:false});close();current=k;if(k==='services')marketSection=['all','services','goods','business','parts'].includes(section)?section:'all';if(k==='newspaper')newspaperSection=section==='lost_documents'?'lost_items':newspaperSections.has(section)?section:'newspaper';paint();host.hidden=false;doc.documentElement.classList.add('pelak-real-category-active');const v=++version;
-  if(k==='all'){root.classList.add('pelak-home-all-active');stop=mountAllCategorySearch(contents,db,{capabilities,location:getLocation(),initialTerm,onOpenCategory:k=>newspaperSections.has(k)?select('newspaper',null,k):select(k),onOpenStore:(c,id)=>showShop(c,id)});compactStop=mountCompactCategory(contents,{home:true});return;}
+  if(k==='all'){root.classList.add('pelak-home-all-active');stop=mountAllCategorySearch(contents,db,{capabilities,location:getLocation()??{},initialTerm,initialPage,onOpenCategory:k=>newspaperSections.has(k)?select('newspaper',null,k):select(k),onOpenStore:(c,id)=>showShop(c,id)});initialPage=null;compactStop=mountCompactCategory(contents,{home:true});return;}
   activeView=selectedViews[k]||'ads';stop=mountLiveCategoryEntry(contents,db,{path:routes[k],capabilities,initialFilters,params:new URLSearchParams({mode:activeView,...(storeId?{store:storeId}:{}),...(k==='newspaper'?{section:newspaperSection}:k==='services'?{section:marketSection}:{})}),onMarketSectionChange:(group,mode)=>{marketSection=group;activeView=mode;selectedViews[k]=mode;if(group==='parts')void showStores('parts',v);else void showStores('services',v);},onSectionChange:section=>{newspaperSection=section;},onModeChange:mode=>{activeView=mode;selectedViews[k]=mode;},geography:getLocation(),openLogin:intent=>{if(intent?.route==='category')win.pelakRememberListingLogin?.(intent);close();nav?.('auth');},onOpenOwner:(c,i,g)=>modal('owner',c,i,'listing',true,g),onOpenStore:c=>modal('owner',c,'offer','store',true)});
   compactStop=mountCompactCategory(contents,{home:true});if(k!=='services')void showStores(k,v);
  }

@@ -85,7 +85,20 @@ export function takeMergedAds(buffers,pages,limit=12){
  }
  return result;
 }
-export function mountAllCategorySearch(root,db,{capabilities={},location={},onOpenCategory,onOpenStore,initialTerm='',focusRef=null,observe=globalThis.IntersectionObserver}={}){
+// Begin public feed requests while the feature capability check runs.
+// Only consume a page for the exact same public categories/location/columns.
+const categoryKey=v=>[...v].sort().join('|');
+export function beginAllFirstPage(db,{capabilities={},location={}}={}){
+ try{const source=buildAllCategoryQueries(db,{capabilities,location,pages:{shops:{done:true}}});
+  const task=q=>q?Promise.resolve(q).catch(error=>({data:null,error})):null;
+  return {created:Date.now(),locationKey:JSON.stringify(location??{}),categoryKey:categoryKey(source.categories),columns:carColumns(),car:task(source.car),catalog:task(source.catalog)};
+ }catch{return null;}
+}
+export function matchAllFirstPage(page,source,{location={},term='',now=Date.now()}={}){
+ if(!page||terms(term)||now-page.created>20000||now<page.created||page.locationKey!==JSON.stringify(location??{}))return {};
+ return {car:page.columns===carColumns()?page.car:null,catalog:page.categoryKey===categoryKey(source.categories)?page.catalog:null};
+}
+export function mountAllCategorySearch(root,db,{capabilities={},location={},onOpenCategory,onOpenStore,initialTerm='',focusRef=null,initialPage=null,observe=globalThis.IntersectionObserver}={}){
  let generation=0,dead=false,timer=null,pages={},buffers={car:[],catalog:[]},cards=[],seen=new Set(),shopCards=[],shopSeen=new Set(),focusCard=null,focusMark='',focusEpoch=0;
  const shared=parseSharedFocus(focusRef);
  const search=el('input');search.type='search';search.value=String(initialTerm??'');search.placeholder='جستجو در همه آگهی‌ها و فروشگاه‌ها';search.setAttribute('aria-label','جستجوی کلی پلاک');search.className='pelak-all-search-input';
@@ -132,7 +145,9 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
   let src;try{src=buildAllCategoryQueries(db,{capabilities,location,term:search.value,pages:statusPages});}catch(e){if(token===generation)status.textContent='جستجو در دسترس نیست.';throw e;}
   if(!src.categories.size)pages.catalog={done:true};
   const active=adSources.filter(k=>src[k]);
-  const values=await Promise.allSettled(active.map(k=>src[k]));if(dead||token!==generation)return false;
+  const primed=initialPage&&!seen.size&&token===1?matchAllFirstPage(initialPage,src,{location,term:search.value}):{};
+  initialPage=null;
+  const values=await Promise.allSettled(active.map(k=>primed[k]??src[k]));if(dead||token!==generation)return false;
   let failed=false;
   active.forEach((k,i)=>{const v=values[i];if(v.status!=='fulfilled'||v.value?.error||!Array.isArray(v.value?.data)){failed=true;return;}
    const incoming=v.value.data,slice=incoming.slice(0,size[k]),last=slice.at(-1);
@@ -160,7 +175,7 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
   }catch(e){if(!dead&&token===generation){shopsSection.hidden=false;shopStatus.textContent='دریافت فروشگاه‌ها انجام نشد؛ دوباره تلاش کن.';}throw e;}
  }
  function invalidate(){generation++;pager.reset(false);shopPager.reset(false);clearTimeout(timer);}
- function reset(){invalidate();pages={};buffers={car:[],catalog:[]};seen.clear();shopSeen.clear();cards.splice(0).forEach(c=>c.dispose());shopCards.splice(0).forEach(c=>c.dispose());grid.replaceChildren();shopsGrid.replaceChildren();shopsSection.hidden=true;shopStatus.textContent='';pager.reset();shopPager.reset();void pager.start();void shopPager.start();}
+ function reset(){invalidate();pages={};buffers={car:[],catalog:[]};seen.clear();shopSeen.clear();cards.splice(0).forEach(c=>c.dispose());shopCards.splice(0).forEach(c=>c.dispose());grid.replaceChildren();shopsGrid.replaceChildren();shopsSection.hidden=true;shopStatus.textContent='';pager.reset();shopPager.reset(false);const ticket=generation;void pager.start().then(()=>{if(!dead&&ticket===generation){shopPager.reset();void shopPager.start();}});}
  search.addEventListener('input',()=>{clearFocus();invalidate();timer=setTimeout(reset,300);});
  reset();void showFocus();return ()=>{closeCategoryDetail();dead=true;clearFocus();invalidate();pager.close();shopPager.close();cards.splice(0).forEach(c=>c.dispose());shopCards.splice(0).forEach(c=>c.dispose());root.replaceChildren();};
 }
