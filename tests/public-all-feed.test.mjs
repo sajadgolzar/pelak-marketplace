@@ -17,3 +17,6 @@ test('head begins only unfiltered default All, before SDK, and warms only newest
  for(const host of ['pelakauto.ir','pelakauto.com']){const result=await run(host);assert.equal(result.fetches.length,1);assert.equal(result.fetches[0].url,(host.endsWith('.com')?'https://pelakauto.ir':'')+'/api/public-all-feed');assert.equal(result.fetches[0].opt.credentials,'omit');assert.equal(result.images.length,1);assert.match(result.images[0],/\/market\/ad\/.*\/cover\?relay=1&preview=480&card=1/);assert.equal(result.win.pelakEarlyPublicCover.id,ad.id);}
  assert.equal((await run('pelakauto.ir',JSON.stringify({province:'گیلان'}))).fetches.length,0);assert.equal((await run('pelakauto.ir',null,'?q=car')).fetches.length,0);
 });
+
+// An edge handler is not reachable unless Cloudflare Pages includes its exact route.
+test('public All feed is explicitly routed to the deployed Pages function',async()=>{const {readFile}=await import('node:fs/promises');const routes=JSON.parse(await readFile('_routes.json','utf8'));assert.ok(routes.include.includes('/api/public-all-feed'));assert.ok(!routes.exclude.includes('/api/public-all-feed'));assert.ok(!routes.exclude.includes('/api/*'));});
