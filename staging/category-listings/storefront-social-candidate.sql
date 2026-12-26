@@ -91,6 +91,8 @@ BEGIN
   END IF;
   cid:=(p_data->>'comment_id')::uuid;command:=p_data->>'action';
   IF command NOT IN ('hide','restore','dismiss') OR command IS NULL THEN RAISE EXCEPTION 'Invalid action' USING ERRCODE='22023';END IF;
+  PERFORM 1 FROM pelak_social.storefront_reports r WHERE r.comment_id=cid AND r.status='open' FOR UPDATE;
+  IF NOT FOUND THEN RAISE EXCEPTION 'Open report unavailable' USING ERRCODE='22023';END IF;
   IF command='hide' THEN UPDATE pelak_social.storefront_comments SET status='hidden' WHERE id=cid AND status='visible';
   ELSIF command='restore' THEN UPDATE pelak_social.storefront_comments SET status='visible' WHERE id=cid AND status='hidden';END IF;
   UPDATE pelak_social.storefront_reports SET status='closed' WHERE comment_id=cid AND status='open';
@@ -116,6 +118,7 @@ BEGIN
    'is_owner',coalesce(actor=owner,false))
   INTO result FROM pelak_social.storefront_votes w WHERE w.kind=k AND w.target_id=t; RETURN result;
  ELSIF p_action='vote' THEN
+  IF actor IS NOT DISTINCT FROM owner THEN RAISE insufficient_privilege;END IF;
   v:=(p_data->>'vote')::integer;IF v IS NULL OR v NOT IN (-1,0,1) THEN RAISE EXCEPTION 'Invalid vote' USING ERRCODE='22023';END IF;
   IF v=0 THEN DELETE FROM pelak_social.storefront_votes w WHERE w.kind=k AND w.target_id=t AND w.user_id=actor;
   ELSE INSERT INTO pelak_social.storefront_votes(kind,target_id,user_id,vote) VALUES(k,t,actor,v) ON CONFLICT(kind,target_id,user_id) DO UPDATE SET vote=excluded.vote;END IF;
