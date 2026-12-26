@@ -708,12 +708,12 @@
   const removalBody=document.createElement('div'),removalNotice=document.createElement('p'),removalGrid=document.createElement('div'),removalPaging=document.createElement('nav');
   removalBody.className='pelak-removal-history';removalNotice.setAttribute('role','status');removalNotice.setAttribute('aria-live','polite');removalNotice.className='hint';
   removalGrid.className='pelak-removal-grid';removalPaging.className='row';removalPaging.setAttribute('aria-label','صفحه‌بندی درخواست‌های حذف');
-  const removalHint=document.createElement('p');removalHint.className='hint';removalHint.textContent='درخواست‌های ثبت‌شده مالک در همه دسته‌ها؛ آگهی پس از درخواست از نمایش عمومی خارج می‌شود. سوابق دسته‌های غیرخودرو از زمان فعال‌سازی این بخش ثبت می‌شوند.';
+  const removalHint=document.createElement('p');removalHint.className='hint';removalHint.textContent='درخواست‌های حذف آگهی‌ها، فروشگاه‌ها و نمایشگاه‌ها؛ موارد منتشرشده پس از درخواست از نمایش عمومی خارج می‌شوند. سوابق غیرخودرو و فروشگاه‌ها از زمان فعال‌سازی ثبت می‌شوند.';
   const removalRefresh=document.createElement('button');removalRefresh.type='button';removalRefresh.className='btn outline mini';removalRefresh.textContent='به‌روزرسانی';removalRefresh.onclick=()=>void loadRemovals(true);
   removalBody.append(removalHint,removalRefresh,removalNotice,removalGrid,removalPaging);panes.removals.append(removalBody);
   const removalStyle=document.createElement('style');removalStyle.textContent='.pelak-removal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}.pelak-removal-grid article{border:1px solid #d6e0eb;background:#fff;border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}.pelak-removal-grid article p{margin:5px 0;color:#526174;font-size:.88rem}.pelak-removal-history button{min-height:44px}.pelak-removal-grid strong{display:block;color:#10233f}';document.head.append(removalStyle);
   const removalLabels={services:'خدمات / کالا',car_wanted:'درخواست خرید خودرو',motor:'موتورسیکلت',parts:'لوازم یدکی',property:'املاک',stay:'اقامت',newspaper:'روزنامه',jobs:'فرصت‌های شغلی',lost_items:'گمشده و پیداشده',lost_documents:'مدارک مفقودی',roommates:'هم‌خانه',other:'سایر'};
-  const removalStatus={published:'دوباره منتشر شده',approved:'دوباره تأییدشده',returned:'از نمایش خارج / قابل ویرایش',archived:'بایگانی‌شده',draft:'پیش‌نویس',pending:'در انتظار بررسی مجدد',sold:'فروخته‌شده / تکمیل‌شده'};
+  const removalStatus={hidden:'از نمایش عمومی خارج',published:'دوباره منتشر شده',approved:'دوباره تأییدشده',returned:'از نمایش خارج / قابل ویرایش',archived:'بایگانی‌شده',draft:'پیش‌نویس',pending:'در انتظار بررسی مجدد',sold:'فروخته‌شده / تکمیل‌شده'};
   let removalEpoch=0,removalBefore=null,removalBusy=false;
   function clearRemovals(){++removalEpoch;removalBefore=null;removalBusy=false;removalRefresh.disabled=false;removalGrid.replaceChildren();removalPaging.replaceChildren();removalNotice.textContent='';}
   function removalAllowed(){return active==='removals'&&showroomAllowed()&&!tabs.removals.hidden;}
@@ -729,14 +729,14 @@
     const r=await db.rpc('pelak_admin_removal_requests_v1',{p_before:removalBefore,p_limit:31});if(!current())return;
     if(r.error||!Array.isArray(r.data))throw Error('removal list unavailable');
     const page=r.data.slice(0,30);
-    if(page.some(x=>!Number.isSafeInteger(x?.event_id)||x.event_id<=0||!['vehicle','category'].includes(x.source_kind)||typeof x.requested_at!=='string'||!Number.isFinite(Date.parse(x.requested_at))))throw Error('invalid removal response');
+    if(page.some(x=>!Number.isSafeInteger(x?.event_id)||x.event_id<=0||!['vehicle','category','storefront','showroom'].includes(x.source_kind)||typeof x.requested_at!=='string'||!Number.isFinite(Date.parse(x.requested_at))))throw Error('invalid removal response');
     if(!removalBefore)removalGrid.replaceChildren();
     for(const row of page){
      const card=document.createElement('article');card.dataset.removalEvent=String(row.event_id);
-     const title=removalElement('strong',row.title||'آگهی دیگر موجود نیست');title.dir='auto';
-     const kind=row.source_kind==='vehicle'?'خودرو':removalLabels[row.category]||'سایر';
+     const title=removalElement('strong',row.title||'مورد دیگر موجود نیست');title.dir='auto';
+     const kind=row.source_kind==='vehicle'?'آگهی خودرو':row.source_kind==='showroom'?'نمایشگاه خودرو':row.source_kind==='storefront'?'فروشگاه مجازی · '+(row.category==='business'?'کسب‌وکار':removalLabels[row.category]||'سایر'):'آگهی · '+(removalLabels[row.category]||'سایر');
      const at=new Date(row.requested_at).toLocaleString('fa-IR',{timeZone:'Asia/Tehran',dateStyle:'short',timeStyle:'short'});
-     card.append(title,removalElement('p','دسته: '+kind),removalElement('p','زمان درخواست: '+at),removalElement('p','نتیجه درخواست: از نمایش عمومی خارج شد'),removalElement('p','وضعیت فعلی: '+(row.current_status?removalStatus[row.current_status]||'نامشخص':'دیگر موجود نیست')));
+     card.append(title,removalElement('p','دسته: '+kind),removalElement('p','زمان درخواست: '+at),removalElement('p','نتیجه درخواست: ثبت و انجام شد'),removalElement('p','وضعیت فعلی: '+(row.current_status?removalStatus[row.current_status]||'نامشخص':'دیگر موجود نیست')));
      removalGrid.append(card);
     }
     removalPaging.replaceChildren();

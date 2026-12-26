@@ -13,7 +13,16 @@ CREATE FUNCTION auth.uid() RETURNS uuid LANGUAGE sql STABLE AS $$SELECT nullif(c
 CREATE FUNCTION public.pelak_my_admin_role() RETURNS text LANGUAGE sql STABLE AS $$SELECT CASE WHEN auth.uid()='${M}'::uuid THEN 'super_admin' ELSE NULL END$$;
 CREATE TABLE public.listings(id uuid PRIMARY KEY,user_id uuid NOT NULL,title text,listing_status text,archive_reason text,archived_at timestamptz,purge_after timestamptz,updated_at timestamptz DEFAULT now());
 CREATE TABLE public.pelak_category_listing_drafts(id uuid PRIMARY KEY,owner_id uuid NOT NULL,category text NOT NULL,title text,status text);
-CREATE TABLE public.pelak_category_public_listings(id uuid PRIMARY KEY);
+CREATE TABLE public.pelak_storefront_drafts(id uuid PRIMARY KEY,owner_id uuid NOT NULL,category text NOT NULL,name text,status text);
+CREATE TABLE public.pelak_public_category_storefronts(id uuid PRIMARY KEY REFERENCES public.pelak_storefront_drafts(id) ON DELETE CASCADE);
+CREATE TABLE public.pelak_category_public_listings(id uuid PRIMARY KEY,storefront_id uuid REFERENCES public.pelak_public_category_storefronts(id) ON DELETE SET NULL);
+CREATE TABLE public.pelak_dealer_profiles(user_id uuid PRIMARY KEY,business_name text,city text,contact_phone text,public_phone text,bio text,status text,slug text,free_profile_public boolean,updated_at timestamptz DEFAULT now());
+CREATE TABLE public.pelak_dealer_inventory(id uuid PRIMARY KEY,dealer_id uuid REFERENCES public.pelak_dealer_profiles(user_id) ON DELETE CASCADE);
+CREATE FUNCTION public.fixture_legacy_storefront_withdraw(p_id uuid) RETURNS void LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
+BEGIN PERFORM 1 FROM public.pelak_storefront_drafts WHERE id=p_id AND status='approved' AND owner_id=auth.uid() FOR UPDATE;
+ IF NOT FOUND THEN RAISE insufficient_privilege; END IF;
+ DELETE FROM public.pelak_public_category_storefronts WHERE id=p_id;
+ UPDATE public.pelak_storefront_drafts SET status='returned' WHERE id=p_id; END $$;
 -- Existing production owner cancellation/withdraw contracts under isolated rows.
 CREATE FUNCTION public.pelak_cancel_my_listing(p_listing_id uuid) RETURNS boolean LANGUAGE plpgsql SECURITY DEFINER SET search_path='' AS $$
 DECLARE n integer; BEGIN
@@ -29,11 +38,19 @@ BEGIN IF auth.uid() IS NULL THEN RAISE insufficient_privilege; END IF;
  UPDATE public.pelak_category_listing_drafts SET status='returned' WHERE id=p_id; END $$;
 REVOKE ALL ON FUNCTION public.pelak_cancel_my_listing(uuid),public.pelak_category_withdraw(uuid) FROM PUBLIC,anon;
 GRANT EXECUTE ON FUNCTION public.pelak_cancel_my_listing(uuid),public.pelak_category_withdraw(uuid) TO authenticated;`);
+const rollback=read('./rollback-admin-owner-removal-requests.sql');
+const start=rollback.indexOf('CREATE OR REPLACE FUNCTION public.pelak_free_showroom_save(');
+assert(start>=0);await db.exec(rollback.slice(start,rollback.lastIndexOf('COMMIT;')));
 const original=read('../../supabase/migrations/20261209082112_pelak_private_listing_audit.sql').split("select cron.schedule")[0];
 await db.exec(original);
 await q("INSERT INTO public.listings(id,user_id,title,listing_status) VALUES($1,$2,'pre-existing car','published'),($3,$2,'active car','published'),($4,$2,'pending car','pending'),($5,$2,'expiry','published')",[ids(1),A,ids(2),ids(3),ids(4)]);
 await q("INSERT INTO public.pelak_category_listing_drafts VALUES($1,$2,'property','old returned','approved'),($3,$2,'services','painting','approved'),($4,$2,'motor','admin returned','approved'),($5,$2,'other','pending other','pending'),($6,$2,'property','sold','approved')",[ids(10),A,ids(11),ids(12),ids(13),ids(14)]);
-await q("INSERT INTO public.pelak_category_public_listings VALUES($1),($2),($3),($4)",[ids(10),ids(11),ids(12),ids(14)]);
+await q("INSERT INTO public.pelak_category_public_listings(id) VALUES($1),($2),($3),($4)",[ids(10),ids(11),ids(12),ids(14)]);
+await q("INSERT INTO public.pelak_storefront_drafts VALUES($1,$2,'business','store active','approved'),($3,$2,'property','store revision','returned'),($4,$2,'motor','legacy store','approved'),($5,$6,'parts','other store','approved')",[ids(20),A,ids(21),ids(22),ids(23),B]);
+await q("INSERT INTO public.pelak_public_category_storefronts VALUES($1),($2),($3),($4)",[ids(20),ids(21),ids(22),ids(23)]);
+await q("INSERT INTO public.pelak_category_public_listings(id,storefront_id) VALUES($1,$2)",[ids(99),ids(20)]);
+await q("INSERT INTO public.pelak_dealer_profiles(user_id,business_name,city,status,slug,free_profile_public) VALUES($1,'showroom A','Rasht','approved','a',true),($2,'showroom B','Tehran','approved','b',true)",[A,B]);
+await q("INSERT INTO public.pelak_dealer_inventory VALUES($1,$2)",[ids(90),A]);
 await as('authenticated',A);
 assert.equal(await v('select public.pelak_cancel_my_listing($1)',[ids(1)]),true);
 await q('select public.pelak_category_withdraw($1)',[ids(10)]);
@@ -62,6 +79,24 @@ assert.deepEqual((await q('select * from public.pelak_admin_removal_requests_v1(
 await as('');await q("DELETE FROM public.listings WHERE id=$1",[ids(2)]);await as('authenticated',M);
 const after=(await q('select * from public.pelak_admin_removal_requests_v1()')).rows;
 assert.equal(after.find(x=>x.item_id===ids(2)).title,null,'explicit history persists even after independent physical deletion');
+await as('authenticated',A);
+await assert.rejects(q('select public.pelak_owner_remove_storefront_v1($1)',[ids(23)]));
+assert.equal(await v('select public.pelak_owner_remove_storefront_v1($1)',[ids(20)]),true);
+assert.equal(await v('select public.pelak_owner_remove_storefront_v1($1)',[ids(20)]),false);
+assert.equal(await v('select public.pelak_owner_remove_storefront_v1($1)',[ids(21)]),true,'public store revision can be removed');
+await q('select public.fixture_legacy_storefront_withdraw($1)',[ids(22)]);
+assert.equal(await v('select public.pelak_owner_remove_showroom_v1()'),true);
+assert.equal(await v('select public.pelak_owner_remove_showroom_v1()'),false);
+await q("select public.pelak_free_showroom_save('showroom edited','Rasht',NULL,NULL)");
+await as('');assert.equal(await v("select free_profile_public from public.pelak_dealer_profiles where user_id=$1",[A]),false,'editing never silently re-publishes removed showroom');
+assert.equal(await v("select free_profile_public from public.pelak_dealer_profiles where user_id=$1",[B]),true);
+assert.equal(Number(await v("select count(*) from public.pelak_dealer_inventory where dealer_id=$1",[A])),1);
+assert.equal(Number(await v("select count(*) from public.pelak_storefront_drafts where owner_id=$1",[A])),3);
+assert.equal(Number(await v("select count(*) from public.pelak_public_category_storefronts where id=$1",[ids(23)])),1);
+assert.equal(Number(await v("select count(*) from public.pelak_category_public_listings where id=$1 and storefront_id is null",[ids(99)])),1,'independent listing remains published and detached');
+await as('authenticated',M);const all=(await q('select * from public.pelak_admin_removal_requests_v1()')).rows;
+assert.equal(all.filter(x=>x.source_kind==='storefront').length,3);assert.equal(all.filter(x=>x.source_kind==='showroom').length,1);assert.equal(all.find(x=>x.source_kind==='showroom').current_status,'hidden');
+await as('anon');await assert.rejects(q('select public.pelak_owner_remove_showroom_v1()'));await assert.rejects(q('select public.pelak_owner_remove_storefront_v1($1)',[ids(23)]));
 await as('');assert.equal(await v("select has_table_privilege('authenticated','pelak_listing_audit.events','SELECT')"),false);
 const beforeRollback=Number(await v('select count(*) from pelak_listing_audit.events'));
 await db.exec(read('./rollback-admin-owner-removal-requests.sql'));

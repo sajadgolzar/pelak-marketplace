@@ -10,7 +10,7 @@ try{
   await page.setContent('<html lang="fa" dir="rtl"><head><style>'+css+'</style></head><body><section id="adminPanel"><div class="wrap"><div class="panel"><div><span id="adminTotal"></span></div><div id="adminReviewPagination"><input type="hidden" id="adminStatusFilter" value="pending"></div><div id="adminListings"></div><div id="adminOwnerTools"></div><button id="adminRefresh">به‌روزرسانی</button></div></div></section></body></html>');
   await page.evaluate(()=>{
    window.user={id:'fixture-admin'};window.PelakCategories={adminQueue:{queueLabels:{}}};
-   window.fixture={role:'super_admin',calls:[],delay:null,fail:false,rows:Array.from({length:34},(_,i)=>({event_id:34-i,source_kind:i%2?'category':'vehicle',category:i%2?'property':null,title:i===0?'خودرو حذف‌شده آزمایشی':i===1?'ملک حذف‌شده آزمایشی':i===2?'<img src=x onerror=alert(1)>':'درخواست '+i,requested_at:'2026-12-26T14:00:00Z',current_status:i%2?'returned':'archived'}))};
+   window.fixture={role:'super_admin',calls:[],delay:null,fail:false,rows:Array.from({length:34},(_,i)=>({event_id:34-i,source_kind:['vehicle','category','storefront','showroom'][i%4],category:i%4===1?'property':i%4===2?'business':null,title:i===0?'خودرو حذف‌شده آزمایشی':i===1?'ملک حذف‌شده آزمایشی':i===2?'فروشگاه حذف‌شده آزمایشی':i===3?'نمایشگاه حذف‌شده آزمایشی':i===4?'<img src=x onerror=alert(1)>':'درخواست '+i,requested_at:'2026-12-26T14:00:00Z',current_status:i%2?'returned':'archived'}))};
    window.db={rpc:async(name,args)=>{const f=fixture;f.calls.push({name,args});
     if(name==='pelak_my_admin_role')return {data:f.role};
     if(name==='pelak_admin_removal_requests_v1'){if(f.delay)await f.delay;if(f.role!=='super_admin'||f.fail)return {error:{message:'unavailable'}};return {data:f.rows.filter(r=>args.p_before===null||r.event_id<args.p_before).slice(0,args.p_limit)};}
@@ -25,7 +25,7 @@ try{
   const tab=page.locator('#pelakAdminButton-removals'),panel=page.locator('#pelakAdminTab-removals');
   assert.match(await tab.innerText(),/درخواست‌های حذف/);
   assert.equal(await page.evaluate(()=>fixture.calls.filter(c=>c.name==='pelak_admin_removal_requests_v1').length),0);
-  await tab.click();await panel.getByText('خودرو حذف‌شده آزمایشی',{exact:true}).waitFor();await panel.getByText('ملک حذف‌شده آزمایشی',{exact:true}).waitFor();
+  await tab.click();await panel.getByText('خودرو حذف‌شده آزمایشی',{exact:true}).waitFor();await panel.getByText('ملک حذف‌شده آزمایشی',{exact:true}).waitFor();await panel.getByText('فروشگاه حذف‌شده آزمایشی',{exact:true}).waitFor();await panel.getByText('نمایشگاه حذف‌شده آزمایشی',{exact:true}).waitFor();
   assert.equal(await panel.locator('article').count(),30);assert.equal(await panel.locator('img').count(),0);
   assert.equal(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);
   await panel.getByRole('button',{name:'درخواست‌های بیشتر',exact:true}).click();
