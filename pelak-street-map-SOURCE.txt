@@ -1,0 +1,11 @@
+Interactive precise map for voluntarily selected public listing/store coordinates only.
+Leaflet 1.9.4 (local distribution from npm leaflet@1.9.4; source minified using esbuild 0.25.0).
+License: see pelak-leaflet-LICENSE.txt. No online executable scripts.
+Street tiles: https://tile.openstreetmap.org/{z}/{x}/{y}.png
+Attribution © OpenStreetMap contributors, linked https://www.openstreetmap.org/copyright.
+Usage policy: https://operations.osmfoundation.org/policies/tiles/
+Tile requests only on opening precise map and current interactive viewport; no bulk,
+prefetching, persistent service-worker cache, or offline downloads; browser HTTP caching
+and normal referrer policy preserved. Street map best effort; local schematic fallback.
+One public Rasht street-tile HEAD probe from 4 Tehran-based networks returned 200
+(242–371 ms total) on 2026-12-25; this is not physical-phone or carrier proof, nor SLA.
