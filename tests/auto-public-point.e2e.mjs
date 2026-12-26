@@ -39,7 +39,7 @@ try{
   await page.locator('#city').fill('لاهیجان');
   assert.deepEqual(await page.evaluate(()=>window.readPayload()),{public_latitude:null,public_longitude:null});
   const approved=await page.evaluate(async()=>{
-    const module=await import('/pelak-public-point.mjs?v=1');
+    const module=await import('/pelak-public-point.mjs?v=2');
     const filters=[];
     const fake={from(){return {select(){return this},limit(){return Promise.resolve({status:200})},eq(...x){filters.push(x);return this},or(x){filters.push(x);return this},maybeSingle(){const valid=filters.some(x=>Array.isArray(x)&&x.join(':')==='listing_status:published');return Promise.resolve({data:valid?{city:'رشت',public_latitude:37.2,public_longitude:49.6}:null})}}}};
     const host=document.createElement('section');document.body.append(host);

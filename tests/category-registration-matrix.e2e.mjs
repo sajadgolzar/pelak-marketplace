@@ -42,7 +42,7 @@ function fixture(){
   return '';
  }
  function query(table){
-  let mode='read',payload=null,scope=[],limit=null,countOnly=false,single=false,from=0,to=Infinity,result;
+  let mode='read',payload=null,scope=[],limit=null,countOnly=false,pointProbe=false,single=false,from=0,to=Infinity,result;
   const isDraft=table==='pelak_category_listing_drafts';
   const isStore=table==='pelak_storefront_drafts';
   const isPublic=table==='pelak_category_public_listings';
@@ -50,6 +50,7 @@ function fixture(){
   function active(){return rows().filter(x=>scope.every(([f,v,op])=>op==='eq'?(Array.isArray(x[f])&&typeof v==='string'&&v.startsWith('{')?'{'+x[f].join(',')+'}'===v:x[f]===v):op==='in'?v.includes(x[f]):op==='neq'?x[f]!==v:true));}
   function execute(){
     if(result)return result;
+    if(pointProbe&&limit===0)return result=new URLSearchParams(location.search).has('point')?{data:[],error:null,status:204}:{data:null,error:{code:'42703'},status:400};
     if(offline&&(isDraft||isStore))return result=err('تلاش مجدد: اینترنت قطع است','FETCH');
     if(!isDraft&&!isStore){const r=active().slice(from,Math.min(to+1,limit===null?Infinity:from+limit));return result=countOnly?{data:null,count:r.length,error:null}:ok(single?(r[0]??null):clone(r));}
     if(!actor)return result=err();
@@ -66,7 +67,7 @@ function fixture(){
     const row=match[0];Object.assign(row,clone(payload));calls.push({kind:'update',id:row.id,fields:Object.keys(payload)});saveMock();
     return result=ok(clone(row));
   }
-  const q={select:(cols,opt)=>{countOnly=opt?.head===true;return q;},insert:x=>{mode='insert';payload=x;return q;},update:x=>{mode='update';payload=x;return q;},eq:(f,v)=>{scope.push([f,v,'eq']);return q;},in:(f,v)=>{scope.push([f,v,'in']);return q;},neq:(f,v)=>{scope.push([f,v,'neq']);return q;},order:()=>q,limit:n=>{limit=n;return q;},range:(a,b)=>{from=a;to=b;return q;},ilike:()=>q,or:()=>q,gte:()=>q,lte:()=>q,not:()=>q,maybeSingle:()=>{single=true;return Promise.resolve(execute());},single:()=>{single=true;return Promise.resolve(execute());},then:(yes,no)=>Promise.resolve(execute()).then(yes,no)};
+  const q={select:(cols,opt)=>{countOnly=opt?.head===true;pointProbe=cols==='public_latitude,public_longitude';return q;},insert:x=>{mode='insert';payload=x;return q;},update:x=>{mode='update';payload=x;return q;},eq:(f,v)=>{scope.push([f,v,'eq']);return q;},in:(f,v)=>{scope.push([f,v,'in']);return q;},neq:(f,v)=>{scope.push([f,v,'neq']);return q;},order:()=>q,limit:n=>{limit=n;return q;},range:(a,b)=>{from=a;to=b;return q;},ilike:()=>q,or:()=>q,gte:()=>q,lte:()=>q,not:()=>q,maybeSingle:()=>{single=true;return Promise.resolve(execute());},single:()=>{single=true;return Promise.resolve(execute());},then:(yes,no)=>Promise.resolve(execute()).then(yes,no)};
   return q;
  }
  const db={
@@ -150,7 +151,7 @@ const cases=[
 ];
 const views={'property':'آگهی‌های املاک','motor':'آگهی‌های موتورسیکلت','parts':'آگهی‌های لوازم یدکی','services':'آگهی‌های خدمات'};
 const paper={'newspaper':'ثبت آگهی روزنامه‌ای','jobs':'ثبت فرصت شغلی','lost_items':'ثبت گمشده یا پیداشده','lost_documents':'ثبت گمشده یا پیداشده','roommates':'ثبت آگهی هم‌خانه'};
-async function load(p){await p.goto(origin+'/fixture?'+(process.env.QA_RESERVATION==='1'?'reservation=1&':'')+(process.env.QA_SAFETY==='1'?'safety=1':''));await p.waitForFunction(()=>window.ready,{timeout:10000});}
+async function load(p){await p.goto(origin+'/fixture?'+(process.env.QA_RESERVATION==='1'?'reservation=1&':'')+(process.env.QA_SAFETY==='1'?'safety=1&':'')+(process.env.QA_MAP==='1'?'point=1':''));await p.waitForFunction(()=>window.ready,{timeout:10000});}
 const rowData=p=>p.evaluate(()=>window.qa.records());
 const status=p=>p.locator('.pelak-ad-editor:visible .pelak-ad-editor__message').last();
 async function open(p,c){
@@ -213,6 +214,11 @@ async function fillForm(p,f,c,{validation=true,wrongPhoto=false,title='آگهی 
  if(validation){await next.click();await status(p).filter({hasText:'شهر محل آگهی'}).waitFor({state:'visible',timeout:2000});}
  await city.selectOption('رشت');
  if(validation){await province.selectOption('تهران');assert.equal(await city.inputValue(),'');await province.selectOption('گیلان');await city.selectOption('رشت');}
+ if(process.env.QA_MAP==='1'){
+  const map=f.getByRole('button',{name:'انتخاب موقعیت روی نقشه',exact:true});
+  if(['lost_items','lost_documents','roommates'].includes(c.k))assert.equal(await map.count(),0,'sensitive notices cannot publish an exact point');
+  else{await map.click();await f.locator('.leaflet-tile-loaded').first().waitFor({timeout:15000});const box=await f.locator('.pelak-street-map').boundingBox();await f.locator('.pelak-street-map').click({position:{x:box.width*.55,y:box.height*.55}});await f.getByRole('button',{name:'ثبت و نمایش موقعیت',exact:true}).click();await f.getByText('موقعیت انتخاب شد؛ پس از تأیید آگهی نمایش داده می‌شود.').waitFor();}
+ }
  if(c.intent&&c.k!=='car_wanted'){const i=f.getByLabel('نوع آگهی',{exact:true});assert.equal(await i.inputValue(),c.intent);}
  await next.click();await star(f);await fillDetails(f,c);
  await next.click();
@@ -256,7 +262,7 @@ async function assertReturnedEditAndManager(p,c,row){
  await next.click();await next.click();
  const previewBtn=form.getByRole('button',{name:'پیش‌نمایش و ارسال',exact:true});await previewBtn.click();
  const preview=p.getByRole('region',{name:'پیش‌نمایش آگهی'}).filter({visible:true});await submit(p,preview);await status(p).filter({hasText:'آگهی برای بررسی ارسال شد'}).waitFor({state:'visible',timeout:5000});
- const result2=await rowData(p);if(c.k==='lost_documents'){const details=JSON.parse(result2.find(r=>r.id===row.id).details);assert(!Object.hasOwn(details,'وضعیت'));if(process.env.QA_RESERVATION==='1')assert.match(details['توضیحات'],/^وضعیت: (گمشده|پیداشده)\n/);}assert.equal(result2.filter(r=>r.id===row.id).length,1);assert.equal(result2.find(r=>r.id===row.id).status,'pending');
+ const result2=await rowData(p);if(c.k==='lost_documents'){const details=JSON.parse(result2.find(r=>r.id===row.id).details);assert(!Object.hasOwn(details,'وضعیت'));if(process.env.QA_RESERVATION==='1')assert.match(details['توضیحات'],/^وضعیت: (گمشده|پیداشده)\n/);}assert.equal(result2.filter(r=>r.id===row.id).length,1);assert.equal(result2.find(r=>r.id===row.id).status,'pending');if(process.env.QA_MAP==='1'&&!['lost_items','lost_documents','roommates'].includes(c.k)){assert.equal(result2.find(r=>r.id===row.id).public_latitude,row.public_latitude);assert.equal(result2.find(r=>r.id===row.id).public_longitude,row.public_longitude);}
  await p.evaluate(async ({id,k})=>{const {qa,PelakCategories}=window;qa.auth(qa.M);const rows=await PelakCategories.adminQueue.categoryReviewRows(qa.db,{status:'pending',category:k,offset:0,limit:30});const row=rows.find(r=>r.id===id);if(!row)throw Error('Resubmission absent from queue');const card=PelakCategories.adminQueue.categoryReviewCard(document,qa.db,row,{active:()=>true,refresh:async()=>{},notice:()=>{}});document.querySelector('#queue').replaceChildren(card);},{id:row.id,k:c.k});
  if(process.env.QA_SAFETY==='1')assert(await p.locator('#queue').getByText('ویرایش‌شده',{exact:true}).isVisible());
  // Authenticated normal owner must be able to open the next form; test-only manager view is discarded.
@@ -280,7 +286,7 @@ async function runCase(p,c,width){
   // Double dispatch during first click: submission lock must prevent duplicate.
   await send.evaluate(b=>{b.click();b.click();});
   await status(p).filter({hasText:'آگهی برای بررسی ارسال شد'}).waitFor({state:'visible',timeout:5000});
-  const records=await rowData(p);assert.equal(records.length,1);const row=records[0];assert.equal(row.category,c.k);assert.equal(row.intent,c.intent??'offer');assert.equal(row.status,'pending');assert.equal(row.share_verified_phone,true);assert.equal(row.photo_paths.length,c.photo?1:0);
+  const records=await rowData(p);assert.equal(records.length,1);const row=records[0];assert.equal(row.category,c.k);assert.equal(row.intent,c.intent??'offer');assert.equal(row.status,'pending');assert.equal(row.share_verified_phone,true);assert.equal(row.photo_paths.length,c.photo?1:0);if(process.env.QA_MAP==='1'&&!['lost_items','lost_documents','roommates'].includes(c.k)){assert.equal(typeof row.public_latitude,'number');assert.equal(typeof row.public_longitude,'number');}
   assert.equal((await p.evaluate(()=>window.qa.calls())).filter(x=>x.kind==='submit').length,1);
   await close(p,c);await assertReturnedEditAndManager(p,c,row);
   console.log('PASS',width,label);
@@ -415,7 +421,7 @@ try{
  await Promise.all(widths.map(async width=>{
   const p=await browser.newPage({viewport:{width,height:900}});p.setDefaultTimeout(5000);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));
-  await p.route('**/*',r=>r.request().url().startsWith(origin)||r.request().url().startsWith('data:')?r.continue():r.abort());
+  await p.route('**/*',r=>process.env.QA_MAP==='1'&&r.request().url().startsWith('https://tile.openstreetmap.org/')?r.fulfill({status:200,contentType:'image/png',body:Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAACklEQVR4nGNgAAAAAgABSK+kcQAAAABJRU5ErkJggg==','base64')}):r.request().url().startsWith(origin)||r.request().url().startsWith('data:')?r.continue():r.abort());
   await load(p);
   // Anonymous hits the actual owner route then the login CTA; no draft/write.
   await p.locator('#pelakRealCategoryTabs button[data-category=property]').click();await p.getByRole('button',{name:'＋ ثبت آگهی'}).click();

@@ -36,6 +36,8 @@ jobs:
       - run: node tests/category-card-matrix.e2e.mjs && node tests/phase4-card-parity.e2e.mjs && node scripts/qa-shared-link-gallery.mjs && node tests/public-photo-relay.e2e.mjs && node tests/web53-gallery-strip.e2e.mjs && node tests/web55-swipe-wait.e2e.mjs && node scripts/qa-photo-speed-rescue.mjs && node scripts/qa-preview-first-cache.mjs && node tests/compact-card-design.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
+      - if: matrix.engine == 'chromium'
+        run: node tests/street-point-map.e2e.mjs && node tests/street-map-preview.e2e.mjs && node tests/auto-public-point.e2e.mjs && node tests/registration-location.e2e.mjs && QA_MAP=1 QA_CASE=services QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
       - run: node scripts/qa-shared-card-scale.cjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}

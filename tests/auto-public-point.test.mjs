@@ -5,7 +5,7 @@ import vm from 'node:vm';
 
 const html=readFileSync(new URL('../index.html',import.meta.url),'utf8');
 const code=html.slice(html.indexOf('let pelakAutoPointEditor=null;'),html.indexOf('function clearForm()'))
- .replace("import('/pelak-public-point.mjs?v=1')","Promise.resolve(widget)");
+ .replace("import('/pelak-public-point.mjs?v=2')","Promise.resolve(widget)");
 const fields=(x)=>typeof x.public_latitude==='number'&&typeof x.public_longitude==='number'?x:{public_latitude:null,public_longitude:null};
 function fixture({ready=true,id='draft-id',readError=null}={}){
  const nodes={country:{value:'ایران'},city:{value:'رشت'},cityProvince:{value:'گیلان'},editingId:{value:id},pelakAutoPublicPoint:{replaceChildren(){}}};
