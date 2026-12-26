@@ -5,7 +5,7 @@ import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak
 import {bindNearEnd} from './pelak-near-end.mjs';
 import {applySearchLocation} from './pelak-all-category-search.mjs';
 const table='pelak_category_public_listings',fields='id,category,title,city,details,intent,amount_toman,photo_paths,contact_phone,published_at,expires_at,storefront_id';
-const allowed=new Set(['services','motor','parts','car_wanted','property','property','newspaper','jobs','lost_items','lost_documents','roommates']);
+const allowed=new Set(['services','motor','parts','car_wanted','property','property','newspaper','other','jobs','lost_items','lost_documents','roommates']);
 const priced=new Set(['services','motor','parts','car_wanted','property']);
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i;
 const el=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};

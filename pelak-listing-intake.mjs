@@ -11,7 +11,8 @@ export const intakeChoices=Object.freeze([
  {id:'jobs',category:'jobs',label:'کاریابی و فرصت‌های شغلی',intent:'offer'},
  {id:'lost_items',category:'lost_items',label:'گمشده و پیدا شده',intent:'offer'},
  {id:'roommates',category:'roommates',label:'هم‌خانه',intent:'offer'},
- {id:'newspaper',category:'newspaper',label:'سایر آگهی‌های روزنامه',intent:'offer'}
+ {id:'newspaper',category:'newspaper',label:'سایر آگهی‌های روزنامه',intent:'offer'},
+ {id:'other',category:'other',label:'سایر',intent:'offer'}
 ]);
 export function normalizeIntakeText(value=''){
  return String(value).normalize('NFKC').replace(/ي|ى/g,'ی').replace(/ك/g,'ک').replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.includes(d)?'۰۱۲۳۴۵۶۷۸۹'.indexOf(d):'٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[‌‍\s]+/g,' ').replace(/[^\p{L}\p{N} ]/gu,' ').replace(/\s+/g,' ').trim().toLowerCase();
