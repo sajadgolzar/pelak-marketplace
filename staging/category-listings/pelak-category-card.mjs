@@ -197,16 +197,16 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  }
  const preview=!full&&!store;
  if(preview)for(const action of actions.children){action.classList.add('pelak-category-open','pelak-short-open');action.textContent='مشاهده آگهی';action.setAttribute('aria-label','مشاهده آگهی کامل ←');}
- const shareBar=preview?el('div'):null;if(shareBar)shareBar.className='pelak-category-share-bar';
+ const shareBar=!store?el('div'):null;if(shareBar)shareBar.className=full?'pelak-category-share-bar pelak-shared-card-social pelak-detail-socialbar':'pelak-category-share-bar';if(full&&!store)PublicCard.installStyle(card.ownerDocument);
  const menuActions=full&&detailMenu?detailMenu:shareBar||actions;
  if(share&&shareUrl){let field=null;const feedback=el('span');feedback.className='pelak-category-share-note';feedback.setAttribute('role','status');
   const b=btn('اشتراک‌گذاری',async()=>{const link=new URL(shareUrl,category==='auto'?'https://pelakauto.ir':location.origin).href;
    try{if(navigator.share){await navigator.share({title:row.title??row.name,url:link});return;}}catch(e){if(e?.name==='AbortError')return;}
    try{if(navigator.clipboard?.writeText){await navigator.clipboard.writeText(link);feedback.textContent='لینک کپی شد';return;}}catch{}
-   if(!field){field=el('input');field.readOnly=true;field.setAttribute('aria-label','لینک آگهی');menuActions.append(field);}field.value=link;field.focus();field.select();feedback.textContent='لینک آمادهٔ کپی است.';
+   if(!field){field=el('input');field.readOnly=true;field.setAttribute('aria-label','لینک آگهی');(shareBar||menuActions).append(field);}field.value=link;field.focus();field.select();feedback.textContent='لینک آمادهٔ کپی است.';
   });
-  if(preview){b.className='pelak-category-share';b.setAttribute('aria-label','اشتراک‌گذاری');b.title='اشتراک‌گذاری';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d','M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10');svg.append(p);b.replaceChildren(svg);}
-  menuActions.append(feedback,b);
+  if(shareBar){b.className='pelak-category-share';b.setAttribute('aria-label','اشتراک‌گذاری');b.title='اشتراک‌گذاری';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d','M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10');svg.append(p);b.replaceChildren(svg);}
+  (shareBar||menuActions).append(feedback,b);
  }
  let reportButton=null;const enableReport=()=>{if(closed||reportButton||!full||store||category==='auto'||!idPattern.test(String(row.id))||!window.PelakCategorySafetyReady)return;reportButton=btn('گزارش',()=>void showCategoryReport(db,row.id));reportButton.setAttribute('aria-label','گزارش تخلف آگهی');menuActions.append(reportButton);};
  enableReport();if(full&&!store&&category!=='auto'&&!reportButton)window.addEventListener('pelak:category-safety-ready',enableReport,{once:true});
@@ -217,7 +217,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  let social=null;
  if(!store){
   const host=el('div');host.className='pelak-category-social-host';host.hidden=true;
-  if(full)card.insertBefore(host,actions);else{shareBar.prepend(host);if(!shareBar.parentNode)card.append(shareBar);}
+  shareBar.prepend(host);if(full)card.insertBefore(shareBar,actions);else if(!shareBar.parentNode)card.append(shareBar);
   const bindSocial=()=>{const bind=category==='auto'?window.PelakCategorySocial?.bindVehicle:window.PelakCategorySocial?.bind;if(!closed&&card.isConnected&&!social&&bind)social=bind({db,listing:row,host,compact:!full});};
   queueMicrotask(bindSocial);window.addEventListener('pelak:category-social-ready',bindSocial);
   card.__pelakReleaseCategorySocial=()=>{window.removeEventListener('pelak:category-social-ready',bindSocial);social?.dispose?.();};
