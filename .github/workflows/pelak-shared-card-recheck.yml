@@ -39,6 +39,14 @@ jobs:
       - run: QA_EARLY_ALL=1 node tests/phase4-card-parity.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
+      - run: QA_SLOW_EARLY_COVER=1 node tests/phase4-card-parity.e2e.mjs
+        if: matrix.engine == 'chromium'
+        env:
+          PELAK_ENGINE: chromium
+      - run: QA_FAILED_EARLY_COVER=1 node tests/phase4-card-parity.e2e.mjs
+        if: matrix.engine == 'chromium'
+        env:
+          PELAK_ENGINE: chromium
       - run: QA_EARLY_LATE=1 node tests/phase4-card-parity.e2e.mjs
         if: matrix.engine == 'chromium'
         env:
