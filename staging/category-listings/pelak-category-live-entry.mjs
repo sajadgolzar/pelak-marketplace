@@ -17,7 +17,7 @@ export const categoryViews=Object.freeze({
  business:{ads:'آگهی‌های کسب‌وکار',stores:'کسب‌وکارها',adCategory:'services',store:'business'}
 });
 export function categoryAtPath(path){return typeof path==='string'&&Object.hasOwn(publicRoutes,path)?publicRoutes[path]:null;}
-export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',initialIntake=null,onIntakeApplied,onIntakeBlocked,initialFilters={},openLogin,onOpenOwner,geography,onOpenStore,onModeChange,onSectionChange,onMarketSectionChange}={}){
+export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities={},params,initialIntent='offer',initialIntake=null,onIntakeApplied,onIntakeBlocked,focusListingId=null,initialFilters={},openLogin,onOpenOwner,geography,onOpenStore,onModeChange,onSectionChange,onMarketSectionChange}={}){
  if(!root?.ownerDocument||!db?.auth?.getUser||!db?.from||!db?.rpc)throw TypeError('Existing PELAK client and host required');
  const d=root.ownerDocument,status=d.createElement('p'),content=d.createElement('section');status.setAttribute('role','status');root.replaceChildren(status,content);
  let stop=null,listener=null,generation=0,closed=false;
@@ -47,7 +47,7 @@ export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities=
   }
   else stop=mountCategoryCatalog(content,db,{category,initialId:params?.get?.('ad')??null,location:geography,initialFilters,onRegister:capabilities.owner===true?onOpenOwner:undefined});
  }else if(view==='owner'&&capabilities.owner===true){
-  stop=mountCategoryOwnerRoute(content,db,{params,mediaEnabled:capabilities.media===true,initialIntent,initialIntake,onIntakeApplied,onIntakeBlocked,onSignIn:openLogin});
+  stop=mountCategoryOwnerRoute(content,db,{params,mediaEnabled:capabilities.media===true,initialIntent,initialIntake,onIntakeApplied,onIntakeBlocked,focusListingId,onSignIn:openLogin});
  }else if(view==='admin'&&capabilities.review===true){
   const refresh=async()=>{const seq=++generation;clear();status.textContent='در حال بررسی دسترسی…';
    try{await createCategoryDraftAPI(db,{mediaEnabled:capabilities.media===true}).counts();if(closed||seq!==generation)return;
