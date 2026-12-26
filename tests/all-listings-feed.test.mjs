@@ -43,9 +43,9 @@ test('all active category capability gates, geography, search, expiry and page o
 });
 
 test('initial mixed page prefetch is consumed only for identical capability, geography, title and fresh window',async()=>{
- const calls=[];const q=()=>{let proxy;proxy=new Proxy({},{get(_t,k){if(k==='then')return resolve=>{calls.push('execute');resolve({data:[],error:null});};return ()=>proxy;}});return proxy;};
- const db={rpc:()=>q(),from:()=>q()},caps={public:['motor','property']},loc={province:'گیلان',city:'رشت',cities:['رشت']};
- const initial=beginAllFirstPage(db,{capabilities:caps,location:loc});await Promise.all([initial.car,initial.catalog]);assert.equal(calls.length,2);
+ const calls=[];const q=name=>{let proxy;proxy=new Proxy({},{get(_t,k){if(k==='then')return resolve=>{calls.push(name);resolve({data:name==='pelak_property_market_ready_v1'?true:[],error:null});};return ()=>proxy;}});return proxy;};
+ const db={rpc:name=>q(name),from:name=>q(name)},caps={public:['motor','property']},loc={province:'گیلان',city:'رشت',cities:['رشت']};
+ const initial=beginAllFirstPage(db,{capabilities:caps,location:loc});await Promise.all([initial.car,initial.catalog]);assert.deepEqual([...calls].sort(),['pelak_category_public_listings','pelak_property_market_ready_v1','pelak_search_public_v1']);
  const same=buildAllCategoryQueries(db,{capabilities:caps,location:loc,pages:{shops:{done:true}}});
  assert.equal(matchAllFirstPage(initial,same,{location:loc}).car,initial.car);assert.equal(matchAllFirstPage(initial,same,{location:loc}).catalog,initial.catalog);
  const fewer=buildAllCategoryQueries(db,{capabilities:{public:['motor']},location:loc,pages:{shops:{done:true}}});
@@ -54,9 +54,9 @@ test('initial mixed page prefetch is consumed only for identical capability, geo
 });
 
 test('valid early anonymous page supplies both streams without SDK requests; failure falls back exactly once each',async()=>{
- const calls=[];const q=()=>{let proxy;proxy=new Proxy({},{get(_t,k){if(k==='then')return resolve=>{calls.push('execute');resolve({data:[],error:null});};return ()=>proxy;}});return proxy;};
- const db={rpc:()=>q(),from:()=>q()},caps={public:['motor','parts','property','business','car_wanted','newspaper']};const src=buildAllCategoryQueries(db,{capabilities:caps});
+ const calls=[];const q=name=>{let proxy;proxy=new Proxy({},{get(_t,k){if(k==='then')return resolve=>{calls.push(name);resolve({data:name==='pelak_property_market_ready_v1'?true:[],error:null});};return ()=>proxy;}});return proxy;};
+ const db={rpc:name=>q(name),from:name=>q(name)},caps={public:['motor','parts','property','business','car_wanted','newspaper']};const src=buildAllCategoryQueries(db,{capabilities:caps});
  const columns='id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,created_at,published_at,image_paths,expires_at,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,seller_phone,seller_whatsapp,seller_contact_consent';const p={v:1,snapshot:new Date().toISOString(),propertyReady:true,columns,categoryKey:[...src.categories].sort().join('|'),car:[],catalog:[]};let canceled=0;
  const fast=beginAllFirstPage(db,{capabilities:caps,early:{started:Date.now(),task:Promise.resolve(p),cancel:()=>canceled++}});assert.equal(await fast.verified,p);assert.deepEqual(await Promise.all([fast.car,fast.catalog]),[{data:[],error:null},{data:[],error:null}]);assert.equal(calls.length,0);assert.equal(canceled,0);
- const fallback=beginAllFirstPage(db,{capabilities:caps,early:{started:Date.now(),task:Promise.resolve(null),cancel:()=>canceled++}});await Promise.all([fallback.car,fallback.catalog]);assert.equal(calls.length,2);assert.equal(canceled,1);
+ const fallback=beginAllFirstPage(db,{capabilities:caps,early:{started:Date.now(),task:Promise.resolve(null),cancel:()=>canceled++}});await Promise.all([fallback.car,fallback.catalog]);assert.deepEqual([...calls].sort(),['pelak_category_public_listings','pelak_property_market_ready_v1','pelak_search_public_v1']);assert.equal(canceled,1);
 });
