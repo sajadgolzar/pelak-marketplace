@@ -1,0 +1,81 @@
+import {categoryLabels} from './pelak-category-drafts.mjs';
+
+const table='pelak_category_listing_drafts',pageSize=12;
+const validId=id=>typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
+const statuses={draft:'پیش‌نویس',pending:'در انتظار بررسی',returned:'منتشر نشده / نیازمند اصلاح',approved:'تأییدشده',sold:'فروخته‌شده / تکمیل‌شده'};
+const filters={all:null,draft:'draft',pending:'pending',needs_revision:'returned',published:'approved',archived:'sold'};
+
+export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,win=root.ownerDocument.defaultView}={}){
+ const doc=root.ownerDocument,make=(tag,txt)=>{const a=doc.createElement(tag);if(txt!==undefined)a.textContent=txt;return a;};
+ const button=(txt,fn,cls='btn outline mini')=>{const b=make('button',txt);b.type='button';b.className=cls;b.onclick=fn;return b;};
+ const heading=make('h3','آگهی‌های سایر دسته‌ها'),notice=make('p'),grid=make('div'),paging=make('nav');
+ grid.className='pelak-owner-other-grid';notice.setAttribute('role','status');notice.setAttribute('aria-live','polite');paging.setAttribute('aria-label','صفحه‌بندی سایر آگهی‌های من');paging.className='row';
+ root.replaceChildren(heading,notice,grid,paging);root.hidden=true;
+ let actor=null,filter='all',page=0,generation=0,closed=false,loading=null,busy=false;
+ const visible=()=>root.isConnected&&(!ownerSection||!ownerSection.classList.contains('hidden'));
+ function clear(){++generation;actor=null;page=0;loading=null;busy=false;root.hidden=true;grid.replaceChildren();paging.replaceChildren();notice.textContent='';}
+ const current=(epoch,uid)=>!closed&&visible()&&epoch===generation&&actor===uid;
+ function disableActions(flag){for(const b of root.querySelectorAll('button'))b.disabled=flag;}
+ async function withdraw(row){
+  if(busy||!actor||row.owner_id!==actor||row.status!=='approved'||!validId(row.id)||!visible())return;
+  if(!win.confirm('آگهی «'+row.title+'» از نمایش عمومی حذف شود؟ اطلاعات آگهی برای ویرایش یا ثبت دوباره در حساب تو محفوظ می‌ماند.'))return;
+  const uid=actor,epoch=generation;busy=true;disableActions(true);notice.textContent='در حال حذف آگهی…';
+  let committed=false;
+  try{
+   const user=await db.auth.getUser();if(!current(epoch,uid)||user.error||user.data?.user?.id!==uid)throw Error('account changed');
+   const result=await db.rpc('pelak_category_withdraw',{p_id:row.id});if(result.error)throw Error('withdraw failed');committed=true;
+   // Invalidate any parked public feed even if the owner leaves before the follow-up read.
+   onChanged?.();
+   if(!current(epoch,uid))return;
+   const reply=await db.from(table).select('id,owner_id,status').eq('id',row.id).eq('owner_id',uid).maybeSingle();
+   if(!current(epoch,uid))return;
+   if(reply.error||reply.data?.id!==row.id||reply.data?.owner_id!==uid||reply.data?.status!=='returned')throw Error('state not confirmed');
+   busy=false;await load(uid,filter,{force:true,success:'آگهی از نمایش عمومی حذف شد.'});
+  }catch{
+   if(current(epoch,uid)){notice.textContent=committed?'درخواست ارسال شد، ولی تأیید وضعیت دریافت نشد؛ فهرست را به‌روزرسانی کن.':'حذف آگهی انجام نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کن.';disableActions(false);}
+  }finally{if(current(epoch,uid)){busy=false;disableActions(false);}}
+ }
+ function render(rows,more,success){
+  grid.replaceChildren();paging.replaceChildren();
+  if(!rows.length)grid.append(make('p','در سایر دسته‌ها آگهی مطابق این وضعیت وجود ندارد.'));
+  for(const row of rows){
+   const card=make('article');card.className='pelak-owner-other-card';card.dataset.ownerCategoryListing=row.id;
+   const title=make('strong',row.title);title.dir='auto';const info=make('p',[categoryLabels[row.category]||'سایر',row.city,statuses[row.status]||'وضعیت نامشخص'].filter(Boolean).join(' · '));
+   const actions=make('div');actions.className='row';
+   if(row.status==='approved'){
+    const del=button('حذف آگهی',()=>void withdraw(row),'btn outline mini pelak-owner-delete');del.setAttribute('aria-label','حذف آگهی '+row.title);actions.append(del);
+    // Keep the existing sold/completed and editing workflow accessible without a second account entry.
+    actions.append(button('مدیریت آگهی',()=>onManage?.(row.category,row.id)));
+   }else if(row.category!=='stay'&&['draft','returned'].includes(row.status))actions.append(button('ویرایش و ادامه',()=>onManage?.(row.category,row.id)));
+   card.append(title,info,actions);grid.append(card);
+  }
+  if(page>0)paging.append(button('آگهی‌های قبلی',()=>{if(busy)return;page--;void load(actor,filter,{force:true});}));
+  if(more)paging.append(button('آگهی‌های بیشتر',()=>{if(busy)return;page++;void load(actor,filter,{force:true});}));
+  notice.textContent=success||'';
+ }
+ async function load(uid,nextFilter='all',{force=false,success=''}={}){
+  if(closed||!visible()||!uid){clear();return;}
+  if(!Object.hasOwn(filters,nextFilter))nextFilter='all';
+  if(actor!==uid||filter!==nextFilter){clear();actor=uid;filter=nextFilter;}
+  if(busy)return;
+  if(loading&&!force)return loading;
+  const epoch=++generation;root.hidden=false;notice.textContent='در حال دریافت آگهی‌ها…';grid.replaceChildren();paging.replaceChildren();
+  const work=(async()=>{
+   try{
+    const auth=await db.auth.getUser();if(!current(epoch,uid))return;
+    if(auth.error||auth.data?.user?.id!==uid){clear();return;}
+    let q=db.from(table).select('id,owner_id,category,title,city,status,created_at').eq('owner_id',uid);
+    if(filters[filter])q=q.eq('status',filters[filter]);
+    const response=await q.order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize);
+    if(!current(epoch,uid))return;
+    if(response.error||!Array.isArray(response.data))throw Error('load failed');
+    const own=response.data.filter(r=>r?.owner_id===uid&&validId(r.id)&&Object.hasOwn(categoryLabels,r.category)&&Object.hasOwn(statuses,r.status));
+    if(!own.length&&page>0){page--;void load(uid,filter,{force:true,success});return;}
+    render(own.slice(0,pageSize),own.length>pageSize,success);
+   }catch{if(current(epoch,uid)){notice.textContent='دریافت آگهی‌های سایر دسته‌ها ناموفق بود.';paging.append(button('تلاش دوباره',()=>void load(uid,filter,{force:true})));}}
+   finally{if(epoch===generation)loading=null;}
+  })();
+  loading=work;return work;
+ }
+ return {load,clear,dispose(){closed=true;clear();root.replaceChildren();}};
+}

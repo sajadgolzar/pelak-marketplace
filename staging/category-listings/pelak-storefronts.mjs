@@ -88,6 +88,7 @@ export function storefrontAPI(db){
   async pending(k){await this.counts();return unpack(await db.from(table).select(cols(await storefrontAvatarReady(db),await publicPointReady(db,table))).eq('category',key(k)).eq('status','pending').order('created_at',{ascending:true}).limit(50))??[];},
   async markAvatarReviewed(id,path){await actor();if(!validAvatar(path,id))throw Error('مسیر عکس نامعتبر است.');const result=unpack(await db.rpc('pelak_storefront_avatar_review_v1',{p_id:id,p_path:path}));if(result!==true)throw Error('بررسی عکس ثبت نشد.');},
   async publish(id,on){await actor();return unpack(await db.rpc('pelak_storefront_publish',{p_id:id,p_publish:on===true}));},
+  async removePublic(id,expectedOwner){if(!uuid.test(id??''))throw Error('شناسه فروشگاه معتبر نیست.');await sameOwner(expectedOwner);const result=await db.rpc('pelak_owner_remove_storefront_v1',{p_id:id});if(result.error||result.data!==true)throw Error('حذف فروشگاه تأیید نشد؛ وضعیت را دوباره بررسی کن.');return true;},
   async directory(k,location){key(k);if(k==='stay')return [];let q=storefrontPublicScope(db.from(pub).select(publicCols(await storefrontAvatarReady(db),withPublicPointFields('id,category,name,city,neighborhood,description,contact_phone,trade_key',location))),k);if(location)q=applySearchLocation(q,location);return unpack(await q.order('city').order('name').limit(100))??[];},
   async searchDirectory(k,{query='',trade='',city='',offset=0,limit=25,location}={}){
    key(k);if(k==='stay')return [];const text=String(query??'').trim().slice(0,100);const matches=k==='business'&&text?findTrades(text).slice(0,30).map(t=>t.id):[];
@@ -300,7 +301,11 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
   controls.replaceChildren();
   if(row?.status==='approved'&&(!registrationOnly||manageExisting)){
    if(revisionReady&&published){const edit=btn('ویرایش کسب‌وکار و عکس',()=>void doAction(()=>api.beginRevision(row.id)));edit.className='pelak-ad-editor__primary';controls.append(edit);}
-   controls.append(btn('توقف نمایش عمومی',()=>void doAction(()=>api.publish(row.id,false))));
+  }
+  if(row&&(published||row.status==='approved')&&(!registrationOnly||manageExisting)){
+   const remove=btn('حذف فروشگاه',()=>{if(busy||phoneBusy)return;if(!window.confirm('فروشگاه «'+row.name+'» از نمایش عمومی حذف شود؟ آگهی‌های مستقل، اطلاعات و عکس‌ها حذف دائمی نمی‌شوند.'))return;
+    const id=row.id;void doAction(async()=>{await api.removePublic(id,owner);window.dispatchEvent(new Event('pelak:listing-withdrawn'));if(!active)return;submitted=true;await refresh();if(active){status.dataset.state='success';status.textContent='فروشگاه از نمایش عمومی خارج شد؛ درخواست حذف ثبت شد.';}},'در حال حذف فروشگاه…');
+   });remove.className='btn outline mini pelak-owner-delete';controls.append(remove);
   }
  }
  form.onsubmit=e=>{e.preventDefault();if(!validate())return;void doAction(async()=>{await persistStore(false);});};

@@ -84,6 +84,10 @@ jobs:
         run: |
           node tests/admin-pending-counts.e2e.mjs
           node tests/admin-storefront-review.e2e.mjs
+          node tests/admin-removal-requests.e2e.mjs
+          node tests/storefront-owner-removal.e2e.mjs
+          node tests/stage76-showroom-avatar.e2e.mjs
+          node staging/removal-requests/qa-admin-removal-requests.mjs
       - name: Form registration across mobile and desktop
         run: |
           for width in 320 390 1365; do QA_WIDTHS=$width node tests/category-registration-matrix.e2e.mjs; done

@@ -15,7 +15,7 @@ export function readOwnerCategory(params) {
 }
 
 // Existing authenticated client only. Server RLS is authoritative.
-export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(location.search),mediaEnabled=false,initialIntent='offer',mountSeller=mountCategorySeller,mountStore=mountStorefrontOwner,onSignIn,initialIntake=null,onIntakeApplied,onIntakeBlocked}={}) {
+export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(location.search),mediaEnabled=false,initialIntent='offer',mountSeller=mountCategorySeller,mountStore=mountStorefrontOwner,onSignIn,initialIntake=null,onIntakeApplied,onIntakeBlocked,focusListingId=null}={}) {
  const node=(tag,text)=>{const a=root.ownerDocument.createElement(tag);if(text)a.textContent=text;return a;};
  installCategoryFormStyle(root.ownerDocument);
  const shell=node('div'),head=node('div');
@@ -53,10 +53,10 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
    for(const [key,text] of [['','انتخاب نوع مورد'],['lost_items','وسیله'],['lost_documents','مدرک']]){const opt=node('option',text);opt.value=key;select.append(opt);}
    const box=node('div');box.className='pelak-ad-editor pelak-lost-kind';const header=node('section');header.className='pelak-ad-editor__section';header.append(node('h3','گمشده و پیداشده'),label);box.append(header);childRoot.append(box);
    function chooseType(next){if(writeInProgress()){select.value=type;return;}type=next;select.value=type;for(const [k,p] of panes)p.root.hidden=k!==type;if(!type)return;selected.category=type;
-    if(!panes.has(type)){const pane=node('div');pane.className='pelak-lost-kind-pane';childRoot.append(pane);try{const cleanup=mountSeller(pane,db,{category:type,mediaEnabled,initialIntent,registrationOnly,...intakeArgs});panes.set(type,{root:pane,cleanup});}catch{pane.remove();head.hidden=false;status.textContent='این بخش در دسترس نیست.';}}
+    if(!panes.has(type)){const pane=node('div');pane.className='pelak-lost-kind-pane';childRoot.append(pane);try{const cleanup=mountSeller(pane,db,{category:type,mediaEnabled,initialIntent,registrationOnly,focusListingId,...intakeArgs});panes.set(type,{root:pane,cleanup});}catch{pane.remove();head.hidden=false;status.textContent='این بخش در دسترس نیست.';}}
    }
    select.onchange=()=>chooseType(select.value);chooseType(type);child=()=>{for(const p of panes.values())p.cleanup?.();panes.clear();childRoot.replaceChildren();};
-  }else try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly,marketGroup,...intakeArgs});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
+  }else try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly,marketGroup,focusListingId,...intakeArgs});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
  }
  const listener=db.auth.onAuthStateChange?.((event,session)=>{
   const uid=session?.user?.id??null;

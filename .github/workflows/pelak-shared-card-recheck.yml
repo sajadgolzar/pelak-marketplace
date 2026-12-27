@@ -32,6 +32,9 @@ jobs:
           node-version: '22'
       - run: npm install --no-save --no-audit playwright@1.62.1
       - run: npx playwright install --with-deps ${{matrix.engine}}
+      - run: node tests/owner-category-delete.e2e.mjs
+        env:
+          PELAK_ENGINE: ${{matrix.engine}}
       - run: node tests/seo-seller-entry.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
