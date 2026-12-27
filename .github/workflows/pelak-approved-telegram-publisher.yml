@@ -1,0 +1,27 @@
+name: Pelak Telegram approved publisher
+on:
+  push:
+    branches: [ops/telegram-publisher]
+    paths:
+      - 'ops/telegram-publisher/requests/*.json'
+permissions:
+  contents: read
+concurrency:
+  group: pelak-approved-telegram-publisher
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'sajadgolzar/pelak-marketplace' && github.run_attempt == 1 && github.event.forced == false && github.event.deleted == false
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 2
+          persist-credentials: false
+      - name: Validate exact newly added request without a credential
+        run: python3 ops/telegram-publisher/publish.py --validate-only
+      - name: Verify the bot and channel, publish once
+        env:
+          BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: python3 ops/telegram-publisher/publish.py
