@@ -894,8 +894,15 @@ header.nav.pelak-premium-header .pelak-big-wordmark img{width:min(275px,100%)!im
 .pelak-list-refresh{font-size:13px!important;white-space:nowrap}
 #pelakMineSection{padding-top:26px}
 #pelakMineCategories[hidden],#pelakOtherMine[hidden]{display:none!important}
-#pelakMineActionStatus:empty,#pelakProfileRemove[hidden]{display:none!important}
+#pelakMineActionStatus:empty,#pelakMineLoadStatus:empty,#pelakProfileRemove[hidden]{display:none!important}
 #pelakMineActionStatus{color:#17683f;font-weight:600}
+#pelakMineLoadStatus{margin:8px 0;color:#46566b;font-size:.94rem}
+#pelakMineLoadStatus .btn{margin-inline-start:8px}
+#myGrid .pelak-owner-other-card{background:white;border:1px solid #d6e0eb;border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere;align-content:start}
+#myGrid .pelak-owner-other-card .row{flex-wrap:wrap;gap:6px;margin-top:8px}
+#pelakMineSection .section-head h2{flex-shrink:0;margin:0}
+#pelakMyShowroomEntry{margin-top:12px}
+#pelakMineSection #pelakJumpOtherMine[hidden],#pelakMineSection .pelak-mine-heading[hidden]{display:none!important}
 #pelakMineSection .pelak-mine-heading,#pelakOtherMine h3{margin:12px 0 8px;font-size:1rem}
 #pelakOtherMine{margin-top:16px;border-top:1px solid #dfe6ee;padding-top:8px}
 .pelak-owner-other-grid{display:grid;gap:8px;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr))}
@@ -1673,7 +1680,7 @@ watchdog=setTimeout(close,1650);
   <p class="pelak-step-error" id="pelakStepError" role="status" aria-live="polite"></p>
 </div>
 </form><div class="notice hidden" id="sellerMessage" role="status"></div></div></div></section>
-<section id="pelakMineSection" class="section hidden" aria-label="آگهی‌های من"><div class="wrap"><div class="section-head"><h2>آگهی‌های من</h2><div class="row"><button type="button" class="btn outline mini" id="pelakMyShowroomEntry">ساخت یا مدیریت نمایشگاه مجازی</button><button class="btn outline mini" id="myRefresh" type="button">به‌روزرسانی</button><button type="button" class="pelak-close pelak-section-close" data-pelak-close aria-label="بستن آگهی‌های من">×</button></div></div><p id="pelakMineActionStatus" role="status" aria-live="polite"></p><nav id="pelakMineCategories" hidden aria-label="وضعیت آگهی‌های من" style="flex-flow:row wrap;gap:6px;margin:10px 0"></nav><button type="button" class="btn outline mini" id="pelakJumpOtherMine" hidden>مشاهده آگهی‌های سایر دسته‌ها ↓</button><h3 class="pelak-mine-heading">آگهی‌های فروش خودرو</h3><div class="cards" id="myGrid"></div><section id="pelakOtherMine" hidden aria-label="آگهی‌های سایر دسته‌ها"></section></div></section>
+<section id="pelakMineSection" class="section hidden" aria-label="آگهی‌های من"><div class="wrap"><div class="section-head"><h2>آگهی‌های من</h2><div class="row"><button class="btn outline mini" id="myRefresh" type="button">به‌روزرسانی</button><button type="button" class="pelak-close pelak-section-close" data-pelak-close aria-label="بستن آگهی‌های من">×</button></div></div><p id="pelakMineActionStatus" role="status" aria-live="polite"></p><nav id="pelakMineCategories" hidden aria-label="وضعیت آگهی‌های من" style="flex-flow:row wrap;gap:6px;margin:10px 0"></nav><button type="button" class="btn outline mini" id="pelakJumpOtherMine" hidden>مشاهده آگهی‌های سایر دسته‌ها ↓</button><h3 class="pelak-mine-heading" hidden>آگهی‌های فروش خودرو</h3><p id="pelakMineLoadStatus" role="status" aria-live="polite"></p><div class="cards" id="myGrid"></div><section id="pelakOtherMine" hidden aria-label="آگهی‌های سایر دسته‌ها"></section><button type="button" class="btn outline mini" id="pelakMyShowroomEntry">مدیریت نمایشگاه مجازی</button></div></section>
 
 <style id="pelakShowroomWorkspaceStyle">
 #pelakDealerPanel{--showroom-ink:#eff5ff;--showroom-soft:#bbcedf;--showroom-border:#314a67;padding-block:20px 60px}
@@ -2665,7 +2672,7 @@ if(error){pelakPublicLoadState='error';msg('publicMessage','دریافت آگه�
 pelakPublicCursor=publicRows.length;pelakPublicMoreAvailable=edge?edge.hasMore:batch.length>PELAK_PAGE_SIZE;/* PELAK 5.38: defer image signing to the visible-card gallery. *//* A feed started before the catalog wrapper may resolve after the brand picker mounts. Never discard canonical options or the current selection. */const makeField=$('makeFilter'),selected=makeField.value;const makes=[...new Set([...Array.from(makeField.options,o=>o.value),...publicRows.map(x=>x.make)].filter(Boolean))].sort();makeField.replaceChildren(new Option('همه برندها',''),...makes.map(x=>new Option(x,x)));makeField.value=makes.includes(selected)?selected:'';renderPublic();window.dispatchEvent(new Event('pelak:public-loaded'));return true;}
 let pelakVehicleFeedTask=null;
 window.pelakEnsureVehicleFeed=()=>{window.pelakVehicleFeedDeferred=false;window.dispatchEvent(new Event('pelak:vehicle-feed-request'));if(pelakPublicLoadState==='ready'){window.dispatchEvent(new CustomEvent('pelak:startup-settled',{detail:{ok:true}}));return Promise.resolve(true);}if(pelakVehicleFeedTask)return pelakVehicleFeedTask;const task=loadPublic().catch(()=>{pelakPublicLoadState='error';msg('publicMessage','دریافت آگهی‌ها ناموفق بود. دوباره تلاش کنید.','error');$('carsGrid').replaceChildren();return false;});pelakVehicleFeedTask=task;task.then(ok=>window.dispatchEvent(new CustomEvent('pelak:startup-settled',{detail:{ok:ok===true}}))).finally(()=>{if(pelakVehicleFeedTask===task)pelakVehicleFeedTask=null;});return task;};
-async function loadMineLegacy(){if(!db||!user)return;const owner=user.id,grid=$('myGrid');grid.innerHTML='<div class="loading">در حال دریافت آگهی‌های شما…</div>';const {data,error}=await db.from('listings').select('*').eq('user_id',owner).order('created_at',{ascending:false}).limit(100);if(user?.id!==owner)return;if(error){grid.textContent='خطا در دریافت آگهی‌های شما: '+errText(error);return;}myRows=data||[];/* PELAK 5.38: load thumbnails only when displayed. */grid.replaceChildren();if(!myRows.length){grid.innerHTML='<div class="empty span-all">هنوز آگهی‌ای ثبت نکرده‌ای.</div>';return;}{
+async function loadMineLegacy(){if(!db||!user)return;const owner=user.id,grid=$('myGrid');grid.innerHTML='<div class="loading">در حال دریافت آگهی‌های شما…</div>';const {data,error}=await db.from('listings').select('*').eq('user_id',owner).order('created_at',{ascending:false}).limit(100);if(user?.id!==owner||!$('pelakMineSection')?.classList.contains('hidden'))return;if(error){grid.textContent='خطا در دریافت آگهی‌های شما. دوباره تلاش کن.';return;}myRows=(data||[]).filter(row=>row?.user_id===owner);/* PELAK 5.38: load thumbnails only when displayed. */grid.replaceChildren();if(!myRows.length){grid.innerHTML='<div class="empty span-all">هنوز آگهی‌ای ثبت نکرده‌ای.</div>';return;}{
   const active=myRows.filter(r=>r.listing_status!=='archived');
   const per=PELAK_PAGE_SIZE;
   window.pelakMinePage=Math.min(window.pelakMinePage||1,Math.max(1,Math.ceil(active.length/per)));
@@ -2691,12 +2698,14 @@ async function loadMineLegacy(){if(!db||!user)return;const owner=user.id,grid=$(
  if(myRows.length===archives.length){const t=document.createElement('div');t.className='empty span-all';t.textContent='آگهی فعالی ندارید؛ سوابق پایین این قسمت موجود است.';grid.append(t);}
  pelakLifeNotices();}
 const PELAK_MINE_CATEGORIES={all:'همه',draft:'پیش‌نویس',pending:'در انتظار بررسی',needs_revision:'نیازمند اصلاح',published:'منتشرشده',archived:'بایگانی‌شده'};
-const pelakMineManagement={owner:null,filter:'all',cursors:[null],page:0,request:0,missing:false};
+const pelakMineManagement={owner:null,filter:'all',cursors:[null],page:0,request:0,missing:false,combined:false};
+window.pelakUsesUnifiedMine=true;
 function pelakMinePageUseOwner(uid){
  const state=pelakMineManagement;
  if(state.owner===uid)return;
  $('pelakMinePager')?.replaceChildren();$('pelakLifeHistory')?.replaceChildren();$('pelakLifeNotifications')?.remove();
- state.owner=uid;state.filter='all';state.cursors=[null];state.page=0;state.request++;state.missing=false;
+ state.owner=uid;state.filter='all';state.cursors=[null];state.page=0;state.request++;state.missing=false;state.combined=false;
+ $('myGrid')?.replaceChildren();$('pelakMineLoadStatus')?.replaceChildren();
  $('pelakMineActionStatus')?.replaceChildren();
  myRows=[];const group=$('pelakMineCategories');if(group){group.hidden=true;group.replaceChildren();}
 }
@@ -2728,56 +2737,120 @@ async function pelakEnsureMineOwnerListing(id){
  if(!data||owner!==user?.id||data.user_id!==owner)return false;
  myRows.push(data);return true;
 }
+async function pelakReadMineCarPage(owner,filter,look,limit){
+ const read=()=>db.rpc('pelak_my_listing_management_page',{p_category:filter,p_before_at:look?.created_at??null,p_before_id:look?.id??null,p_page_size:limit});
+ let res,retried=false;
+ try{res=await read();}catch(e){if(user?.id!==owner)throw e;retried=true;res=await read();}
+ // A single harmless retry for transport/fresh-schema errors only. Never broaden owner reads.
+ if(!retried&&res.error&&user?.id===owner&&(/network|fetch|timeout|temporar|schema cache/i.test(res.error.message||'')||['PGRST202','42883','57014'].includes(res.error.code)))res=await read();
+ const {data,error}=res;
+ if(error)throw error;
+ if(!Array.isArray(data))throw Error('invalid page');
+ const owned=data.filter(x=>x?.listing?.user_id===owner&&typeof x.listing.id==='string'&&Number.isFinite(Date.parse(x.listing.created_at))&&Object.hasOwn(PELAK_MINE_CATEGORIES,x.category)&&x.category!=='all'&&(filter==='all'||filter===x.category));
+ if(owned.length!==data.length||new Set(owned.map(x=>x.listing.id)).size!==owned.length)throw Error('invalid owner page');
+ return owned;
+}
+function pelakCombinedMinePage(cars,categories,pageSize){
+ // Bounded merge preserves each server's exact sort order (including sub-ms
+ // timestamps). Independent cursor positions only advance through visible rows.
+ let i=0,j=0;
+ const selected=[];
+ const newer=(car,category)=>{
+  const t=Date.parse(car.created_at)-Date.parse(category.created_at);
+  return t?t>0:car.id>=category.id;
+ };
+ while(selected.length<pageSize&&(i<cars.length||j<categories.length)){
+  if(j===categories.length||(i<cars.length&&newer(cars[i].listing,categories[j]))){const value=cars[i++];selected.push({kind:'car',value,row:value.listing});}
+  else{const value=categories[j++];selected.push({kind:'category',value,row:value});}
+ }
+ return {selected,more:i<cars.length||j<categories.length,lastCar:i?cars[i-1].listing:null,lastCategory:j?categories[j-1]:null};
+}
+function pelakMinePaintTabs(group,state,filter){
+ group.hidden=false;group.style.display='flex';group.replaceChildren();
+ for(const [key,name] of Object.entries(PELAK_MINE_CATEGORIES)){
+  const button=document.createElement('button');button.type='button';button.className='btn '+(key===filter?'primary':'outline')+' mini';
+  button.textContent=name;button.setAttribute('aria-pressed',String(key===filter));
+  button.onclick=()=>{if(state.filter!==key){state.filter=key;state.cursors=[null];state.page=0;void loadMine();}};
+  group.append(button);
+ }
+}
+function pelakMineLoadMessage(text,retry){
+ const notice=$('pelakMineLoadStatus');
+ if(!notice)return;
+ notice.textContent=text;
+ if(retry){const button=document.createElement('button');button.type='button';button.className='btn outline mini';button.textContent='تلاش دوباره';button.onclick=()=>void loadMine();notice.append(button);}
+}
 async function loadMine(){
  const owner=user?.id;if(!db||!owner)return;
  pelakMinePageUseOwner(owner);
  const grid=$('myGrid'),state=pelakMineManagement,history=$('pelakLifeHistory');
- void window.pelakRefreshOwnerCategoryMine?.(owner,state.filter);
- if(state.missing){if(history)history.hidden=false;return loadMineLegacy();}
+ const shown=!$('pelakMineSection')?.classList.contains('hidden');
+ // The host can load later, after authentication. A hidden panel fetches only
+ // cars for draft recovery; the visible panel always treats categories as a
+ // separate result source, not a second list.
+ const combined=shown;
+ if(state.combined!==combined){state.combined=combined;state.cursors=[null];state.page=0;}
  const page=state.page,look=state.cursors[page],request=++state.request,limit=12,filter=state.filter;
- const stale=()=>request!==state.request||state.owner!==user?.id;
+ const stale=()=>request!==state.request||state.owner!==user?.id||(shown&&$('pelakMineSection')?.classList.contains('hidden'));
+ const carLook=combined?look?.car:look,catLook=combined?look?.category:null;
  let group=$('pelakMineCategories');
  if(!group){
-  group=document.createElement('nav');group.id='pelakMineCategories';group.hidden=true;group.setAttribute('aria-label','دسته‌بندی آگهی‌های من');
+  group=document.createElement('nav');group.id='pelakMineCategories';group.hidden=true;group.setAttribute('aria-label','وضعیت آگهی‌های من');
   group.style.cssText='display:flex;flex-flow:row wrap;gap:6px;margin:10px 0';
   grid.insertAdjacentElement('beforebegin',group);
  }
  if(history)history.hidden=true;
- grid.textContent='در حال دریافت آگهی‌های شما…';
+ if(shown){pelakMinePaintTabs(group,state,filter);pelakMineLoadMessage('در حال دریافت آگهی‌های شما…');}
+ grid.replaceChildren();
  const pager=$('pelakMinePager');if(pager)pager.hidden=true;
- try{
-  const {data,error}=await db.rpc('pelak_my_listing_management_page',{p_category:filter,p_before_at:look?.created_at??null,p_before_id:look?.id??null,p_page_size:limit});
-  if(stale())return;
-  if(error){
-   if(['PGRST202','42883'].includes(error.code)){state.missing=true;group.hidden=true;group.style.display='none';if(history)history.hidden=false;return loadMineLegacy();}
-   throw error;
-  }
-  if(!Array.isArray(data))throw Error('invalid page');
-  const owned=data.filter(x=>x?.listing?.user_id===owner),rows=owned.slice(0,limit);
-  if(!rows.length&&page>0){state.cursors=state.cursors.slice(0,page);state.page--;return loadMine();}
-  const current=myRows.find(row=>row.id===$('editingId')?.value&&row.user_id===owner);
-  myRows=rows.map(({listing,category,published_revision_pending,rejection_reason})=>({...listing,_mineCategory:category,_mineRevisionPending:published_revision_pending,_mineRejection:rejection_reason}));
-  if(current&&!myRows.some(row=>row.id===current.id))myRows.push(current);
-  group.hidden=false;group.style.display='flex';group.replaceChildren();
-  for(const [key,name] of Object.entries(PELAK_MINE_CATEGORIES)){
-   const button=document.createElement('button');button.type='button';button.className='btn '+(key===filter?'primary':'outline')+' mini';
-   button.textContent=name;button.setAttribute('aria-pressed',String(key===filter));
-   button.onclick=()=>{if(state.filter!==key){state.filter=key;state.cursors=[null];state.page=0;void loadMine();}};
-   group.append(button);
-  }
-  grid.replaceChildren();
-  for(const row of myRows.slice(0,rows.length))grid.append(pelakMineManagedCard(row));
-  if(!rows.length)grid.textContent='در این دسته آگهی‌ای نیست.';
-  pelakMinePagination(grid,page,owned.length>limit,dir=>{
+ const [carResult,categoryResult]=await Promise.allSettled([
+  pelakReadMineCarPage(owner,filter,carLook,limit),
+  combined?Promise.resolve().then(()=>{if(!window.pelakFetchOwnerCategoryMine||!window.pelakRenderOwnerCategoryMine)throw Error('category data unavailable');return window.pelakFetchOwnerCategoryMine(owner,filter,catLook,limit);}):Promise.resolve([])
+ ]);
+ if(stale())return;
+ // Retain the former vehicle-only compatibility fallback for a hidden account
+ // load when the server RPC genuinely is not available. The visible combined
+ // view must not misclassify moderation status through an unfiltered fallback.
+ if(!combined&&carResult.status==='rejected'&&['PGRST202','42883'].includes(carResult.reason?.code)){state.missing=true;group.hidden=true;group.style.display='none';return loadMineLegacy();}
+ const cars=carResult.status==='fulfilled'?carResult.value:[];
+ const categories=categoryResult.status==='fulfilled'?categoryResult.value:[];
+ const failed=carResult.status==='rejected'||categoryResult.status==='rejected';
+ const ordered=pelakCombinedMinePage(cars,categories,limit);
+ if(!failed&&!ordered.selected.length&&page>0){state.cursors=state.cursors.slice(0,page);state.page--;return loadMine();}
+ const current=myRows.find(row=>row.id===$('editingId')?.value&&row.user_id===owner);
+ const selectedCars=ordered.selected.filter(x=>x.kind==='car').map(({value:{listing,category,published_revision_pending,rejection_reason}})=>({...listing,_mineCategory:category,_mineRevisionPending:published_revision_pending,_mineRejection:rejection_reason}));
+ myRows=selectedCars.slice();
+ if(current&&!myRows.some(row=>row.id===current.id))myRows.push(current);
+ grid.replaceChildren();
+ let carIndex=0;
+ for(const entry of ordered.selected){
+  grid.append(entry.kind==='car'?pelakMineManagedCard(selectedCars[carIndex++]):window.pelakRenderOwnerCategoryMine(entry.value));
+ }
+ if(shown){
+  // Never claim there are no ads when one provider failed. Successful rows
+  // remain usable and a retry is a fresh owner-scoped read of the same page.
+  if(failed){
+   const part=[carResult.status==='rejected'?'خودرو':null,categoryResult.status==='rejected'?'سایر دسته‌ها':null].filter(Boolean).join(' و ');
+   pelakMineLoadMessage('بعضی آگهی‌ها دریافت نشدند ('+part+'). برای دریافت کامل فهرست، دوباره تلاش کن.',true);
+  }else if(!ordered.selected.length)pelakMineLoadMessage('در این وضعیت آگهی‌ای نداری.');
+  else pelakMineLoadMessage('');
+ }
+ // Do not advance either cursor on a partial result. Backwards navigation
+ // remains available because those pages were fetched completely.
+ pelakMinePagination(grid,page,!failed&&ordered.more,dir=>{
    if(dir<0&&state.page>0)state.page--;
-   else if(dir>0&&owned.length>limit){state.page++;const last=rows.at(-1).listing;state.cursors[state.page]={created_at:last.created_at,id:last.id};}
-   else return;
+   else if(dir>0&&!failed&&ordered.more){
+    state.page++;
+    const last=ordered.lastCar;
+    const nextCar=last?{created_at:last.created_at,id:last.id}:carLook||null;
+    const category=ordered.lastCategory;
+    state.cursors[state.page]=combined?{car:nextCar,category:category?{created_at:category.created_at,id:category.id}:catLook||null}:nextCar;
+   }else return;
    void loadMine();
-  });
-  void pelakLifeNotices();
- }catch(e){if(!stale())grid.textContent='دریافت آگهی‌ها ممکن نشد. دوباره به‌روزرسانی کن.';}
+ });
+ if(shown)void pelakLifeNotices();
 }
-window.pelakReloadMyListings=()=>{if(user&&!$('pelakMineSection')?.classList.contains('hidden'))void loadMine();};
+window.pelakReloadMyListings=()=>{if(user&&!$('pelakMineSection')?.classList.contains('hidden'))return loadMine();};
 window.pelakOpenAllMine=()=>{
  if(!user)return;
  pelakMinePageUseOwner(user.id);pelakMineManagement.filter='all';pelakMineManagement.cursors=[null];pelakMineManagement.page=0;
@@ -3144,10 +3217,11 @@ function pelakRelistFromHistory(id){
  $('sell').scrollIntoView({behavior:'smooth'});
 }
 async function pelakLifeNotices(){
- if(!user||!db)return;
+ const owner=user?.id;if(!owner||!db)return;
  try{
   const {data,error}=await db.rpc('pelak_my_expiration_notices');
-  if(error||!Array.isArray(data)||!data.length)return;
+  if(user?.id!==owner||$('pelakMineSection')?.classList.contains('hidden'))return;
+  if(error||!Array.isArray(data)||!data.length){$('pelakLifeNotifications')?.remove();return;}
   let wrap=$('pelakLifeNotifications');
   if(!wrap){wrap=document.createElement('div');wrap.id='pelakLifeNotifications';wrap.className='pelak-life-notices';$('myGrid').insertAdjacentElement('beforebegin',wrap);}
   wrap.replaceChildren();
