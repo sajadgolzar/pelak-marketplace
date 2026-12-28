@@ -2757,7 +2757,10 @@ function pelakCombinedMinePage(cars,categories,pageSize){
  const selected=[];
  const newer=(car,category)=>{
   const t=Date.parse(car.created_at)-Date.parse(category.created_at);
-  return t?t>0:car.id>=category.id;
+  const fraction=x=>String(x).match(/\.(\d{1,6})(?:Z|[+-]\d{2}:\d{2})$/i)?.[1]?.padEnd(6,'0').slice(3)||'000';
+  if(t)return t>0;
+  const extra=fraction(car.created_at).localeCompare(fraction(category.created_at));
+  return extra?extra>0:car.id>=category.id;
  };
  while(selected.length<pageSize&&(i<cars.length||j<categories.length)){
   if(j===categories.length||(i<cars.length&&newer(cars[i].listing,categories[j]))){const value=cars[i++];selected.push({kind:'car',value,row:value.listing});}
@@ -2814,7 +2817,7 @@ async function loadMine(){
  if(!combined&&carResult.status==='rejected'&&['PGRST202','42883'].includes(carResult.reason?.code)){state.missing=true;group.hidden=true;group.style.display='none';return loadMineLegacy();}
  const cars=carResult.status==='fulfilled'?carResult.value:[];
  const categories=categoryResult.status==='fulfilled'?categoryResult.value:[];
- const failed=carResult.status==='rejected'||categoryResult.status==='rejected';
+ let failed=carResult.status==='rejected'||categoryResult.status==='rejected',renderFailed=false;
  const ordered=pelakCombinedMinePage(cars,categories,limit);
  if(!failed&&!ordered.selected.length&&page>0){state.cursors=state.cursors.slice(0,page);state.page--;return loadMine();}
  const current=myRows.find(row=>row.id===$('editingId')?.value&&row.user_id===owner);
@@ -2824,13 +2827,14 @@ async function loadMine(){
  grid.replaceChildren();
  let carIndex=0;
  for(const entry of ordered.selected){
-  grid.append(entry.kind==='car'?pelakMineManagedCard(selectedCars[carIndex++]):window.pelakRenderOwnerCategoryMine(entry.value));
+  try{grid.append(entry.kind==='car'?pelakMineManagedCard(selectedCars[carIndex++]):window.pelakRenderOwnerCategoryMine(entry.value));}
+  catch(_){renderFailed=failed=true;}
  }
  if(shown){
   // Never claim there are no ads when one provider failed. Successful rows
   // remain usable and a retry is a fresh owner-scoped read of the same page.
   if(failed){
-   const part=[carResult.status==='rejected'?'خودرو':null,categoryResult.status==='rejected'?'سایر دسته‌ها':null].filter(Boolean).join(' و ');
+   const part=[carResult.status==='rejected'?'خودرو':null,categoryResult.status==='rejected'?'سایر دسته‌ها':null,renderFailed?'نمایش بخشی از فهرست':null].filter(Boolean).join(' و ');
    pelakMineLoadMessage('بعضی آگهی‌ها دریافت نشدند ('+part+'). برای دریافت کامل فهرست، دوباره تلاش کن.',true);
   }else if(!ordered.selected.length)pelakMineLoadMessage('در این وضعیت آگهی‌ای نداری.');
   else pelakMineLoadMessage('');

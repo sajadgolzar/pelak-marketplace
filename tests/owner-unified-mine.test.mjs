@@ -25,7 +25,7 @@ const category=(n,u=A)=>({id:id(n),owner_id:u,title:'category '+n,category:'serv
 function fixture(){
  const elements=Object.fromEntries(['myGrid','pelakMineSection','pelakMineCategories','pelakMineLoadStatus','pelakMineActionStatus','pelakMinePager','editingId'].map(k=>[k,new Element()]));
  const el=k=>elements[k]||null,node=text=>{const e=new Element();e.textContent=text;return e;};
- let failCar=false,failCategory=false,delayed=null;
+ let failCar=false,failCategory=false,failRender=false,delayed=null;
  const cars=[car(20),car(18),car(16),car(14),car(12),car(10),car(8),car(6),car(4),car(2)];
  const categories=[category(19),category(17),category(15),category(13),category(11),category(9),category(7),category(5),category(3),category(1)];
  const before=(r,c)=>!c||r.created_at<c.created_at||r.created_at===c.created_at&&r.id<c.id;
@@ -33,15 +33,15 @@ function fixture(){
  ctx=vm.createContext({window:{pelakFetchOwnerCategoryMine:async(uid,filter,cursor,limit)=>{
   if(failCategory)throw Error('offline category');
   return uid===A&&(filter==='all'||filter==='published')?categories.filter(r=>before(r,cursor)).slice(0,limit+1):[];
- },pelakRenderOwnerCategoryMine:r=>node(r.title)},$:el,document:{createElement:()=>new Element()},user:{id:A},myRows:[],db:{rpc:async(name,p)=>{
+ },pelakRenderOwnerCategoryMine:r=>{if(failRender)throw Error('card error');return node(r.title);}},$:el,document:{createElement:()=>new Element()},user:{id:A},myRows:[],db:{rpc:async(name,p)=>{
   if(name!=='pelak_my_listing_management_page')return {data:[]};
   const u=ctx.user?.id,rows=u===A&&(p.p_category==='all'||p.p_category==='published')?cars.filter(x=>before(x.listing,p.p_before_at?{created_at:p.p_before_at,id:p.p_before_id}:null)).slice(0,p.p_page_size+1):[];
   if(delayed){const delay=delayed;delayed=null;await delay;}
   if(failCar)return {error:{message:'network error'}};
   return {data:rows};
  }},card:r=>node(r.title),pelakLifeNotices:()=>{},loadMineLegacy:()=>{throw Error('unexpected legacy');}});
- vm.runInContext(region+';globalThis.runMine=loadMine;globalThis.state=pelakMineManagement;',ctx);
- return {ctx,elements,run:()=>ctx.runMine(),fail:(c,d)=>{failCar=c;failCategory=d;},delay:p=>{delayed=p;},rows:()=>elements.myGrid.children.map(x=>x.textContent)};
+ vm.runInContext(region+';globalThis.runMine=loadMine;globalThis.state=pelakMineManagement;globalThis.merge=pelakCombinedMinePage;',ctx);
+ return {ctx,elements,run:()=>ctx.runMine(),fail:(c,d)=>{failCar=c;failCategory=d;},delay:p=>{delayed=p;},renderFail:v=>{failRender=v;},rows:()=>elements.myGrid.children.map(x=>x.textContent)};
 }
 test('real loadMine merges pages and shared filter, with no gaps or duplicate records',async()=>{
  const f=fixture();await f.run();
@@ -58,6 +58,17 @@ test('successful rows remain visible when either source fails; retry rather than
  f.fail(false,true);await f.run();assert.equal(f.rows().length,10);assert.ok(f.rows().every(x=>x.startsWith('car ')));
  f.fail(true,true);await f.run();assert.equal(f.rows().length,0);assert.match(f.elements.pelakMineLoadStatus.textContent,/دریافت نشدند/);
  f.fail(false,false);await f.run();assert.equal(f.rows().length,12);assert.equal(f.elements.pelakMineLoadStatus.textContent,'');
+});
+test('microsecond differences retain server chronology without skipping a source cursor',()=>{
+ const f=fixture(),a=car(20),b=category(19);
+ a.listing.created_at='2026-02-20T00:00:00.123400+00:00';b.created_at='2026-02-20T00:00:00.123900+00:00';
+ const result=f.ctx.merge([a],[b],1);assert.equal(result.selected[0].kind,'category');assert.equal(result.lastCar,null);assert.equal(result.lastCategory.id,b.id);assert.equal(result.more,true);
+});
+test('a malformed card does not hide other valid ads or advance the incomplete page',async()=>{
+ const f=fixture();f.renderFail(true);await f.run();
+ assert.equal(f.rows().length,6);assert.ok(f.rows().every(x=>x.startsWith('car ')));
+ assert.match(f.elements.pelakMineLoadStatus.textContent,/نمایش بخشی/);assert.equal(f.elements.pelakMinePager.hidden,true);
+ f.renderFail(false);await f.run();assert.equal(f.rows().length,12);
 });
 test('changing account clears prior rows and rejects delayed callbacks',async()=>{
  const f=fixture();await f.run();let release;f.delay(new Promise(r=>{release=r;}));const old=f.run();f.ctx.user={id:B};await f.run();release();await old;
