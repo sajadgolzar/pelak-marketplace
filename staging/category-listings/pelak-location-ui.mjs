@@ -1,8 +1,19 @@
 import {annotateGeography,geographicMatch} from '../../pelak-geography-core.mjs';
 import {createLocationRegistry,createLocationStore,normalizeLocation,applyLocationQuery,bindRegistrationLocation} from './pelak-location-core.mjs';
 import provinces from './iran-provinces-cities.json';
-const registry=createLocationRegistry(provinces);let storage;try{storage=window.localStorage;}catch{}
-const store=createLocationStore(registry,storage);const legacy=new WeakMap();
+const registry=createLocationRegistry(provinces);
+// Browsing geography belongs to an intentional visit, not a remembered account/device preference.
+// Reloads, direct/external entries and fresh tabs start nationwide; same-origin navigation and Back
+// retain a deliberate choice for the visit. Exact search coordinates remain in memory only.
+let storage;
+const visitKey='pelakLocationVisitV1';
+try{
+ storage=window.sessionStorage;
+ const kind=window.performance?.getEntriesByType?.('navigation')?.[0]?.type;
+ const resume=kind==='back_forward'||(kind==='navigate'&&!!document.referrer&&new URL(document.referrer).origin===location.origin);
+ if(!resume)storage.removeItem(visitKey);
+}catch{storage=undefined;}
+const store=createLocationStore(registry,storage,visitKey);const legacy=new WeakMap();
 function bindCityInput(input){
  if(!input?.parentNode)return null;if(legacy.has(input))return legacy.get(input);
  const doc=input.ownerDocument,wrap=doc.createElement('div'),province=doc.createElement('select'),city=doc.createElement('select'),country=input.id==='city'?doc.getElementById('country'):null;

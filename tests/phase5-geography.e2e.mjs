@@ -60,11 +60,11 @@ try{
   const p=await browser.newPage({viewport:{width,height:844}});p.setDefaultTimeout(20000);
   const errors=[],mapRequests=[],external=[];
   p.on('pageerror',e=>errors.push(e.message));
-  await p.addInitScript(()=>{window.geoCalls=0;window.geoDeny=false;Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){window.geoCalls++;if(window.geoDeny)fail({code:1});else ok({coords:{latitude:37.28123456,longitude:49.58123456,accuracy:19}});}}});});
+  await p.addInitScript(()=>{localStorage.setItem('pelakLocationV1',JSON.stringify({province:'گیلان',city:'رشت',radiusKm:5,rangeCities:[['گیلان','رشت']]}));window.geoCalls=0;window.geoDeny=false;Object.defineProperty(navigator,'geolocation',{configurable:true,value:{getCurrentPosition(ok,fail){window.geoCalls++;if(window.geoDeny)fail({code:1});else ok({coords:{latitude:37.28123456,longitude:49.58123456,accuracy:19}});}}});});
   await p.route('**/*',r=>{const u=new URL(r.request().url());if(u.hostname==='tile.openstreetmap.org')return r.abort();if(u.origin!==origin){external.push(u.origin);return r.abort();}if(u.pathname.startsWith('/pelak-geography-'))mapRequests.push(u.pathname);return r.continue();});
   await p.goto(origin+'/fixture?'+entry);await p.waitForFunction(()=>window.ready);
   const grid=p.locator('.pelak-unified-ad-feed');await grid.locator('[data-pelak-all-id]').first().waitFor();
-  assert.equal(mapRequests.length,0,'map assets must not load before opening the map');assert.equal(await p.evaluate(()=>geoCalls),0);
+  assert.equal(await p.evaluate(()=>PelakLocation.get().province),'','legacy location must not silently filter a fresh opening');const initial=await grid.locator('[data-pelak-all-id]').evaluateAll(x=>x.map(n=>n.dataset.pelakAllId));assert.ok(await p.evaluate(ids=>fixtureRows.some(r=>r.city==='تهران'&&ids.includes((r.category==='auto'?'car:':'catalog:')+r.id)),initial),'fresh All must show outside saved region');assert.equal(mapRequests.length,0,'map assets must not load before opening the map');assert.equal(await p.evaluate(()=>geoCalls),0);
   const allSearch=p.getByRole('searchbox',{name:'جستجوی کلی پلاک'});await allSearch.fill('ویژه');
   await p.waitForTimeout(420);
   await p.locator('#pelakLocationBar .pelak-location-trigger').click();
@@ -94,7 +94,7 @@ try{
   await d2.getByRole('button',{name:'نمایش آگهی‌ها'}).click();await p.waitForTimeout(450);
   assert.equal(await p.evaluate(()=>geoCalls),2);
   assert.equal(await p.evaluate(()=>PelakLocation.get().city),'رشت');
-  assert.doesNotMatch(await p.evaluate(()=>localStorage.getItem('pelakLocationV1')),/37\.28123456|49\.58123456|latitude|longitude|accuracy/);
+  assert.doesNotMatch(await p.evaluate(()=>sessionStorage.getItem('pelakLocationVisitV1')),/37\.28123456|49\.58123456|latitude|longitude|accuracy/);
   assert.deepEqual(external,[]);assert.deepEqual(errors,[]);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   // Existing selector still offers reset; no hidden precise state after reset.
