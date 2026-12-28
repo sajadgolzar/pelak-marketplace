@@ -192,12 +192,12 @@ async function fillDetails(f,c){
    const canonical=wrapper.locator('select');
    assert.equal(await canonical.count(),1);assert.equal(await canonical.isVisible(),false);
    const options=await canonical.locator('option').evaluateAll(es=>es.map(e=>({value:e.value,label:e.label})).filter(o=>o.value));
-   const choice=c.marketGroup==='goods'?options.find(v=>v.value==='craftshop'):options.find(v=>/electric|plumb|repair/i.test(v.value))||options[0];
+   const choice=c.trade?options.find(v=>v.value===c.trade):c.marketGroup==='goods'?options.find(v=>v.value==='craftshop'):options.find(v=>/electric|plumb|repair/i.test(v.value))||options[0];
    assert(choice,'no valid trade option');
    await n.focus();assert.equal(await wrapper.locator('[data-trade-id]').count(),options.length);
    await n.fill('نام نامعتبر و بدون رسته');assert.equal(await canonical.inputValue(),'');assert.equal(await n.evaluate(e=>e.checkValidity()),false);
    assert(await wrapper.getByText('رسته‌ای پیدا نشد.',{exact:false}).isVisible());
-   await n.fill(c.marketGroup==='goods'?'سیاه قلم':choice.label.slice(0,Math.min(5,choice.label.length)));
+   await n.fill(c.trade?choice.label:c.marketGroup==='goods'?'سیاه قلم':choice.label.slice(0,Math.min(5,choice.label.length)));
    const button=wrapper.locator('[data-trade-id="'+choice.value+'"]');assert(await button.isVisible());await button.click();
    assert.equal(await canonical.inputValue(),choice.value);assert.equal(await n.inputValue(),choice.label);assert(await n.evaluate(e=>e.checkValidity()));
    await n.fill(choice.label);assert.equal(await canonical.inputValue(),'');await n.press('ArrowDown');await button.focus();await button.press('Enter');
@@ -236,11 +236,16 @@ async function fillForm(p,f,c,{validation=true,wrongPhoto=false,title='آگهی 
  }
  if(c.intent&&c.k!=='car_wanted'){const i=f.getByLabel('نوع آگهی',{exact:true});assert.equal(await i.inputValue(),c.intent);}
  await next.click();await star(f);await fillDetails(f,c);
- await next.click();
- assert.equal(await f.getByRole('checkbox').count(),0);assert(await f.getByText('شمارهٔ تأییدشدهٔ حساب شما',{exact:false}).isVisible());
+ assert.equal(await f.getByRole('checkbox').count(),0);
+ assert.equal(await f.locator('.pelak-ad-editor__primary:visible').count(),1,'one primary action on final edit step');
  const previewBtn=f.getByRole('button',{name:'پیش‌نمایش و ارسال',exact:true});await previewBtn.click();
  if(wrongPhoto){await status(p).filter({hasText:'دست‌کم یک عکس'}).waitFor({state:'visible',timeout:3000});return;}
- return p.getByRole('region',{name:'پیش‌نمایش آگهی'}).filter({visible:true});
+ const preview=p.getByRole('region',{name:'پیش‌نمایش آگهی'}).filter({visible:true});
+ await preview.waitFor();
+ assert.equal(await f.isVisible(),false,'editing controls must not remain in final preview');
+ assert.equal(await preview.locator('.pelak-ad-editor__primary:visible').count(),1);
+ assert.equal(await preview.locator('.pelak-contact-notice').count(),1,'one contact-consent notice');
+ return preview;
 }
 async function submit(p,preview){await preview.getByRole('button',{name:'ارسال برای بررسی',exact:true}).click();}
 async function close(p,c){
@@ -281,7 +286,6 @@ async function assertReturnedEditAndManager(p,c,row){
   assert.equal(await canonical.inputValue(),expected,'restored canonical trade');
   assert.equal(await trade.inputValue(),await canonical.locator('option:checked').textContent(),'restored visible trade label');
  }
- await next.click();
  const previewBtn=form.getByRole('button',{name:'پیش‌نمایش و ارسال',exact:true});await previewBtn.click();
  const preview=p.getByRole('region',{name:'پیش‌نمایش آگهی'}).filter({visible:true});await submit(p,preview);await status(p).filter({hasText:'آگهی برای بررسی ارسال شد'}).waitFor({state:'visible',timeout:5000});
  const result2=await rowData(p);if(c.k==='lost_documents'){const details=JSON.parse(result2.find(r=>r.id===row.id).details);assert(!Object.hasOwn(details,'وضعیت'));if(process.env.QA_RESERVATION==='1')assert.match(details['توضیحات'],/^وضعیت: (گمشده|پیداشده)\n/);}assert.equal(result2.filter(r=>r.id===row.id).length,1);assert.equal(result2.find(r=>r.id===row.id).status,'pending');if(process.env.QA_MAP==='1'&&!['lost_items','lost_documents','roommates'].includes(c.k)){assert.equal(result2.find(r=>r.id===row.id).public_latitude,row.public_latitude);assert.equal(result2.find(r=>r.id===row.id).public_longitude,row.public_longitude);}
@@ -298,7 +302,7 @@ async function runCase(p,c,width){
   await p.evaluate(()=>{window.qa.reset();window.qa.auth(window.qa.A);});
   const form=await open(p,c);
   let preview=await fillForm(p,form,c,{validation:true});
-  if(c.photo){assert(await preview.locator('img').count()>0||await preview.getByText('عکس',{exact:false}).count()>0);}
+  if(c.photo){const img=preview.locator('img:not([hidden])').first();await img.waitFor({state:'visible',timeout:15000});assert(await img.evaluate(e=>e.complete&&e.naturalWidth>0),'preview must decode a real image');}
   assert(await preview.getByText('با ارسال آگهی برای بررسی',{exact:false}).isVisible());
   await p.evaluate(()=>window.qa.setFailure('submit-before'));await submit(p,preview);
   await status(p).filter({hasText:/ناموفق|انجام نشد|دریافت یا ذخیره|اینترنت|تلاش/}).waitFor({state:'visible',timeout:5000});
@@ -308,6 +312,7 @@ async function runCase(p,c,width){
   // Double dispatch during first click: submission lock must prevent duplicate.
   await send.evaluate(b=>{b.click();b.click();});
   await status(p).filter({hasText:'آگهی برای بررسی ارسال شد'}).waitFor({state:'visible',timeout:5000});
+  const resultPage=p.getByRole('region',{name:'نتیجهٔ ثبت آگهی'}).filter({visible:true});assert(await resultPage.isVisible());assert.equal(await form.isVisible(),false);assert.equal(await preview.isVisible(),false);assert.equal(await resultPage.locator('.pelak-ad-editor__primary:visible').count(),1);
   const records=await rowData(p);assert.equal(records.length,1);const row=records[0];assert.equal(row.category,c.k);assert.equal(row.intent,c.intent??'offer');assert.equal(row.status,'pending');assert.equal(row.share_verified_phone,true);assert.equal(row.photo_paths.length,c.photo?1:0);if(process.env.QA_MAP==='1'&&!['lost_items','lost_documents','roommates'].includes(c.k)){assert.equal(typeof row.public_latitude,'number');assert.equal(typeof row.public_longitude,'number');}
   assert.equal((await p.evaluate(()=>window.qa.calls())).filter(x=>x.kind==='submit').length,1);
   await close(p,c);await assertReturnedEditAndManager(p,c,row);
@@ -333,7 +338,6 @@ async function networkCases(p,width){
  assert.equal(await form.getByLabel('شهر محل آگهی *',{exact:true}).inputValue(),'رشت');
  await form.getByRole('button',{name:'مرحلهٔ بعد',exact:true}).click();
  assert.equal(await form.getByLabel('نوع درخواست خرید یا اجاره',{exact:true}).inputValue(),'خرید');
- await form.getByRole('button',{name:'مرحلهٔ بعد',exact:true}).click();
  await form.getByRole('button',{name:'پیش‌نمایش و ارسال',exact:true}).click();
  preview=p.getByRole('region',{name:'پیش‌نمایش آگهی'}).filter({visible:true});
  await p.evaluate(()=>window.qa.setFailure('insert-ack'));await submit(p,preview);
@@ -368,7 +372,6 @@ async function edgeCases(p,width){
  await f.getByRole('button',{name:'مرحلهٔ بعد',exact:true}).click();
  assert.equal(await f.locator('input[required]:visible').first().inputValue(),'تست عکس اجباری');
  await f.getByRole('button',{name:'مرحلهٔ بعد',exact:true}).click();
- await f.getByRole('button',{name:'مرحلهٔ بعد',exact:true}).click();
  await f.getByRole('button',{name:'پیش‌نمایش و ارسال',exact:true}).click();
  let pr=p.getByRole('region',{name:'پیش‌نمایش آگهی'}).filter({visible:true});
  await p.evaluate(()=>{window.qa.setOffline(true);Object.defineProperty(navigator,'onLine',{configurable:true,value:false});});
@@ -384,15 +387,63 @@ async function edgeCases(p,width){
 }
 
 
+async function explicitDraftCase(p,width){
+ const c=cases.find(x=>x.k==='property'&&x.intent==='wanted'&&x.deal==='خرید');
+ await p.evaluate(()=>{window.qa.reset();window.qa.auth(window.qa.A);});
+ const f=await open(p,c),preview=await fillForm(p,f,c,{validation:false,title:'ذخیرهٔ آگاهانهٔ پیش‌نویس'});
+ await preview.getByRole('button',{name:'برگشت به ویرایش',exact:true}).click();
+ await f.getByText('گزینه‌های پیش‌نویس',{exact:true}).click();
+ await f.getByRole('button',{name:'ذخیرهٔ پیش‌نویس',exact:true}).click();
+ await status(p).filter({hasText:'پیش‌نویس ذخیره شد.'}).waitFor({state:'visible',timeout:5000});
+ const [draft]=await rowData(p);assert.equal(draft.status,'draft');assert.equal(draft.share_verified_phone,false,'saving a draft is not contact consent');assert.equal((await rowData(p)).length,1);
+ await f.getByRole('button',{name:'پیش‌نمایش و ارسال',exact:true}).click();await submit(p,preview);
+ await status(p).filter({hasText:'آگهی برای بررسی ارسال شد'}).waitFor({state:'visible',timeout:5000});
+ const [sent]=await rowData(p);assert.equal(sent.id,draft.id);assert.equal(sent.status,'pending');assert.equal(sent.share_verified_phone,true);assert.equal((await rowData(p)).length,1);
+ const result=p.getByRole('region',{name:'نتیجهٔ ثبت آگهی'}).filter({visible:true});await result.getByRole('button',{name:'ثبت آگهی جدید',exact:true}).click();await f.waitFor({state:'visible'});
+ assert.equal(await f.getByLabel('عنوان آگهی',{exact:true}).inputValue(),'');assert.equal((await rowData(p)).length,1,'intentional new form preserves submitted ad');
+ await close(p,c);console.log('PASS',width,'explicit draft still available, consent at submit only, dedicated success and deliberate new form');
+}
+async function previewRaceCase(p,width){
+ const c={k:'services',intent:'offer',marketGroup:'goods',trade:'handicrafts',photo:false};
+ await p.evaluate(()=>{window.qa.reset();window.qa.auth(window.qa.A);});
+ const f=await open(p,c);
+ // Hold JPEG preparation while moving through the real category route. Original
+ // files are never displayed as unconverted preview URLs, even on a fast tap.
+ const png=await p.evaluate(()=>{const canvas=document.createElement('canvas');canvas.width=48;canvas.height=48;canvas.getContext('2d').fillStyle='green';canvas.getContext('2d').fillRect(0,0,48,48);const bytes=canvas.toDataURL('image/png').split(',')[1];
+  const native=HTMLCanvasElement.prototype.toBlob;window.qaRestorePhotoEncoding=()=>{HTMLCanvasElement.prototype.toBlob=native;};window.qaPhotoWaiters=[];window.qaReleasePhoto=false;
+  HTMLCanvasElement.prototype.toBlob=function(cb,type,...rest){const canvas=this;if(type==='image/jpeg'&&!window.qaReleasePhoto){window.qaPhotoWaiters.push(()=>native.call(canvas,cb,type,...rest));return;}return native.call(canvas,cb,type,...rest);};return bytes;
+ });
+ await f.locator('input[type=file]').setInputFiles(Array.from({length:5},(_,i)=>({name:'fixture-'+i+'.png',mimeType:'image/png',buffer:Buffer.from(png,'base64')})));
+ await p.waitForFunction(()=>window.qaPhotoWaiters.length>0);
+ const preview=await fillForm(p,f,c,{validation:false,title:'پاپوش دست‌بافت آزمایشی'});
+ assert.equal(await preview.locator('.pelak-ad-editor__preview-tile').count(),5);
+ assert.equal(await preview.locator('img').count(),0,'no original/unprepared blob images');
+ assert(await preview.getByText('در حال آماده‌سازی عکس…',{exact:true}).count()>0);
+ assert(await preview.getByText(/رستهٔ شغلی: تولید و فروش صنایع دستی/).isVisible());
+ assert.equal(await preview.getByText(/handicrafts/).count(),0);
+ await p.evaluate(()=>{qa.setOffline(true);window.qaReleasePhoto=true;for(const done of window.qaPhotoWaiters.splice(0))done();});
+ await p.waitForFunction(()=>{const photos=[...document.querySelectorAll('.pelak-ad-editor__preview:not([hidden]) .pelak-ad-editor__preview-tile img:not([hidden])')];return photos.length===5&&photos.every(img=>img.complete&&img.naturalWidth>0&&img.src.startsWith('blob:'));},null,{timeout:15000});
+ await p.waitForFunction(()=>document.querySelectorAll('.pelak-ad-editor__preview:not([hidden]) figcaption[data-state=failed]').length===5);
+ const before=await preview.locator('img').evaluateAll(imgs=>imgs.map(img=>img.src));
+ await submit(p,preview);await status(p).filter({hasText:/بارگذاری همهٔ عکس‌ها کامل نشد|دریافت یا ذخیره انجام نشد/}).waitFor({state:'visible',timeout:10000});
+ assert.equal((await rowData(p)).length,0);
+ assert.deepEqual(await preview.locator('img').evaluateAll(imgs=>imgs.map(img=>img.src)),before,'failed upload preserves all decoded previews');
+ await p.evaluate(()=>{window.qa.setOffline(false);window.qaRestorePhotoEncoding();});
+ await preview.getByRole('button',{name:'تلاش دوباره برای عکس‌ها',exact:true}).click();
+ await p.waitForFunction(()=>document.querySelectorAll('.pelak-ad-editor__preview:not([hidden]) figcaption[data-state=uploaded]').length===5);
+ await submit(p,preview);await status(p).filter({hasText:'آگهی برای بررسی ارسال شد'}).waitFor({state:'visible',timeout:10000});
+ const [row]=await rowData(p);assert.equal((await rowData(p)).length,1);assert.equal(row.photo_paths.length,5);assert.equal(new Set(row.photo_paths).size,5);assert.equal(row.status,'pending');assert.equal(JSON.parse(row.details)['رستهٔ شغلی'],'handicrafts');assert.equal((await p.evaluate(()=>qa.calls())).filter(c=>c.kind==='upload').length,5);
+ const done=p.getByRole('region',{name:'نتیجهٔ ثبت آگهی'}).filter({visible:true});await done.getByRole('button',{name:'مشاهدهٔ آگهی‌های من',exact:true}).click();await p.waitForFunction(()=>qa.lastRoute==='mine');
+ console.log('PASS',width,'five real previews while JPEG encoding blocked; offline failure preserves them; successful retry and mine route');
+}
 async function invalidDetailsCases(p,width){
  for(const [k,label,invalid] of [['newspaper','متن آگهی','متن کوتاه'],['jobs','نام کارفرما','ا'],['jobs','شرح موقعیت','متن کوتاه'],['lost_items','نوع وسیله','ا'],['roommates','محلهٔ تقریبی','ا'],['lost_documents','توضیحات','شماره مدرک ۱۲۳۴۵۶۷۸۹']]){
   const c=cases.find(x=>x.k===k);await p.evaluate(()=>{window.qa.reset();window.qa.auth(window.qa.A);});
   const f=await open(p,c);await fillForm(p,f,c,{validation:false,title:'اعتبارسنجی محلی'});
   const preview=p.getByRole('region',{name:'پیش‌نمایش آگهی'}).filter({visible:true});
   await preview.getByRole('button',{name:'برگشت به ویرایش',exact:true}).click();
-  const next=f.getByRole('button',{name:'مرحلهٔ بعد',exact:true});await next.click();
-  const field=f.getByLabel(label,{exact:true});await field.fill(invalid);await next.click();
-  if(k==='lost_documents'){await f.getByRole('button',{name:'پیش‌نمایش و ارسال',exact:true}).click();await status(p).filter({hasText:'شمارهٔ شناسایی'}).waitFor({state:'visible',timeout:3000});}
+  const field=f.getByLabel(label,{exact:true});await field.fill(invalid);await f.getByRole('button',{name:'پیش‌نمایش و ارسال',exact:true}).click();
+  if(k==='lost_documents'){await status(p).filter({hasText:'شمارهٔ شناسایی'}).waitFor({state:'visible',timeout:3000});}
   else {await status(p).filter({hasText:label}).waitFor({state:'visible',timeout:3000});assert(await field.isVisible());}
   assert.equal((await rowData(p)).length,0);
   // Remove test-only local recovery state before next isolated case.
@@ -491,7 +542,7 @@ try{
   else if(process.env.QA_INTAKE==='1')await intakePhotoCase(p,width);
   if(process.env.QA_INTAKE!=='1'&&process.env.QA_INTAKE_BUSINESS!=='1'&&process.env.QA_OTHER!=='1')for(const c of chosen)await runCase(p,c,width);
   if(process.env.QA_NETWORK==='1')await networkCases(p,width);
-  if(process.env.QA_EDGE==='1')await edgeCases(p,width);
+  if(process.env.QA_EDGE==='1'){await edgeCases(p,width);await explicitDraftCase(p,width);await previewRaceCase(p,width);}
   if(process.env.QA_INVALID==='1')await invalidDetailsCases(p,width);
   assert.deepEqual(errors,[],'uncaught browser errors');
   await p.close();
