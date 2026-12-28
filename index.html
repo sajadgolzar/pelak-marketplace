@@ -5484,7 +5484,7 @@ window.pelakOpenVipAssistant=pelakOpenVipLazily;
  const form=$('listingForm'),parts=[...form.querySelectorAll('[data-pelak-step]')];
  const next=$('pelakStepNext'),back=$('pelakStepBack'),err=$('pelakStepError');
  const confirmation=$('pelakVehicleConfirmation'),panel=$('sellerPanel');
- window.pelakVehicleExitConfirmation=()=>{if(confirmation)confirmation.hidden=true;panel?.classList.remove('pelak-vehicle-confirmed');};
+ window.pelakVehicleExitConfirmation=()=>{if(confirmation&&!confirmation.hidden){$('sellerMessage').textContent='';$('sellerMessage').classList.add('hidden');confirmation.hidden=true;}panel?.classList.remove('pelak-vehicle-confirmed');};
  window.pelakVehicleShowConfirmation=message=>{msg('sellerMessage',message,'success');if(!confirmation||!panel)return;panel.classList.add('pelak-vehicle-confirmed');$('pelakVehicleConfirmationMessage').textContent=message;confirmation.hidden=false;$('pelakVehicleConfirmationTitle').focus({preventScroll:true});confirmation.scrollIntoView({block:'start'});};
  $('pelakVehicleConfirmationMine')?.addEventListener('click',()=>{window.pelakVehicleExitConfirmation();window.pelakNavigate?.('mine');});
  $('pelakVehicleConfirmationNew')?.addEventListener('click',()=>{window.pelakVehicleExitConfirmation();show(0);$('photos')?.focus();});
