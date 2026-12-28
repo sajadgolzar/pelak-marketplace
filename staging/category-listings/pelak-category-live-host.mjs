@@ -184,7 +184,7 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
  // One account-scoped intake. Never put photos, titles, or credentials in URL/sessionStorage.
  // A guest's selection stays in this tab while SMS login completes.
  let intakeDialog=null,intakeBusy=false,intakeState=null,intakeOwner=null,intakeRecovery=null,intakeGeneration=0,intakeSaveTimer=null;
- const intakeModuleURL='/pelak-listing-intake.bundle.mjs?v=1';let intakeModule=null;const loadIntake=()=>intakeModule??=(import(intakeModuleURL).catch(e=>{intakeModule=null;throw e;}));
+ const intakeModuleURL='/pelak-listing-intake.bundle.mjs?v=2';let intakeModule=null;const loadIntake=()=>intakeModule??=(import(intakeModuleURL).catch(e=>{intakeModule=null;throw e;}));
  async function currentIntakeOwner(){try{const res=await db.auth.getUser();if(res?.data?.user?.id&&!res.data.user.is_anonymous&&!res.error)return res.data.user.id;}catch{}return null;}
  function persistIntake(state,immediate=false){intakeState={step:state.step,title:state.title,selected:state.selected,files:[...(state.files??[])]};clearTimeout(intakeSaveTimer);if(intakeRecovery&&intakeOwner){const recovery=intakeRecovery,snapshot=intakeState,owner=intakeOwner;const save=()=>{if(owner===intakeOwner&&recovery===intakeRecovery)void recovery.save(snapshot).catch(()=>{});};if(immediate)save();else intakeSaveTimer=setTimeout(save,300);}}
  function clearIntake(actor){if(actor!==intakeOwner)return;clearTimeout(intakeSaveTimer);intakeState=null;void intakeRecovery?.clear().catch(()=>{});}
