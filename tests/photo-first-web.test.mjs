@@ -7,7 +7,8 @@ const code=readFileSync('pelak-photo-first.js','utf8');
 const html=readFileSync('index.html','utf8');
 const digest=html.slice(html.indexOf('const pelakDraftPhotoDigests='),html.indexOf('\n',html.indexOf('\n}',html.indexOf('function pelakDraftPhotoDigest'))+1));
 class Element {
- constructor(){this.dataset={};this.style={};this.children=[];this.handlers={};this.files=[];this.value='';}
+ constructor(){this.dataset={};this.style={};this.children=[];this.handlers={};this.files=[];this.value='';this.isConnected=true;}
+ closest(){return {hidden:false};}
  append(...nodes){this.children.push(...nodes)}
  replaceChildren(...nodes){this.children=nodes}
  addEventListener(name,fn){this.handlers[name]=fn}
@@ -15,14 +16,15 @@ class Element {
  click(){this.clicked=true}
 }
 const tick=()=>new Promise(r=>setImmediate(r));
-function fixture({uploadError,saveError,transient=true,owner=true,noBlob=false}={}){
+function fixture({uploadError,saveError,transient=true,owner=true,noBlob=false,review=false,prepare}={}){
  const ids=Object.fromEntries(['listingForm','photos','pelakPhotoStatus','pelakEarlyPhotoGrid','pelakEarlyPhotoRetry','pelakGallerySkipRejected','editingId'].map(id=>[id,new Element()]));
- const objects=new Map(),uploads=[],copies=[],removed=[];const keys=new Map();const callbacks={};let active=0,peak=0,saveCalls=0,reads=0;
+ if(review)ids.pelakVehicleReviewPhotos=new Element();
+ const objects=new Map(),uploads=[],copies=[],removed=[],revoked=[];const keys=new Map();const callbacks={};let active=0,peak=0,saveCalls=0,reads=0,urls=0;
  const bucket={async upload(p,f){active++;peak=Math.max(peak,active);uploads.push(p);await tick();const error=uploadError?.(p,f);if(!error)objects.set(p,f);active--;return {error:error||null}},async copy(p,q){copies.push([p,q]);if(!objects.has(p))return {error:Error('missing')};objects.set(q,objects.get(p));return {error:null}},async remove(ps){removed.push(...ps);ps.forEach(p=>objects.delete(p));return {error:null}}};
- const context={window:{addEventListener:(n,f)=>callbacks[n]=f},document:{readyState:'complete',documentElement:{lang:'fa'},getElementById:id=>ids[id],createElement:()=>new Element()},navigator:{onLine:true},user:owner?{id:'account-a'}:null,myRows:[],smartShots:[],db:{auth:{onAuthStateChange:fn=>callbacks.auth=fn},storage:{from:()=>bucket}},URL:{createObjectURL:()=>{if(noBlob)throw Error('preview unavailable');return 'blob:test'},revokeObjectURL(){}},crypto:webcrypto,Uint8Array,setTimeout:fn=>setTimeout(fn,1),pelakPrepareDraftImage:async f=>f,pelakPhotoStored:async(b,p,s)=>objects.get(p)?.size===s,pelakTransientUploadError:()=>transient,pelakDuplicatePhotoError:()=>false,pelakUploadedPhotoKeys:keys,uploadFiles:async(files,id)=>{saveCalls++;if(saveError)throw saveError;return [...keys.values()].map(x=>x.path)}};
+ const context={window:{addEventListener:(n,f)=>callbacks[n]=f},document:{readyState:'complete',documentElement:{lang:'fa'},getElementById:id=>ids[id],createElement:()=>new Element()},navigator:{onLine:true},user:owner?{id:'account-a'}:null,myRows:[],smartShots:[],db:{auth:{onAuthStateChange:fn=>callbacks.auth=fn},storage:{from:()=>bucket}},URL:{createObjectURL:()=>{if(noBlob)throw Error('preview unavailable');return 'blob:test'+(++urls)},revokeObjectURL(value){revoked.push(value)}},crypto:webcrypto,Uint8Array,setTimeout:fn=>setTimeout(fn,1),pelakPrepareDraftImage:prepare|| (async f=>f),pelakPhotoStored:async(b,p,s)=>objects.get(p)?.size===s,pelakTransientUploadError:()=>transient,pelakDuplicatePhotoError:()=>false,pelakUploadedPhotoKeys:keys,uploadFiles:async(files,id)=>{saveCalls++;if(saveError)throw saveError;return [...keys.values()].map(x=>x.path)}};
  vm.createContext(context);vm.runInContext(digest,context);vm.runInContext(code,context);
  const file=(i)=>({name:i+'.jpg',type:'image/jpeg',lastModified:i,size:1,arrayBuffer:async()=>{reads++;return new Uint8Array([i]).buffer}});
- return {context,ids,uploads,copies,removed,objects,keys,file,choose(fs){ids.photos.files=fs;ids.photos.handlers.change()},peak:()=>peak,saveCalls:()=>saveCalls,reads:()=>reads};
+ return {context,ids,uploads,copies,removed,revoked,objects,keys,file,choose(fs){ids.photos.files=fs;ids.photos.handlers.change()},peak:()=>peak,saveCalls:()=>saveCalls,reads:()=>reads};
 }
 test('gallery upload starts immediately, bounded to two, canonical copy reused at save',async()=>{
  const f=fixture();f.choose([f.file(1),f.file(2),f.file(3)]);await tick();assert.ok(f.uploads.length>0);assert.equal(f.saveCalls(),0);
@@ -115,4 +117,37 @@ test('oversized selection cannot disappear without a warning and explicit skip',
  f.ids.pelakGallerySkipRejected.handlers.click();
  assert.equal(f.context.window.pelakGallerySelectionWarning(),'');
  assert.equal(f.ids.pelakGallerySkipRejected.hidden,true);
+});
+
+test('vehicle review and picker switch to prepared JPEG without revoking a live HEIC preview',async()=>{
+ let finish;const conversion=new Promise(r=>finish=r);
+ const f=fixture({review:true,prepare:()=>conversion});
+ const file={...f.file(1),name:'phone.heic',type:'image/heic'};
+ f.choose([file]);
+ const picker=f.ids.pelakEarlyPhotoGrid.children[0],raw=picker.children[0].src;
+ assert.equal(f.ids.pelakVehicleReviewPhotos.children[0].children[0].src,raw);
+ picker.children[0].handlers.error();
+ assert.equal(picker.children[0].hidden,true);
+ assert.equal(picker.children[4].hidden,false);
+ finish({...file,type:'image/jpeg',name:'phone-draft.jpg'});
+ await until(()=>f.objects.size===1);
+ assert.notEqual(picker.children[0].src,raw);
+ assert.equal(picker.children[0].hidden,true);
+ picker.children[0].handlers.load();
+ assert.equal(picker.children[0].hidden,false);
+ assert.equal(picker.children[4].hidden,true);
+ const reviewed=f.ids.pelakVehicleReviewPhotos.children[0].children[0];
+ assert.equal(reviewed.src,picker.children[0].src);assert.equal(reviewed.hidden,true);reviewed.handlers.load();assert.equal(reviewed.hidden,false);
+ assert.deepEqual(f.revoked,[]);
+ f.context.window.pelakResetEarlyPhotos();
+ assert.deepEqual(new Set(f.revoked),new Set([raw,picker.children[0].src]));
+});
+test('failed preview shows a readable status without a broken-image icon',async()=>{
+ const f=fixture({review:true,noBlob:true,uploadError:()=>Error('rejected'),transient:false});
+ f.choose([f.file(1)]);await until(()=>!retryAt(f,0).hidden);
+ const tile=f.ids.pelakVehicleReviewPhotos.children[0];
+ assert.equal(tile.children[0].hidden,true);
+ assert.equal(tile.children[1].hidden,false);
+ assert.match(tile.children[2].textContent,/ارسال ناموفق/);
+ assert.equal(f.context.window.pelakGalleryFiles().length,1);
 });

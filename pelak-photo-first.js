@@ -12,7 +12,7 @@ function install(){
  const entries=new Map(),replacements=new Map(),previews=new Map();let running=0,files=[],account=owner(),boundDb=null,selectionError='';
  const selected=()=>files;
  const signature=f=>[f.name,f.size,f.lastModified,f.type].join('|');
- const savedGrid=document.getElementById('pelakSavedPhotoGrid');
+ const savedGrid=document.getElementById('pelakSavedPhotoGrid'),reviewGrid=document.getElementById('pelakVehicleReviewPhotos');
  const editId=()=>document.getElementById('editingId')?.value;
  const revisionPaths=()=>window.pelakPublishedRevisionPaths?.(editId());
  const savedPaths=()=>{const rev=revisionPaths();if(Array.isArray(rev))return rev;const uid=owner(),row=uid&&myRows.find(r=>r.id===editId()&&r.user_id===uid);return Array.isArray(row?.image_paths)?row.image_paths:[];};
@@ -53,7 +53,7 @@ function install(){
     const request=Promise.resolve().then(()=>bucket().createSignedUrl(path,600)).then(({data})=>data?.signedUrl||null).catch(()=>null);
     previews.set(path,request);
    }
-   previews.get(path).then(url=>{if(uid!==owner()||id!==editId()||!box.isConnected)return;if(url){image.addEventListener('error',()=>{image.hidden=true;if(!pending)note.textContent='پیش‌نمایش در دسترس نیست';});image.src=url;image.hidden=false;}else if(!pending)note.textContent='پیش‌نمایش در دسترس نیست';});
+   previews.get(path).then(url=>{if(uid!==owner()||id!==editId()||!box.isConnected)return;if(url){image.addEventListener('load',()=>{image.hidden=false;});image.addEventListener('error',()=>{image.hidden=true;if(!pending)note.textContent='پیش‌نمایش در دسترس نیست';});image.src=url;}else if(!pending)note.textContent='پیش‌نمایش در دسترس نیست';});
   });
  }
  window.pelakRefreshSavedPhotos=()=>{previews.clear();savedPhotos();paint();};
@@ -76,6 +76,31 @@ function install(){
  if(skip)skip.addEventListener('click',()=>{selectionError='';if(!files.length)input.value='';paint();});
  const validFile=f=>String(f.type||'').startsWith('image/')||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
  const objectUrl=f=>{try{return URL.createObjectURL(f)}catch(_){return null}};
+ function previewTile(src,label){
+  const box=el('div','pelak-vehicle-review-photo'),img=el('img'),fallback=el('small','pelak-photo-preview-fallback','پیش‌نمایش عکس در حال آماده‌سازی است.');
+  img.alt='عکس آگهی';img.hidden=true;fallback.hidden=false;img.addEventListener('load',()=>{img.hidden=false;fallback.hidden=true;});img.addEventListener('error',()=>{img.hidden=true;fallback.hidden=false;fallback.textContent='پیش‌نمایش در دسترس نیست.';});
+  const update=value=>{if(!value)return;img.hidden=true;fallback.hidden=false;img.src=value;};
+  update(src);box.append(img,fallback,el('small','',label));return {box,update,fallback};
+ }
+ function paintReview(){
+  if(!reviewGrid||reviewGrid.closest('[data-pelak-step]')?.hidden)return;
+  const uid=owner(),id=editId();if(!uid){reviewGrid.replaceChildren();return;}
+  const existing=savedPaths(),chosen=files.filter(f=>entries.get(f)?.owner===uid),label=f=>lang()[{queued:6,preparing:7,uploading:8,uploaded:9,failed:10}[entries.get(f)?.state]||6];
+  const nodes=[];
+  const queuedTile=f=>previewTile(entries.get(f)?.preview,label(f)).box;
+  for(const path of existing){
+   const replacement=chosen.find(f=>replacements.get(f)===path);
+   if(replacement){nodes.push(queuedTile(replacement));continue;}
+   const tile=previewTile(null,'عکس ذخیره‌شده');nodes.push(tile.box);
+   if(!validSavedPath(path)){tile.fallback.textContent='پیش‌نمایش در دسترس نیست.';continue;}
+   if(!previews.has(path))previews.set(path,Promise.resolve().then(()=>bucket().createSignedUrl(path,600)).then(({data})=>data?.signedUrl||null).catch(()=>null));
+   previews.get(path).then(url=>{if(uid!==owner()||id!==editId()||!tile.box.isConnected)return;if(url)tile.update(url);else tile.fallback.textContent='پیش‌نمایش در دسترس نیست.';});
+  }
+  for(const src of smartShots)nodes.push(previewTile(src,'عکس انتخاب‌شده').box);
+  for(const f of chosen)if(!replacements.has(f))nodes.push(queuedTile(f));
+  reviewGrid.replaceChildren(...(nodes.length?nodes:[el('p','hint','عکسی انتخاب نشده است؛ فقط ذخیرهٔ پیش‌نویس ممکن است.')]));
+ }
+ window.pelakVehiclePaintReviewPhotos=paintReview;
  function paint(){
   const t=lang(),active=files.map(f=>entries.get(f)).filter(Boolean);
   const progress=files.length?t[11]+': '+active.filter(e=>e.state==='uploaded').length+' / '+files.length+' — '+(files.length+previous()-replacements.size+smartShots.length)+' / 8':(previous()+smartShots.length)+' / 8';
@@ -83,15 +108,18 @@ function install(){
   if(skip)skip.hidden=!selectionError||!!files.length;
   for(const e of active){
    if(e.label)e.label.textContent=t[{queued:6,preparing:7,uploading:8,uploaded:9,failed:10}[e.state]||6];
+   if(e.image&&e.preview&&e.displayedPreview!==e.preview){e.displayedPreview=e.preview;e.image.hidden=true;e.fallback.hidden=false;e.image.src=e.preview;}
    if(e.retry){
     e.retry.hidden=e.state!=='failed'||e.claimed;
     e.retry.disabled=navigator.onLine===false;
     e.retry.textContent=t[12];
    }
   }
+  paintReview();
  }
  function release(e){
   if(e.preview)URL.revokeObjectURL(e.preview);
+  if(e.rawPreview&&e.rawPreview!==e.preview)URL.revokeObjectURL(e.rawPreview);
   e.removed=true;
   if(!e.claimed&&!e.pending&&e.path&&e.owner===owner())void clean(e);
  }
@@ -103,16 +131,17 @@ function install(){
   for(const f of currentFiles){
    let e=entries.get(f);
    if(!e){
-    e={file:f,owner:owner(),state:'queued',claimed:false,removed:false,preview:objectUrl(f),path:null,safe:null,uploaded:false,attempted:false,pending:null};
+    const rawPreview=objectUrl(f);e={file:f,owner:owner(),state:'queued',claimed:false,removed:false,preview:rawPreview,rawPreview,path:null,safe:null,uploaded:false,attempted:false,pending:null};
     entries.set(f,e);
    }
    if(!e)continue;
    const box=el('div');box.style.cssText='min-width:0;border:1px solid #dfe4ec;border-radius:10px;padding:5px';
    const im=el('img');im.alt=lang()[14];im.style.cssText='width:100%;height:78px;object-fit:cover;border-radius:6px';
    const fallback=el('small','pelak-photo-preview-fallback',f.name);
-   fallback.hidden=!!e.preview;im.hidden=!e.preview;
+   fallback.hidden=false;im.hidden=true;
+   im.addEventListener('load',()=>{im.hidden=false;fallback.hidden=true;});
    im.addEventListener('error',()=>{im.hidden=true;fallback.hidden=false;});
-   if(e.preview)im.src=e.preview;e.label=el('small');const remove=el('button','btn outline mini',({fa:'حذف',en:'Remove',ar:'حذف',ka:'წაშლა'})[document.documentElement.lang]||'حذف');remove.type='button';remove.setAttribute('aria-label',remove.textContent+' '+f.name);remove.addEventListener('click',()=>{if(window.pelakSavingListing||e.claimed)return;filesRemove(f)});const actions=el('div','pelak-photo-actions'),replace=el('button','btn outline mini',({fa:'جایگزینی',en:'Replace',ar:'استبدال',ka:'ჩანაცვლება'})[document.documentElement.lang]||'جایگزینی'),picker=el('input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true;replace.type='button';replace.setAttribute('aria-label',replace.textContent+' '+f.name);
+   if(e.preview)im.src=e.preview;e.image=im;e.fallback=fallback;e.displayedPreview=e.preview;e.label=el('small');const remove=el('button','btn outline mini',({fa:'حذف',en:'Remove',ar:'حذف',ka:'წაშლა'})[document.documentElement.lang]||'حذف');remove.type='button';remove.setAttribute('aria-label',remove.textContent+' '+f.name);remove.addEventListener('click',()=>{if(window.pelakSavingListing||e.claimed)return;filesRemove(f)});const actions=el('div','pelak-photo-actions'),replace=el('button','btn outline mini',({fa:'جایگزینی',en:'Replace',ar:'استبدال',ka:'ჩანაცვლება'})[document.documentElement.lang]||'جایگزینی'),picker=el('input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true;replace.type='button';replace.setAttribute('aria-label',replace.textContent+' '+f.name);
    replace.addEventListener('click',()=>{if(!window.pelakSavingListing&&!e.claimed&&files.includes(f)&&e.owner===owner()){picker.value='';picker.click();}});
    picker.addEventListener('change',()=>{const newFile=Array.from(picker.files||[])[0];if(!newFile||window.pelakSavingListing||e.claimed||!files.includes(f)||e.owner!==owner())return;if(newFile.size>10485760||(!String(newFile.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(newFile.name))){status.textContent='عکس معتبر تا ۱۰ مگابایت انتخاب کنید.';return;}if(files.some(x=>x!==f&&signature(x)===signature(newFile))){status.textContent='این عکس قبلاً انتخاب شده است.';return;}if(replacements.has(f)){replacements.set(newFile,replacements.get(f));replacements.delete(f);}files=files.map(x=>x===f?newFile:x);sync();});
    e.retry=el('button','btn outline mini pelak-photo-retry',lang()[12]);e.retry.type='button';e.retry.hidden=true;
@@ -138,7 +167,7 @@ function install(){
   try{
    if(e.file.size>10485760)throw Error('size');
    if(!String(e.file.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(e.file.name))throw Error('type');
-   if(!e.safe)e.safe=await pelakPrepareDraftImage(e.file);
+   if(!e.safe){e.safe=await pelakPrepareDraftImage(e.file);if(!e.removed&&e.owner===owner()&&e.safe!==e.file){const prepared=objectUrl(e.safe);if(prepared)e.preview=prepared;}paint();}
    if(e.safe.size>10485760)throw Error('size');
    if(navigator.onLine===false){e.state='queued';return;}
    if(e.removed||e.owner!==owner())return;

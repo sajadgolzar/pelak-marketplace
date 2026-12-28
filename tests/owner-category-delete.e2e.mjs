@@ -10,7 +10,7 @@ const mine=html.split('\n').find(line=>line.startsWith('<section id="pelakMineSe
 assert(mine&&mine.includes('id="pelakOtherMine"'));
 const carCancel=html.slice(html.indexOf('const pelakOwnerWithdrawPending=new Set();'),html.indexOf('async function pelakRenewMyListing'));
 assert.match(html,/cancel\.textContent='حذف آگهی'/);
-assert.match(html,/pelakRefreshOwnerCategoryMine\?\.\(owner,state\.filter\)/);
+assert.match(html,/pelakFetchOwnerCategoryMine\(owner,filter,catLook,limit\)/);
 const fixture=`<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><html dir="rtl" lang="fa"><style>.hidden,[hidden]{display:none!important}.row{display:flex;flex-wrap:wrap;gap:6px}button{min-height:44px}#pelakOtherMine{padding:8px}.pelak-owner-other-card{padding:8px;border:1px solid #ccc;overflow-wrap:anywhere}</style><header class="nav pelak-premium-header"></header><main id="home"><button id="account">پلاک من</button><button id="myListings">آگهی‌های من</button><section id="cars"></section>${mine}</main><div id="editingId"></div><script type="module">
 import {attachPelakCategoryHome} from '/staging/category-listings/pelak-category-live-host.mjs';
 const A='00000000-0000-4000-8000-000000000101',B='00000000-0000-4000-8000-000000000102';
