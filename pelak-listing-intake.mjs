@@ -148,8 +148,8 @@ export function openListingIntake({doc=document,choices=intakeChoices,state={},o
    const grid=node('div',null,'pelak-intake-previews');for(const [i,file] of files.entries()){const figure=node('figure'),image=node('img');image.alt='عکس '+(i+1);const url=URL.createObjectURL(file);urls.push(url);image.src=url;image.onerror=()=>{image.hidden=true;};figure.append(image,node('figcaption',file.name),button('حذف عکس',()=>{files=files.filter((_,n)=>n!==i);changed();render();}));grid.append(figure);}body.append(grid);
    footer.append(button(files.length?'ادامه':'ادامه بدون عکس',()=>move(1),'pelak-intake-primary'));
   }else if(step===1){
-   body.append(node('h2','عنوان آگهی'),node('p','کوتاه و واضح بنویس تا دسته مناسب پیشنهاد شود.'));
-   const label=node('label','عنوان آگهی *'),input=node('input');input.type='text';input.required=true;input.maxLength=100;input.placeholder='مثلاً فروش پژو ۲۰۷ کم‌کار یا آپارتمان در رشت';input.value=title;input.setAttribute('aria-label','عنوان آگهی');label.append(input);body.append(label);
+   body.append(node('h2','عنوان آگهی'));
+   const label=node('label','عنوان آگهی *'),input=node('input');input.type='text';input.required=true;input.maxLength=100;input.placeholder='عنوان آگهی خود را وارد کنید';input.value=title;input.setAttribute('aria-label','عنوان آگهی');label.append(input);body.append(label,node('p','موضوع اصلی آگهی را کوتاه و دقیق بنویسید. مثلاً: فروش پژو ۲۰۷ مدل ۹۹، کم‌کارکرد.'));
    const next=button('ادامه',()=>{if(title.trim().length<3){setMessage('عنوانی با حداقل ۳ حرف وارد کن.');input.focus();return;}move(2);},'pelak-intake-primary');
    input.oninput=()=>{title=input.value;selected='';changed();};input.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();next.click();}};
    footer.append(button('قبلی',()=>move(0)),next);queueMicrotask(()=>input.focus());

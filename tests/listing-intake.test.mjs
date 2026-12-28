@@ -51,3 +51,29 @@ test('specific occupational suggestions use text available before category choic
  ])assert.equal(suggestSearchableIntakeChoices(input)[0]?.id,expected,JSON.stringify(input));
  assert.deepEqual(suggestSearchableIntakeChoices('چیز نامشخص'),[]);
 });
+
+test('title guidance is generic placeholder and helpful example below the input, in source and shipped bundle', async()=>{
+ class Element {
+  constructor(tag){this.tagName=tag;this.children=[];this.textContent='';this.dataset={};}
+  append(...children){this.children.push(...children);}
+  replaceChildren(...children){this.children=children;}
+  setAttribute(){}
+  addEventListener(){}
+  focus(){}
+  showModal(){}
+ }
+ for(const module of ['../pelak-listing-intake.mjs','../pelak-listing-intake.bundle.mjs']){
+  const {openListingIntake}=await import(module);
+  const doc={createElement:tag=>new Element(tag),getElementById:()=>null,head:new Element('head'),body:new Element('body')};
+  const {dialog,snapshot}=openListingIntake({doc,state:{step:1,title:'عنوان نمونه'}});
+  const body=dialog.children[2];
+  assert.deepEqual(body.children.map(element=>element.tagName),['h2','label','p']);
+  const field=body.children[1].children[0];
+  assert.equal(field.placeholder,'عنوان آگهی خود را وارد کنید');
+  assert.equal(body.children[2].textContent,'موضوع اصلی آگهی را کوتاه و دقیق بنویسید. مثلاً: فروش پژو ۲۰۷ مدل ۹۹، کم‌کارکرد.');
+  assert.equal(field.value,'عنوان نمونه');
+  field.value='عنوان تازه';field.oninput();
+  assert.equal(snapshot().title,'عنوان تازه');
+ }
+});
+
