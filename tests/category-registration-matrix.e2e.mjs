@@ -167,7 +167,7 @@ async function open(p,c){
    await p.locator('#pelakRealCategoryHost [data-market-subgroup='+(c.marketGroup||c.k)+']').click();
    if(c.k==='parts')await p.getByRole('button',{name:views.parts,exact:true}).click();
   }else{
-   await p.locator('#pelakRealCategoryTabs button[data-category='+c.k+']').click();
+   if(c.k==='motor'){await p.locator('#pelakRealCategoryTabs button[data-category=auto]').click();await p.locator('[data-pelak-vehicle-type]').selectOption('motor');}else await p.locator('#pelakRealCategoryTabs button[data-category='+c.k+']').click();
    await p.getByRole('button',{name:views[c.k],exact:true}).click();
   }
   const intent=p.locator('#pelakRealCategoryHost button[data-intent='+c.intent+']');if(await intent.count())await intent.click();
