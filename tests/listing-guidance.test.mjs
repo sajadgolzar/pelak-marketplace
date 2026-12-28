@@ -17,7 +17,8 @@ test('optional verification belongs only to saved owner cards, not the form or s
  const save=html.slice(html.indexOf('async function saveListing(e)'),html.indexOf('function pelakNormalizeSalePhone'));
  assert.ok(!save.includes('pelakVerificationSuggestions'));
  assert.ok(!save.includes('verificationService'));
- assert.match(save,/await loadMine\(\);if\(window\.pelakNavigate\)window\.pelakNavigate\('mine'\)/);
+ assert.match(save,/window\.pelakVehicleShowConfirmation\?\.\(/);
+ assert.match(html,/pelakVehicleConfirmationMine'\)\?\.addEventListener\('click',\(\)=>\{window\.pelakVehicleExitConfirmation\(\);window\.pelakNavigate\?\.\('mine'\)/);
 });
 test('verification suggestions have three safe external links and a working optional dismissal',()=>{
  const source=html.slice(html.indexOf('function pelakVerificationSuggestions(){'),html.indexOf('const PELAK_PAGE_SIZE=9;'));
@@ -164,4 +165,30 @@ test('website opens on SMS, keeps email selectable, and restores pending email O
  assert.ok(html.includes("\$('emailTab').onclick=()=>setAuthTab('email')"));
  assert.ok(html.includes("setAuthTab(PHONE_AUTH_READY?'phone':'email');pelakEmailRestorePending();"));
  assert.doesNotMatch(html,/<p[^>]+id="phoneSetupNote"[^>]*>[^<]*آزمایش/);
+});
+
+test('vehicle wizard final preview and confirmation are real, separate UI states',()=>{
+ const source=html.match(/<script id="pelak-v528-form-wizard-and-reset">([\s\S]*?)<\/script>/)[1];
+ const snippet=source.slice(0,source.indexOf(' const shade='));
+ const makeClass=()=>{const set=new Set();return{add:k=>set.add(k),remove:k=>set.delete(k),contains:k=>set.has(k),toggle(k,v){if(v===undefined)v=!set.has(k);v?set.add(k):set.delete(k);return v;}};};
+ const ids={},parts=[],badges=[],events=[],notes=[];
+ const el=(id,value='')=>ids[id]||=( {id,value,checked:false,hidden:false,textContent:'',classList:makeClass(),dataset:{},addEventListener(n,f){this[n]=f},focus(){this.focused=true},scrollIntoView(){},setAttribute(){},removeAttribute(){},selectedOptions:[]} );
+ const form=el('listingForm');form.querySelectorAll=s=>s==='[data-pelak-step]'?parts:badges;form.querySelector=()=>({scrollIntoView(){}});
+ for(let i=0;i<5;i++){const p=el('part'+i);p.dataset.pelakStep=String(i);parts.push(p);badges.push(el('badge'+i));}
+ for(const [id,value] of Object.entries({make:'ایران خودرو',model:'۲۰۷',trim:'',year:'2024',title:'تست خودرو',price:'900000000',currency:'IRR',country:'ایران',city:'کرج',mileage:'1200',description:'توضیح آزمایشی',vehicleStatus:'ready'}))el(id,value);
+ for(const id of ['pelakStepNext','pelakStepBack','pelakStepError','pelakVehicleConfirmation','sellerPanel','pelakVehicleConfirmationMessage','pelakVehicleConfirmationTitle','pelakVehicleConfirmationMine','pelakVehicleConfirmationNew','sellerMessage','pelakSellerBrandOpen','pelakSellerModelSelect','pelakSellerTrimSelect','pelakStepIntro','pelakTomanNote','pelakListingSummary','resetForm','photos','editingId','priceNegotiable'])el(id);
+ ids.pelakStepError.parentElement={before:n=>events.push(n.id)};ids.currency.options=[];
+ const win={pelakValidListingYear:()=>true,pelakModelYearText:()=>2024,PelakLocation:{legacyInvalid:()=>null},pelakNavigate:v=>events.push(v),pelakVehiclePaintReviewPhotos:()=>events.push('preview')};
+ const doc={getElementById:id=>ids[id]};Function('window','document','pelakShowSellerContact','msg',snippet+'})();')(win,doc,()=>events.push('contact'),(...msg)=>notes.push(msg));
+ assert.equal(parts[0].hidden,false);assert.equal(ids.pelakStepBack.hidden,true);
+ for(let i=0;i<4;i++)ids.pelakStepNext.click();
+ assert.equal(parts[4].hidden,false);assert.equal(ids.pelakStepNext.hidden,true);assert.equal(ids.resetForm.hidden,true);
+ assert.match(ids.pelakListingSummary.textContent,/تست خودرو[\s\S]*کرج[\s\S]*توضیح آزمایشی/);
+ assert.ok(events.includes('preview'));assert.ok(events.includes('contact'));assert.ok(events.includes('sellerMessage'));
+ win.pelakVehicleShowConfirmation('آگهی برای بررسی ارسال شد. هنوز عمومی نشده است.');
+ assert.equal(ids.pelakVehicleConfirmation.hidden,false);assert.ok(ids.sellerPanel.classList.contains('pelak-vehicle-confirmed'));
+ assert.match(ids.pelakVehicleConfirmationMessage.textContent,/هنوز عمومی نشده/);
+ assert.equal(notes.at(-1)[2],'success');
+ ids.pelakVehicleConfirmationMine.click();
+ assert.equal(ids.pelakVehicleConfirmation.hidden,true);assert.equal(ids.sellerMessage.textContent,'');assert.ok(ids.sellerMessage.classList.contains('hidden'));assert.ok(!ids.sellerPanel.classList.contains('pelak-vehicle-confirmed'));assert.equal(events.at(-1),'mine');
 });

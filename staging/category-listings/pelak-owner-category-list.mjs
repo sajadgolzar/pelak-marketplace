@@ -5,7 +5,7 @@ const validId=id=>typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9
 const statuses={draft:'پیش‌نویس',pending:'در انتظار بررسی',returned:'منتشر نشده / نیازمند اصلاح',approved:'تأییدشده',sold:'فروخته‌شده / تکمیل‌شده'};
 const filters={all:null,draft:'draft',pending:'pending',needs_revision:'returned',published:'approved',archived:'sold'};
 
-export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,win=root.ownerDocument.defaultView}={}){
+export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,unifiedRoot,onUnifiedReload,win=root.ownerDocument.defaultView}={}){
  const doc=root.ownerDocument,make=(tag,txt)=>{const a=doc.createElement(tag);if(txt!==undefined)a.textContent=txt;return a;};
  const button=(txt,fn,cls='btn outline mini')=>{const b=make('button',txt);b.type='button';b.className=cls;b.onclick=fn;return b;};
  const heading=make('h3','آگهی‌های سایر دسته‌ها'),notice=make('p'),grid=make('div'),paging=make('nav');
@@ -13,13 +13,15 @@ export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,
  root.replaceChildren(heading,notice,grid,paging);root.hidden=true;
  let actor=null,filter='all',page=0,generation=0,closed=false,loading=null,busy=false;
  const visible=()=>root.isConnected&&(!ownerSection||!ownerSection.classList.contains('hidden'));
- function clear(){++generation;actor=null;page=0;loading=null;busy=false;root.hidden=true;grid.replaceChildren();paging.replaceChildren();notice.textContent='';}
+ function clear(){++generation;actor=null;page=0;loading=null;busy=false;root.hidden=true;grid.replaceChildren();paging.replaceChildren();notice.textContent='';for(const old of unifiedRoot?.querySelectorAll('[data-owner-category-listing]')||[])old.remove();}
  const current=(epoch,uid)=>!closed&&visible()&&epoch===generation&&actor===uid;
- function disableActions(flag){for(const b of root.querySelectorAll('button'))b.disabled=flag;}
+ const unifiedNotice=ownerSection?.querySelector('#pelakMineActionStatus');
+ function feedback(text){(unifiedRoot&&unifiedNotice?unifiedNotice:notice).textContent=text;}
+ function disableActions(flag){for(const b of (unifiedRoot||root).querySelectorAll('[data-owner-category-listing] button'))b.disabled=flag;}
  async function withdraw(row){
   if(busy||!actor||row.owner_id!==actor||row.status!=='approved'||!validId(row.id)||!visible())return;
   if(!win.confirm('آگهی «'+row.title+'» از نمایش عمومی حذف شود؟ اطلاعات آگهی برای ویرایش یا ثبت دوباره در حساب تو محفوظ می‌ماند.'))return;
-  const uid=actor,epoch=generation;busy=true;disableActions(true);notice.textContent='در حال حذف آگهی…';
+  const uid=actor,epoch=generation;busy=true;disableActions(true);feedback('در حال حذف آگهی…');
   let committed=false;
   try{
    const user=await db.auth.getUser();if(!current(epoch,uid)||user.error||user.data?.user?.id!==uid)throw Error('account changed');
@@ -30,28 +32,55 @@ export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,
    const reply=await db.from(table).select('id,owner_id,status').eq('id',row.id).eq('owner_id',uid).maybeSingle();
    if(!current(epoch,uid))return;
    if(reply.error||reply.data?.id!==row.id||reply.data?.owner_id!==uid||reply.data?.status!=='returned')throw Error('state not confirmed');
-   busy=false;await load(uid,filter,{force:true,success:'آگهی از نمایش عمومی حذف شد.'});
+   busy=false;
+   if(unifiedRoot&&onUnifiedReload){feedback('آگهی از نمایش عمومی حذف شد.');await onUnifiedReload();}
+   else await load(uid,filter,{force:true,success:'آگهی از نمایش عمومی حذف شد.'});
   }catch{
-   if(current(epoch,uid)){notice.textContent=committed?'درخواست ارسال شد، ولی تأیید وضعیت دریافت نشد؛ فهرست را به‌روزرسانی کن.':'حذف آگهی انجام نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کن.';disableActions(false);}
+   if(current(epoch,uid)){feedback(committed?'درخواست ارسال شد، ولی تأیید وضعیت دریافت نشد؛ فهرست را به‌روزرسانی کن.':'حذف آگهی انجام نشد؛ اتصال اینترنت را بررسی و دوباره تلاش کن.');disableActions(false);}
   }finally{if(current(epoch,uid)){busy=false;disableActions(false);}}
  }
- function render(rows,more,success){
-  grid.replaceChildren();paging.replaceChildren();
-  if(!rows.length)grid.append(make('p','در سایر دسته‌ها آگهی مطابق این وضعیت وجود ندارد.'));
-  for(const row of rows){
+ function cardForRow(row){
    const card=make('article');card.className='pelak-owner-other-card';card.dataset.ownerCategoryListing=row.id;
    const title=make('strong',row.title);title.dir='auto';const info=make('p',[categoryLabels[row.category]||'سایر',row.city,statuses[row.status]||'وضعیت نامشخص'].filter(Boolean).join(' · '));
    const actions=make('div');actions.className='row';
    if(row.status==='approved'){
     const del=button('حذف آگهی',()=>void withdraw(row),'btn outline mini pelak-owner-delete');del.setAttribute('aria-label','حذف آگهی '+row.title);actions.append(del);
     // Keep the existing sold/completed and editing workflow accessible without a second account entry.
-    actions.append(button('مدیریت آگهی',()=>onManage?.(row.category,row.id)));
-   }else if(row.category!=='stay'&&['draft','returned'].includes(row.status))actions.append(button('ویرایش و ادامه',()=>onManage?.(row.category,row.id)));
-   card.append(title,info,actions);grid.append(card);
-  }
+    actions.append(button('مدیریت آگهی',()=>{if(actor===row.owner_id&&visible())onManage?.(row.category,row.id);}));
+   }else if(row.category!=='stay'&&['draft','returned'].includes(row.status))actions.append(button('ویرایش و ادامه',()=>{if(actor===row.owner_id&&visible())onManage?.(row.category,row.id);}));
+   card.append(title,info,actions);return card;
+ }
+ function render(rows,more,success){
+  grid.replaceChildren();paging.replaceChildren();
+  if(!rows.length)grid.append(make('p','در سایر دسته‌ها آگهی مطابق این وضعیت وجود ندارد.'));
+  for(const row of rows)grid.append(cardForRow(row));
   if(page>0)paging.append(button('آگهی‌های قبلی',()=>{if(busy)return;page--;void load(actor,filter,{force:true});}));
   if(more)paging.append(button('آگهی‌های بیشتر',()=>{if(busy)return;page++;void load(actor,filter,{force:true});}));
   notice.textContent=success||'';
+ }
+ // The combined screen owns its page and ordering. The category provider only returns
+ // rows for the verified owner and renders the existing management actions.
+ async function fetchUnifiedPage(uid,nextFilter='all',cursor=null,limit=12){
+  if(closed||!visible()||!uid)throw Error('owner screen unavailable');
+  if(!Object.hasOwn(filters,nextFilter))nextFilter='all';
+  if(actor!==uid||filter!==nextFilter){clear();actor=uid;filter=nextFilter;}
+  if(busy)throw Error('listing action in progress');
+  const epoch=++generation;
+  const auth=await db.auth.getUser();
+  if(!current(epoch,uid)||auth.error||auth.data?.user?.id!==uid)throw Error('account verification failed');
+  let q=db.from(table).select('id,owner_id,category,title,city,status,created_at').eq('owner_id',uid);
+  if(filters[nextFilter])q=q.eq('status',filters[nextFilter]);
+  if(cursor){
+   if(!validId(cursor.id)||typeof cursor.created_at!=='string'||!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/i.test(cursor.created_at)||!Number.isFinite(Date.parse(cursor.created_at)))throw Error('invalid category cursor');
+   const ts='"'+cursor.created_at+'"';
+   q=q.or('created_at.lt.'+ts+',and(created_at.eq.'+ts+',id.lt.'+cursor.id+')');
+  }
+  const response=await q.order('created_at',{ascending:false}).order('id',{ascending:false}).range(0,limit);
+  if(!current(epoch,uid)||response.error||!Array.isArray(response.data))throw Error('category page not available');
+  // Do not mistake foreign, invalid or unexpected rows for a truly empty result.
+  const own=response.data.filter(r=>r?.owner_id===uid&&validId(r.id)&&Object.hasOwn(categoryLabels,r.category)&&Object.hasOwn(statuses,r.status)&&Number.isFinite(Date.parse(r.created_at))&&(!filters[nextFilter]||r.status===filters[nextFilter]));
+  if(own.length!==response.data.length||new Set(own.map(r=>r.id)).size!==own.length)throw Error('invalid category page');
+  return own;
  }
  async function load(uid,nextFilter='all',{force=false,success=''}={}){
   if(closed||!visible()||!uid){clear();return;}
@@ -77,5 +106,5 @@ export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,
   })();
   loading=work;return work;
  }
- return {load,clear,dispose(){closed=true;clear();root.replaceChildren();}};
+ return {load,fetchUnifiedPage,cardForRow,clear,dispose(){closed=true;clear();root.replaceChildren();}};
 }
