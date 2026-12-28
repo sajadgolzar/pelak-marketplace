@@ -89,7 +89,7 @@ try{
 
   const toolbar=p.locator('#pelakSharedSearchToolbar'),toggle=p.locator('#pelakCompactFilterToggle'),loc=toolbar.locator('#pelakLocationBar .pelak-location-trigger');
   await loc.waitFor();assert.equal(await toolbar.locator('#pelakQuickQuery').count(),1);await p.waitForTimeout(500);assert.equal(await toggle.locator('[data-pelak-filter-count]').isVisible(),false,'no active filters at launch');assert.equal(await p.locator('#countryFilter').inputValue(),'','no implicit country search');assert.equal(await p.locator('#currencyFilter').inputValue(),'','no implicit currency search');
-  const tabs=p.locator('#pelakRealCategoryTabs');assert.equal(await tabs.locator('button').count(),7);
+  const tabs=p.locator('#pelakRealCategoryTabs');assert.equal(await tabs.locator('button').count(),6);
   const tabLayout=await tabs.evaluate(e=>({display:getComputedStyle(e).display,scroll:e.scrollWidth,client:e.clientWidth,items:[...e.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,r.width,r.height];})}));
   assert.equal(tabLayout.display,'grid');assert.ok(tabLayout.scroll<=tabLayout.client+1);assert.ok(tabLayout.items.every(x=>x[0]>=0&&x[1]<=width+1&&x[2]>0));
   assert.equal(await p.locator('#pelakIntroLink').getAttribute('href'),'/about/');
@@ -123,19 +123,19 @@ try{
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);
   if(width===390&&!pwa){
-   const pill=defaultMarket.locator('.pelak-real-store-pill');const pathBefore=await pill.locator('img').getAttribute('src');await pill.click();const profilePhoto=defaultMarket.locator('.pelak-store-profile-avatar img');await profilePhoto.waitFor({state:'visible'});assert.equal(new URL(await profilePhoto.getAttribute('src')).pathname,new URL(pathBefore).pathname,'same profile photo in ticker and storefront');await saveShot('stage76-merchant-avatar-profile');
-   legacyShop=true;await p.locator('#pelakRealCategoryTabs [data-category=services]').click();await defaultMarket.locator('.pelak-real-store-pill').waitFor({state:'visible'});assert.match(await defaultMarket.locator('.pelak-real-store-pill').innerText(),/فروشگاه آزمایشی/);assert.equal(await defaultMarket.locator('.pelak-real-store-pill img').isVisible(),false);assert.equal(await defaultMarket.locator('.pelak-real-store-pill svg').isVisible(),true);legacyShop=false;
+   const pill=defaultMarket.locator('.pelak-real-store-pill');const pathBefore=await pill.locator('img').getAttribute('src');await pill.click();await p.waitForURL(u=>u.pathname==='/businesses/'&&u.searchParams.get('store')===shop.id);const profilePhoto=p.locator('#category-content .pelak-store-profile-avatar img');await profilePhoto.waitFor({state:'visible'});assert.equal(new URL(await profilePhoto.getAttribute('src')).pathname,new URL(pathBefore).pathname,'same profile photo in ticker and storefront');await saveShot('stage76-merchant-avatar-profile');
+   legacyShop=true;await p.goto(origin+'/',{waitUntil:'domcontentloaded'});await p.locator('#pelakRealCategoryTabs [data-category=services]').click();await defaultMarket.locator('.pelak-real-store-pill').waitFor({state:'visible'});assert.match(await defaultMarket.locator('.pelak-real-store-pill').innerText(),/فروشگاه آزمایشی/);assert.equal(await defaultMarket.locator('.pelak-real-store-pill img').isVisible(),false);assert.equal(await defaultMarket.locator('.pelak-real-store-pill svg').isVisible(),true);legacyShop=false;
    await p.goto(origin+'/services/?section=goods',{waitUntil:'domcontentloaded'});
    const stand=p.locator('#pelakStandaloneToolbar');await stand.locator('input').waitFor();
    await p.locator('#category-content .pelak-category-card--listing').first().waitFor();
    assert.equal(await stand.locator('#pelakLocationBar').count(),1);
-   assert.equal(await p.locator('nav.tabs>a').count(),7);
+   assert.equal(await p.locator('nav.tabs>a').count(),6);
    await stand.getByRole('button',{name:/فیلترها/}).click();await p.locator('[data-market-subgroup=goods]').waitFor({state:'visible'});
    await p.locator('.pelak-compact-panel-foot button').click();
    await p.goto(origin+'/?pelakView=search',{waitUntil:'domcontentloaded'});await p.locator('#pelakVehicleFilterDialog').waitFor({state:'visible'});await p.locator('#pelakVehicleFilterDialog').getByRole('button',{name:'بستن'}).click();
    await p.goto(origin+'/?pelakGeo=1',{waitUntil:'domcontentloaded'});await p.locator('#pelakLocationDialog').waitFor({state:'visible'});await p.locator('#pelakLocationDialog').getByRole('button',{name:'بستن',exact:true}).click();
   }
-  console.log(JSON.stringify({engine,width,pwa,tabs:7,compactFilter:true,brandReset:true,location:true,unifiedSearch:true,mergedGoods:true,noOverflow:true,errors:0}));
+  console.log(JSON.stringify({engine,width,pwa,tabs:6,compactFilter:true,brandReset:true,location:true,unifiedSearch:true,mergedGoods:true,noOverflow:true,errors:0}));
   await ctx.close();
  }
 }finally{await browser.close();server.close();}

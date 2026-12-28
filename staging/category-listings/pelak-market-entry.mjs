@@ -13,12 +13,13 @@ export function mountMarketEntry(root,db,{category,params,capabilities,initialFi
   for(const b of nav.children)b.setAttribute('aria-pressed',String(b.dataset.marketSubgroup===group));
   partNav.hidden=group!=='parts';for(const b of partNav.children)b.setAttribute('aria-pressed',String(b.dataset.mode===mode));
   const options={location:geography,initialFilters:initial?initialFilters:{},initialId:initial?params?.get?.('ad')??null:null,initialStoreId:initial?params?.get?.('store')??null:null};
-  if(group==='business'||mode==='stores')current=mountStorefrontDirectory(pane,db,{...options,category:group==='parts'?'parts':'business',heading:group==='parts'?'فروشگاه‌های لوازم یدکی':'کسب‌وکارها و فروشگاه‌های مجازی',onRegister:category==='business'&&group==='business'?onOpenStore:undefined});
+  if(group==='business'){nav.hidden=true;partNav.hidden=true;current=mountStorefrontDirectory(pane,db,{...options,category:'business',heading:'کسب‌وکارهای ثبت‌شده',unified:true});}
+  else if(mode==='stores')current=mountStorefrontDirectory(pane,db,{...options,category:'parts',heading:'فروشگاه‌های لوازم یدکی'});
   else current=mountCategoryCatalog(pane,db,{...options,category:group==='parts'?'parts':'services',marketGroup:group==='parts'?'':group,onRegister:capabilities.owner===true&&group!=='all'?onOpenOwner:undefined});
   initial=false;onMarketSectionChange?.(group,mode);
  };
  const make=(parent,label,key,value,fn)=>{const b=d.createElement('button');b.type='button';b.textContent=label;b.dataset[key]=value;b.onclick=fn;parent.append(b);};
- for(const [key,label] of Object.entries(marketSubgroups))make(nav,label,'marketSubgroup',key,()=>choose(key));
+ for(const [key,label] of Object.entries(marketSubgroups).filter(([k])=>k!=='business'))make(nav,label,'marketSubgroup',key,()=>choose(key));
  make(partNav,'آگهی‌های لوازم یدکی','mode','ads',()=>choose('parts','ads'));
  make(partNav,'فروشگاه‌های لوازم یدکی','mode','stores',()=>choose('parts','stores'));
  const first=marketGroupFromRoute(category,params),view=first==='parts'&&(params?.get?.('store')||params?.get?.('stores')==='1'||params?.get?.('mode')==='stores')?'stores':'ads';

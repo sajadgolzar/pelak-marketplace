@@ -63,3 +63,15 @@ test('valid early anonymous page supplies both streams without SDK requests; fai
  calls.length=0;
  const fallback=beginAllFirstPage(db,{capabilities:caps,early:{started:Date.now(),task:Promise.resolve(null),cancel:()=>canceled++}});await Promise.all([fallback.car,fallback.catalog]);assert.deepEqual([...calls].sort(),['pelak_category_public_listings','pelak_property_market_ready_v1','pelak_search_public_v1']);assert.equal(canceled,2);
 });
+
+test('vehicles scope uses existing car search and only motorcycle catalog, without directory fetches or unrelated categories',()=>{
+ const db={rpc:()=>query(),from:()=>query()},capabilities={public:['motor','parts','business','car_wanted','property','newspaper','other']};
+ const got=buildAllCategoryQueries(db,{capabilities,scope:'vehicles',term:'نمونه',location:{city:'رشت'}});
+ assert.deepEqual([...got.categories],['motor']);assert.equal(got.shops,null);
+ assert.ok(got.car.ops.some(op=>op[0]==='eq'&&op[1]==='city'&&op[2]==='رشت'));
+ assert.deepEqual(got.catalog.ops.find(op=>op[0]==='in'&&op[1]==='category'),['in','category',['motor']]);
+ assert.ok(got.catalog.ops.some(op=>op[0]==='eq'&&op[1]==='city'&&op[2]==='رشت'));
+ assert.ok(got.catalog.ops.some(op=>op[0]==='or'&&op[1].includes('نمونه')));
+ const unavailable=buildAllCategoryQueries(db,{capabilities:{public:['property','services']},scope:'vehicles'});
+ assert.equal(unavailable.catalog,null);assert.ok(unavailable.car);assert.equal(unavailable.shops,null);
+});

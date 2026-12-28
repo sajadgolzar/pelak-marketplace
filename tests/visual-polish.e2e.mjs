@@ -34,10 +34,10 @@ async function testViewport(width, height, label) {
   assert.equal(await tools.locator(':scope > :is(a,button):visible').count(), 5, label + ': five visible tools; one virtual business hub');
   assert.equal(await tools.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length),width<=760?3:5,label+': fixed tool columns after stylesheet activation');
   assert.equal(await page.locator('main [data-pelak-explore-preview], main #pelak-price-shortcut').count(), 0, label + ': no duplicate homepage shortcuts');
-  for(const href of ['/radar.html','/prices/','/car-price','/comparisons/','/businesses/']){
+  for(const href of ['/radar.html','/prices/','/car-price','/comparisons/','/businesses/?register=1']){
     assert.ok(await tools.locator('a[href="'+href+'"]').isVisible(), label + ': visible '+href);
   }
-  assert.equal(await tools.locator('#pelakHomeBusinessRegister[href="/businesses/"]').count(),1,label+': single virtual business hub');assert.equal(await tools.locator('a[href="/showrooms/"]').count(),0,label+': no duplicate showroom shortcut');
+  assert.equal(await tools.locator('#pelakHomeBusinessRegister[href="/businesses/?register=1"]').count(),1,label+': single virtual business hub');assert.equal(await tools.locator('a[href="/showrooms/"]').count(),0,label+': no duplicate showroom shortcut');
   assert.equal(await tools.locator('button[data-pelak-view="search"]').isVisible(),false,label+': no duplicate search control in tools');
   assert.ok(await page.locator('#pelakCompactFilterToggle').isVisible(),label+': shared compact filters visible');
   assert.equal(await page.locator('.pelak-sort-row button').count(),3);
@@ -79,7 +79,7 @@ async function testViewport(width, height, label) {
   await secondGroup.click();
   assert.equal(await secondGroup.getAttribute('aria-expanded'), 'true',
     label + ': menu groups can expand');
-  const businessMenu=page.locator('#pelakMenuItems a[href="/businesses/?register=choose"]');assert.equal(await businessMenu.count(),1,label+': unified register link retained');assert.ok(await businessMenu.isVisible(),label+': unified register link in business group');
+  const businessMenu=page.locator('#pelakMenuItems a[href="/businesses/?register=1"]');assert.equal(await businessMenu.count(),1,label+': unified register link retained');assert.ok(await businessMenu.isVisible(),label+': unified register link in business group');assert.ok(await page.locator('#pelakMenuItems a[href="/businesses/"]').isVisible(),label+': public business directory in menu');
   await page.locator('#pelakCloseMenu').click();
 
   await page.locator('#pelakCompactFilterToggle').click();
@@ -112,7 +112,7 @@ async function testViewport(width, height, label) {
   assert.ok(compactHeight<=235,label+': footer height '+compactHeight);
   assert.equal(await footer.locator(':scope > a').count(),0,label+': late-added links grouped in disclosure');
   await more.locator('summary').click();
-  for(const href of ['/prices/','/car-price','/ios.html','/android.html','/ads/','/import-cost/','/sell-car/','/showrooms/','/about/','/car-guide/']){
+  for(const href of ['/prices/','/car-price','/ios.html','/android.html','/ads/','/import-cost/','/sell-car/','/about/','/car-guide/']){
     assert.ok(await more.locator('a[href="'+href+'"]').first().isVisible(),label+': original link '+href);
   }
   await more.locator('summary').click();

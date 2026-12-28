@@ -1,8 +1,7 @@
 const descriptors={
  all:['همه','M3 3h7v7H3zM14 3h7v7h-7zM3 14h7v7H3zM14 14h7v7h-7z','/all/'],
- auto:['خودرو','M3 16v-4l2-5h14l2 5v4M3 12h18M5 16v3m14-3v3','/?pelakCategory=auto'],
+ auto:['وسایل نقلیه','M3 16v-4l2-5h14l2 5v4M3 12h18M5 16v3m14-3v3','/?pelakCategory=vehicles'],
  property:['املاک','M3 11l9-8 9 8M5 10v11h14V10M9 21v-7h6v7','/property/'],
- motor:['موتورسیکلت','M7 16a3 3 0 1 1-6 0 3 3 0 1 1 6 0m15 0a3 3 0 1 1-6 0 3 3 0 1 1 6 0M4 16l6-7h4l5 7','/motorcycles/'],
  services:['خدمات و کسب‌وکارها','M14 6 18 2a6 6 0 0 1-7 9l-7 7a2 2 0 0 0 3 3l7-7a6 6 0 0 0 8-8l-4 4z','/services/'],
  newspaper:['روزنامه','M5 3h14v18H5zM8 7h8v4H8zM8 15h8m-8 3h5','/newspaper/'],
  payments:['خدمات پرداخت','M3 6h18v12H3zM3 10h18m-14 5h4','/#pelakPaymentServices']
@@ -32,12 +31,12 @@ const css=`
 .pelak-standalone-header details>div{position:absolute;top:100%;right:0;width:min(244px,84vw);background:white;box-shadow:0 6px 18px #10233f33;border:1px solid #d5dbe3;border-radius:10px;overflow:hidden;padding:4px}
 .pelak-standalone-header details>div>a{display:block;color:#10233f;text-decoration:none;padding:10px;border-bottom:1px solid #eef0f3;font-size:13px;font-weight:700}
 .pelak-standalone-header svg,.pelak-standalone-dock svg,.pelak-standalone-shell>.tabs svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
-.pelak-standalone-shell>.tabs{grid-template-columns:repeat(4,minmax(0,1fr));gap:5px;margin:6px auto;padding:0 10px}
+.pelak-standalone-shell>.tabs{grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px auto;padding:0 10px}
 .pelak-standalone-shell>.tabs a{min-height:44px;font:inherit;font-size:12px;font-weight:700;padding:4px 2px;gap:2px}
 .pelak-standalone-shell>main{padding:8px 10px}
 .pelak-standalone-shell>main>h1{font-size:clamp(17px,4vw,20px)}
 .pelak-standalone-dock{display:none}
-@media(min-width:761px){.pelak-standalone-shell>.tabs{grid-template-columns:repeat(7,minmax(0,1fr))}}
+@media(min-width:761px){.pelak-standalone-shell>.tabs{grid-template-columns:repeat(6,minmax(0,1fr))}}
 @media(max-width:760px){
  :is(#pelakRealCategoryHost,#category-content) .pelak-category-catalog-controls{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
  :is(#pelakRealCategoryHost,#category-content) .pelak-category-catalog-controls>select{width:100%;min-width:0;font-size:13px}
@@ -61,10 +60,10 @@ export function mountStandaloneCategoryShell(doc=document,path=location.pathname
  doc.body.classList.add('pelak-standalone-shell');header.classList.add('pelak-standalone-header');
  const link=(text,href,glyph)=>{const a=el(doc,'a');a.href=href;a.setAttribute('aria-label',text);if(glyph)a.append(icon(doc,glyph));else a.textContent=text;return a;};
  const menu=el(doc,'details'),summary=el(doc,'summary');summary.setAttribute('aria-label','منوی پلاک');summary.append(icon(doc,'M3 6h18M3 12h18M3 18h18'));const items=el(doc,'div');
- for(const [text,href] of [['آگهی‌ها','/'],['درخواست خرید خودرو','/wanted-cars/'],['قیمت روز','/prices/'],['تخمین قیمت','/car-price.html'],['نمایشگاه مجازی','/showrooms/'],['آخرین اخبار خودرویی','/news/'],['پشتیبانی','/?pelakView=support']])items.append(link(text,href));menu.append(summary,items);
+ for(const [text,href] of [['آگهی‌ها','/'],['درخواست خرید خودرو','/wanted-cars/'],['قیمت روز','/prices/'],['تخمین قیمت','/car-price.html'],['مشاهده کسب‌وکارهای ثبت‌شده','/businesses/'],['ثبت کسب‌وکار مجازی','/businesses/?register=1'],['مدیریت کسب‌وکار من','/?pelakCategoryNav=account'],['آخرین اخبار خودرویی','/news/'],['پشتیبانی','/?pelakView=support']])items.append(link(text,href));menu.append(summary,items);
  const brand=header.querySelector('a[href="/"]');if(!brand)return;brand.className='pelak-standalone-brand';
  const person='M12 3a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM5 21v-2a7 7 0 0 1 14 0v2',account=link('پلاک من','/?pelakCategoryNav=account',person);account.className='pelak-standalone-account';header.replaceChildren(menu,brand,account);
- tabs.replaceChildren();for(const [k,[label,glyph,href]] of Object.entries(descriptors)){const a=link(label,href,glyph);a.append(el(doc,'span',label));if(path===href||(['/parts/','/businesses/'].includes(path)&&k==='services')||(path==='/wanted-cars/'&&k==='auto'))a.setAttribute('aria-current','page');tabs.append(a);}
+ tabs.replaceChildren();for(const [k,[label,glyph,href]] of Object.entries(descriptors)){const a=link(label,href,glyph);a.append(el(doc,'span',label));if(path===href||(['/parts/','/businesses/'].includes(path)&&k==='services')||(['/wanted-cars/','/motorcycles/'].includes(path)&&k==='auto'))a.setAttribute('aria-current','page');tabs.append(a);}
  const dock=el(doc,'nav');dock.className='pelak-standalone-dock';dock.setAttribute('aria-label','منوی اصلی پلاک');
  for(const [label,href,glyph] of [['آگهی‌ها','/',descriptors.auto[1]],['کشف','/explore.html','M12 3a9 9 0 1 0 0 18 9 9 0 0 0 0-18zM16 8l-2 6-6 2 2-6z'],['ثبت آگهی','/?pelakCategoryNav=register','M12 5v14M5 12h14'],['نشان‌ها','/?pelakCategoryNav=favorites','M6 3h12v18l-6-4-6 4z'],['پلاک من','/?pelakCategoryNav=account',person]]){const a=link(label,href,glyph);a.append(el(doc,'span',label));if(label==='آگهی‌ها')a.setAttribute('aria-current','page');dock.append(a);}doc.body.append(dock);
 }

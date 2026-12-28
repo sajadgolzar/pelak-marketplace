@@ -40,7 +40,7 @@ export function mountCompactCategory(root,{home=false}={}){
  function reset(){
   // Retain original event handlers; reset native controls and apply once.
   const fields=[...root.querySelectorAll(filterPaths.split(',').map(p=>p+' :is(input,select)').join(','))].filter(n=>!n.disabled&&n.type!=='hidden');
-  for(const n of fields){if(n.tagName==='SELECT')n.selectedIndex=0;else n.value='';}
+  for(const n of fields){if(n.hasAttribute('data-pelak-vehicle-type'))continue;if(n.tagName==='SELECT')n.selectedIndex=0;else n.value='';}
   proxy.value='';if(currentSearch){currentSearch.value='';currentSearch.dispatchEvent(new Event('input',{bubbles:true}));}
   else fields.find(n=>n.tagName==='SELECT')?.dispatchEvent(new Event('change',{bubbles:true}));
   // Reset initial subcategory and intent with the genuine existing controls.

@@ -93,7 +93,7 @@ function load(){
  if(window.PelakListingSocial)return Promise.resolve(window.PelakListingSocial);
  if(loadPromise)return loadPromise;
  loadPromise=new Promise((resolve,reject)=>{
-  const s=document.createElement('script');s.src='/pelak-listing-social.js?v=36';s.async=true;
+  const s=document.createElement('script');s.src='/pelak-listing-social.js?v=37';s.async=true;
   s.onload=()=>window.PelakListingSocial?resolve(window.PelakListingSocial):reject(Error('social_missing'));
   s.onerror=()=>{s.remove();reject(Error('social_load_failed'))};document.head.append(s);
  }).catch(e=>{loadPromise=null;throw e});
@@ -178,46 +178,9 @@ function install(){
 if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
 })();
 
-/* Directory uses the shared paginated showroom entry instead of its old closure. */
-(()=>{'use strict';
-const labels={fa:['نمایشگاه‌های آنلاین پلاک','مشاهده نمایشگاه','آگهی منتشرشده','نمایشگاه تأییدشده','هنوز نمایشگاه عمومی ثبت نشده است.','دریافت نمایشگاه‌ها ناموفق بود.','در حال دریافت…'],en:['PELAK showrooms','View showroom','published listings','Verified showroom','No public showrooms yet.','Could not load showrooms.','Loading…'],ar:['معارض بلاك','عرض المعرض','إعلانات نشطة','معرض موثق','لا توجد معارض عامة بعد.','تعذر تحميل المعارض.','جارٍ التحميل…'],ka:['PELAK-ის ავტოსალონები','ავტოსალონის ნახვა','აქტიური განცხადება','დადასტურებული ავტოსალონი','საჯარო ავტოსალონები ჯერ არ არის.','ჩატვირთვა ვერ მოხერხდა.','იტვირთება…']};
-let request=0;
-const el=(tag,cls,value)=>{const n=document.createElement(tag);if(cls)n.className=cls;if(value!==undefined)n.textContent=value;return n};
-async function openDirectory(){
- const overlay=document.getElementById('pelakProOverlay'),host=document.getElementById('pelakProOverlayBody'),title=document.getElementById('pelakProOverlayTitle');
- if(!overlay||!host||!title||typeof db==='undefined'||!db)return;
- const t=labels[document.documentElement.lang]||labels.en,token=++request;
- const container=el('section','pelak-social-showroom-directory');container.dataset.pelakUserText='1';
- title.textContent=t[0];host.replaceChildren(container);container.append(el('p','hint',t[6]));overlay.hidden=false;document.body.classList.add('pelak-pro-modal-open');document.getElementById('pelakDrawer')?.classList.remove('open');
- const live=()=>token===request&&container.isConnected&&!overlay.hidden;
- try{
-  let designTimer;const design=Promise.race([import('/pelak-showroom-profile.js?v=1').catch(()=>null),new Promise(resolve=>{designTimer=setTimeout(()=>resolve(null),1800);})]).finally(()=>clearTimeout(designTimer));
-  const {data,error}=await db.rpc('pelak_public_showroom_directory');if(error)throw error;const designAPI=await design;if(!live())return;container.replaceChildren();
-  const rows=Array.isArray(data)?data:[];if(!rows.length){container.append(el('p','hint',t[4]));return}
-  for(const row of rows){
-   if(!/^[a-z0-9-]{4,100}$/i.test(row.slug||''))continue;
-   const card=el('article','pelak-pro-item'),head=el('div','row'),name=el('strong','',row.name||t[0]);
-   const path=row.avatar_path?db.storage.from('pelak-showrooms').getPublicUrl(row.avatar_path).data.publicUrl:row.logo;
-   const redesigned=designAPI?.createVehicleStoreCard({...row,name:row.name||t[0]},{avatarURL:path,onOpen:()=>{if(live())window.pelakShowFreeShowroom?.(row.slug)}});
-   if(redesigned){container.append(redesigned);continue;}
-   if(typeof path==='string'&&/^https:\/\//i.test(path)){const im=el('img');im.alt='';im.loading='lazy';im.referrerPolicy='no-referrer';im.style.cssText='width:54px;height:54px;object-fit:cover;border-radius:12px';im.src=path;head.append(im)}
-   head.append(name);card.append(head,el('small','', [row.city,Number(row.cars||0).toLocaleString(document.documentElement.lang||'fa')+' '+t[2]].filter(Boolean).join(' · ')));
-   if(row.verified===true)card.append(el('span','badge',t[3]));
-   const b=el('button','btn outline',t[1]);b.type='button';b.addEventListener('click',()=>{if(live())window.pelakShowFreeShowroom?.(row.slug)});card.append(b);container.append(card);
-  }
-  void designAPI?.refreshVehicleStoreCounts(container.querySelectorAll('.pelak-vehicle-store-card'),(name,args)=>db.rpc(name,args));
- }catch(_){if(live())container.replaceChildren(el('p','hint',t[5]))}
-}
-function install(){
- const menu=document.getElementById('pelakMenuItems');if(!menu)return;
- // Match the existing localized directory label; never replace an unrelated menu item.
- const candidates=[...menu.querySelectorAll('button.pelak-pro-menu-item')];
- const old=candidates.find(b=>['نمایشگاه‌های آنلاین','Online showrooms','معارض السيارات عبر الإنترنت','ონლაინ ავტოსალონები'].some(label=>b.textContent.includes(label)));
- if(!old||old.dataset.pelakSocialDirectory)return;
- const b=old.cloneNode(true);b.dataset.pelakSocialDirectory='1';b.addEventListener('click',openDirectory);old.replaceWith(b);
-}
-if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();
-})();
+/* Compatibility: older cached drawers may still show the showroom-only entry.
+   Always take them to the shared public business directory instead. */
+(()=>{'use strict';function install(){const menu=document.getElementById('pelakMenuItems');if(!menu)return;const old=[...menu.querySelectorAll('button.pelak-pro-menu-item')].find(b=>['نمایشگاه‌های آنلاین','Online showrooms','معارض السيارات عبر الإنترنت','ონლაინ ავტოსალონები'].some(label=>b.textContent.includes(label)));if(!old)return;const link=document.createElement('a');link.href='/businesses/';link.className='pelak-drawer-social-link';link.textContent='مشاهده کسب‌وکارهای ثبت‌شده';old.replaceWith(link);}if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',install,{once:true});else install();})();
 
 /* Startup intro is now embedded before the shell; never load it late here. */
 

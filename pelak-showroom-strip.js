@@ -240,12 +240,13 @@
     finally { clearPending(); }
   }
   function schedule() {
-    if (queued || window.pelakVehicleFeedDeferred || typeof db === 'undefined' || !db) return;
+    if (queued || (window.pelakVehicleFeedDeferred && !window.pelakVehicleDirectoryRequested) || typeof db === 'undefined' || !db) return;
     queued = true;
     window.setTimeout(load, 700);
   }
   window.addEventListener('pelak:db-ready', schedule, { once: true });
   window.addEventListener('pelak:vehicle-feed-request', schedule);
+  window.addEventListener('pelak:vehicle-directory-request', schedule);
   schedule();
   if (!queued) window.addEventListener('pelak:startup-settled', () => { if (!queued) clearPending(); }, { once: true });
 })();

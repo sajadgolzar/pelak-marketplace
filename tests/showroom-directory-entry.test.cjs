@@ -22,9 +22,11 @@ function setup(responses){
     }});
   return {ids,calls};
 }
-test('Homepage opens unified public business directory and both registration choices are explicit',()=>{
-  assert.match(home, /href="\/businesses\/" id="pelakHomeBusinessRegister"[^>]*><svg[\s\S]*?<span>کسب‌وکار مجازی<\/span>/);
-  const hub=fs.readFileSync("businesses/index.html","utf8");assert.match(hub,/id="pelak-business-register-choice"/);assert.match(hub,/href="\/\?pelakView=dealer-register"/);assert.match(hub,/href="\/businesses\/\?register=1"/);assert.match(hub,/href="\/businesses\/\?kind=showroom"/);
+test('Home opens a separate unified registration; public browse is in the menu',()=>{
+  assert.match(home, /href="\/businesses\/\?register=1" id="pelakHomeBusinessRegister"[^>]*><svg[\s\S]*?<span>ثبت کسب‌وکار مجازی<\/span>/);
+  assert.match(home, /'business-directory':'\/businesses\/'/);
+  const hub=fs.readFileSync("businesses/index.html","utf8");assert.doesNotMatch(hub,/id="pelak-business-register-choice"|id="pelak-business-showrooms"|id="pelak-showroom-hub"/);assert.match(hub,/href="\/businesses\/\?register=1"/);assert.match(hub,/کسب‌وکارهای ثبت‌شده/);
+  assert.match(html,/location.replace\("\/businesses\/\?kind=showroom"\)/);
   assert.match(html, /<h1 id="showroom-heading">نمایشگاه‌های آنلاین<\/h1>[\s\S]*?<a[^>]+href="\/\?pelakView=dealer-register">ثبت نمایشگاه جدید<\/a>/);
   assert.doesNotMatch(html, /http-equiv="refresh"|<form/);
   assert.match(home, /view==='dealer-register'\|\|view==='dealer-manage'/);

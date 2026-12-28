@@ -72,7 +72,7 @@ async function run(){
    await page.waitForTimeout(3000);
    if(withImages)await page.waitForFunction(()=>window.qa.firstImageFrame>0,null,{timeout:10000});
    const stats=await page.evaluate(()=>({dcl:performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd,fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,...qa,cards:document.querySelectorAll('#carsGrid .car-card').length,distinctCards:new Set([...document.querySelectorAll('#carsGrid .car-card')].map(c=>c.dataset.listingId)).size,header:!!document.querySelector('header.nav'),tabs:document.querySelectorAll('#pelakRealCategoryTabs button').length,overflow:document.documentElement.scrollWidth>innerWidth}));
-   assert.ok(stats.cards>=9,'feed cards rendered');if(withImages){assert.ok(stats.firstCardFrame>0&&stats.firstImageFrame>0,'first card and decoded image reached visible frames');assert.ok(stats.cards<=data.length&&stats.distinctCards===stats.cards,'no repeated fixture listings');assert.ok(listingOffsets.filter(n=>n>0).length<=1,'the remaining page is loaded at most once '+JSON.stringify(listingOffsets));}assert.ok(stats.header);assert.ok(stats.tabs>=7,'category controls ready');assert.equal(stats.overflow,false,'no horizontal overflow');if(variant==='candidate')assert.deepEqual(errors,[],'no uncaught page errors');
+   assert.ok(stats.cards>=9,'feed cards rendered');if(withImages){assert.ok(stats.firstCardFrame>0&&stats.firstImageFrame>0,'first card and decoded image reached visible frames');assert.ok(stats.cards<=data.length&&stats.distinctCards===stats.cards,'no repeated fixture listings');assert.ok(listingOffsets.filter(n=>n>0).length<=1,'the remaining page is loaded at most once '+JSON.stringify(listingOffsets));}assert.ok(stats.header);assert.ok(variant==='candidate'?stats.tabs===6:stats.tabs>=6,'category controls ready');assert.equal(stats.overflow,false,'no horizontal overflow');if(variant==='candidate')assert.deepEqual(errors,[],'no uncaught page errors');
    // Only the guest role probes should disappear; analytics remains mounted.
    const roleRequests=requests.filter(x=>x===roleRpc).length;
    if(variant==='candidate'&&process.env.PELAK_EXPECT_GUEST_ROLE_ZERO)assert.equal(roleRequests,0,'guest admin role calls');
@@ -100,7 +100,7 @@ async function run(){
     assert.equal(layout.overflow,false);
     await services.locator('summary').click();assert.equal(await services.getAttribute('open'),null);
     await services.locator('summary').click();assert.equal(await services.getAttribute('open'),'');
-    await page.locator('#pelakRealCategoryTabs [data-category=auto]').click();
+    await page.locator('#pelakRealCategoryTabs [data-category=auto]').click();await page.locator('#pelakCompactFilterToggle').click();await page.locator('[data-pelak-vehicle-type]').selectOption('auto');
     await page.locator('#carsGrid .car-card').first().waitFor({state:'visible'});
     console.log('PAYMENT_FOOTER '+JSON.stringify({paymentFooter:label,...layout}));
    }

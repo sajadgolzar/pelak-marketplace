@@ -19,3 +19,35 @@ test('photos are limited, deduplicated and invalid files rejected without changi
  const stored=[mk(1),mk(2)],more=[mk(2),mk(3),mk(4),mk(5),mk(6),mk(7),mk(8),mk(9),mk(10,'text/html'),mk(11,'image/png',13*1024*1024)];
  const r=mergeIntakeFiles(stored,more);assert.equal(r.files.length,8);assert.equal(r.invalid,2);assert.equal(r.overflow,1);assert.equal(stored.length,2);
 });
+
+import {expandIntakeChoices,searchIntakeChoices,suggestSearchableIntakeChoices} from '../pelak-listing-intake.mjs';
+import {tradeById} from '../staging/category-listings/pelak-trade-taxonomy.mjs';
+test('every configured trade has canonical service/goods and job destinations, never fake categories or store registration',()=>{
+ const choices=availableIntakeChoices({public:['services','newspaper','property','motor','parts','other','car_wanted']});
+ const expanded=expandIntakeChoices(choices),ids=new Set(expanded.map(c=>c.id));
+ assert.equal(ids.size,expanded.length);
+ for(const id of Object.keys(tradeById)){
+  const trade=expanded.find(c=>c.id==='trade:'+id),job=expanded.find(c=>c.id==='job:'+id);
+  assert.equal(trade?.category,'services');assert.equal(trade?.trade,id);assert.ok(['services','goods'].includes(trade.marketGroup));
+  assert.equal(job?.category,'jobs');assert.equal(job?.trade,id);
+ }
+ assert.ok(expanded.every(c=>choices.some(b=>b.category===c.category)));
+ assert.ok(!expanded.some(c=>c.category==='business'||c.id==='showroom'));
+ assert.ok(expandIntakeChoices(availableIntakeChoices({public:['property']})).every(c=>!c.trade));
+});
+test('single search matches occupation aliases, Arabic forms, Persian digits, half-space and existing category routes',()=>{
+ for(const [text,expected] of [
+  ['برق‌كار','trade:electrician'],['نقاشی ساختمان','trade:decor'],['تابلو نقاشی سیاه قلم','trade:craftshop'],
+  ['استخدام برقکار','job:electrician'],['فروش پژو ۲۰۷','auto'],['پژو ٢٠٧','auto'],['وسایل نقلیه','motor'],['فروش لباس','trade:clothes']
+ ])assert.ok(searchIntakeChoices(text).some(c=>c.id===expected),text);
+ assert.deepEqual(searchIntakeChoices('موضوع نامرتبط آزمایشی'),[]);
+ assert.ok(searchIntakeChoices('برقکار',availableIntakeChoices({public:['newspaper']})).every(c=>c.category==='jobs'));
+});
+test('specific occupational suggestions use text available before category choice and preserve actionable broader suggestions',()=>{
+ for(const [input,expected] of [
+  ['تابلو نقاشی سیاه قلم','trade:craftshop'],['نقاشی ساختمان و تعمیر کولر','trade:decor'],['استخدام برقکار','job:electrician'],
+  ['کارشناس بیمه','trade:insurance'],['فروش پژو ۲۰۷','auto'],['چراغ جلو پژو 207','parts'],
+  [{title:'مهارت تخصصی',description:'تعمیرگاه خودرو و مکانیک ماهر'},'trade:autocare'],
+ ])assert.equal(suggestSearchableIntakeChoices(input)[0]?.id,expected,JSON.stringify(input));
+ assert.deepEqual(suggestSearchableIntakeChoices('چیز نامشخص'),[]);
+});

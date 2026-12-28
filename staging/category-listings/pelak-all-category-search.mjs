@@ -1,3 +1,4 @@
+import {createVehicleTypeFilter} from './pelak-vehicle-browse.mjs';
 import {storefrontPublicCategory} from './pelak-storefront-routing.mjs';
 import {geographicMatch,annotateGeography,withPublicPointFields} from '../../pelak-geography-core.mjs';
 import {createCategoryCard,openCategoryDetail,closeCategoryDetail} from './pelak-category-card.mjs';
@@ -51,11 +52,12 @@ export function applySearchLocation(q,location={}){
  const city=clean(location.city),cities=[...new Set((Array.isArray(location.cities)?location.cities:[]).map(clean).filter(Boolean))].slice(0,500);
  return city?(cities.length?q.in('city',[...new Set([city,...cities])]):q.eq('city',city)):clean(location.province)?(cities.length?q.in('city',cities):q.eq('city','نامشخص — استان نامعتبر')):q;
 }
-export function buildAllCategoryQueries(db,{capabilities={},term='',location={},pages={}}={}){
+export function buildAllCategoryQueries(db,{capabilities={},term='',location={},pages={},scope='all'}={}){
  const q=terms(term),enabled=new Set(capabilities.public??[]),categories=new Set([...enabled].filter(k=>allowed.has(k)));
  if(enabled.has('business'))categories.add('services'); // Business advertisements use the services projection.
  if(enabled.has('newspaper'))for(const k of ['jobs','lost_items','lost_documents','roommates'])categories.add(k);
- const storeCategories=['motor','parts','business','property'].filter(k=>enabled.has(k));
+ if(scope==='vehicles')for(const k of categories)if(k!=='motor')categories.delete(k);
+ const storeCategories=scope==='vehicles'?[]:['motor','parts','business','property'].filter(k=>enabled.has(k));
  const tradeIds=q?findTrades(q).slice(0,8).map(t=>t.id).filter(k=>/^[a-z0-9-]+$/.test(k)):[];
  const window=(source,b)=>applyPublishedCursor(applySearchLocation(b,location),pages[source]?.cursor).order('published_at',{ascending:false,nullsFirst:false}).order('id',{ascending:false}).limit(size[source]+1);
  let car=null,catalog=null,shops=null;
@@ -124,13 +126,13 @@ export function matchAllFirstPage(page,source,{location={},term='',now=Date.now(
  if(!page||terms(term)||now-page.created>20000||now<page.created||page.locationKey!==JSON.stringify(location??{}))return {};
  return {car:page.columns===carColumns()?page.car:null,catalog:page.categoryKey===categoryKey(source.categories)?page.catalog:null};
 }
-export function mountAllCategorySearch(root,db,{capabilities={},location={},onOpenCategory,onOpenStore,initialTerm='',focusRef=null,initialPage=null,observe=globalThis.IntersectionObserver}={}){
+export function mountAllCategorySearch(root,db,{capabilities={},location={},onOpenCategory,onOpenStore,initialTerm='',focusRef=null,initialPage=null,observe=globalThis.IntersectionObserver,scope='all',onVehicleTypeChange}={}){
  let generation=0,dead=false,timer=null,pages={},buffers={car:[],catalog:[]},cards=[],seen=new Set(),shopCards=[],shopSeen=new Set(),focusCard=null,focusMark='',focusEpoch=0;
  const shared=parseSharedFocus(focusRef);
- const search=el('input');search.type='search';search.value=String(initialTerm??'');search.placeholder='جستجو در همه آگهی‌ها و فروشگاه‌ها';search.setAttribute('aria-label','جستجوی کلی پلاک');search.className='pelak-all-search-input';
+ const search=el('input');search.type='search';search.value=String(initialTerm??'');search.placeholder=scope==='vehicles'?'جستجو در وسایل نقلیه':'جستجو در همه آگهی‌ها و فروشگاه‌ها';search.setAttribute('aria-label',scope==='vehicles'?'جستجوی وسایل نقلیه':'جستجوی کلی پلاک');search.className='pelak-all-search-input';
  const clear=btn('پاک کردن',()=>{search.value='';clearFocus();reset();}),top=el('div'),status=el('p'),grid=el('div'),more=btn('آگهی‌های بیشتر'),shopsSection=el('section'),shopTitle=el('h3','فروشگاه‌ها و کسب‌وکارها'),shopStatus=el('p'),shopsGrid=el('div'),shopMore=btn('فروشگاه‌های بیشتر');
- top.className='pelak-category-catalog-controls pelak-all-search-controls';top.append(search,clear);status.setAttribute('role','status');
- grid.className='pelak-category-catalog-grid pelak-global-car-grid pelak-unified-ad-feed';grid.setAttribute('aria-label','همهٔ آگهی‌ها، جدیدترین ابتدا');
+ top.className='pelak-category-catalog-controls pelak-all-search-controls';top.append(search,clear);if(scope==='vehicles')top.append(createVehicleTypeFilter(root.ownerDocument,'vehicles',onVehicleTypeChange));status.setAttribute('role','status');
+ grid.className='pelak-category-catalog-grid pelak-global-car-grid pelak-unified-ad-feed';grid.setAttribute('aria-label',scope==='vehicles'?'همهٔ آگهی‌های وسایل نقلیه، جدیدترین ابتدا':'همهٔ آگهی‌ها، جدیدترین ابتدا');
  shopMore.setAttribute('aria-label','فروشگاه‌های بیشتر');shopsSection.className='pelak-all-category-group';shopsSection.hidden=true;shopStatus.setAttribute('role','status');shopsGrid.className='pelak-category-catalog-grid';shopsSection.append(shopTitle,shopStatus,shopsGrid,shopMore);
  const focusSection=el('section'),focusTitle=el('h3','آگهی به‌اشتراک‌گذاشته‌شده'),focusStatus=el('p'),focusGrid=el('div');
  focusSection.className='pelak-shared-focus';focusSection.hidden=!shared;focusSection.style.cssText='padding:10px;margin:6px 0 14px;border:1px solid #c6d9e8;border-radius:16px;background:#f4f8fc';focusTitle.style.cssText='font-size:15px;margin:0 0 8px';focusStatus.setAttribute('role','status');focusGrid.className='pelak-category-catalog-grid pelak-global-car-grid';focusSection.append(focusTitle,focusStatus,focusGrid);root.replaceChildren(top,focusSection,status,grid,more,shopsSection);
@@ -168,7 +170,7 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
   const token=generation,statusPages={...pages,shops:{done:true}};
   for(const k of adSources)if(buffers[k].length)statusPages[k]={done:true};
   if(!seen.size)status.textContent='در حال دریافت آگهی‌ها…';
-  let src;try{src=buildAllCategoryQueries(db,{capabilities,location,term:search.value,pages:statusPages});}catch(e){if(token===generation)status.textContent='جستجو در دسترس نیست.';throw e;}
+  let src;try{src=buildAllCategoryQueries(db,{capabilities,location,term:search.value,pages:statusPages,scope});}catch(e){if(token===generation)status.textContent='جستجو در دسترس نیست.';throw e;}
   if(!src.categories.size)pages.catalog={done:true};
   const active=adSources.filter(k=>src[k]);
   const primed=initialPage&&!seen.size&&token===1?matchAllFirstPage(initialPage,src,{location,term:search.value}):{};
@@ -191,7 +193,7 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
  }
  async function loadShops(){
   const token=generation;let src;
-  try{src=buildAllCategoryQueries(db,{capabilities,location,term:search.value,pages:{car:{done:true},catalog:{done:true},shops:pages.shops}});if(!src.shops){shopsSection.hidden=!shopSeen.size;return false;}
+  try{src=buildAllCategoryQueries(db,{capabilities,location,term:search.value,pages:{car:{done:true},catalog:{done:true},shops:pages.shops},scope});if(!src.shops){shopsSection.hidden=!shopSeen.size;return false;}
    const res=await src.shops;if(dead||token!==generation)return false;if(res.error||!Array.isArray(res.data))throw Error('failed shops');
    const incoming=res.data,raw=incoming.slice(0,size.shops),last=raw.at(-1),slice=raw.filter(r=>src.storeCategories.includes(r.category));
    if(raw.some(row=>!uuid.test(String(row?.id))||(row.published_at!=null&&!validTime(row.published_at))))throw Error('invalid shop cursor');
@@ -201,7 +203,7 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
   }catch(e){if(!dead&&token===generation){shopsSection.hidden=false;shopStatus.textContent='دریافت فروشگاه‌ها انجام نشد؛ دوباره تلاش کن.';}throw e;}
  }
  function invalidate(){generation++;pager.reset(false);shopPager.reset(false);clearTimeout(timer);}
- function reset(){invalidate();pages={};buffers={car:[],catalog:[]};seen.clear();shopSeen.clear();cards.splice(0).forEach(c=>c.dispose());shopCards.splice(0).forEach(c=>c.dispose());grid.replaceChildren();shopsGrid.replaceChildren();shopsSection.hidden=true;shopStatus.textContent='';pager.reset();shopPager.reset(false);const ticket=generation;void pager.start().then(()=>{if(!dead&&ticket===generation){shopPager.reset();void shopPager.start();}});}
+ function reset(){invalidate();pages={};buffers={car:[],catalog:[]};seen.clear();shopSeen.clear();cards.splice(0).forEach(c=>c.dispose());shopCards.splice(0).forEach(c=>c.dispose());grid.replaceChildren();shopsGrid.replaceChildren();shopsSection.hidden=true;shopStatus.textContent='';pager.reset();shopPager.reset(false);const ticket=generation;void pager.start().then(()=>{if(scope!=='vehicles'&&!dead&&ticket===generation){shopPager.reset();void shopPager.start();}});}
  search.addEventListener('input',()=>{clearFocus();invalidate();timer=setTimeout(reset,300);});
  reset();void showFocus();return ()=>{closeCategoryDetail();dead=true;clearFocus();invalidate();pager.close();shopPager.close();cards.splice(0).forEach(c=>c.dispose());shopCards.splice(0).forEach(c=>c.dispose());root.replaceChildren();};
 }

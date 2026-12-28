@@ -167,7 +167,7 @@ async function open(p,c){
    await p.locator('#pelakRealCategoryHost [data-market-subgroup='+(c.marketGroup||c.k)+']').click();
    if(c.k==='parts')await p.getByRole('button',{name:views.parts,exact:true}).click();
   }else{
-   await p.locator('#pelakRealCategoryTabs button[data-category='+c.k+']').click();
+   if(c.k==='motor'){await p.locator('#pelakRealCategoryTabs button[data-category=auto]').click();await p.locator('[data-pelak-vehicle-type]').selectOption('motor');}else await p.locator('#pelakRealCategoryTabs button[data-category='+c.k+']').click();
    await p.getByRole('button',{name:views[c.k],exact:true}).click();
   }
   const intent=p.locator('#pelakRealCategoryHost button[data-intent='+c.intent+']');if(await intent.count())await intent.click();
@@ -454,20 +454,28 @@ async function invalidDetailsCases(p,width){
 
 async function intakeBusinessCase(p,width){
  const intake=p.locator('dialog.pelak-intake-dialog[open]'), owner=p.locator('dialog.pelak-real-category-dialog[open]');
- const title='عنوان مستقل برای آگهی';
- async function choose(){await p.locator('#pelakHomeFreeListing').click();await intake.getByLabel('انتخاب عکس آگهی').waitFor();await photoFile(p,intake);await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);await intake.getByRole('button',{name:'ادامه',exact:true}).click();}
+ // Business registration is a separate menu/tool link, never a listing category.
+ const shell=await readFile('index.html','utf8');
+ assert.match(shell,/href="\/businesses\/\?register=1"[^>]*id="pelakHomeBusinessRegister"/);
+ assert.match(shell,/'business-register':'\/businesses\/\?register=1'/);
+ const title='استخدام برقکار ماهر';
  await p.evaluate(()=>{qa.reset();qa.auth(null);window.pelakRememberListingLogin=intent=>{qa.loginIntent=intent;};});
- await choose();
- await intake.getByRole('button',{name:'ثبت کسب‌وکار یا نمایشگاه مجازی',exact:true}).click();
- await intake.getByRole('button',{name:'بازگشت به دسته‌ها',exact:true}).click();await intake.getByText(title,{exact:true}).waitFor();
- await intake.getByRole('button',{name:'ثبت کسب‌وکار یا نمایشگاه مجازی',exact:true}).click();await intake.getByRole('button',{name:'کسب‌وکار مجازی',exact:true}).click();
- await owner.getByRole('heading',{name:'ثبت کسب‌وکار مجازی',exact:true}).waitFor();await owner.getByRole('button',{name:'ورود به پلاک'}).click();
- const saved=await p.evaluate(()=>qa.loginIntent);assert.equal(saved.category,'business');assert.equal(saved.panel,'store');assert.equal((await rowData(p)).length,0);
- await p.evaluate(()=>{qa.auth(qa.A);window.pelakResumeCategoryAfterLogin(qa.loginIntent);});
- await owner.getByRole('heading',{name:'ثبت کسب‌وکار مجازی',exact:true}).waitFor();await owner.getByRole('button',{name:'بستن',exact:true}).click();
- await p.locator('#pelakHomeFreeListing').click();await intake.getByText(title,{exact:true}).waitFor();await intake.getByRole('button',{name:'ثبت کسب‌وکار یا نمایشگاه مجازی',exact:true}).click();
- await intake.getByRole('button',{name:'نمایشگاه خودرو',exact:true}).click();await p.waitForFunction(()=>qa.lastRoute==='dealer-register');assert.equal((await rowData(p)).length,0);
- console.log('PASS',width,'direct business store login/return and showroom route; retained listing intake without upload');
+ await p.locator('#pelakHomeFreeListing').click();await intake.getByRole('button',{name:'ادامه بدون عکس',exact:true}).click();
+ await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);await intake.getByRole('button',{name:'ادامه',exact:true}).click();
+ const search=intake.getByLabel('جست‌وجوی دسته یا رستهٔ شغلی',{exact:true});
+ await search.waitFor();assert.equal(await intake.getByRole('button',{name:/ثبت کسب‌وکار|نمایشگاه مجازی/}).count(),0);
+ const suggested=intake.locator('[data-choice="job:electrician"]');assert.equal(await suggested.getAttribute('data-suggested'),'1');assert.equal(await suggested.getAttribute('aria-pressed'),'false');
+ await search.fill('هیچ‌چیز یافت نمی‌شود');await intake.getByText('نتیجه‌ای پیدا نشد. عبارت دیگری جست‌وجو کن.').waitFor();
+ await search.fill('نقاشی ساختمان');const corrected=intake.locator('[data-choice="trade:decor"]');await corrected.click();assert.equal(await corrected.getAttribute('aria-pressed'),'true');
+ assert.match(await intake.locator('.pelak-intake-picked').innerText(),/نقاشی و دکوراسیون داخلی/);
+ await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();await p.waitForFunction(()=>qa.lastRoute==='auth');
+ assert.equal((await p.evaluate(()=>qa.loginIntent)).route,'intake');assert.equal((await rowData(p)).length,0);
+ await p.evaluate(()=>{qa.auth(qa.A);window.pelakResumeListingIntakeAfterLogin();});
+ const f=owner.getByRole('form',{name:'فرم ثبت آگهی'});await f.waitFor();await p.waitForFunction(()=>![...document.querySelectorAll('form[aria-label="فرم ثبت آگهی"]')].some(f=>f.offsetParent&&f.inert));
+ assert.equal(await f.locator('input[required]:visible').first().inputValue(),title);
+ assert.equal(await f.locator('.pelak-store-trade-field select').inputValue(),'decor');
+ assert.equal((await rowData(p)).length,0);
+ console.log('PASS',width,'single searchable category+trade, advisory suggestion, manual override survives login, separate business entry');
 }
 async function otherIntakeCase(p,width){
  await p.evaluate(()=>{qa.reset();qa.auth(qa.A);});

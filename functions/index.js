@@ -1,5 +1,6 @@
 import {listingShareTitle} from "../pelak-listing-share-title.mjs";
 import {listingShareCover} from "../pelak-listing-preview.mjs";
+import {publicShowroomPreview,showroomPreviewImage,validShowroomSlug} from "../pelak-business-share-preview.mjs";
 
 const supabase = "https://wzhnkciopeqdbnbknwun.supabase.co";
 const publicKey = "sb_publishable_e-2nFIThVyoQPcNivWiPRg_qZjnVY3d";
@@ -15,6 +16,23 @@ export async function onRequestGet({ request, next }) {
       url.searchParams.get("showroom") === "" &&
       [...url.searchParams.keys()].length === 1) {
     return Response.redirect("https://pelakauto.ir/showrooms/", 301);
+  }
+  // Preserve the existing interactive showroom URL and public-only metadata.
+  // The canonical hostname is the dynamic .ir domain for shares generated on either site.
+  const showrooms=url.searchParams.getAll("showroom");
+  if(url.pathname==="/"&&showrooms.length===1&&validShowroomSlug(showrooms[0])&&!url.searchParams.has("listing")){
+    const slug=showrooms[0];
+    try{
+      const row=await publicShowroomPreview(slug);
+      if(!row)return next();
+      const canonical="https://pelakauto.ir/?showroom="+encodeURIComponent(slug);
+      const tags=[["og:title",row.name+" | نمایشگاه پلاک"],["og:description",row.name+" · نمایشگاه خودرو · "+row.city],["og:url",canonical],["og:type","website"]];
+      const photo=showroomPreviewImage(row);if(photo)tags.push(["og:image",photo]);
+      const page=await next();if(!page.ok||!page.headers.get("content-type")?.includes("text/html"))return page;
+      const rewriter=new HTMLRewriter();for(const [key] of tags)rewriter.on('meta[property="'+key+'"]',{element(meta){meta.remove();}});
+      const result=rewriter.on("link[rel=canonical]",{element(link){link.setAttribute("href",canonical);}}).on("head",{element(head){head.prepend(tags.map(([key,value])=>'<meta property="'+key+'" content="'+escapeHtml(value)+'">').join(""),{html:true});}}).transform(page);
+      result.headers.set("Cache-Control","no-store");return result;
+    }catch{return next();}
   }
   const ids = url.searchParams.getAll("listing");
   if (ids.length !== 1 || !uuid.test(ids[0])) return next();

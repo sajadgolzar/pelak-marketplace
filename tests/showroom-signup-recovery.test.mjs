@@ -18,8 +18,8 @@ test('restoring local session while dealer route is open refreshes the hidden fo
 
 
 test('installed drawer groups unified registration and showroom management and retains directory and messages',()=>{
- assert.match(html,/\['کسب‌وکارهای مجازی',\['نمایشگاه‌های آنلاین','ثبت کسب‌وکار مجازی','مدیریت نمایشگاه','پیام‌های نمایشگاه‌ها'\]\]/);
- assert.match(html,/\['ثبت کسب‌وکار مجازی','business-register'\],\['مدیریت نمایشگاه','dealer-manage'\]/);
+ assert.match(html,/\['کسب‌وکارهای مجازی',\['مشاهده کسب‌وکارهای ثبت‌شده','ثبت کسب‌وکار مجازی','مدیریت کسب‌وکار من','پیام‌های کسب‌وکار'\]\]/);
+ assert.match(html,/\['ثبت کسب‌وکار مجازی','business-register'\],\['مدیریت کسب‌وکار من','business-manage'\]/);
  assert.doesNotMatch(html,/html\.pelak-pwa-mode #pelakMenuItems button\[data-target="dealer"\]/);
  assert.match(html,/این حساب قبلاً نمایشگاه دارد/);
  assert.match(html,/هنوز نمایشگاهی برای این حساب ثبت نشده است/);

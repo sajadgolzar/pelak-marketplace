@@ -12,7 +12,7 @@ const https=v=>typeof v==='string'&&/^https:\/\//i.test(v);
 const phoneValid=v=>/^\+?\d{3,15}$/.test(v);
 const published={fa:'آگهی منتشرشده',en:'published listings',ar:'إعلانات منشورة',ka:'გამოქვეყნებული განცხადება'};
 function countLabel(doc,n,active=true){return Number.isSafeInteger(n)&&n>=0?n.toLocaleString(doc.documentElement.lang==='fa'?'fa-IR':doc.documentElement.lang||'en')+' '+(active?locale(doc)[1]:(published[doc.documentElement.lang]||published.en)):'';}
-function url(slug){return 'https://pelakauto.ir/?showroom='+encodeURIComponent(slug);}
+function url(slug){return 'https://pelakauto.ir/?showroom='+encodeURIComponent(slug)+'&src=share';}
 function relabel(node,label){const svg=node.querySelector('svg');node.replaceChildren(...(svg?[svg]:[]),node.ownerDocument.createTextNode(label));}
 async function share(row,feedback){await shareStorefront(row,url(row.slug),feedback);if(feedback.textContent==='لینک کپی شد')feedback.textContent=locale(feedback.ownerDocument)[13];}
 function style(doc){

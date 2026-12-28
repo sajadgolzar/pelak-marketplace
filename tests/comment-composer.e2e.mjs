@@ -20,7 +20,7 @@ try{
   try{
    await page.route('**/*',r=>new URL(r.request().url()).origin===url?r.continue():r.abort());
    await page.goto(url+'/fixture');
-   if(scope==='vehicle')await page.addScriptTag({url:url+'/pelak-listing-social.js?v=36'});
+   if(scope==='vehicle')await page.addScriptTag({url:url+'/pelak-listing-social.js?v=37'});
    await page.evaluate(async({scope})=>{
     const listing={id:'11111111-1111-4111-8111-111111111111',listing_status:'published'};
     const parent={id:'22222222-2222-4222-8222-222222222222',body:'Synthetic comment',display_name:'QA',created_at:'2026-01-01T00:00:00Z',replies:0,likes:0};
@@ -44,6 +44,10 @@ try{
    await comment.click();
    const sheet=page.locator('dialog.ps-sheet[open]'),input=sheet.locator('.ps-compose input'),button=sheet.getByRole('button',{name:'ارسال دیدگاه',exact:true});
    await sheet.getByText('Synthetic comment',{exact:true}).waitFor();
+   const close=sheet.getByRole('button',{name:'بستن',exact:true});assert.equal(await close.textContent(),'بستن');
+   assert.ok(await close.evaluate(e=>{const b=e.getBoundingClientRect(),c=getComputedStyle(e);return b.width>=72&&b.height>=44&&c.color==='rgb(180, 35, 24)'&&parseFloat(c.fontSize)>=15;}),'clear, readable red close action');
+   await close.click();await sheet.waitFor({state:'hidden'});await comment.click();await sheet.getByText('Synthetic comment',{exact:true}).waitFor();
+
    assert.equal(await input.getAttribute('placeholder'),null);
    assert.ok(await input.getAttribute('aria-label'));
    assert.equal(await button.textContent(),'');

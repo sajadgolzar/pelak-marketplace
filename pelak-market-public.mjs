@@ -1,5 +1,6 @@
 import {marketGroupForRow} from './staging/category-listings/pelak-market-groups.mjs';
 import {storefrontPublicCategory} from './staging/category-listings/pelak-storefront-routing.mjs';
+import {storefrontPreviewImage,relayStorefrontAvatar} from './pelak-business-share-preview.mjs';
 /* Anonymous read-only SSR and sitemap for approved marketplace projections. */
 import {detailBreadcrumbs} from "./pelak-detail-seo.mjs";
 import {publicListingPreview,relayPublicListingPhoto,strictPublicCardPreview} from "./pelak-listing-preview.mjs";
@@ -27,7 +28,7 @@ const AD_CATEGORIES=new Set(Object.keys(META).filter(k=>k!=='business'));
 const PAPER_SECTIONS=new Set(['jobs','lost_items','lost_documents','roommates']);
 const TABLES={ad:'pelak_category_public_listings',shop:'pelak_public_category_storefronts'};
 const META_FIELDS={ad:'id,category,intent,storefront_id,published_at,expires_at',shop:'id,category,published_at,trade_key'};
-const DISPLAY_FIELDS={ad:'title,city,details,amount_toman,photo_paths',shop:'name,city,neighborhood,description'};
+const DISPLAY_FIELDS={ad:'title,city,details,amount_toman,photo_paths',shop:'name,city,neighborhood,description,avatar_path'};
 const HTML_HEADERS={'Content-Type':'text/html; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'strict-origin-when-cross-origin'};
 const escape=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'})[c]);
 const clean=(s,n=180)=>typeof s==='string'?s.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim().slice(0,n):'';
@@ -123,6 +124,17 @@ export async function marketCover(rawId,fetcher=defaultFetch,now=Date.now(),phot
   return relay?relayPublicListingPhoto(photo,fetcher):new Response(null,{status:307,headers:{...headers,Location:photo}});
  }catch{return reply(503);}
 }
+// The share crawler receives a stable image URL. Every request revalidates the public projection;
+// drafts, removed stores and a substituted storage path cannot be served.
+export async function shopAvatar(rawId,fetcher=defaultFetch,now=Date.now()){
+ const reply=status=>new Response(null,{status,headers:{'Cache-Control':'no-store','X-Content-Type-Options':'nosniff'}});
+ if(!validId(rawId))return reply(404);
+ try{
+  const row=await exact('shop',rawId.toLowerCase(),fetcher,signal(),true);
+  if(!searchableShop(row,now)||!storefrontPreviewImage(row))return reply(404);
+  return await relayStorefrontAvatar(row,fetcher);
+ }catch{return reply(503);}
+}
 export async function marketDetail(request,kind,rawId,fetcher=defaultFetch,now=Date.now()){
  if(!Object.hasOwn(TABLES,kind)||!validId(rawId))return failed(404);
  const id=rawId.toLowerCase(),path=pathFor(kind,id);
@@ -154,6 +166,7 @@ export async function marketDetail(request,kind,rawId,fetcher=defaultFetch,now=D
   const info=facts.map(([k,v])=>'<dt>'+escape(k)+'</dt><dd>'+escape(v)+'</dd>').join('');
   const storeLink=shop?'<p><a href="'+pathFor('shop',shop.id)+'">نمایش فروشگاه منتشرکننده</a></p>':'';
   const index=!NOINDEX.has(row.category),canonical=SITE+path;
+  const shopPhoto=kind==='shop'?storefrontPreviewImage(row):null;
   const image=kind==='ad'&&index&&categoryCoverPath(row)?canonical+'cover':null;
   // The cover is the only eager image. Additional slots remain simple links until selected.
   const photos=image?row.photo_paths.slice(0,8).flatMap((_,i)=>categoryCoverPath(row,i)?[canonical+'cover'+(i?'?photo='+(i+1):'')]:[]):[];
@@ -162,7 +175,7 @@ export async function marketDetail(request,kind,rawId,fetcher=defaultFetch,now=D
   const direct=incoming.searchParams.get('src')==='share'||(request.headers.get('sec-fetch-mode')==='navigate'&&request.headers.get('sec-fetch-dest')==='document'&&['cross-site','none'].includes(request.headers.get('sec-fetch-site')));
   const entry='<script defer src="/pelak-share-entry.js?v=1" data-share-target="'+escape(sharedBrowseURL(kind,row))+'" data-share-auto="'+(direct?"1":"0")+'"></script>';
   const body='<nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="'+categoryPath+'">'+category+'</a></nav><h1>'+escape(title)+'</h1><p class="lead">'+escape(desc)+'</p>'+cover+gallery+'<section class="panel"><h2>مشخصات '+(kind==='shop'?'فروشگاه':'آگهی')+'</h2><dl>'+info+'</dl><div class="actions"><a class="button" href="'+escape(sharedBrowseURL(kind,row))+'">مشاهدهٔ همین مورد در همه آگهی‌ها</a><a class="button secondary" href="'+escape(browseURL(kind,row))+'">'+button+'</a></div>'+storeLink+'</section>'+entry;
-  return shell({title:title+' | '+category+' پلاک',description:desc,canonical,body,index,...(image?{image}:{}),structured:kind==='ad'&&index?detailBreadcrumbs(category,categoryPath,title,canonical):''});
+  return shell({title:title+' | '+category+' پلاک',description:desc,canonical,body,index,...((image||shopPhoto)?{image:image||shopPhoto}:{}),structured:kind==='ad'&&index?detailBreadcrumbs(category,categoryPath,title,canonical):''});
  }catch{return failed(503);}
 }
 const LANDINGS=Object.freeze({
