@@ -370,8 +370,9 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
     const row=await saveCurrent({...fields,shareVerifiedPhone:true});
     if(closed)return;
     showMessage('در حال ارسال آگهی برای بررسی…','busy',previewActions);
+    const recovered=['pending','approved','sold'].includes(row.status);
     await sendCurrent(row);if(closed)return;
-    resetForm();showSuccess(fields.title,['pending','approved','sold'].includes(row.status));await persist();void sync();
+    resetForm();showSuccess(fields.title,recovered);await persist();void sync();
    }catch(e){
     if(closed)return;await sync();
     showMessage(e.message==='PELAK_VERIFIED_IR_PHONE_REQUIRED'?'پیش‌نویس ذخیره شد؛ برای ارسال، شمارهٔ همراه ایران را در پلاک من تأیید کن.':e.message||'ارسال آگهی انجام نشد. دوباره تلاش کن.','error',previewActions);
