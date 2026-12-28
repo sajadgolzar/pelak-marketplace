@@ -73,7 +73,7 @@ async function run(){
    await page.waitForFunction(()=>window.qa?.feed>0&&document.querySelector('#carsGrid .car-card'),null,{timeout:25000});
    await page.waitForTimeout(3000);
    const stats=await page.evaluate(()=>({dcl:performance.getEntriesByType('navigation')[0].domContentLoadedEventEnd,fcp:performance.getEntriesByName('first-contentful-paint')[0]?.startTime??null,...qa,cards:document.querySelectorAll('#carsGrid .car-card').length,header:!!document.querySelector('header.nav'),tabs:document.querySelectorAll('#pelakRealCategoryTabs button').length,overflow:document.documentElement.scrollWidth>innerWidth}));
-   assert.ok(stats.cards>=9,'feed cards rendered');assert.ok(stats.header);assert.ok(stats.tabs>=7,'category controls ready');assert.equal(stats.overflow,false,'no horizontal overflow');if(variant==='candidate')assert.deepEqual(errors,[],'no uncaught page errors');
+   assert.ok(stats.cards>=9,'feed cards rendered');assert.ok(stats.header);assert.ok(variant==='candidate'?stats.tabs===6:stats.tabs>=6,'category controls ready');assert.equal(stats.overflow,false,'no horizontal overflow');if(variant==='candidate')assert.deepEqual(errors,[],'no uncaught page errors');
    assert.equal(supportRequests,0,'homepage supports lazy startup');
    assert.equal(await page.locator('#pelakSupportApp').count(),0);
    failSupport=true;

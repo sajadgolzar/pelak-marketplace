@@ -508,7 +508,13 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
    const incoming=Array.isArray(initialIntake.files)?initialIntake.files:[];
    if(!mediaFields&&incoming.length){onIntakeBlocked?.('عکس برای این نوع آگهی مجاز نیست؛ اطلاعات اولیه حفظ شد.');showMessage('این نوع آگهی اجازه ثبت عکس ندارد. فرم را ببند، به مرحله اولیه برگرد و بدون عکس ادامه بده.','error',nav,{focus:false});}
    else{
-    title.value=String(initialIntake.title??'').trim().slice(0,100);restoring=false;form.inert=false;
+    title.value=String(initialIntake.title??'').trim().slice(0,100);
+    const chosenTrade=initialIntake.trade,tradeSelect=details['رستهٔ شغلی'];
+    // Only the allowed existing trade selector accepts the chosen canonical key; no arbitrary schema fields.
+    if(tradeSelect?.tagName==='SELECT'&&Object.hasOwn(tradeById,chosenTrade)&&[...tradeSelect.options].some(o=>o.value===chosenTrade)){
+     tradeSelect.value=chosenTrade;tradeSelect.dispatchEvent(new Event('change'));
+    }
+    restoring=false;form.inert=false;
     queueIntakePhotos(incoming);showStep(mediaFields?1:0);
     // Transfer is acknowledged only after the account-scoped category recovery is durable.
     try{await recovery.save(snapshot());if(!closed)onIntakeApplied?.();}catch(e){showMessage(e.message,'error',nav,{focus:false});onIntakeBlocked?.(e.message);}

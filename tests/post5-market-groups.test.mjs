@@ -10,8 +10,8 @@ test('all existing trades map to one disjoint service or goods group; painting i
  assert.equal(marketGroupForRow({category:'services',details:'old description'}),'services');
  assert.equal(marketGroupForRow({category:'parts',details:{}}),'parts');
 });
-test('all old category routes stay reachable, with four subgroups and seven main tabs',()=>{
- assert.deepEqual(Object.keys(categoryShellDescriptors),['all','auto','property','motor','services','newspaper','payments']);
+test('all old category routes stay reachable, with four subgroups and six main tabs',()=>{
+ assert.deepEqual(Object.keys(categoryShellDescriptors),['all','auto','property','services','newspaper','payments']);
  assert.deepEqual(Object.keys(marketSubgroups),['all','services','goods','business','parts']);
  assert.equal(marketGroupFromRoute('services',new URLSearchParams()),'all');
  assert.equal(marketGroupFromRoute('services',new URLSearchParams('section=services')),'services');

@@ -40,7 +40,7 @@
 .pelak-compact-panel-foot button{background:#167345;color:#fff;border-color:#167345;flex:1}
 .pelak-compact-category-root.pelak-compact-expanded :is(.pelak-market-subgroups,.pelak-category-switch,.pelak-category-subtabs,.pelak-paper-subtabs){margin-block:5px!important}
 .pelak-compact-category-root.pelak-compact-expanded :is(.pelak-category-catalog-controls,.pelak-storefront-directory-filters,.pelak-paper-job-filters){padding:6px;background:#f8fafc;border:1px solid #dfe6ee;border-radius:10px;margin-block:5px}
-.pelak-compact-category-root.pelak-compact-expanded .pelak-category-catalog-controls.pelak-all-search-controls:has(>[data-pelak-compact-source-search]):not(:has(input:not([data-pelak-compact-source-search]))){display:none!important}
+.pelak-compact-category-root.pelak-compact-expanded .pelak-category-catalog-controls.pelak-all-search-controls:has(>[data-pelak-compact-source-search]):not(:has(input:not([data-pelak-compact-source-search]),select[data-pelak-vehicle-type])){display:none!important}
 .pelak-vehicle-filter-sheet{direction:rtl;width:min(94vw,740px);max-height:88vh;max-height:88dvh;overflow:auto;padding:14px;border:1px solid #d5e0eb;border-radius:14px;background:#fff;color:#11243d;box-sizing:border-box}
 .pelak-vehicle-filter-sheet::backdrop{background:#11243d70}.pelak-vehicle-filter-sheet .pelak-filter-sheet-head{display:flex;align-items:center;justify-content:space-between;gap:8px;padding:0 0 8px;position:sticky;top:0;background:white;z-index:3}
 .pelak-filter-sheet-head h2{margin:0;font-size:18px}.pelak-filter-sheet-head button{min-height:44px;border:1px solid #dfe6ee;border-radius:9px;background:#f8fafc;color:#11243d;font:inherit;padding:5px 10px}

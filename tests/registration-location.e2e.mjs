@@ -81,7 +81,7 @@ try{for(const width of [320,390,1365]){
 
  // The motor tab retains its two actions; service, goods, business and parts
  // share one top-level tab without removing storefront or registration flows.
- await p.locator('#pelakRealCategoryTabs button[data-category=motor]').click();
+ await p.locator('#pelakRealCategoryTabs button[data-category=auto]').click();await p.locator('[data-pelak-vehicle-type]').selectOption('motor');
  const motorPair=p.locator('#pelakRealCategoryHost .pelak-category-switch');
  assert.equal(await motorPair.getByRole('button').count(),2);
  const motorAds=motorPair.getByRole('button',{name:'آگهی‌های موتورسیکلت',exact:true}),motorStores=motorPair.getByRole('button',{name:'فروشگاه‌های موتور',exact:true});
@@ -89,12 +89,11 @@ try{for(const width of [320,390,1365]){
  await motorStores.click();await p.getByRole('button',{name:'ثبت فروشگاه',exact:true}).waitFor();await motorAds.click();await p.getByRole('button',{name:'＋ ثبت آگهی'}).waitFor();
  await p.locator('#pelakRealCategoryTabs button[data-category=services]').click();
  const market=p.locator('#pelakRealCategoryHost .pelak-market-subgroups');
- assert.equal(await market.getByRole('button').count(),5);assert.equal(await market.locator('[data-market-subgroup=all]').getAttribute('aria-pressed'),'true');
- for(const group of ['services','goods','business','parts']){
+ assert.equal(await market.getByRole('button').count(),4);assert.equal(await market.locator('[data-market-subgroup=all]').getAttribute('aria-pressed'),'true');
+ for(const group of ['services','goods','parts']){
   const tab=market.locator('[data-market-subgroup='+group+']');await tab.click();
   assert.equal(await tab.getAttribute('aria-pressed'),'true');
-  if(group==='business')await p.getByRole('button',{name:'ثبت کسب‌وکار جدید',exact:true}).waitFor();
-  else if(group==='parts'){
+  if(group==='parts'){
    const partPair=p.locator('#pelakRealCategoryHost .pelak-category-switch:not(.pelak-market-subgroups)');
    const ads=partPair.getByRole('button',{name:'آگهی‌های لوازم یدکی',exact:true}),stores=partPair.getByRole('button',{name:'فروشگاه‌های لوازم یدکی',exact:true});
    await stores.click();await p.getByRole('button',{name:'ثبت فروشگاه',exact:true}).waitFor();await ads.click();

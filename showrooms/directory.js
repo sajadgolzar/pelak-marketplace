@@ -130,7 +130,7 @@
     status.hidden = false;
     status.textContent = 'در حال دریافت نمایشگاه‌ها…';
     cards.setAttribute('aria-busy', 'true');
-    let designTimer;const design=Promise.race([import('/pelak-showroom-profile.js?v=1').catch(()=>null),new Promise(resolve=>{designTimer=setTimeout(()=>resolve(null),1800);})]).finally(()=>clearTimeout(designTimer));
+    let designTimer;const design=Promise.race([import('/pelak-showroom-profile.js?v=2').catch(()=>null),new Promise(resolve=>{designTimer=setTimeout(()=>resolve(null),1800);})]).finally(()=>clearTimeout(designTimer));
     const stop = new AbortController();
     const timeout = setTimeout(() => stop.abort(), 9000);
     try {

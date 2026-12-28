@@ -7,7 +7,7 @@ const grid = html.match(/<section id="pelakApprovedTools"[^>]*>(.*?)<\/section>/
 test('five homepage tools with one business hub do not replace search or the free seller action', () => {
   assert.equal([...grid.matchAll(/data-label-index="/g)].length, 5);
   assert.match(grid, /<button[^>]+data-pelak-view="search"[^>]*>.*?فیلتر خودرو<\/span><\/button>/);
-  assert.match(grid, /<a[^>]+href="\/businesses\/"[^>]*id="pelakHomeBusinessRegister"[^>]*>.*?کسب‌وکار مجازی<\/span><\/a>/);
+  assert.match(grid, /<a[^>]+href="\/businesses\/\?register=1"[^>]*id="pelakHomeBusinessRegister"[^>]*>.*?کسب‌وکار مجازی<\/span><\/a>/);
   assert.doesNotMatch(grid, /href="\/showrooms\/"/);
   assert.equal([...grid.matchAll(/href="\/car-price"/g)].length, 1);
   assert.match(html, /id="pelakHomeFreeListing"[^>]*data-pelak-view="sell"/);

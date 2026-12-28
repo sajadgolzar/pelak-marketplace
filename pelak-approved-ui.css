@@ -174,7 +174,7 @@ html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) {
 }
 /* Identical dimensions before and after the dynamic category bar mounts. */
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){
- box-sizing:border-box!important;display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;gap:4px!important;width:calc(100% - 24px)!important;max-width:1120px!important;margin:4px auto 6px!important;padding:0!important;overflow:visible!important;scrollbar-width:none!important;background:transparent!important;
+ box-sizing:border-box!important;display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;gap:4px!important;width:calc(100% - 24px)!important;max-width:1120px!important;margin:4px auto 6px!important;padding:0!important;overflow:visible!important;scrollbar-width:none!important;background:transparent!important;
 }
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a,button):not([hidden]){
  display:flex!important;flex-direction:column!important;min-width:0!important;max-width:none!important;align-items:center!important;justify-content:center!important;gap:3px!important;min-height:54px!important;padding:4px 2px!important;border:1px solid #dfe6ee!important;border-radius:10px!important;background:#f7f9fc!important;color:#52647a!important;font:inherit!important;font-size:12px!important;font-weight:750!important;line-height:1.35!important;white-space:normal!important;text-align:center!important;overflow-wrap:anywhere!important;text-decoration:none!important;box-shadow:none!important;
@@ -184,7 +184,7 @@ html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pela
 }
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs) svg {flex:none!important;width:20px!important;height:20px!important}
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a,button):focus-visible{outline:2px solid #14633a!important;outline-offset:-3px!important}
-@media(max-width:760px){html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))!important}}
+@media(max-width:760px){html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 /* Keep the actual location controls, reset, and accessible dialog unchanged. */
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialLocationBar,#pelakLocationBar):not([hidden]) {
   box-sizing:border-box!important;width:calc(100% - 24px)!important;
@@ -307,7 +307,7 @@ html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) body main
 
 
 #pelakIntroLink{display:block;text-align:center;margin:3px auto 4px;padding:3px 10px;color:#254b3b;font:inherit;font-size:12px;font-weight:750;text-decoration:none;min-height:28px}#pelakIntroLink span{margin-inline:2px;font-size:15px}#pelakIntroLink:focus-visible{outline:2px solid #16836b}body:has(#cars.hidden) #pelakIntroLink{display:none!important}
-html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){display:grid!important;grid-template-columns:repeat(7,minmax(0,1fr))!important;overflow:visible!important;gap:4px!important}
+html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){display:grid!important;grid-template-columns:repeat(6,minmax(0,1fr))!important;overflow:visible!important;gap:4px!important}
 html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a,button):not([hidden]){min-width:0!important;white-space:normal!important;min-height:54px!important;padding:3px 2px!important;display:flex!important;flex-direction:column!important;gap:2px!important;line-height:1.3!important;font-size:12px!important}
 #pelakSharedSearchToolbar{display:grid!important;grid-template-columns:minmax(0,1fr) max-content max-content max-content!important;gap:4px!important;margin:4px 0!important;align-items:stretch!important;--pelak-home-control:44px;--pelak-home-search-pad:3px}
 html body main#home .pelak-new-intro #pelakSharedSearchToolbar>.pelak-quick-search{min-height:44px!important;height:44px!important;padding:2px 4px!important;gap:2px!important}
@@ -326,7 +326,7 @@ html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) #pelakApp
 body>#pelakVehicleSubtabs,#cars .pelak-sort-row{display:none!important}
 #pelakVehicleFilterDialog[open] #searchBtn,#pelakVehicleFilterDialog[open] .field:has(#searchText){display:none!important}
 #pelakVehicleFilterDialog[open] #pelakVehicleSubtabs,#pelakVehicleFilterDialog[open] .pelak-sort-row{display:grid!important}
-@media(max-width:760px){html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){grid-template-columns:repeat(4,minmax(0,1fr))!important}html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a,button):not([hidden]){font-size:10.5px!important}html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
+@media(max-width:760px){html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs):not([hidden]){grid-template-columns:repeat(3,minmax(0,1fr))!important}html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) :is(#pelakInitialCategoryTabs,#pelakRealCategoryTabs)>:is(a,button):not([hidden]){font-size:10.5px!important}html:is(.pelak-approved-ui,.pelak-site-fallback,.pelak-initial-layout) #pelakApprovedTools .pelak-tool-grid{grid-template-columns:repeat(3,minmax(0,1fr))!important}}
 @media(min-width:761px){#pelakSharedSearchToolbar{gap:8px!important}html body main#home #pelakSharedSearchToolbar>#pelakHomeFreeListing{flex-direction:row!important;font-size:13px!important;padding-inline:12px!important}}
 
 html body :is(#carsGrid,.pelak-global-car-grid) article.car-card.pelak-compact-public-card .pelak-card-open,

@@ -14,7 +14,7 @@ function fixture(){
  const sort=(a,b)=>a.published_at===b.published_at?(a.id<b.id?1:-1):a.published_at<b.published_at?1:-1;
  const active=()=>rows.filter(r=>r.listing_status==='published'&&(r.expires_at===null||Date.parse(r.expires_at)>Date.now())).sort(sort);
  let fail=false;const calls=[];window.auditCalls=calls;window.failNext=()=>fail=true;
- window.expected=(term='',filter=[])=>active().filter(r=>(!term||r.title.includes(term))&&(!filter.length||filter.includes(r.city))).map(r=>(r.category==='auto'?'car:':'catalog:')+r.id);
+ window.expected=(term='',filter=[],scope='all')=>active().filter(r=>(scope!=='vehicles'||['auto','motor'].includes(r.category))&&(!term||r.title.includes(term))&&(!filter.length||filter.includes(r.city))).map(r=>(r.category==='auto'?'car:':'catalog:')+r.id);
  window.changeBeforeCursor=()=>{rows.splice(rows.findIndex(x=>x.id===id(132)),1);rows.push({...rows[0],id:id(999),title:'آگهی تازه',published_at:'2026-12-22T00:00:00.000000Z'});};
  function query(source,params={}){
   const ops=[];const q={};
@@ -88,6 +88,25 @@ try{
   console.log(JSON.stringify({engine,width,entry,all:132,search:subset.length,city:city.length,province:province.length,nearEnd:true,stableCursor:true,retry:true,errors:0}));
   await p.close();
  }
+ // The single vehicle main tab merges car and motorcycle rows with their real IDs.
+ const vp=await browser.newPage({viewport:{width:390,height:844}});
+ await vp.route(/^https?:\/\//,r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
+ await vp.goto(origin+'/fixture?home');await vp.waitForFunction(()=>window.ready);
+ assert.equal(await vp.locator('#pelakRealCategoryTabs button').count(),6);
+ assert.equal(await vp.locator('#pelakRealCategoryTabs [data-category=motor]').count(),0);
+ await vp.locator('#pelakRealCategoryTabs [data-category=auto]').click();
+ assert.equal(await vp.locator('#pelakRealCategoryTabs [data-category=auto]').innerText(),'وسایل نقلیه');
+ const expectedVehicles=await vp.evaluate(()=>window.expected('',[],'vehicles'));
+ const vgrid=vp.locator('.pelak-unified-ad-feed'),vmore=vgrid.locator('xpath=following-sibling::button[1]');
+ await vgrid.locator('[data-pelak-all-id]').first().waitFor();
+ for(let i=0;i<60&&(await vgrid.locator('[data-pelak-all-id]').count())<expectedVehicles.length;i++){if(await vmore.isVisible())await vmore.scrollIntoViewIfNeeded();await vp.waitForTimeout(100);}
+ assert.deepEqual(await vgrid.locator('[data-pelak-all-id]').evaluateAll(nodes=>nodes.map(x=>x.dataset.pelakAllId)),expectedVehicles);
+ assert.ok(expectedVehicles.some(x=>x.startsWith('catalog:')));assert.ok(expectedVehicles.some(x=>x.startsWith('car:')));
+ await vp.locator('[data-pelak-vehicle-type]').selectOption('motor');
+ await vp.getByRole('button',{name:'آگهی‌های موتورسیکلت',exact:true}).waitFor();assert.equal(await vp.locator('[data-pelak-vehicle-type]').inputValue(),'motor');
+ await vp.locator('[data-pelak-vehicle-type]').selectOption('vehicles');assert.equal(await vp.locator('[data-pelak-vehicle-type]').inputValue(),'vehicles');
+ await vp.locator('[data-pelak-vehicle-type]').selectOption('auto');assert.equal(await vp.locator('#pelakRealCategoryHost').isVisible(),false);
+ console.log(JSON.stringify({vehicleUnified:expectedVehicles.length,vehicleTypeFilter:true,sixMainTabs:true}));await vp.close();
  // Shared links open the specific ad in All, without applying the saved browsing location.
  const targetPage=await browser.newPage({viewport:{width:390,height:844}});
  await targetPage.route(/^https?:\/\//,r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
