@@ -190,5 +190,5 @@ test('vehicle wizard final preview and confirmation are real, separate UI states
  assert.match(ids.pelakVehicleConfirmationMessage.textContent,/هنوز عمومی نشده/);
  assert.equal(notes.at(-1)[2],'success');
  ids.pelakVehicleConfirmationMine.click();
- assert.equal(ids.pelakVehicleConfirmation.hidden,true);assert.ok(!ids.sellerPanel.classList.contains('pelak-vehicle-confirmed'));assert.equal(events.at(-1),'mine');
+ assert.equal(ids.pelakVehicleConfirmation.hidden,true);assert.equal(ids.sellerMessage.textContent,'');assert.ok(ids.sellerMessage.classList.contains('hidden'));assert.ok(!ids.sellerPanel.classList.contains('pelak-vehicle-confirmed'));assert.equal(events.at(-1),'mine');
 });
