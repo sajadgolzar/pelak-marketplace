@@ -757,7 +757,18 @@ html[lang="fa"] table {
 #listingForm .pelak-field-guide{display:block;color:#52647a;font-size:12px;font-weight:400;line-height:1.55;margin:-3px 0 5px;text-align:start}
 #listingForm .pelak-inline-hint{font-weight:400;color:#62758b;font-size:10px}
 #listingForm .pelak-step-unit-note{border-radius:10px;background:#f6f8f1;border:1px solid #e5ebd6;padding:9px 12px;margin:0;color:#4e5e48;font-size:12px}
-#listingForm .pelak-step-summary{border:1px solid #e3eaf2;background:#f5f8fc;border-radius:10px;color:#23425f;padding:12px;line-height:2;font-size:12px}
+#listingForm .pelak-step-summary{border:1px solid #e3eaf2;background:#f5f8fc;border-radius:10px;color:#23425f;padding:12px;line-height:1.75;font-size:13px;white-space:pre-line;overflow-wrap:anywhere}
+#pelakVehicleReviewPhotos{display:grid;grid-template-columns:repeat(auto-fill,minmax(78px,1fr));gap:7px;min-width:0}
+.pelak-vehicle-review-photo{min-width:0;border:1px solid #dfe4ec;border-radius:8px;padding:4px;overflow-wrap:anywhere;text-align:center}
+.pelak-vehicle-review-photo img{width:100%;height:72px;object-fit:cover;border-radius:5px;display:block}
+.pelak-vehicle-review-photo img[hidden],#pelakVehicleConfirmation[hidden],#resetForm[hidden]{display:none!important}
+.pelak-vehicle-review-photo small{display:block;font-size:11px}
+.pelak-vehicle-review-photo small[hidden]{display:none!important}
+#pelakVehicleConfirmation{padding:18px 10px;text-align:center;line-height:1.9}
+#pelakVehicleConfirmation h3{margin:0;color:#17683f}
+#pelakVehicleConfirmation .row{justify-content:center;flex-wrap:wrap}
+#sellerPanel.pelak-vehicle-confirmed>.panel>:not(#pelakVehicleConfirmation){display:none!important}
+#listingForm #sellerMessage{grid-column:1/-1;margin:8px 0}
 #listingForm .pelak-step-navigation{display:flex;flex-wrap:wrap;gap:10px;align-items:center;border-top:1px solid #e5ecf4;padding-top:15px;margin-top:17px}
 #listingForm .pelak-step-navigation [hidden]{display:none!important}
 #listingForm .pelak-step-error{flex-basis:100%;color:#bd3030;font-size:12px;margin:0;min-height:0}
@@ -1585,7 +1596,7 @@ watchdog=setTimeout(close,1650);
  <span>رمز عبور را به خاطر ندارید؟</span>
  <button class="btn outline mini" id="pelakLoginRecoveryAction" type="button">🔑 بازیابی رمز عبور</button>
 </div></div></div>
-<div class="hidden" id="sellerPanel"><div class="panel"><div class="row pelak-compact-draft-head"><h3>ثبت / ویرایش پیش‌نویس</h3><button class="btn outline mini" id="resetForm" type="button">آگهی جدید</button></div><div id="pelakVipAI" class="pvai" hidden dir="rtl" aria-label="دستیار صوتی و تصویری VIP">
+<div class="hidden" id="sellerPanel"><div class="panel"><div class="row pelak-compact-draft-head"><h3>ثبت / ویرایش آگهی خودرو</h3><button class="btn outline mini" id="resetForm" type="button">شروع دوباره</button></div><div id="pelakVipAI" class="pvai" hidden dir="rtl" aria-label="دستیار صوتی و تصویری VIP">
  <div class="pvai-head"><div><span class="pvai-kicker">✧ مخصوص اشتراک فعال VIP</span><h3>🎙️ دستیار هوشمند عکس و صوت</h3><p>عکس ماشین را بفرست، مشخصات را بگو؛ بدون تایپ، پیش‌نویس آگهی آماده می‌شود.</p></div><span class="pvai-diamond">✦ VIP</span></div>
  <div id="pelakVipAIGate" class="pvai-lock" role="status">وضعیت اشتراک در حال بررسی است…</div>
  <div id="pelakVipAIFlow" hidden>
@@ -1620,8 +1631,8 @@ watchdog=setTimeout(close,1650);
     <span class="pelak-step-tab is-active" data-step-indicator="1" role="listitem" aria-current="step"><b>1</b><span>عکس خودرو</span></span>
     <span class="pelak-step-tab" data-step-indicator="2" role="listitem"><b>2</b><span>مشخصات خودرو</span></span>
     <span class="pelak-step-tab" data-step-indicator="3" role="listitem"><b>3</b><span>قیمت و موقعیت</span></span>
-    <span class="pelak-step-tab" data-step-indicator="4" role="listitem"><b>4</b><span>تماس و توضیحات</span></span>
-    <span class="pelak-step-tab" data-step-indicator="5" role="listitem"><b>5</b><span>ذخیره</span></span>
+    <span class="pelak-step-tab" data-step-indicator="4" role="listitem"><b>4</b><span>توضیحات تکمیلی</span></span>
+    <span class="pelak-step-tab" data-step-indicator="5" role="listitem"><b>5</b><span>پیش‌نمایش و ارسال</span></span>
   </div>
   <p class="pelak-step-intro" id="pelakStepIntro">عکس‌ها هم‌زمان با تکمیل اطلاعات، خصوصی بارگذاری می‌شوند. اگر فعلاً عکس نداری، مشخصات را تکمیل و پیش‌نویس را ذخیره کن.</p>
 </div>
@@ -1651,28 +1662,29 @@ watchdog=setTimeout(close,1650);
   <div class="field"><label for="city">شهر <span class="pelak-required-star" aria-hidden="true">*</span></label><small class="pelak-field-guide" id="guide-city">شهر محل فعلی خودرو را وارد کنید.</small><input id="city" maxlength="100" aria-describedby="guide-city"/><section id="pelakAutoPublicPoint" hidden></section></div>
   <div class="field"><label for="vehicleStatus">وضعیت خودرو <span class="pelak-required-star" aria-hidden="true">*</span></label><small class="pelak-field-guide" id="guide-vehicleStatus">وضعیت فعلی خودرو برای تحویل را مشخص کنید.</small><select id="vehicleStatus" aria-describedby="guide-vehicleStatus"><option value="abroad">خارج از کشور</option><option value="in_transit">در مسیر</option><option value="customs">گمرک / پشت فنس</option><option value="ready" selected="">آماده تحویل</option></select></div>
 </section>
-<section class="pelak-listing-step" data-pelak-step="3" aria-label="مرحله چهارم: تماس و توضیحات" hidden>
-  <h4 class="pelak-step-title span-all">تماس و توضیحات</h4>
+<section class="pelak-listing-step" data-pelak-step="3" aria-label="مرحله چهارم: توضیحات تکمیلی" hidden>
+  <h4 class="pelak-step-title span-all">توضیحات تکمیلی</h4>
 
   <div class="field span-all"><label for="description">توضیحات (از جمله وضعیت رنگ و شاسی)</label><small class="pelak-field-guide" id="guide-description">از ویژگی‌ها و شرایط واقعی خودرو بنویسید.</small><textarea id="description" maxlength="5000" placeholder="وضعیت فنی، رنگ، شاسی و توضیحات دیگر" aria-describedby="guide-description"></textarea></div>
-  <div class="pelak-step-summary span-all" id="pelakListingSummary" aria-live="polite"></div>
 </section>
-<section class="pelak-listing-step" data-pelak-step="4" aria-label="مرحله پنجم: انتخاب بسته و ذخیره" hidden>
-  <div class="span-all pelak-save-head"><h4 class="pelak-step-title">ذخیرهٔ پیش‌نویس</h4>
+<section class="pelak-listing-step" data-pelak-step="4" aria-label="مرحله پنجم: پیش‌نمایش و ارسال" hidden>
+  <div class="span-all pelak-save-head"><h4 class="pelak-step-title">پیش‌نمایش آگهی</h4>
     <details class="pelak-form-help"><summary aria-label="راهنمای ذخیره و انتشار">؟</summary>
       <p class="hint">ثبت عادی رایگان است. پیش‌نویس و عکس‌ها خصوصی می‌مانند تا آگهی پس از بررسی مدیر منتشر شود.</p>
       <p class="hint"><a href="/legal/#ads">قوانین ثبت آگهی</a> · <a href="/legal/#privacy">حریم خصوصی</a></p>
     </details>
   </div>
+  <div class="pelak-step-summary span-all" id="pelakListingSummary"></div>
+  <div class="span-all" id="pelakVehicleReviewPhotos" aria-label="پیش‌نمایش خصوصی عکس‌های آگهی"></div>
   <div class="span-all pelak-final-save"><div class="pelak-public-contact"><small id="pelakSellerAccountContact"></small>
-<small id="pelakSellerPhoneNotice">با ارسال آگهی برای بررسی، شمارهٔ تأییدشدهٔ حسابت پس از انتشار برای همه نمایش داده می‌شود.</small></div><button class="btn outline" id="saveBtn" type="submit">ذخیرهٔ پیش‌نویس</button><button class="btn primary" id="pelakSubmitReview" type="submit" aria-describedby="pelakSellerPhoneNotice pelakSellerAccountContact" disabled>ارسال برای بررسی</button></div>
+<small id="pelakSellerPhoneNotice">با ارسال آگهی برای بررسی، شمارهٔ تأییدشدهٔ حسابت پس از انتشار برای همه نمایش داده می‌شود.</small></div><button class="btn primary" id="pelakSubmitReview" type="submit" aria-describedby="pelakSellerPhoneNotice pelakSellerAccountContact" disabled>ارسال برای بررسی</button><button class="btn outline" id="saveBtn" type="submit">ذخیرهٔ پیش‌نویس</button></div>
 </section>
 <div class="pelak-step-navigation span-all">
   <button class="btn outline" type="button" id="pelakStepBack" hidden>→ مرحله قبل</button>
   <button class="btn primary" type="button" id="pelakStepNext">ادامه به مشخصات خودرو ←</button>
   <p class="pelak-step-error" id="pelakStepError" role="status" aria-live="polite"></p>
 </div>
-</form><div class="notice hidden" id="sellerMessage" role="status"></div></div></div></section>
+</form><div class="notice hidden" id="sellerMessage" role="status"></div><section id="pelakVehicleConfirmation" hidden aria-labelledby="pelakVehicleConfirmationTitle"><h3 tabindex="-1" id="pelakVehicleConfirmationTitle">✓ ثبت موفق</h3><p role="status" id="pelakVehicleConfirmationMessage"></p><div class="row"><button id="pelakVehicleConfirmationMine" class="btn primary" type="button">مشاهدهٔ آگهی‌های من</button><button id="pelakVehicleConfirmationNew" class="btn outline" type="button">ثبت آگهی جدید</button></div></section></div></div></section>
 <section id="pelakMineSection" class="section hidden" aria-label="آگهی‌های من"><div class="wrap"><div class="section-head"><h2>آگهی‌های من</h2><div class="row"><button type="button" class="btn outline mini" id="pelakMyShowroomEntry">ساخت یا مدیریت نمایشگاه مجازی</button><button class="btn outline mini" id="myRefresh" type="button">به‌روزرسانی</button><button type="button" class="pelak-close pelak-section-close" data-pelak-close aria-label="بستن آگهی‌های من">×</button></div></div><p id="pelakMineActionStatus" role="status" aria-live="polite"></p><nav id="pelakMineCategories" hidden aria-label="وضعیت آگهی‌های من" style="flex-flow:row wrap;gap:6px;margin:10px 0"></nav><button type="button" class="btn outline mini" id="pelakJumpOtherMine" hidden>مشاهده آگهی‌های سایر دسته‌ها ↓</button><h3 class="pelak-mine-heading">آگهی‌های فروش خودرو</h3><div class="cards" id="myGrid"></div><section id="pelakOtherMine" hidden aria-label="آگهی‌های سایر دسته‌ها"></section></div></section>
 
 <style id="pelakShowroomWorkspaceStyle">
@@ -2973,12 +2985,12 @@ async function pelakApplyAutoPoint(payload,owner,id){
   Object.assign(payload,{public_latitude:null,public_longitude:null});
  }
 }
-function clearForm(){pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;pelakRevisionOpenSeq++;pelakPublishedRevision=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();$('listingForm').reset();$('pelakPhotoStatus').textContent='هنوز عکس جدیدی انتخاب نشده است.';if(window.pelakSellerReset)window.pelakSellerReset();$('editingId').value='';pelakAutoPointEditor?.ctrl?.dispose();pelakAutoPointEditor=null;if($('pelakAutoPublicPoint'))$('pelakAutoPublicPoint').hidden=true;queueMicrotask(pelakAutoPointStartIfNeeded);window.pelakRefreshSavedPhotos?.();$('saveBtn').textContent='ذخیرهٔ پیش‌نویس';$('sellerMessage').classList.add('hidden');}
+function clearForm(){window.pelakVehicleExitConfirmation?.();pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;pelakRevisionOpenSeq++;pelakPublishedRevision=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();$('listingForm').reset();$('pelakPhotoStatus').textContent='هنوز عکس جدیدی انتخاب نشده است.';if(window.pelakSellerReset)window.pelakSellerReset();$('editingId').value='';pelakAutoPointEditor?.ctrl?.dispose();pelakAutoPointEditor=null;if($('pelakAutoPublicPoint'))$('pelakAutoPublicPoint').hidden=true;queueMicrotask(pelakAutoPointStartIfNeeded);window.pelakRefreshSavedPhotos?.();$('saveBtn').textContent='ذخیرهٔ پیش‌نویس';$('sellerMessage').classList.add('hidden');}
 function editListing(id){
  const r=myRows.find(x=>x.id===id);if(!r||r.user_id!==user?.id||r.listing_status!=='draft')return;
  pelakRevisionOpenSeq++;pelakPublishedRevision=null;pelakPopulateSellerEditor(r);
 }
-function pelakPopulateSellerEditor(r){pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();const mapping={title:'title',make:'make',model:'model',trim:'trim',year:'year',mileage_km:'mileage',price:'price',currency:'currency',country:'country',city:'city',vehicle_status:'vehicleStatus',description:'description'};for(const [key,input] of Object.entries(mapping))$(input).value=r[key]??'';window.PelakLocation?.syncLegacy?.('city');if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){const unit=$('priceEntryUnit');if(unit)unit.value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}$('editingId').value=r.id;pelakAutoPointOpen(r);window.pelakRefreshSavedPhotos?.();$('photos').value='';$('pelakPhotoStatus').textContent=`${Array.isArray(r.image_paths)?r.image_paths.length:0} عکس قبلاً ذخیره شده است. عکس‌های جدید را می‌توانی اضافه کنی.`;$('saveBtn').textContent='ذخیرهٔ تغییرات';if(window.pelakNavigate)window.pelakNavigate('sell');window.pelakShowListingStep?.(1);$('sell').scrollIntoView({behavior:'smooth'});}
+function pelakPopulateSellerEditor(r){window.pelakVehicleExitConfirmation?.();pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();const mapping={title:'title',make:'make',model:'model',trim:'trim',year:'year',mileage_km:'mileage',price:'price',currency:'currency',country:'country',city:'city',vehicle_status:'vehicleStatus',description:'description'};for(const [key,input] of Object.entries(mapping))$(input).value=r[key]??'';window.PelakLocation?.syncLegacy?.('city');if(window.pelakSellerLoadListing)window.pelakSellerLoadListing(r);if(r.currency==='IRR'&&!r.price_negotiable&&r.price!=null){const unit=$('priceEntryUnit');if(unit)unit.value='toman';$('price').value=String(Number(r.price)/10);$('price').dispatchEvent(new Event('input',{bubbles:true}));}$('editingId').value=r.id;pelakAutoPointOpen(r);window.pelakRefreshSavedPhotos?.();$('photos').value='';$('pelakPhotoStatus').textContent=`${Array.isArray(r.image_paths)?r.image_paths.length:0} عکس قبلاً ذخیره شده است. عکس‌های جدید را می‌توانی اضافه کنی.`;$('saveBtn').textContent='ذخیرهٔ تغییرات';if(window.pelakNavigate)window.pelakNavigate('sell');window.pelakShowListingStep?.(1);$('sell').scrollIntoView({behavior:'smooth'});}
 
 function pelakRevisionRouteUnavailable(error){
  const code=String(error?.code||''),message=String(error?.message||'');
@@ -3487,7 +3499,7 @@ if(!revision&&submitReview&&!selectedPhotoCount&&(!activeDraftId||(activeDraft?.
 if(window.PelakLocation?.legacyInvalid?.('city')||(!window.PelakLocation&&$('country').value==='ایران')){window.pelakShowListingStep?.(2);msg('sellerMessage','ابتدا استان و سپس شهر را از فهرست انتخاب کنید.','error');return;}
 const garageIntent=typeof pelakGarageSaleIntent!=='undefined'&&pelakGarageSaleIntent?.owner===owner?pelakGarageSaleIntent:null;
 const reviewBtn=$('pelakSubmitReview');
-const btn=$('saveBtn');window.pelakSavingListing=true;btn.disabled=true;reviewBtn.disabled=true;btn.textContent='در حال ذخیره، لطفاً صبر کنید…';msg('sellerMessage','ثبت آگهی و عکس‌ها در حال انجام است؛ لطفاً صبر کن.');const id=$('editingId').value;let old=myRows.find(x=>x.id===id&&x.user_id===owner);const payload={title:$('title').value.trim(),make:$('make').value.trim(),model:$('model').value.trim(),trim:$('trim').value.trim()||null,year:Number($('year').value),mileage_km:$('mileage').value===''?null:Number($('mileage').value),price:$('priceNegotiable').checked?null:(window.pelakPriceForStorage?window.pelakPriceForStorage():pelakPriceNumber($('price').value)),price_negotiable:$('priceNegotiable').checked,currency:$('currency').value,country:$('country').value,city:$('city').value.trim()||null,vehicle_status:$('vehicleStatus').value,description:$('description').value.trim()||null};const engineCC=window.pelakEngineCC?.()??null,engineHP=window.pelakEngineHP?.()??null;if((engineCC!==null||engineHP!==null)&&!window.pelakEngineFieldsReady){msg('sellerMessage','برای ثبت مشخصات موتور ابتدا فایل SQL نسخه 5.16 را در Supabase اجرا کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}if(window.pelakEngineFieldsReady){payload.engine_cc=engineCC;payload.engine_power_hp=engineHP;}for(const key of ['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'])payload[key]=$('pelak_'+key).value||null;if(!payload.title||!payload.make||!payload.model||!Number.isInteger(payload.year)||(!payload.price_negotiable&&(!Number.isFinite(payload.price)||payload.price<=0))){msg('sellerMessage','اطلاعات اجباری آگهی را درست وارد کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}let savedId=id,photoTotal=old?.image_paths?.length||0;
+const btn=$('saveBtn');window.pelakSavingListing=true;btn.disabled=true;reviewBtn.disabled=true;if(submitReview)reviewBtn.textContent='در حال ارسال، لطفاً صبر کن…';else btn.textContent='در حال ذخیره، لطفاً صبر کن…';msg('sellerMessage','ثبت آگهی و عکس‌ها در حال انجام است؛ لطفاً صبر کن.');const id=$('editingId').value;let old=myRows.find(x=>x.id===id&&x.user_id===owner);const payload={title:$('title').value.trim(),make:$('make').value.trim(),model:$('model').value.trim(),trim:$('trim').value.trim()||null,year:Number($('year').value),mileage_km:$('mileage').value===''?null:Number($('mileage').value),price:$('priceNegotiable').checked?null:(window.pelakPriceForStorage?window.pelakPriceForStorage():pelakPriceNumber($('price').value)),price_negotiable:$('priceNegotiable').checked,currency:$('currency').value,country:$('country').value,city:$('city').value.trim()||null,vehicle_status:$('vehicleStatus').value,description:$('description').value.trim()||null};const engineCC=window.pelakEngineCC?.()??null,engineHP=window.pelakEngineHP?.()??null;if((engineCC!==null||engineHP!==null)&&!window.pelakEngineFieldsReady){msg('sellerMessage','برای ثبت مشخصات موتور ابتدا فایل SQL نسخه 5.16 را در Supabase اجرا کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}if(window.pelakEngineFieldsReady){payload.engine_cc=engineCC;payload.engine_power_hp=engineHP;}for(const key of ['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'])payload[key]=$('pelak_'+key).value||null;if(!payload.title||!payload.make||!payload.model||!Number.isInteger(payload.year)||(!payload.price_negotiable&&(!Number.isFinite(payload.price)||payload.price<=0))){msg('sellerMessage','اطلاعات اجباری آگهی را درست وارد کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}let savedId=id,photoTotal=old?.image_paths?.length||0;
 try{
  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
  await window.pelakVehicleDraftFlush?.();
@@ -3497,8 +3509,7 @@ try{
   const cameraFiles=await Promise.all(smartShots.map(async(data,i)=>new File([await(await fetch(data)).blob()],`pelak-revision-camera-${i+1}.jpg`,{type:'image/jpeg'})));
   await pelakSubmitPublishedRevision(revision,payload,[...cameraFiles,...(window.pelakGalleryFiles?.()||Array.from($('photos').files||[]))]);
   if(user?.id!==owner)return;
-  clearForm();msg('sellerMessage','تغییرات برای بررسی ارسال شد. آگهی منتشرشده فعلاً بدون تغییر باقی می‌ماند.','success');
-  await loadMine();window.pelakNavigate?.('mine');return;
+  clearForm();window.pelakVehicleShowConfirmation?.('تغییرات برای بررسی ارسال شد. آگهی منتشرشده فعلاً بدون تغییر باقی می‌ماند.');return;
  }
  if(id){
   old=old||await pelakReadOwnedVehicleDraft(owner,id);
@@ -3517,8 +3528,7 @@ try{
   currentReview=await pelakReadVehicleReviewState(owner,savedId);
   if(currentReview==='pending'){
    if(!submitReview)throw Error('آگهی قبلاً برای بررسی ارسال شده و هنوز در انتظار بررسی است.');
-   clearForm();msg('sellerMessage','آگهی برای بررسی ارسال شده است. هنوز عمومی نشده است.','success');
-   await loadMine();window.pelakNavigate?.('mine');return;
+   clearForm();window.pelakVehicleShowConfirmation?.('آگهی برای بررسی ارسال شده است. هنوز عمومی نشده است.');return;
   }
   await pelakWriteOwnedVehicleDraft(owner,savedId,payload);
   old._mineCategory=currentReview;
@@ -3555,10 +3565,9 @@ try{
  }
  if(garageIntent&&user?.id===owner&&savedId){try{void db.rpc('pelak_garage_conversion_v1',{p_vehicle:garageIntent.vehicleId,p_listing:savedId}).then(()=>{},()=>{});}catch(_){}}
  clearForm();
- msg('sellerMessage',submitReview?'آگهی برای بررسی ارسال شد. هنوز عمومی نشده است.':photoTotal>0
-  ?`پیش‌نویس و ${photoTotal} عکس ذخیره شدند. آگهی هنوز عمومی نشده است.`
-  :'پیش‌نویس بدون عکس ذخیره شد. برای انتشار باید حداقل یک عکس سالم آپلود شود.','success');
- await loadMine();if(window.pelakNavigate)window.pelakNavigate('mine');
+ window.pelakVehicleShowConfirmation?.(submitReview?'آگهی برای بررسی ارسال شد. هنوز عمومی نشده است.':photoTotal>0
+   ?`پیش‌نویس و ${photoTotal} عکس ذخیره شدند. آگهی هنوز عمومی نشده است.`
+   :'پیش‌نویس بدون عکس ذخیره شد. برای انتشار باید حداقل یک عکس سالم آپلود شود.');
 }catch(e){
  if(user?.id!==owner)return;
  if(revision){await window.pelakVehicleDraftFlush?.();window.pelakShowListingStep?.(4);msg('sellerMessage','ارسال ویرایش انجام نشد: '+pelakReadableUploadError(e)+' آگهی منتشرشده تغییری نکرده است.','error');return;}
@@ -3665,7 +3674,7 @@ function pelakShowSellerContact(){
  if(revision){
   account.textContent='ویرایش آگهی منتشرشده';account.dataset.shownPhone='';
   notice.textContent='تا تأیید مدیر، نسخهٔ فعلی آگهی بدون تغییر برای خریداران نمایش داده می‌شود.';
-  send.disabled=!!window.pelakSavingListing;if(opener)opener.hidden=true;return;
+  send.disabled=!!window.pelakSavingListing;send.classList?.add('primary');send.classList?.remove('outline');if(opener)opener.hidden=true;return;
  }
  const phone=pelakConfirmedSellerPhone();
  account.dataset.shownPhone=phone||'';
@@ -3673,6 +3682,7 @@ function pelakShowSellerContact(){
  account.textContent=phone?'شمارهٔ تأییدشدهٔ حساب: '+phone:byEmail?'این حساب با ایمیل وارد شده است.':'برای تکمیل شماره از ورود پیامکی استفاده کن. پیش‌نویس قابل ذخیره است.';
  notice.textContent=phone?'با ارسال آگهی برای بررسی، شمارهٔ تأییدشدهٔ حسابت پس از انتشار برای همه نمایش داده می‌شود.':byEmail?'این آگهی بدون شمارهٔ تماس منتشر می‌شود و ایمیلت نمایش داده نمی‌شود.':'ایمیل حساب در آگهی نمایش داده نمی‌شود.';
  send.disabled=!!window.pelakSavingListing||(!phone&&!byEmail);
+ $('saveBtn').classList?.toggle('primary',!phone&&!byEmail);$('saveBtn').classList?.toggle('outline',!!phone||byEmail);send.classList?.toggle('primary',!!phone||byEmail);send.classList?.toggle('outline',!phone&&!byEmail);
  pelakRefreshOwnerPhoneControls();
 }
 async function pelakVerifiedListingContact(auth,owner,shownPhone,allowEmailOnly=false){
@@ -3743,7 +3753,7 @@ async function pelakLoadSdk(){
  }
  return typeof window.supabase?.createClient==='function';
 }
-async function init(){try{const oldEmail=localStorage.getItem('pelak_saved_email');if(oldEmail&&!$('email').value)$('email').value=oldEmail;}catch(_e){}$('togglePassword').onclick=()=>{const p=$('password'),b=$('togglePassword');const visible=p.type==='password';p.type=visible?'text':'password';b.textContent=visible?'🙈':'👁️';b.setAttribute('aria-pressed',String(visible));b.setAttribute('aria-label',visible?'مخفی کردن رمز عبور':'نمایش رمز عبور');};$('phoneTab').onclick=()=>setAuthTab('phone');$('emailTab').onclick=()=>setAuthTab('email');$('phoneNumber').addEventListener('input',resetPhoneOtpForChangedNumber);$('phoneForm').addEventListener('submit',sendPhoneOtp);$('otpForm').addEventListener('submit',verifyPhoneOtp);$('authForm').addEventListener('submit',e=>{e.preventDefault();login(false);});$('signupBtn').onclick=()=>login(true);$('pelakEmailOtpForm').addEventListener('submit',pelakEmailVerifyOtp);$('pelakEmailOtpResend').addEventListener('click',pelakEmailResendCode);$('pelakEmailOtpChange').addEventListener('click',()=>{pelakEmailCloseCode();setAuthTab('email');$('email').focus();});$('pelakEmailOtpCode').addEventListener('input',e=>{const norm=pelakNormalizeCode(e.target.value);if(norm!==e.target.value)e.target.value=norm;});setAuthTab(PHONE_AUTH_READY?'phone':'email');pelakEmailRestorePending();await pelakLoadSdk();if(!window.supabase?.createClient){pelakPublicLoadState='error';msg('authMessage','ارتباط با سرویس ورود برقرار نشد. لطفاً صفحه را تازه‌سازی و دوباره تلاش کنید.','error');msg('publicMessage','سرویس آگهی‌ها موقتاً در دسترس نیست. لطفاً صفحه را تازه‌سازی کنید.','error');$('carsGrid').replaceChildren();$('refreshBtn').onclick=()=>location.reload();return;}try{db=window.supabase.createClient(SUPABASE_URL,KEY);window.dispatchEvent(new Event('pelak:db-ready'));}catch(e){pelakPublicLoadState='error';msg('authMessage','خطا در راه‌اندازی اتصال: '+errText(e),'error');msg('publicMessage','ارتباط با سرویس آگهی‌ها برقرار نشد. دوباره تلاش کنید.','error');$('carsGrid').replaceChildren();$('refreshBtn').onclick=()=>location.reload();return;}$('authBtn').onclick=async()=>{if(user){if(confirm('از حساب خارج می‌شوی؟')){try{await window.pelakBeforeLogoutPush?.();}catch(_e){}const {error}=await db.auth.signOut();if(error){window.pelakPushLogoutCancelled?.();msg('sellerMessage',errText(error),'error');}else{window.pelakPushLogoutComplete?.();}}}else{if(window.pelakNavigate)window.pelakNavigate('auth');else{$('sell').classList.remove('hidden');$('sell').scrollIntoView({behavior:'smooth'});}setTimeout(()=>{(PHONE_AUTH_READY?$('phoneNumber'):$('email')).focus({preventScroll:true});},100);}};$('listingForm').addEventListener('submit',saveListing);$('resetForm').onclick=clearForm;$('myRefresh').onclick=loadMine;$('searchBtn').onclick=()=>{renderPublic();$('cars').scrollIntoView({behavior:'smooth'});};$('refreshBtn').onclick=async()=>{const b=$('refreshBtn');if(b.disabled)return;b.disabled=true;b.textContent='در حال به‌روزرسانی…';try{const ok=await loadPublic();b.textContent=ok?'✓ '+publicRows.length+' آگهی دریافت شد':'خطا در دریافت آگهی‌ها';}catch(e){pelakPublicLoadState='error';msg('publicMessage','خطا: '+errText(e),'error');b.textContent='خطا در به‌روزرسانی';}finally{setTimeout(()=>{b.disabled=false;b.textContent='↻ تازه‌سازی آگهی‌ها';},2300);}};['makeFilter','countryFilter','statusFilter'].forEach(id=>$(id).addEventListener('change',renderPublic));$('searchText').addEventListener('input',renderPublic);db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;if(_event==='PASSWORD_RECOVERY')window.pelakPasswordRecoveryPending=true;updateAuth();if(_event==='PASSWORD_RECOVERY'){window.pelakResetRecoveryReady?.();return;}if(user&&(_event==='SIGNED_IN'||_event==='INITIAL_SESSION'))setTimeout(()=>{const sell=$('sell');if(user&&!window.pelakPasswordRecoveryPending&&sell&&!sell.classList.contains('hidden')&&sell.classList.contains('pelak-mode-auth'))pelakReturnHomeAfterLogin();},0);});window.pelakResetPublicFilters?.();const publicLoad=window.pelakVehicleFeedDeferred?Promise.resolve(false):window.pelakEnsureVehicleFeed();const {data}=await db.auth.getSession();user=data?.session?.user||null;if(user)pelakEmailCloseCode();updateAuth();await publicLoad;}init().catch(e=>{const n=document.getElementById('authMessage');if(n){n.textContent='خطا در راه‌اندازی سایت: '+(e?.message||String(e));n.className='notice error';}const grid=$('carsGrid');if(grid?.querySelector('.loading')){grid.replaceChildren();msg('publicMessage','راه‌اندازی سرویس آگهی‌ها ناموفق بود. صفحه را تازه‌سازی کنید.','error');$('refreshBtn').onclick=()=>location.reload();}});
+async function init(){try{const oldEmail=localStorage.getItem('pelak_saved_email');if(oldEmail&&!$('email').value)$('email').value=oldEmail;}catch(_e){}$('togglePassword').onclick=()=>{const p=$('password'),b=$('togglePassword');const visible=p.type==='password';p.type=visible?'text':'password';b.textContent=visible?'🙈':'👁️';b.setAttribute('aria-pressed',String(visible));b.setAttribute('aria-label',visible?'مخفی کردن رمز عبور':'نمایش رمز عبور');};$('phoneTab').onclick=()=>setAuthTab('phone');$('emailTab').onclick=()=>setAuthTab('email');$('phoneNumber').addEventListener('input',resetPhoneOtpForChangedNumber);$('phoneForm').addEventListener('submit',sendPhoneOtp);$('otpForm').addEventListener('submit',verifyPhoneOtp);$('authForm').addEventListener('submit',e=>{e.preventDefault();login(false);});$('signupBtn').onclick=()=>login(true);$('pelakEmailOtpForm').addEventListener('submit',pelakEmailVerifyOtp);$('pelakEmailOtpResend').addEventListener('click',pelakEmailResendCode);$('pelakEmailOtpChange').addEventListener('click',()=>{pelakEmailCloseCode();setAuthTab('email');$('email').focus();});$('pelakEmailOtpCode').addEventListener('input',e=>{const norm=pelakNormalizeCode(e.target.value);if(norm!==e.target.value)e.target.value=norm;});setAuthTab(PHONE_AUTH_READY?'phone':'email');pelakEmailRestorePending();await pelakLoadSdk();if(!window.supabase?.createClient){pelakPublicLoadState='error';msg('authMessage','ارتباط با سرویس ورود برقرار نشد. لطفاً صفحه را تازه‌سازی و دوباره تلاش کنید.','error');msg('publicMessage','سرویس آگهی‌ها موقتاً در دسترس نیست. لطفاً صفحه را تازه‌سازی کنید.','error');$('carsGrid').replaceChildren();$('refreshBtn').onclick=()=>location.reload();return;}try{db=window.supabase.createClient(SUPABASE_URL,KEY);window.dispatchEvent(new Event('pelak:db-ready'));}catch(e){pelakPublicLoadState='error';msg('authMessage','خطا در راه‌اندازی اتصال: '+errText(e),'error');msg('publicMessage','ارتباط با سرویس آگهی‌ها برقرار نشد. دوباره تلاش کنید.','error');$('carsGrid').replaceChildren();$('refreshBtn').onclick=()=>location.reload();return;}$('authBtn').onclick=async()=>{if(user){if(confirm('از حساب خارج می‌شوی؟')){try{await window.pelakBeforeLogoutPush?.();}catch(_e){}const {error}=await db.auth.signOut();if(error){window.pelakPushLogoutCancelled?.();msg('sellerMessage',errText(error),'error');}else{window.pelakPushLogoutComplete?.();}}}else{if(window.pelakNavigate)window.pelakNavigate('auth');else{$('sell').classList.remove('hidden');$('sell').scrollIntoView({behavior:'smooth'});}setTimeout(()=>{(PHONE_AUTH_READY?$('phoneNumber'):$('email')).focus({preventScroll:true});},100);}};$('listingForm').addEventListener('submit',saveListing);$('resetForm').onclick=()=>{if(window.pelakSavingListing)return;if(($('editingId').value||$('title').value||$('make').value||$('description').value||smartShots.length||window.pelakGalleryFiles?.().length)&&!confirm('اطلاعات واردشده در این فرم پاک شود؟ آگهی‌ها و پیش‌نویس‌های ثبت‌شده حذف نمی‌شوند.'))return;clearForm();};$('myRefresh').onclick=loadMine;$('searchBtn').onclick=()=>{renderPublic();$('cars').scrollIntoView({behavior:'smooth'});};$('refreshBtn').onclick=async()=>{const b=$('refreshBtn');if(b.disabled)return;b.disabled=true;b.textContent='در حال به‌روزرسانی…';try{const ok=await loadPublic();b.textContent=ok?'✓ '+publicRows.length+' آگهی دریافت شد':'خطا در دریافت آگهی‌ها';}catch(e){pelakPublicLoadState='error';msg('publicMessage','خطا: '+errText(e),'error');b.textContent='خطا در به‌روزرسانی';}finally{setTimeout(()=>{b.disabled=false;b.textContent='↻ تازه‌سازی آگهی‌ها';},2300);}};['makeFilter','countryFilter','statusFilter'].forEach(id=>$(id).addEventListener('change',renderPublic));$('searchText').addEventListener('input',renderPublic);db.auth.onAuthStateChange((_event,session)=>{user=session?.user||null;if(_event==='PASSWORD_RECOVERY')window.pelakPasswordRecoveryPending=true;updateAuth();if(_event==='PASSWORD_RECOVERY'){window.pelakResetRecoveryReady?.();return;}if(user&&(_event==='SIGNED_IN'||_event==='INITIAL_SESSION'))setTimeout(()=>{const sell=$('sell');if(user&&!window.pelakPasswordRecoveryPending&&sell&&!sell.classList.contains('hidden')&&sell.classList.contains('pelak-mode-auth'))pelakReturnHomeAfterLogin();},0);});window.pelakResetPublicFilters?.();const publicLoad=window.pelakVehicleFeedDeferred?Promise.resolve(false):window.pelakEnsureVehicleFeed();const {data}=await db.auth.getSession();user=data?.session?.user||null;if(user)pelakEmailCloseCode();updateAuth();await publicLoad;}init().catch(e=>{const n=document.getElementById('authMessage');if(n){n.textContent='خطا در راه‌اندازی سایت: '+(e?.message||String(e));n.className='notice error';}const grid=$('carsGrid');if(grid?.querySelector('.loading')){grid.replaceChildren();msg('publicMessage','راه‌اندازی سرویس آگهی‌ها ناموفق بود. صفحه را تازه‌سازی کنید.','error');$('refreshBtn').onclick=()=>location.reload();}});
 
 // Camera-first guided listing: photos stay local until explicit AI consent.
 const smartTranslations={
@@ -4281,6 +4291,7 @@ function show(view, options={}){
  if(view==='dealer-register'||view==='dealer-manage'){pelakDealerIntent=view==='dealer-manage'?'manage':'register';view='dealer';}
  if(!visible[view]||(view==='admin'&&!adminAllowed)||(view==='account'&&!document.documentElement.classList.contains('pelak-pwa-mode')))return false;
  if(view==='mine'&&(typeof user==='undefined'||!user))view='auth';
+ if(view!=='sell')window.pelakVehicleExitConfirmation?.();
  if(view==='auth'&&typeof user!=='undefined'&&user&&!window.pelakPasswordRecoveryPending)view='listings';
  // All entry points (homepage, drawer, PWA and deep link) preserve seller intent.
  if(view==='sell'&&!(typeof user!=='undefined'&&user))pelakRememberListingLogin({route:'sell'});
@@ -5472,6 +5483,12 @@ window.pelakOpenVipAssistant=pelakOpenVipLazily;
  const $=id=>document.getElementById(id);
  const form=$('listingForm'),parts=[...form.querySelectorAll('[data-pelak-step]')];
  const next=$('pelakStepNext'),back=$('pelakStepBack'),err=$('pelakStepError');
+ const confirmation=$('pelakVehicleConfirmation'),panel=$('sellerPanel');
+ window.pelakVehicleExitConfirmation=()=>{if(confirmation)confirmation.hidden=true;panel?.classList.remove('pelak-vehicle-confirmed');};
+ window.pelakVehicleShowConfirmation=message=>{msg('sellerMessage',message,'success');if(!confirmation||!panel)return;panel.classList.add('pelak-vehicle-confirmed');$('pelakVehicleConfirmationMessage').textContent=message;confirmation.hidden=false;$('pelakVehicleConfirmationTitle').focus({preventScroll:true});confirmation.scrollIntoView({block:'start'});};
+ $('pelakVehicleConfirmationMine')?.addEventListener('click',()=>{window.pelakVehicleExitConfirmation();window.pelakNavigate?.('mine');});
+ $('pelakVehicleConfirmationNew')?.addEventListener('click',()=>{window.pelakVehicleExitConfirmation();show(0);$('photos')?.focus();});
+ err.parentElement.before($('sellerMessage'));
  let step=0;
  // Keep the existing price currency conversion: input toman, database IRR in rial.
  function defaultToman(){for(const id of ['priceEntryUnit','priceSearchUnit']){const sel=$(id);if(!sel)continue;const opt=[...sel.options].find(o=>o.value==='toman');if(opt){opt.defaultSelected=true;sel.value='toman';sel.dispatchEvent(new Event('change',{bubbles:true}));}}}
@@ -5499,28 +5516,31 @@ window.pelakOpenVipAssistant=pelakOpenVipLazily;
  function check(s){const invalid=firstInvalid(s);if(!invalid){notice('');return true;}notice(invalid[1]);const el=invalid[0];el?.focus?.({preventScroll:true});return false;}
  function show(s){step=Math.max(0,Math.min(4,s));parts.forEach((p)=>{const on=Number(p.dataset.pelakStep)===step;p.hidden=!on;p.classList.toggle('is-active',on)});
   form.querySelectorAll('[data-step-indicator]').forEach((el,i)=>{el.classList.toggle('is-active',i===step);el.classList.toggle('is-done',i<step);if(i===step)el.setAttribute('aria-current','step');else el.removeAttribute('aria-current');});
-  back.hidden=step===0;next.hidden=step===4;next.textContent=step===0?'ادامه به مشخصات خودرو ←':'مرحله بعد ←';
+  back.hidden=step===0;next.hidden=step===4;next.textContent=step===0?'ادامه به مشخصات خودرو ←':step===3?'پیش‌نمایش آگهی ←':'مرحله بعد ←';
+  $('resetForm').hidden=step!==0;
   if(step===4)pelakShowSellerContact();
-  $('pelakStepIntro').textContent=['عکس‌ها هم‌زمان با تکمیل اطلاعات، خصوصی بارگذاری می‌شوند. اگر فعلاً عکس نداری، مشخصات را تکمیل و پیش‌نویس را ذخیره کن.','اطلاعات اصلی خودرو را وارد کنید.','قیمت، کشور و وضعیت خودرو را مشخص کنید.','توضیحات آگهی را بررسی کنید.',(window.pelakPublishedRevisionPaths?.($('editingId').value)?'تغییرات را برای بررسی ارسال کنید.':'پیش‌نویس را ذخیره کنید.')][step];
+  $('pelakStepIntro').textContent=['عکس‌ها هم‌زمان با تکمیل اطلاعات، خصوصی بارگذاری می‌شوند. اگر فعلاً عکس نداری، مشخصات را تکمیل و پیش‌نویس را ذخیره کن.','اطلاعات اصلی خودرو را وارد کنید.','قیمت، کشور و وضعیت خودرو را مشخص کنید.','توضیحات آگهی را بررسی کنید.',(window.pelakPublishedRevisionPaths?.($('editingId').value)?'پیش‌نمایش تغییرات را بررسی و ارسال کنید.':'پیش‌نمایش را بررسی کن و برای بررسی مدیر ارسال کن.')][step];
   $('pelakTomanNote').innerHTML=$('currency').value==='IRR'?'برای قیمت‌های ایران مبلغ را به <strong>تومان</strong> وارد کنید. قیمت توافقی هم امکان‌پذیر است.':'قیمت با ارز انتخابی ثبت می‌شود. تبدیل ارز به تومان فقط با نرخ روز معتبر امکان‌پذیر است.';
-  if(step===3){const price=$('priceNegotiable').checked?'توافقی':$('price').value+' '+($('currency').value==='IRR'?'تومان':$('currency').value);
-   $('pelakListingSummary').textContent='خلاصه: '+[$('make').value,$('model').value,$('trim').value,window.pelakModelYearText($('year').value,$('make').value)].filter(Boolean).join(' ')+' | قیمت: '+price+' | '+$('country').value;}
+  if(step===4){const price=$('priceNegotiable').checked?'توافقی':$('price').value+' '+($('currency').value==='IRR'?'تومان':$('currency').value);
+   const vehicle=[$('make').value,$('model').value,$('trim').value,window.pelakModelYearText($('year').value,$('make').value)].filter(Boolean).join(' ');
+   const labels=[['وضعیت تحویل','vehicleStatus'],['وضعیت بدنه','pelak_body_condition'],['وضعیت فنی','pelak_technical_condition'],['بیمه بدنه','pelak_comprehensive_insurance'],['بیمه شخص ثالث','pelak_third_party_insurance']].map(([label,id])=>$(id)?.value?label+': '+($(id).selectedOptions?.[0]?.textContent||''):'');
+   $('pelakListingSummary').textContent=[$('title').value.trim(),vehicle,'قیمت: '+price,'موقعیت: '+[$('country').value,$('city').value].filter(Boolean).join('، '),$('mileage').value?'کارکرد: '+$('mileage').value+' کیلومتر':'',...labels,$('description').value.trim()].filter(Boolean).join('\n');
+   window.pelakVehiclePaintReviewPhotos?.();}
   notice('');
   window.pelakSaleFunnel?.stage(step);
  }
- function move(n){if(n>step){if(!check(step))return;}show(n);try{form.querySelector('.pelak-step-header').scrollIntoView({behavior:'smooth',block:'start'});}catch(_){}}
+ function move(n){if(window.pelakSavingListing)return;if(n>step){if(!check(step))return;}$('sellerMessage').classList.add('hidden');show(n);try{form.querySelector('.pelak-step-header').scrollIntoView({behavior:'smooth',block:'start'});}catch(_){}}
  next.addEventListener('click',()=>move(step+1));back.addEventListener('click',()=>move(step-1));
  form.addEventListener('submit',e=>{
   if(step!==4){e.preventDefault();e.stopImmediatePropagation();move(Math.min(4,step+1));return;}
   for(const s of [1,2,3]){if(firstInvalid(s)){e.preventDefault();e.stopImmediatePropagation();show(s);check(s);return;}}
  },true);
  form.addEventListener('invalid',e=>{const part=e.target.closest('[data-pelak-step]');if(part&&Number(part.dataset.pelakStep)!==step)show(Number(part.dataset.pelakStep));notice(firstInvalid(step)?.[1]||e.target.validationMessage||'این فیلد اجباری را کامل کن.');},true);
- $('resetForm').addEventListener('click',()=>{defaultToman();show(0);});
  form.addEventListener('reset',()=>setTimeout(()=>{defaultToman();show(0);},0));
  $('currency').addEventListener('change',()=>{if($('currency').value==='IRR')defaultToman();$('pelakTomanNote').textContent=$('currency').value==='IRR'?'مبلغ به تومان وارد می‌شود.':'قیمت در ارز انتخابی ثبت می‌شود؛ تبدیل به تومان نیازمند نرخ روز معتبر است.';});
  // Preserve the existing editListing() behavior while opening edits at step one.
  window.pelakShowListingStep=s=>show(s===1?0:s);
- window.pelakAdvanceListingIntake=()=>show(1);
+ window.pelakAdvanceListingIntake=()=>{window.pelakVehicleExitConfirmation?.();show(1);};
  show(0);
  const shade=$('pelakResetShade'),resume=$('pelakResumeReset'),request=$('pelakResetRequestPane'),codePane=$('pelakResetCodePane'),change=$('pelakResetChangePane'),feedback=$('pelakResetFeedback');
  let resetStage='request',resetEmail='',recoveryAuthorized=false,resetCodeResendUntil=0,resetCodeTimer=null,resetVerificationInProgress=false;
@@ -7146,6 +7166,7 @@ async function saveLocal(){
 window.pelakVehicleDraftFlush=saveLocal;
 // A new photo-first intake must not overwrite an existing local draft or editor.
 window.pelakApplyListingIntake=async intake=>{
+ window.pelakVehicleExitConfirmation?.();
  const actor=user?.id;if(!actor||intake?.owner!==actor)throw Error('ابتدا وارد حساب پلاک شو.');
  await authCheck();if(uid!==actor||user?.id!==actor||!recovery||loading)throw Error('در حال بررسی پیش‌نویس؛ دوباره تلاش کن.');
  const cached=await recovery.load();if(uid!==actor||user?.id!==actor)throw Error('حساب کاربری تغییر کرد.');
@@ -7570,7 +7591,7 @@ function install(){
  const entries=new Map(),replacements=new Map(),previews=new Map();let running=0,files=[],account=owner(),boundDb=null,selectionError='';
  const selected=()=>files;
  const signature=f=>[f.name,f.size,f.lastModified,f.type].join('|');
- const savedGrid=document.getElementById('pelakSavedPhotoGrid');
+ const savedGrid=document.getElementById('pelakSavedPhotoGrid'),reviewGrid=document.getElementById('pelakVehicleReviewPhotos');
  const editId=()=>document.getElementById('editingId')?.value;
  const revisionPaths=()=>window.pelakPublishedRevisionPaths?.(editId());
  const savedPaths=()=>{const rev=revisionPaths();if(Array.isArray(rev))return rev;const uid=owner(),row=uid&&myRows.find(r=>r.id===editId()&&r.user_id===uid);return Array.isArray(row?.image_paths)?row.image_paths:[];};
@@ -7611,7 +7632,7 @@ function install(){
     const request=Promise.resolve().then(()=>bucket().createSignedUrl(path,600)).then(({data})=>data?.signedUrl||null).catch(()=>null);
     previews.set(path,request);
    }
-   previews.get(path).then(url=>{if(uid!==owner()||id!==editId()||!box.isConnected)return;if(url){image.addEventListener('error',()=>{image.hidden=true;if(!pending)note.textContent='پیش‌نمایش در دسترس نیست';});image.src=url;image.hidden=false;}else if(!pending)note.textContent='پیش‌نمایش در دسترس نیست';});
+   previews.get(path).then(url=>{if(uid!==owner()||id!==editId()||!box.isConnected)return;if(url){image.addEventListener('load',()=>{image.hidden=false;});image.addEventListener('error',()=>{image.hidden=true;if(!pending)note.textContent='پیش‌نمایش در دسترس نیست';});image.src=url;}else if(!pending)note.textContent='پیش‌نمایش در دسترس نیست';});
   });
  }
  window.pelakRefreshSavedPhotos=()=>{previews.clear();savedPhotos();paint();};
@@ -7634,6 +7655,31 @@ function install(){
  if(skip)skip.addEventListener('click',()=>{selectionError='';if(!files.length)input.value='';paint();});
  const validFile=f=>String(f.type||'').startsWith('image/')||/\.(jpe?g|png|webp|heic|heif)$/i.test(f.name);
  const objectUrl=f=>{try{return URL.createObjectURL(f)}catch(_){return null}};
+ function previewTile(src,label){
+  const box=el('div','pelak-vehicle-review-photo'),img=el('img'),fallback=el('small','pelak-photo-preview-fallback','پیش‌نمایش عکس در حال آماده‌سازی است.');
+  img.alt='عکس آگهی';img.hidden=true;fallback.hidden=false;img.addEventListener('load',()=>{img.hidden=false;fallback.hidden=true;});img.addEventListener('error',()=>{img.hidden=true;fallback.hidden=false;fallback.textContent='پیش‌نمایش در دسترس نیست.';});
+  const update=value=>{if(!value)return;img.hidden=true;fallback.hidden=false;img.src=value;};
+  update(src);box.append(img,fallback,el('small','',label));return {box,update,fallback};
+ }
+ function paintReview(){
+  if(!reviewGrid||reviewGrid.closest('[data-pelak-step]')?.hidden)return;
+  const uid=owner(),id=editId();if(!uid){reviewGrid.replaceChildren();return;}
+  const existing=savedPaths(),chosen=files.filter(f=>entries.get(f)?.owner===uid),label=f=>lang()[{queued:6,preparing:7,uploading:8,uploaded:9,failed:10}[entries.get(f)?.state]||6];
+  const nodes=[];
+  const queuedTile=f=>previewTile(entries.get(f)?.preview,label(f)).box;
+  for(const path of existing){
+   const replacement=chosen.find(f=>replacements.get(f)===path);
+   if(replacement){nodes.push(queuedTile(replacement));continue;}
+   const tile=previewTile(null,'عکس ذخیره‌شده');nodes.push(tile.box);
+   if(!validSavedPath(path)){tile.fallback.textContent='پیش‌نمایش در دسترس نیست.';continue;}
+   if(!previews.has(path))previews.set(path,Promise.resolve().then(()=>bucket().createSignedUrl(path,600)).then(({data})=>data?.signedUrl||null).catch(()=>null));
+   previews.get(path).then(url=>{if(uid!==owner()||id!==editId()||!tile.box.isConnected)return;if(url)tile.update(url);else tile.fallback.textContent='پیش‌نمایش در دسترس نیست.';});
+  }
+  for(const src of smartShots)nodes.push(previewTile(src,'عکس انتخاب‌شده').box);
+  for(const f of chosen)if(!replacements.has(f))nodes.push(queuedTile(f));
+  reviewGrid.replaceChildren(...(nodes.length?nodes:[el('p','hint','عکسی انتخاب نشده است؛ فقط ذخیرهٔ پیش‌نویس ممکن است.')]));
+ }
+ window.pelakVehiclePaintReviewPhotos=paintReview;
  function paint(){
   const t=lang(),active=files.map(f=>entries.get(f)).filter(Boolean);
   const progress=files.length?t[11]+': '+active.filter(e=>e.state==='uploaded').length+' / '+files.length+' — '+(files.length+previous()-replacements.size+smartShots.length)+' / 8':(previous()+smartShots.length)+' / 8';
@@ -7641,15 +7687,18 @@ function install(){
   if(skip)skip.hidden=!selectionError||!!files.length;
   for(const e of active){
    if(e.label)e.label.textContent=t[{queued:6,preparing:7,uploading:8,uploaded:9,failed:10}[e.state]||6];
+   if(e.image&&e.preview&&e.displayedPreview!==e.preview){e.displayedPreview=e.preview;e.image.hidden=true;e.fallback.hidden=false;e.image.src=e.preview;}
    if(e.retry){
     e.retry.hidden=e.state!=='failed'||e.claimed;
     e.retry.disabled=navigator.onLine===false;
     e.retry.textContent=t[12];
    }
   }
+  paintReview();
  }
  function release(e){
   if(e.preview)URL.revokeObjectURL(e.preview);
+  if(e.rawPreview&&e.rawPreview!==e.preview)URL.revokeObjectURL(e.rawPreview);
   e.removed=true;
   if(!e.claimed&&!e.pending&&e.path&&e.owner===owner())void clean(e);
  }
@@ -7661,16 +7710,17 @@ function install(){
   for(const f of currentFiles){
    let e=entries.get(f);
    if(!e){
-    e={file:f,owner:owner(),state:'queued',claimed:false,removed:false,preview:objectUrl(f),path:null,safe:null,uploaded:false,attempted:false,pending:null};
+    const rawPreview=objectUrl(f);e={file:f,owner:owner(),state:'queued',claimed:false,removed:false,preview:rawPreview,rawPreview,path:null,safe:null,uploaded:false,attempted:false,pending:null};
     entries.set(f,e);
    }
    if(!e)continue;
    const box=el('div');box.style.cssText='min-width:0;border:1px solid #dfe4ec;border-radius:10px;padding:5px';
    const im=el('img');im.alt=lang()[14];im.style.cssText='width:100%;height:78px;object-fit:cover;border-radius:6px';
    const fallback=el('small','pelak-photo-preview-fallback',f.name);
-   fallback.hidden=!!e.preview;im.hidden=!e.preview;
+   fallback.hidden=false;im.hidden=true;
+   im.addEventListener('load',()=>{im.hidden=false;fallback.hidden=true;});
    im.addEventListener('error',()=>{im.hidden=true;fallback.hidden=false;});
-   if(e.preview)im.src=e.preview;e.label=el('small');const remove=el('button','btn outline mini',({fa:'حذف',en:'Remove',ar:'حذف',ka:'წაშლა'})[document.documentElement.lang]||'حذف');remove.type='button';remove.setAttribute('aria-label',remove.textContent+' '+f.name);remove.addEventListener('click',()=>{if(window.pelakSavingListing||e.claimed)return;filesRemove(f)});const actions=el('div','pelak-photo-actions'),replace=el('button','btn outline mini',({fa:'جایگزینی',en:'Replace',ar:'استبدال',ka:'ჩანაცვლება'})[document.documentElement.lang]||'جایگزینی'),picker=el('input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true;replace.type='button';replace.setAttribute('aria-label',replace.textContent+' '+f.name);
+   if(e.preview)im.src=e.preview;e.image=im;e.fallback=fallback;e.displayedPreview=e.preview;e.label=el('small');const remove=el('button','btn outline mini',({fa:'حذف',en:'Remove',ar:'حذف',ka:'წაშლა'})[document.documentElement.lang]||'حذف');remove.type='button';remove.setAttribute('aria-label',remove.textContent+' '+f.name);remove.addEventListener('click',()=>{if(window.pelakSavingListing||e.claimed)return;filesRemove(f)});const actions=el('div','pelak-photo-actions'),replace=el('button','btn outline mini',({fa:'جایگزینی',en:'Replace',ar:'استبدال',ka:'ჩანაცვლება'})[document.documentElement.lang]||'جایگزینی'),picker=el('input');picker.type='file';picker.accept='image/*,.heic,.heif';picker.hidden=true;replace.type='button';replace.setAttribute('aria-label',replace.textContent+' '+f.name);
    replace.addEventListener('click',()=>{if(!window.pelakSavingListing&&!e.claimed&&files.includes(f)&&e.owner===owner()){picker.value='';picker.click();}});
    picker.addEventListener('change',()=>{const newFile=Array.from(picker.files||[])[0];if(!newFile||window.pelakSavingListing||e.claimed||!files.includes(f)||e.owner!==owner())return;if(newFile.size>10485760||(!String(newFile.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(newFile.name))){status.textContent='عکس معتبر تا ۱۰ مگابایت انتخاب کنید.';return;}if(files.some(x=>x!==f&&signature(x)===signature(newFile))){status.textContent='این عکس قبلاً انتخاب شده است.';return;}if(replacements.has(f)){replacements.set(newFile,replacements.get(f));replacements.delete(f);}files=files.map(x=>x===f?newFile:x);sync();});
    e.retry=el('button','btn outline mini pelak-photo-retry',lang()[12]);e.retry.type='button';e.retry.hidden=true;
@@ -7696,7 +7746,7 @@ function install(){
   try{
    if(e.file.size>10485760)throw Error('size');
    if(!String(e.file.type||'').startsWith('image/')&&!/\.(jpe?g|png|webp|heic|heif)$/i.test(e.file.name))throw Error('type');
-   if(!e.safe)e.safe=await pelakPrepareDraftImage(e.file);
+   if(!e.safe){e.safe=await pelakPrepareDraftImage(e.file);if(!e.removed&&e.owner===owner()&&e.safe!==e.file){const prepared=objectUrl(e.safe);if(prepared)e.preview=prepared;}paint();}
    if(e.safe.size>10485760)throw Error('size');
    if(navigator.onLine===false){e.state='queued';return;}
    if(e.removed||e.owner!==owner())return;
