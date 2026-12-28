@@ -84,7 +84,7 @@ jobs:
         run: |
           qa_db="$(jq -er .DB_URL "$RUNNER_TEMP/supabase-garage-local.json")"
           [[ "$qa_db" == postgresql://*@127.0.0.1:54322/postgres ]]
-          psql "$qa_db" -v ON_ERROR_STOP=1 -f staging/garage/real-stack-fixture.sql -f staging/garage/stage75-garage.sql -c "NOTIFY pgrst, 'reload schema';"
+          psql "$qa_db" -v ON_ERROR_STOP=1 -f staging/garage/real-stack-fixture.sql -f staging/garage/stage75-garage.sql -f staging/garage/stage75-garage-date-tehran.sql -c "NOTIFY pgrst, 'reload schema';"
           mkdir "$RUNNER_TEMP/garage-qa-media"
           command -v ffmpeg >/dev/null || { sudo apt-get -qq update; sudo apt-get -qq install ffmpeg; }
           ffmpeg -y -loglevel error -f lavfi -i 'color=c=white:size=128x96' -frames:v 1 -threads 1 "$RUNNER_TEMP/garage-qa-media/raw.jpg"

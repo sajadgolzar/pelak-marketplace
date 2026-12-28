@@ -95,7 +95,7 @@ try{
  assert.equal(await vp.locator('#pelakRealCategoryTabs button').count(),6);
  assert.equal(await vp.locator('#pelakRealCategoryTabs [data-category=motor]').count(),0);
  await vp.locator('#pelakRealCategoryTabs [data-category=auto]').click();
- assert.equal(await vp.locator('#pelakRealCategoryTabs [data-category=auto]').innerText(),'وسایل نقلیه');
+ assert.equal((await vp.locator('#pelakRealCategoryTabs [data-category=auto]').innerText()).trim(),'وسایل نقلیه');
  const expectedVehicles=await vp.evaluate(()=>window.expected('',[],'vehicles'));
  const vgrid=vp.locator('.pelak-unified-ad-feed'),vmore=vgrid.locator('xpath=following-sibling::button[1]');
  await vgrid.locator('[data-pelak-all-id]').first().waitFor();
