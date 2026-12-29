@@ -105,11 +105,26 @@ def render(name, groups, day, label):
         prices = [v for _, v in rows]
         lo, hi = min(prices), max(prices)
         value = f'<bdi>{amount(lo)}</bdi>' + (f' تا <bdi>{amount(hi)}</bdi>' if hi != lo else '') + ' تومان'
-        trims = '، '.join(escape(t) for t, _ in sorted(rows))
         calendar = 'شمسی' if year < 1700 else 'میلادی'
         out += (f'<li id="price-year-{year}"><strong>قیمت {escape(name)} مدل {fa(year)} ({calendar}):</strong> '
-                f'{value}<br><small>تیپ‌های دارای قیمت: {trims}</small></li>')
-    return out + '</ul><p class="hint">بازه بین کمترین و بیشترین قیمت تیپ‌های ثبت‌شدهٔ همان سال است؛ قیمت دقیق هر تیپ در جدول بالا قرار دارد. برای کارکرده، تخمین همان تیپ را انتخاب کن.</p></section>'
+                f'{value}')
+        if len(rows) == 1:
+            # The range above is already the exact price of this one trim.
+            out += f'<br><small>تیپ‌های دارای قیمت: {escape(rows[0][0])}</small>'
+        else:
+            # Native disclosure keeps the year summary compact alongside the
+            # interactive table. The exact prices remain in the initial HTML,
+            # usable without JavaScript and tied to the same dated snapshot.
+            out += (f'<details class="year-trim-prices"><summary>قیمت دقیق {fa(len(rows))} تیپ مدل {fa(year)}</summary>'
+                    '<ul>')
+            for trim, price in sorted(rows, key=lambda pair: (pair[1], pair[0])):
+                out += f'<li data-price-trim>{escape(trim)}: <bdi>{amount(price)}</bdi> تومان</li>'
+            out += '</ul></details>'
+        out += '</li>'
+    hint = ('بازه بین کمترین و بیشترین قیمت تیپ‌های ثبت‌شدهٔ همان سال است؛ قیمت دقیق هر تیپ را در فهرست زیر همان سال باز کن. '
+            'برای تخمین کارکرده، جدول تازه بالای این بخش را بررسی کن.' if any(len(rows) > 1 for rows in groups.values()) else
+            'بازه بین کمترین و بیشترین قیمت تیپ‌های ثبت‌شدهٔ همان سال است؛ قیمت دقیق هر تیپ در جدول بالا قرار دارد. برای کارکرده، تخمین همان تیپ را انتخاب کن.')
+    return out + '</ul><p class="hint">' + hint + '</p></section>'
 
 
 def metadata(name, groups):

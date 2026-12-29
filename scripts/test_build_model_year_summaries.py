@@ -50,6 +50,18 @@ class YearSummaries(unittest.TestCase):
         self.assertIn('۱۴۰۴ و ۱۴۰۵',m.metadata('کوییک',groups)[0])
         self.assertNotIn('۱۴۰۴',m.metadata('کوییک',{1405:[('S',1)]})[0])
 
+    def test_exact_trim_prices_are_available_without_javascript(self):
+        groups={1405:[('S',800_000_000),('GX-L',900_000_000),('RS',800_000_000)],1404:[('S',700_000_000)]}
+        html=m.render('کوییک',groups,DAY,'۸ دی ۱۴۰۵')
+        self.assertIn('<summary>قیمت دقیق ۳ تیپ مدل ۱۴۰۵</summary>',html)
+        self.assertEqual(html.count('<li data-price-trim>'),3)
+        for trim, price in groups[1405]:
+            self.assertIn(f'<li data-price-trim>{trim}: <bdi>{m.amount(price)}</bdi> تومان</li>',html)
+        self.assertIn('<small>تیپ‌های دارای قیمت: S</small>',html)
+        self.assertNotIn('قیمت دقیق ۱ تیپ مدل ۱۴۰۴',html)
+        self.assertNotIn('<script',html)
+        self.assertNotIn('<details',m.render('کوییک',{},DAY,'۸ دی'))
+
     def test_actual_pages_reproduce_and_preserve_distinct_207_and_dena(self):
         snapshot=json.loads((ROOT/'pelak-market-snapshot.json').read_text())
         day=m.local_date(snapshot['fetchedAt'])
@@ -66,8 +78,17 @@ class YearSummaries(unittest.TestCase):
             self.assertEqual(html.count(m.START),1,slug)
             self.assertEqual(html.count('<!--MARKET_START-->'),1,slug)
             self.assertEqual(html.count('id="market-content"'),1,slug)
-            for year in groups[slug]:
+            from html import escape
+            for year, rows in groups[slug].items():
                 self.assertEqual(html.count(f'id="price-year-{year}"'),1,slug)
+                block=html.split(f'id="price-year-{year}"',1)[1].split('</li>',1)[0]
+                if len(rows)>1:
+                    block=html.split(f'id="price-year-{year}"',1)[1].split('</details>',1)[0]
+                    self.assertEqual(block.count('<li data-price-trim>'),len(rows),slug)
+                    for trim, price in rows:
+                        self.assertIn(f'<li data-price-trim>{escape(trim)}: <bdi>{m.amount(price)}</bdi> تومان</li>',block,(slug,year,trim))
+                else:
+                    self.assertNotIn('<details',block,slug)
         self.assertIn('<!--207_SUMMARY_START-->',pages['peugeot-207'])
         self.assertIn('صفر و کارکرده؛ دنده‌ای و اتوماتیک',pages['peugeot-207'])
         self.assertIn('<!--DENA_SUMMARY_START-->',(ROOT/'prices/dena-plus/index.html').read_text())
