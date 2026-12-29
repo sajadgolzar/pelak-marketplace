@@ -83,6 +83,11 @@ def observed(snapshot, day, models):
 
 
 def year_text(years):
+    # Imported and locally assembled variants may coexist in one source family.
+    solar = [y for y in years if y < 1700]
+    gregorian = [y for y in years if y >= 1700]
+    if solar and gregorian:
+        return year_text(solar) + ' شمسی، ' + year_text(gregorian) + ' میلادی'
     labels = [fa(y) for y in sorted(years)]
     return ' و '.join(('، '.join(labels[:-1]), labels[-1])) if len(labels) > 1 else (labels[0] if labels else '')
 
