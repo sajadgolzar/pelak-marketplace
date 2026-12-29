@@ -114,7 +114,8 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
   const active=capabilities.public.includes(category)||capabilities.privateDrafts?.includes(category)||(['jobs','lost_items','lost_documents','roommates'].includes(category)&&capabilities.public.includes('newspaper'));
   const validPanel=panel==='listing'||panel==='store'&&['motor','parts','business','property'].includes(category);
   if(!active||!validPanel||!['offer','wanted'].includes(initialIntent)||!['','goods','services','business','parts'].includes(marketGroup??''))return false;
-  nav?.('listings',{noHistory:true,scroll:false});close();modal('owner',category,initialIntent,panel,true,marketGroup??'');return true;
+  if(category==='business'&&panel==='store'&&initialIntent==='offer'){win.location.assign('/businesses/?register=1');return true;}
+  nav?.('listings',{noHistory:true,scroll:false});select('all',null,null,'',{},false);modal('owner',category,initialIntent,panel,true,marketGroup??'');return true;
  };
  win.pelakResumeCategoryAfterLogin=resumeAfterLogin;
  if(win.pelakDeferredCategoryLogin){const intent=win.pelakDeferredCategoryLogin;delete win.pelakDeferredCategoryLogin;queueMicrotask(()=>resumeAfterLogin(intent));}
