@@ -5,3 +5,20 @@ for(const t of tools)test(`reject invalid missing/negative/overflow: ${t.id}`,()
 test('Persian Arabic numerals and strict separators',()=>{for(const text of ['۱۲۳٬۴۵۶٫۵','123,456.5','١٢٣ ٤٥٦٫٥','۱۲۳۴۵۶٫۵'])assert.equal(parseNumber(text),123456.5);for(const text of ['','1e9','--2','12,3','1 2','Infinity','NaN','0x10','۱٫۲٫۳'])assert.ok(Number.isNaN(parseNumber(text)));assert.equal(formatValue(123456,'تومان'),'۱۲۳٬۴۵۶');});
 test('negative rent, gain disguised as damage, zero denominators and excessive results rejected',()=>{assert.throws(()=>calculate('rent-conversion',{deposit:100,rent:0,rate:3,target:110}));assert.throws(()=>calculate('car-depreciation',{before:100,after:120}));assert.throws(()=>calculate('property-unit-price',{total:100,area:0}));assert.throws(()=>calculate('investment-return',{capital:1e15,rate:1000,years:100}));});
 test('all published routes unique, canonical, sitemap present; unverified rates absent',()=>{const sitemap=fs.readFileSync('sitemap.xml','utf8');const ids=tools.map(t=>t.id);assert.equal(new Set(ids).size,20);for(const id of ids){const html=fs.readFileSync(`tools/${id}/index.html`,'utf8');assert.ok(html.includes(`rel="canonical" href="https://pelakauto.ir/tools/${id}/"`));assert.ok(html.includes('راهنمای محاسبه'));assert.ok(html.includes('data-page-tool="'+id+'"'));assert.ok(sitemap.includes(`https://pelakauto.ir/tools/${id}/`));}for(const t of heldTools){assert.ok(!fs.existsSync(`tools/${t.id}/index.html`));assert.ok(!sitemap.includes(`/tools/${t.id}/`));}});
+test('property search metadata and static examples agree with calculator results',()=>{
+ const ids=['rent-conversion','property-unit-price','property-total-price','rent-yield','mortgage-installment'];
+ const titles=['محاسبه آنلاین تبدیل رهن و اجاره و رهن کامل','محاسبه آنلاین قیمت هر متر مربع ملک و آپارتمان','محاسبه آنلاین قیمت کل ملک با قیمت هر متر مربع','محاسبه بازده اجاره ملک؛ درصد سود اجاره سالانه','محاسبه آنلاین اقساط وام مسکن و مجموع بازپرداخت'];
+ for(const [i,id] of ids.entries()){
+  const html=fs.readFileSync(`tools/${id}/index.html`,'utf8');
+  assert.ok(html.includes(`<title>${titles[i]} | پلاک</title>`));
+  assert.ok(html.includes(`<h1>${titles[i]}</h1>`));
+  assert.ok(html.includes(`property="og:title" content="${titles[i]} | پلاک"`));
+  assert.equal((html.match(/class="tool-worked-example"/g)||[]).length,1);
+  const example=html.match(/<section class="tool-worked-example">([\s\S]*?)<\/section>/)[1];
+  for(const r of calculate(id,cases.find(c=>c[0]===id)[1])) assert.ok(example.includes(`${r.label}: <strong>${formatValue(r.value,r.unit)} ${r.unit}</strong>`));
+  assert.ok(!html.includes('content="noindex'));
+ }
+ const center=fs.readFileSync('tools/index.html','utf8');
+ for(const id of ['property','finance']) assert.ok(center.includes(`data-section="${id}" id="${id}-tools"`));
+ for(const [path,anchor] of [['property','property'],['businesses','finance'],['services','finance']]) assert.ok(fs.readFileSync(`${path}/index.html`,'utf8').includes(`href="/tools/#${anchor}-tools"`));
+});
