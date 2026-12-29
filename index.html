@@ -4282,8 +4282,7 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
    const arrow=showSuggestionsWhenEmpty?input.closest('.field')?.querySelector('#pelakOpenBrandPicker'):null;
    const hide=()=>{clearTimeout(timer);menu.hidden=true;menu.replaceChildren();matches=[];input.setAttribute('aria-expanded','false');arrow?.setAttribute('aria-expanded','false');};
    const refresh=(all=false)=>{
-     const brands=showSuggestionsWhenEmpty?searchableRows().filter(r=>r.kind==='brand'):[];
-     const allBrands=()=>[{make:'',model:'',trim:'',kind:'brand',path:'همه برندها'},...brands];
+     const allBrands=()=>[{make:'',model:'',trim:'',kind:'brand',path:'همه برندها'},...searchableRows().filter(r=>r.kind==='brand')];
      matches=all&&showSuggestionsWhenEmpty?allBrands():input.value.trim()?matching(input.value,showSuggestionsWhenEmpty?150:10):(showSuggestionsWhenEmpty?allBrands():[]);
      menu.replaceChildren();
      if(!matches.length){hide();return;}
@@ -4299,7 +4298,9 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
      menu.hidden=false;input.setAttribute('aria-expanded','true');arrow?.setAttribute('aria-expanded','true');
    };
    input.setAttribute('autocomplete','off');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
-   input.addEventListener('input',()=>{if(composing)return;clearTimeout(timer);timer=setTimeout(refresh,75);});
+   // The inline advanced picker must not replace a result while the user is tapping it.
+   // Its bounded list updates synchronously; the separate quick-search suggestions remain debounced.
+   input.addEventListener('input',()=>{if(composing)return;clearTimeout(timer);if(showSuggestionsWhenEmpty)refresh();else timer=setTimeout(refresh,75);});
    input.addEventListener('compositionstart',()=>{composing=true;clearTimeout(timer);});
    input.addEventListener('compositionend',()=>{composing=false;clearTimeout(timer);refresh();});
    input.addEventListener('focus',()=>{if(input.value.trim()||showSuggestionsWhenEmpty)refresh();});
