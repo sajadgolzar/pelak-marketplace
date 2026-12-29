@@ -153,3 +153,45 @@ test('each expanded price guide preserves the common entry bridge; Lumiere stays
  assert.ok(camry.includes('rel="canonical" href="https://pelakauto.ir/prices/toyota-camry/"'));
  assert.ok(camry.includes(ENTRY_BRIDGE));
 });
+
+test('model directory matches Persian/Arabic digits, half-spaces, brand and Latin slugs',async()=>{
+ const {matchesDirectory,mountDirectory}=await import('../pelak-model-directory.mjs');
+ assert.ok(matchesDirectory('پژو ۲۰۷ ایران خودرو peugeot-207','پژو 207'));
+ assert.ok(matchesDirectory('پژو ۲۰۷ ایران خودرو peugeot-207','پژو ٢٠٧'));
+ assert.ok(matchesDirectory('کی‌ام‌سی X5 کی ام سی kmc-x5','كي ام سي x5'));
+ assert.ok(matchesDirectory('کی‌ام‌سی X5 کی ام سی kmc-x5','kmc x5'));
+ assert.ok(!matchesDirectory('ام‌وی‌ام X5 ام وی ام mvm-x5','kmc x5'));
+ assert.ok(matchesDirectory('تویوتا لندکروزر toyota-land-cruiser','لند کروزر'));
+ const elements=[{dataset:{directorySearch:'پژو ۲۰۷ Peugeot-207'}},{dataset:{directorySearch:'کی‌ام‌سی X5 KMC-X5'}}];
+ let onInput;
+ const input={value:'',addEventListener:(event,fn)=>{assert.equal(event,'input');onInput=fn;}};
+ const controls={hidden:true},status={},empty={hidden:true};
+ const map={'[data-directory-controls]':controls,'[data-directory-input]':input,'[data-directory-status]':status,'[data-directory-empty]':empty};
+ mountDirectory({querySelector:key=>map[key],querySelectorAll:()=>elements});
+ assert.equal(controls.hidden,false);
+ assert.equal(elements.filter(e=>!e.hidden).length,2);
+ input.value='207';onInput();assert.equal(elements[0].hidden,false);assert.equal(elements[1].hidden,true);
+ input.value='not-a-real-model';onInput();assert.equal(empty.hidden,false);
+ input.value='';onInput();assert.equal(empty.hidden,true);assert.ok(elements.every(e=>!e.hidden));
+});
+
+test('both price hubs contain a single crawlable complete model directory before long tables/cards',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const {MODELS}=await import('../pelak-market-view.mjs');
+ const start='<!--MODEL_PRICE_DIRECTORY_START-->',end='<!--MODEL_PRICE_DIRECTORY_END-->';
+ for(const path of ['prices/index.html','car-guide/index.html']){
+  const html=await read(path);
+  assert.equal(html.split(start).length,2,path);
+  assert.equal(html.split(end).length,2,path);
+  const zone=html.split(start)[1].split(end)[0];
+  assert.equal((zone.match(/data-directory-item /g)||[]).length,MODELS.length,path);
+  for(const [slug] of MODELS) assert.equal(zone.split('href="/prices/'+slug+'/"').length,2,slug);
+  assert.equal(html.split('/pelak-model-directory.css?v=1').length,2);
+  assert.equal(html.split('/pelak-model-directory.mjs?v=1').length,2);
+  if(path==='prices/index.html'){
+   assert.ok(html.indexOf(end)<html.indexOf('<section id="daily-prices">'));
+   assert.ok(!html.includes('<!--EXPANDED_PRICE_GUIDES_START-->'));
+  }else assert.ok(html.indexOf(end)<html.indexOf('class="cards"'));
+ }
+});
