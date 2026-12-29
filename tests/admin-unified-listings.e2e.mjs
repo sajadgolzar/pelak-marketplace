@@ -17,7 +17,7 @@ try{
   const car=(id,status)=>({id,title:'خودرو '+id,listing_status:status,image_paths:[]});
   const cars=[...Array.from({length:15},(_,i)=>car('car-'+i,'published')),car('old-car','archived'),car('sold-car','sold'),car('pending-car','draft')];
   const cat=(id,category,status,publication=false)=>({id,title:'آگهی '+id,category,status,publication:publication?{id}:null,details:'{"متن آگهی":"نمونه خصوصی"}',photo_paths:[],created_at:'2026-12-29',city:'رشت'});
-  const cats=[...Array.from({length:17},(_,i)=>cat('category-'+i,i%2?'services':'property','approved',true)),cat('pending-property','property','pending'),cat('draft-motor','motor','draft'),cat('returned','services','returned'),cat('expired','property','approved'),cat('sold-service','services','sold')];
+  const cats=[...Array.from({length:17},(_,i)=>cat('category-'+i,i%2?'services':'property','approved',true)),cat('pending-property','property','pending'),cat('draft-motor','motor','draft'),cat('returned','services','returned'),cat('expired','property','approved'),cat('sold-service','services','sold'),cat('removed-by-admin','property','rejected')];
   const filtered=(status)=>cars.filter(x=>status==='pending'?x.id==='pending-car':x.listing_status===status);
   window.db={auth:{onAuthStateChange(){return{};}},storage:{from:()=>({})},
    rpc:async(name,args)=>{
@@ -36,7 +36,7 @@ try{
     const q={select:(s,o)=>(select=s,head=!!o?.head,q),
      in:(k,v)=>(rows=rows.filter(x=>v.includes(x[k])),q),eq:(k,v)=>(rows=rows.filter(x=>x[k]===v),q),
      not:(k,op,value)=>{if(!select.includes('publication:')||op!=='is'||value!==null)throw Error('invalid publication filter');rows=rows.filter(x=>x[k]!==null);return q;},
-     or:s=>{if(s!=='status.eq.sold,and(status.eq.approved,publication.is.null)'||!select.includes('publication:'))throw Error('invalid archive filter');rows=rows.filter(x=>x.status==='sold'||x.status==='approved'&&!x.publication);return q;},
+     or:s=>{if(s!=='status.in.(sold,rejected),and(status.eq.approved,publication.is.null)'||!select.includes('publication:'))throw Error('invalid archive filter');rows=rows.filter(x=>['sold','rejected'].includes(x.status)||x.status==='approved'&&!x.publication);return q;},
      order:()=>q,range:async(a,b)=>({data:rows.slice(a,b+1)}),then(resolve){if(!head)throw Error('unexpected unbounded scan');resolve({count:rows.length});}};
     return q;
    }
@@ -54,7 +54,7 @@ try{
  assert.match(await list.innerText(),/pending-property/);
  await page.locator('[data-status=published]').click();await waitCount(30);
  await page.waitForFunction(()=>document.querySelector('#adminPublished').textContent==='منتشرشده: ۳۲');
- assert.match(await page.locator('#adminTotal').innerText(),/۴۰/); // 18 cars + 22 category rows
+ assert.match(await page.locator('#adminTotal').innerText(),/۴۱/); // 18 cars + 23 category rows
  assert.match(await list.innerText(),/category-0/);assert.match(await list.innerText(),/car-0/);
  assert.equal(await list.locator('article').nth(1).getAttribute('data-queue-category'),'property');
  const search=page.getByRole('combobox',{name:'جست‌وجو در دستهٔ آگهی'});assert.equal(await search.isVisible(),true);assert.equal(await select.inputValue(),'all');
@@ -64,9 +64,9 @@ try{
  assert.equal(await list.locator('[data-queue-category=property]').count(),9);
  assert.doesNotMatch(await list.innerText(),/خودرو car/);
  await search.click();await page.getByRole('option',{name:'همهٔ دسته‌ها',exact:true}).click();await waitCount(30);
- await page.locator('[data-status=archived]').click();await waitCount(4);
+ await page.locator('[data-status=archived]').click();await waitCount(5);
  assert.match(await list.innerText(),/old-car/);assert.match(await list.innerText(),/sold-car/);
- assert.match(await list.innerText(),/expired/);assert.match(await list.innerText(),/sold-service/);
+ assert.match(await list.innerText(),/expired/);assert.match(await list.innerText(),/sold-service/);assert.match(await list.innerText(),/removed-by-admin/);
  await page.locator('[data-status=draft]').click();await waitCount(3);
  assert.match(await list.innerText(),/draft-motor/);assert.match(await list.innerText(),/returned/);
  await page.evaluate(()=>{window.user=null;window.fixtureRole=null;window.pelakCheckAdminAgain();});

@@ -43,7 +43,7 @@ jobs:
       - run: node tests/listing-intake-return.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
-      - run: node tests/admin-unified-listings.e2e.mjs
+      - run: node tests/admin-unified-listings.e2e.mjs && node tests/category-report-moderation.e2e.mjs && node tests/category-moderation-owner.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
       - run: node tests/vehicle-engine-save.e2e.mjs

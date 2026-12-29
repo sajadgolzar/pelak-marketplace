@@ -2,7 +2,7 @@ import {categoryLabels} from './pelak-category-drafts.mjs';
 import {createCategoryMediaAPI} from './pelak-category-media.mjs';
 
 export const queueLabels=Object.freeze({...categoryLabels});
-const statuses=Object.freeze({pending:['pending'],draft:['draft','returned'],published:['approved'],archived:['approved','sold'],all:['draft','returned','pending','approved','sold']});
+const statuses=Object.freeze({pending:['pending'],draft:['draft','returned'],published:['approved'],archived:['approved','sold','rejected'],all:['draft','returned','pending','approved','sold','rejected']});
 const canPublish=new Set(['services','car_wanted','motor','parts','property','newspaper','other','jobs','lost_items','lost_documents','roommates']);
 const table='pelak_category_listing_drafts';
 // The existing FK and public RLS are authoritative: expired publications are invisible.
@@ -12,7 +12,7 @@ function applyScope(query,status,category){
  if(!valid||(category!=='all'&&!Object.hasOwn(queueLabels,category)))throw new TypeError('فیلتر بررسی معتبر نیست.');
  query=query.in('status',valid);
  if(status==='published')query=query.not('publication','is',null);
- if(status==='archived')query=query.or('status.eq.sold,and(status.eq.approved,publication.is.null)');
+ if(status==='archived')query=query.or('status.in.(sold,rejected),and(status.eq.approved,publication.is.null)');
  return category==='all'?query:query.eq('category',category);
 }
 export function partitionReviewPage({offset,limit,carCount,carRows,includeCars,includeCategories}){
@@ -26,7 +26,7 @@ export async function categoryReviewCount(db,{status,category='all'}){
 }
 export async function categoryReviewRows(db,{status,category='all',offset,limit}){
  if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>30)throw new TypeError('صفحهٔ بررسی معتبر نیست.');
- const {data,error}=await applyScope(db.from(table).select('id,category,title,city,status,details,photo_paths,intent,amount_toman,created_at'+(globalThis.PelakCategorySafetyReady?',resubmitted_after_return':'')+publicationColumns(status)),status,category).order('created_at',{ascending:status==='pending'}).order('id',{ascending:status==='pending'}).range(offset,offset+limit-1);
+ const {data,error}=await applyScope(db.from(table).select('id,category,title,city,status,details,photo_paths,intent,amount_toman,created_at,moderation_note'+(globalThis.PelakCategorySafetyReady?',resubmitted_after_return':'')+publicationColumns(status)),status,category).order('created_at',{ascending:status==='pending'}).order('id',{ascending:status==='pending'}).range(offset,offset+limit-1);
  if(error||!Array.isArray(data)||data.length>limit)throw new Error('فهرست دسته‌های تازه در دسترس نیست.');
  return data.map(item=>({...item,_pelakCategoryReview:true,_reviewStatus:status}));
 }
@@ -34,8 +34,9 @@ export function categoryReviewCard(doc,db,item,{active,refresh,notice}){
  const node=(tag,text)=>{const a=doc.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
  const card=node('article');card.className='car-card';card.dataset.queueCategory=item.category;
  const badge=node('span',queueLabels[item.category]??'آگهی');badge.className='badge';
- const label={pending:'منتظر بررسی',draft:'پیش‌نویس',returned:'برگشت برای اصلاح',approved:item._reviewStatus==='archived'?'منقضی یا غیرفعال':'منتشرشده',sold:'فروخته‌شده / خاتمه‌یافته'}[item.status]??'';
+ const label={pending:'منتظر بررسی',draft:'پیش‌نویس',returned:'برگشت برای اصلاح',approved:item._reviewStatus==='archived'?'منقضی یا غیرفعال':'منتشرشده',sold:'فروخته‌شده / خاتمه‌یافته',rejected:'حذف توسط مدیریت'}[item.status]??'';
  card.append(badge);if(item.resubmitted_after_return===true){const changed=node('span','ویرایش‌شده');changed.className='badge';card.append(changed);}card.append(node('h3',item.title),node('p',[item.city,label,item.intent==='wanted'?'درخواست خرید / خدمات':''].filter(Boolean).join(' · ')));
+ if(['returned','rejected'].includes(item.status)&&typeof item.moderation_note==='string'&&item.moderation_note.trim())card.append(node('p','دلیل مدیریت: '+item.moderation_note));
  if(item.amount_toman!==null&&item.amount_toman!==undefined&&Number.isFinite(Number(item.amount_toman)))card.append(node('p',Number(item.amount_toman).toLocaleString('fa-IR')+' تومان'));
  const details=node('details');details.append(node('summary','مشاهدهٔ جزئیات'));
  let parsed;try{parsed=JSON.parse(item.details);}catch{}
