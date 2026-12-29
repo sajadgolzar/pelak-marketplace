@@ -6,6 +6,7 @@ from build_registration import build as build_registration
 from build_weekly_prices import build as build_weekly_prices
 import build_207_summary as summary207
 import build_dena_summary as dena_summary
+import build_model_year_summaries as model_year_summaries
 from datetime import datetime
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 DATA=json.loads((ROOT/'discovery-content.json').read_text())
@@ -154,6 +155,10 @@ for slug in extra_slugs:
   raise ValueError('Additional model page invalid: '+path)
  if path not in paths: extra_paths.append(path)
  if slug in {'tiggo-7-pro','tiggo-8-pro','fidelity','dignity','jac-j4','toyota-corolla','toyota-camry','mazda-3','hyundai-tucson','kia-sportage'}: model_lastmods[path]='2026-12-25'
+# All existing market-model pages get a deterministic dated year overview.
+for slug, page in model_year_summaries.prepare(ROOT,snapshot,summary_day).items():
+ (ROOT/'prices'/slug/'index.html').write_text(page,encoding='utf-8')
+ model_lastmods['/prices/'+slug+'/']=summary_day.isoformat()
 news_date=build_news(ROOT)
 build_registration(ROOT)
 weekly_prices=build_weekly_prices(ROOT)

@@ -10,7 +10,6 @@
 .pelak-entry-bridge__actions a:first-child{background:#08784f;color:#fff}
 .pelak-entry-bridge__actions a:last-child{background:#fff;color:#0b6548}
 .pelak-entry-bridge__actions a:focus-visible{outline:3px solid #11243d;outline-offset:3px}
-.pelak-entry-bridge__actions svg{width:17px;height:17px;flex:none;margin-inline-end:6px;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
 @media(max-width:640px){
  .pelak-entry-bridge{margin-top:8px;padding:0 12px}
  .pelak-entry-bridge__inner{padding:9px 10px;display:grid;gap:7px;min-height:0;border-radius:12px}
