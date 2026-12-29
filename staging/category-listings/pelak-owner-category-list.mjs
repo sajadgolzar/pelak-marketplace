@@ -2,8 +2,8 @@ import {categoryLabels} from './pelak-category-drafts.mjs';
 
 const table='pelak_category_listing_drafts',pageSize=12;
 const validId=id=>typeof id==='string'&&/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(id);
-const statuses={draft:'پیش‌نویس',pending:'در انتظار بررسی',returned:'منتشر نشده / نیازمند اصلاح',approved:'تأییدشده',sold:'فروخته‌شده / تکمیل‌شده'};
-const filters={all:null,draft:'draft',pending:'pending',needs_revision:'returned',published:'approved',archived:'sold'};
+const statuses={draft:'پیش‌نویس',pending:'در انتظار بررسی',returned:'منتشر نشده / نیازمند اصلاح',approved:'تأییدشده',sold:'فروخته‌شده / تکمیل‌شده',rejected:'حذف توسط مدیریت'};
+const filters={all:null,draft:'draft',pending:'pending',needs_revision:'returned',published:'approved',archived:['sold','rejected']};
 
 export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,unifiedRoot,onUnifiedReload,win=root.ownerDocument.defaultView}={}){
  const doc=root.ownerDocument,make=(tag,txt)=>{const a=doc.createElement(tag);if(txt!==undefined)a.textContent=txt;return a;};
@@ -48,7 +48,7 @@ export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,
     // Keep the existing sold/completed and editing workflow accessible without a second account entry.
     actions.append(button('مدیریت آگهی',()=>{if(actor===row.owner_id&&visible())onManage?.(row.category,row.id);}));
    }else if(row.category!=='stay'&&['draft','returned'].includes(row.status))actions.append(button('ویرایش و ادامه',()=>{if(actor===row.owner_id&&visible())onManage?.(row.category,row.id);}));
-   card.append(title,info,actions);return card;
+   card.append(title,info);if(['returned','rejected'].includes(row.status)&&typeof row.moderation_note==='string'&&row.moderation_note.trim()){const reason=make('p','دلیل مدیریت: '+row.moderation_note);reason.className='notice';card.append(reason);}card.append(actions);return card;
  }
  function render(rows,more,success){
   grid.replaceChildren();paging.replaceChildren();
@@ -68,8 +68,8 @@ export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,
   const epoch=++generation;
   const auth=await db.auth.getUser();
   if(!current(epoch,uid)||auth.error||auth.data?.user?.id!==uid)throw Error('account verification failed');
-  let q=db.from(table).select('id,owner_id,category,title,city,status,created_at').eq('owner_id',uid);
-  if(filters[nextFilter])q=q.eq('status',filters[nextFilter]);
+  let q=db.from(table).select('id,owner_id,category,title,city,status,created_at,moderation_note').eq('owner_id',uid);
+  if(filters[nextFilter])q=Array.isArray(filters[nextFilter])?q.in('status',filters[nextFilter]):q.eq('status',filters[nextFilter]);
   if(cursor){
    if(!validId(cursor.id)||typeof cursor.created_at!=='string'||!/^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/i.test(cursor.created_at)||!Number.isFinite(Date.parse(cursor.created_at)))throw Error('invalid category cursor');
    const ts='"'+cursor.created_at+'"';
@@ -78,7 +78,7 @@ export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,
   const response=await q.order('created_at',{ascending:false}).order('id',{ascending:false}).range(0,limit);
   if(!current(epoch,uid)||response.error||!Array.isArray(response.data))throw Error('category page not available');
   // Do not mistake foreign, invalid or unexpected rows for a truly empty result.
-  const own=response.data.filter(r=>r?.owner_id===uid&&validId(r.id)&&Object.hasOwn(categoryLabels,r.category)&&Object.hasOwn(statuses,r.status)&&Number.isFinite(Date.parse(r.created_at))&&(!filters[nextFilter]||r.status===filters[nextFilter]));
+  const own=response.data.filter(r=>r?.owner_id===uid&&validId(r.id)&&Object.hasOwn(categoryLabels,r.category)&&Object.hasOwn(statuses,r.status)&&Number.isFinite(Date.parse(r.created_at))&&(!filters[nextFilter]||(Array.isArray(filters[nextFilter])?filters[nextFilter].includes(r.status):r.status===filters[nextFilter])));
   if(own.length!==response.data.length||new Set(own.map(r=>r.id)).size!==own.length)throw Error('invalid category page');
   return own;
  }
@@ -93,8 +93,8 @@ export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,
    try{
     const auth=await db.auth.getUser();if(!current(epoch,uid))return;
     if(auth.error||auth.data?.user?.id!==uid){clear();return;}
-    let q=db.from(table).select('id,owner_id,category,title,city,status,created_at').eq('owner_id',uid);
-    if(filters[filter])q=q.eq('status',filters[filter]);
+    let q=db.from(table).select('id,owner_id,category,title,city,status,created_at,moderation_note').eq('owner_id',uid);
+    if(filters[filter])q=Array.isArray(filters[filter])?q.in('status',filters[filter]):q.eq('status',filters[filter]);
     const response=await q.order('created_at',{ascending:false}).order('id',{ascending:false}).range(page*pageSize,page*pageSize+pageSize);
     if(!current(epoch,uid))return;
     if(response.error||!Array.isArray(response.data))throw Error('load failed');

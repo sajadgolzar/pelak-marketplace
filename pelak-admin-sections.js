@@ -1,9 +1,9 @@
 (function(){'use strict';
  const titles={
-  fa:{removals:'🗑 درخواست‌های حذف',followup:'✎ ثبت‌های ناتمام و سوابق',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'🚗 آگهی‌ها',showrooms:'🏬 درخواست‌های کسب‌وکار و نمایشگاه',approvedBusinesses:'✅ کسب‌وکارها و نمایشگاه‌های تأییدشده',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
-  en:{removals:'🗑 Removal requests',followup:'✎ Unfinished listings and records',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'🚗 Listings',showrooms:'🏬 Business and showroom review',approvedBusinesses:'✅ Approved businesses and showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
-  ar:{removals:'🗑 طلبات الحذف',followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'🚗 الإعلانات',showrooms:'🏬 مراجعة المتاجر والمعارض',approvedBusinesses:'✅ المتاجر والمعارض المعتمدة',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
-  ka:{removals:'🗑 წაშლის მოთხოვნები',followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'🚗 განცხადებები',showrooms:'🏬 ბიზნესებისა და შოურუმების განხილვა',approvedBusinesses:'✅ დამტკიცებული ბიზნესები და შოურუმები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
+  fa:{removals:'🗑 درخواست‌های حذف',followup:'✎ ثبت‌های ناتمام و سوابق',accounts:'👤 ورود حساب‌ها',stats:'📊 آمار',reports:'🚩 گزارش آگهی',listings:'📋 آگهی‌ها',showrooms:'🏬 درخواست‌های کسب‌وکار و نمایشگاه',approvedBusinesses:'✅ کسب‌وکارها و نمایشگاه‌های تأییدشده',support:'💬 پشتیبانی',bugs:'🛠 گزارش خطا',access:'🔐 دسترسی مدیران',waiting:'در حال آماده‌سازی این بخش…'},
+  en:{removals:'🗑 Removal requests',followup:'✎ Unfinished listings and records',accounts:'👤 Account sign-ins',stats:'📊 Statistics',reports:'🚩 Listing reports',listings:'📋 Listings',showrooms:'🏬 Business and showroom review',approvedBusinesses:'✅ Approved businesses and showrooms',support:'💬 Support',bugs:'🛠 Bug reports',access:'🔐 Admin access',waiting:'Preparing this section…'},
+  ar:{removals:'🗑 طلبات الحذف',followup:'✎ إعلانات غير مكتملة',accounts:'👤 تسجيل الدخول',stats:'📊 الإحصاءات',reports:'🚩 بلاغات الإعلانات',listings:'📋 الإعلانات',showrooms:'🏬 مراجعة المتاجر والمعارض',approvedBusinesses:'✅ المتاجر والمعارض المعتمدة',support:'💬 الدعم',bugs:'🛠 تقارير الأخطاء',access:'🔐 صلاحيات الإدارة',waiting:'جارٍ تجهيز القسم…'},
+  ka:{removals:'🗑 წაშლის მოთხოვნები',followup:'✎ დაუსრულებელი განცხადებები',accounts:'👤 ანგარიშში შესვლები',stats:'📊 სტატისტიკა',reports:'🚩 განცხადების საჩივრები',listings:'📋 განცხადებები',showrooms:'🏬 ბიზნესებისა და შოურუმების განხილვა',approvedBusinesses:'✅ დამტკიცებული ბიზნესები და შოურუმები',support:'💬 მხარდაჭერა',bugs:'🛠 ხარვეზები',access:'🔐 ადმინისტრატორები',waiting:'სექცია იტვირთება…'}
  };
  function init(){
   const root=document.getElementById('adminPanel');
@@ -39,7 +39,7 @@
   const statusOptions=[
    ['pending','🔎 بررسی و انتشار'],
    ['draft','📝 پیش‌نویس'],
-   ['archived','⌛ منقضی‌شده'],
+   ['archived','⌛ غیرفعال / منقضی'],
    ['published','🟢 منتشرشده']
   ];
   const statusButtons=[];
@@ -111,17 +111,19 @@
    ++countEpoch;countActor=null;countBusy=false;countAgain=false;countChecked=0;countState=null;
    paintCount(listingBadge,null,false);paintCount(pendingBadge,null,false);
    categoryTabs.hidden=true;categoryTabs.replaceChildren();
-   filter.querySelector('select[aria-label="فیلتر دستهٔ آگهی‌های مدیریت"]')?.parentElement.classList.remove('pelak-counted-category-select');
+   const selected=filter.querySelector('select[aria-label="فیلتر دستهٔ آگهی‌های مدیریت"]');
+   (selected?.closest?.('[data-pelak-admin-category-filter]')||selected?.parentElement)?.classList.remove('pelak-counted-category-select');
   }
   function paintListingCounts(){
    const visible=countVisible()&&countActor===adminUser()&&countState!==null;
    paintCount(listingBadge,countState?.total??null,visible);
    paintCount(pendingBadge,countState?.total??null,visible);
    const select=filter.querySelector('select[aria-label="فیلتر دستهٔ آگهی‌های مدیریت"]');
+   const categoryControl=select?.closest?.('[data-pelak-admin-category-filter]')||select?.parentElement;
    const showCategories=visible&&countState.role==='super_admin'&&active==='listings'&&
-    document.getElementById('adminStatusFilter').value==='pending'&&select&&!select.parentElement.hidden;
+    document.getElementById('adminStatusFilter').value==='pending'&&select&&!categoryControl.hidden;
    categoryTabs.hidden=!showCategories;
-   select?.parentElement.classList.toggle('pelak-counted-category-select',!!showCategories);
+   categoryControl?.classList.toggle('pelak-counted-category-select',!!showCategories);
    if(!showCategories)return;
    const options=[...select.options];
    if(categoryTabs.children.length!==options.length||options.some((o,i)=>categoryTabs.children[i]?.dataset.category!==o.value)){
