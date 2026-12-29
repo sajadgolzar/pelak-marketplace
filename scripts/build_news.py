@@ -1,4 +1,5 @@
 """Render the dedicated news archive from reviewed news/entries.json. The homepage is menu-only."""
+from pelak_entry_bridge import ENTRY_STYLE, ENTRY_BRIDGE
 import html
 import json
 import re
@@ -73,8 +74,8 @@ def render(raw):
 <meta name="description" content="خلاصهٔ خبرهای بازار خودرو ایران، طرح‌های فروش و واردات، با تاریخ انتشار و لینک منبع.">
 <link rel="canonical" href="https://pelakauto.ir/news/">
 <link rel="icon" href="/pelak-icon-192.png"><link rel="stylesheet" href="/pelak-font.css?v=1"><link rel="stylesheet" href="/news/news.css">
-</head>
-<body class="pelak-news-page"><header><a href="/">پلاک</a><nav aria-label="دسترسی سریع"><a href="/">صفحه اصلی</a><a href="/prices/">قیمت روز خودرو</a><a href="/registration/">تقویم ثبت‌نام خودرو</a></nav></header>
+{ENTRY_STYLE}</head>
+<body class="pelak-news-page"><header><a href="/">پلاک</a><nav aria-label="دسترسی سریع"><a href="/">صفحه اصلی</a><a href="/prices/">قیمت روز خودرو</a><a href="/registration/">تقویم ثبت‌نام خودرو</a></nav></header>{ENTRY_BRIDGE}
 <main><p class="news-meta">پلاک / اخبار بازار خودرو</p><h1>{TITLE}</h1>
 <p>خلاصهٔ خبرهای فروش، واردات و بازار خودرو در ایران، همراه با تاریخ و منبع.</p><p class="news-meta">تازه‌ترین خبر: <time datetime="{e(date[:10])}">{fa_date}</time></p>
 {cards}</main><footer><a href="/">بازگشت به پلاک</a></footer></body>
