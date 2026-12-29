@@ -142,9 +142,10 @@ for m in expanded_models:
  if registered_models.get(slug)!=[slug,name,brand,model] or path in paths or slug in m['related'] or not all(r in registered_models for r in m['related']):
   raise ValueError('Invalid expanded price model: '+slug)
  title='قیمت روز '+name+'؛ صفر و کارکرده'
- # The exact row links in market() carry immutable quote refs. The shared
- # name X5 is ambiguous between brands, so do not preselect a wrong model.
- cta=actions(model) if model!='X5' else '<div class="actions">'+link('/car-price','تخمین قیمت کارکرده','button')+link('/?q='+urllib.parse.quote(brand+' '+model),'مشاهده آگهی‌های همین مدل','button secondary')+'</div>'
+ # Exact row links carry immutable quote refs. A short/shared source code
+ # must not preselect an unrelated model in the estimator.
+ brand_query_models={'X5','C','X2','7x','L7','T8','BZ4','ID4','LX(SX)','VX(QX)','HR-V','Q5 E-tron'}
+ cta=actions(model) if model not in brand_query_models else '<div class="actions">'+link('/car-price','تخمین قیمت کارکرده','button')+link('/?q='+urllib.parse.quote(brand+' '+model),'مشاهده آگهی‌های همین مدل','button secondary')+'</div>'
  body='<p class="kicker">قیمت خودرو</p><h1>'+E(title)+'</h1><p class="lead">'+E(m['intro'])+'</p>'+cta
  body+='<p class="hint">'+link('/sell-car/','ثبت رایگان آگهی فروش '+name)+'</p>'+market('price',slug,True)
  body+='<section><h2>قبل از مقایسه قیمت '+E(name)+'، تیپ و سال را بررسی کن</h2><p>'+E(m['guide'])+'</p></section>'
@@ -155,7 +156,7 @@ for m in expanded_models:
  write(path,title,'قیمت روز '+name+' به تفکیک تیپ و سال ساخت، جدول قیمت صفر و تخمین کارکرده.',body,('قیمت روز خودرو','/prices/'))
  # New URLs must also load the updated registry in previously cached browsers.
  page=ROOT/path.strip('/')/'index.html'
- page.write_text(page.read_text(encoding='utf-8').replace('/discovery.mjs?v=3','/discovery.mjs?v=5'),encoding='utf-8')
+ page.write_text(page.read_text(encoding='utf-8').replace('/discovery.mjs?v=3','/discovery.mjs?v='+str(m.get('scriptVersion',5))),encoding='utf-8')
 expansion_cards=[('/prices/'+m['slug']+'/','قیمت '+m['name'],m['intro']) for m in expanded_models]
 pricecards=[('/prices/'+m['slug']+'/', 'قیمت '+m['name'],m['intro']) for m in DATA['models']]
 pricecards.extend([('/prices/ikco-rira/', 'قیمت ری\u200cرا ایران خودرو', 'در ری\u200cرا، سال تولید، نسخه تجهیزات و شرایط گارانتی را از روی مدارک مشخص کنید؛ قیمت تحویل فوری را با حواله مقایسه نکنید.'), ('/prices/haima-s7/', 'قیمت هایما S7 توربو', 'تیپ و سال تولید S7 توربو را با مشخصات سند و جدول تطبیق دهید؛ نسخه\u200cهای متفاوت را با یک قیمت مشترک نسنجید.'), ('/prices/mvm-x22/', 'قیمت ام\u200cوی\u200cام X22', 'نام دقیق تیپ و گیربکس را از مدارک استخراج کنید؛ مدل\u200cهای X22 و دیگر خانواده\u200cهای ام\u200cوی\u200cام را یکی فرض نکنید.'), ('/prices/mvm-x55-pro/', 'قیمت ام\u200cوی\u200cام X55 پرو', 'سال ساخت و نام کامل تیپ X55 پرو را از روی سند مشخص کنید؛ شرایط گارانتی و تحویل روی مبلغ معامله اثر دارد.'), ('/prices/lamari-eama/', 'قیمت لاماری ایما', 'ایما را با نام دقیق نسخه در جدول و مدارک مقایسه کنید؛ تیپ\u200cهای دیگر لاماری را جایگزین این مدل نکنید.'), ('/prices/kmc-j7/', 'قیمت کی\u200cام\u200cسی J7', 'در مقایسه قیمت، J7 و J7 EV را جدا در نظر بگیرید؛ این جدول فقط مدل J7 را پوشش می\u200cدهد.'), ('/prices/toyota-rav4/', 'قیمت تویوتا راو ۴', 'نسخه بنزینی و هیبریدی را یکی فرض نکنید؛ این جدول فقط ردیف\u200cهای راو ۴ با نام دقیق منبع را نمایش می\u200cدهد.'), ('/prices/hyundai-elantra/', 'قیمت هیوندای النترا', 'سال میلادی، نسل و تیپ وارداتی النترا را از روی سند مشخص کنید؛ نمونه\u200cهای وارداتی متفاوت ممکن است تجهیزات یکسان نداشته باشند.'), ('/prices/kia-cerato/', 'قیمت کیا سراتو', 'نسل، سال میلادی و تیپ سراتو را از روی مدارک تعیین کنید؛ قیمت نمونه\u200cهای مونتاژی قدیمی را با خودرو صفر وارداتی یکسان ندانید.')])
