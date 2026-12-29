@@ -1,5 +1,6 @@
 """Build crawlable PELAK discovery pages. No external dependencies or price snapshots in HTML."""
 from pelak_entry_bridge import ENTRY_STYLE, ENTRY_BRIDGE
+import build_price_model_directory as price_directory
 import json,pathlib,html,urllib.parse
 from build_news import build as build_news
 from build_registration import build as build_registration
@@ -144,7 +145,7 @@ for m in expanded_models:
  title='قیمت روز '+name+'؛ صفر و کارکرده'
  # Exact row links carry immutable quote refs. A short/shared source code
  # must not preselect an unrelated model in the estimator.
- brand_query_models={'X5','C','X2','7x','L7','T8','BZ4','ID4','LX(SX)','VX(QX)','HR-V','Q5 E-tron'}
+ brand_query_models={'X5','C','X2','7x','L7','T8','BZ4','ID4','LX(SX)','VX(QX)','HR-V','Q5 E-tron','K3','H6','T9','T5','C3-XR','ZR-V','cx50'}
  cta=actions(model) if model not in brand_query_models else '<div class="actions">'+link('/car-price','تخمین قیمت کارکرده','button')+link('/?q='+urllib.parse.quote(brand+' '+model),'مشاهده آگهی‌های همین مدل','button secondary')+'</div>'
  body='<p class="kicker">قیمت خودرو</p><h1>'+E(title)+'</h1><p class="lead">'+E(m['intro'])+'</p>'+cta
  body+='<p class="hint">'+link('/sell-car/','ثبت رایگان آگهی فروش '+name)+'</p>'+market('price',slug,True)
@@ -160,7 +161,7 @@ for m in expanded_models:
 expansion_cards=[('/prices/'+m['slug']+'/','قیمت '+m['name'],m['intro']) for m in expanded_models]
 pricecards=[('/prices/'+m['slug']+'/', 'قیمت '+m['name'],m['intro']) for m in DATA['models']]
 pricecards.extend([('/prices/ikco-rira/', 'قیمت ری\u200cرا ایران خودرو', 'در ری\u200cرا، سال تولید، نسخه تجهیزات و شرایط گارانتی را از روی مدارک مشخص کنید؛ قیمت تحویل فوری را با حواله مقایسه نکنید.'), ('/prices/haima-s7/', 'قیمت هایما S7 توربو', 'تیپ و سال تولید S7 توربو را با مشخصات سند و جدول تطبیق دهید؛ نسخه\u200cهای متفاوت را با یک قیمت مشترک نسنجید.'), ('/prices/mvm-x22/', 'قیمت ام\u200cوی\u200cام X22', 'نام دقیق تیپ و گیربکس را از مدارک استخراج کنید؛ مدل\u200cهای X22 و دیگر خانواده\u200cهای ام\u200cوی\u200cام را یکی فرض نکنید.'), ('/prices/mvm-x55-pro/', 'قیمت ام\u200cوی\u200cام X55 پرو', 'سال ساخت و نام کامل تیپ X55 پرو را از روی سند مشخص کنید؛ شرایط گارانتی و تحویل روی مبلغ معامله اثر دارد.'), ('/prices/lamari-eama/', 'قیمت لاماری ایما', 'ایما را با نام دقیق نسخه در جدول و مدارک مقایسه کنید؛ تیپ\u200cهای دیگر لاماری را جایگزین این مدل نکنید.'), ('/prices/kmc-j7/', 'قیمت کی\u200cام\u200cسی J7', 'در مقایسه قیمت، J7 و J7 EV را جدا در نظر بگیرید؛ این جدول فقط مدل J7 را پوشش می\u200cدهد.'), ('/prices/toyota-rav4/', 'قیمت تویوتا راو ۴', 'نسخه بنزینی و هیبریدی را یکی فرض نکنید؛ این جدول فقط ردیف\u200cهای راو ۴ با نام دقیق منبع را نمایش می\u200cدهد.'), ('/prices/hyundai-elantra/', 'قیمت هیوندای النترا', 'سال میلادی، نسل و تیپ وارداتی النترا را از روی سند مشخص کنید؛ نمونه\u200cهای وارداتی متفاوت ممکن است تجهیزات یکسان نداشته باشند.'), ('/prices/kia-cerato/', 'قیمت کیا سراتو', 'نسل، سال میلادی و تیپ سراتو را از روی مدارک تعیین کنید؛ قیمت نمونه\u200cهای مونتاژی قدیمی را با خودرو صفر وارداتی یکسان ندانید.')])
-pricecards.extend(expansion_cards)
+pricecards.extend(card for card,m in zip(expansion_cards,expanded_models) if m.get("scriptVersion",5)<7)
 compcards=[('/comparisons/'+c['slug']+'/',c['title'],c['scope']) for c in DATA['comparisons']]
 budgetcards=[('/buying-guides/'+b['slug']+'/', 'خرید خودرو با '+b['label'],'گزینه‌های صفر داخل بودجه، راهنمای کارکرده و سقف هزینه خرید') for b in DATA['budgets']]
 # The daily market updater owns the full price index (snapshot, search and tables).
@@ -169,26 +170,16 @@ daily_price_page=ROOT/'prices/index.html'
 daily_html=daily_price_page.read_text(encoding='utf-8')
 for marker in ('id="daily-prices"','id="daily-search"','href="https://pelakauto.ir/prices/"','id="daily-guides"'):
  if marker not in daily_html: raise ValueError('Daily price page missing '+marker)
-# Append only links inside the existing model directory; daily price rows,
-# search logic and source timestamps remain byte-for-byte unchanged.
-expansion_start='<!--EXPANDED_PRICE_GUIDES_START-->'
-expansion_end='<!--EXPANDED_PRICE_GUIDES_END-->'
-expansion_links=expansion_start+''.join(link(p,t.removeprefix('قیمت '),'card') for p,t,_ in expansion_cards)+expansion_end
-if expansion_start in daily_html or expansion_end in daily_html:
- if daily_html.count(expansion_start)!=1 or daily_html.count(expansion_end)!=1 or daily_html.index(expansion_start)>=daily_html.index(expansion_end):
-  raise ValueError('Invalid expanded price link markers')
- i,j=daily_html.index(expansion_start),daily_html.index(expansion_end)+len(expansion_end)
- daily_html=daily_html[:i]+expansion_links+daily_html[j:]
-else:
- tail='</div></section></main>'
- if daily_html.count(tail)!=1: raise ValueError('Missing model directory ending')
- daily_html=daily_html.replace(tail,expansion_links+tail,1)
+# Move the expansion block into the complete, compact, crawlable directory.
+daily_html=price_directory.install_daily(daily_html, list(registered_models.values()))
 daily_price_page.write_text(daily_html,encoding='utf-8')
 price_date=datetime.fromisoformat(snapshot['fetchedAt'].replace('Z','+00:00')).date().isoformat()
 paths.append('/prices/')
 write('/comparisons/','مقایسه خودرو؛ انتخاب مناسب نیاز و بودجه','پنج مقایسه کاربردی خودرو با تفکیک نسخه، تفاوت‌های مستند و اتصال به قیمت روز در پلاک.','<h1>مقایسه خودرو</h1><p class="lead">ابتدا نسخه دقیق را مشخص کن، بعد تفاوت‌ها را با نیاز واقعی خودت بسنج.</p>'+cards(compcards,'h2'))
 write('/buying-guides/','راهنمای خرید خودرو بر اساس بودجه','راهنمای خرید خودرو تا یک، دو و سه میلیارد تومان با گزینه‌های قیمت تازه و بررسی هزینه کل خرید.','<h1>با بودجه تو چه خودرویی مناسب است؟</h1><p class="lead">بودجه را انتخاب کن؛ گزینه‌های صفر و مسیر بررسی کارکرده جدا نشان داده می‌شوند.</p>'+cards(budgetcards,'h2')+'<section aria-labelledby="budget-guide-method"><h2 id="budget-guide-method">قبل از انتخاب خودرو، بودجه واقعی را مشخص کنید</h2><p>قیمت درج\u200cشده در آگهی تمام هزینه خرید نیست. پیش از انتخاب، مبلغی را برای کارشناسی فنی و بدنه، انتقال مالکیت، بیمه، سرویس\u200cهای اولیه و هزینه\u200cهای احتمالی کنار بگذارید. بهتر است سقف قیمت خودرو را کمی پایین\u200cتر از کل بودجه خود تعیین کنید تا پس از معامله تحت فشار مالی قرار نگیرید.</p><h2>خودروی صفر بخریم یا کارکرده؟</h2><p>در خودروی صفر، وضعیت گارانتی، زمان تحویل، تیپ دقیق و هزینه\u200cهای جانبی را بررسی کنید. در خودروی کارکرده، فقط به سال ساخت و کیلومترشمار اکتفا نکنید؛ سوابق سرویس، سلامت شاسی، رنگ\u200cشدگی، وضعیت موتور و گیربکس و مدارک خودرو باید بررسی شوند. کارشناسی مستقل پیش از پرداخت وجه می\u200cتواند ریسک معامله را کاهش دهد.</p><h2>قیمت\u200cها را با آگهی\u200cهای واقعی مقایسه کنید</h2><p>برای مقایسه منصفانه، خودروهایی را کنار هم بگذارید که از نظر تیپ، سال ساخت، کارکرد و وضعیت بدنه و فنی مشابه باشند. قیمت پیشنهادی فروشنده لزوماً قیمت نهایی معامله نیست. می\u200cتوانید از <a href="/prices/">جدول قیمت روز خودرو</a> برای شناخت بازه بازار و از <a href="/car-price">ابزار تخمین قیمت خودرو</a> برای برآورد اولیه استفاده کنید؛ سپس آگهی\u200cهای مشابه را بررسی کنید.</p><h2>راهنماهای خرید بر اساس بودجه</h2><p>برای دیدن گزینه\u200cها و نکات هر بازه، یکی از راهنماهای زیر را انتخاب کنید:</p><ul><li><a href="/buying-guides/budget-1-billion/">خرید خودرو با بودجه یک میلیارد تومان</a></li><li><a href="/buying-guides/budget-2-billion/">خرید خودرو با بودجه دو میلیارد تومان</a></li><li><a href="/buying-guides/budget-3-billion/">خرید خودرو با بودجه سه میلیارد تومان</a></li></ul><p>اگر قصد فروش خودرو دارید، <a href="/sell-car/">راهنمای ثبت رایگان آگهی فروش خودرو</a> را ببینید.</p></section>')
-write('/car-guide/','قیمت روز، مقایسه و راهنمای خرید خودرو','قیمت مدل‌های خودرو، پنج مقایسه کاربردی و سه راهنمای بودجه؛ از بررسی قیمت تا مشاهده آگهی در پلاک.','<p class="kicker">پیش از خرید، انتخابت را روشن کن</p><h1>از قیمت امروز تا انتخاب خودروی بعدی</h1><p class="lead">قیمت تیپ دقیق را ببین، دو گزینه را مقایسه کن و هزینه خرید را با بودجه‌ات بسنج.</p><nav class="toc" aria-label="بخش‌های راهنما"><a href="/prices/">جدول قیمت روز خودروها</a><a href="#compare-models">مقایسه خودرو</a><a href="#budget-guides">انتخاب با بودجه</a></nav><section id="price-models"><h2>قیمت روز خودروها</h2><div class="actions"><a class="button" href="/prices/">مشاهده جدول قیمت روز داخلی، مونتاژی و وارداتی</a></div>'+cards(pricecards)+'</section>'+used_links+'<section id="compare-models"><h2>کدام خودرو برای تو مناسب‌تر است؟</h2>'+cards(compcards)+'</section><section id="budget-guides"><h2>بودجه تو، فهرست انتخاب تو</h2>'+cards(budgetcards)+'</section>'+actions()+'<section><h2>بودجه واردات خودرو</h2>'+cards([('/import-cost/','محاسبه هزینه واردات خودرو','قیمت خرید خارجی، نرخ ارز و هزینه‌های جانبی را با مبالغ استعلام‌شده جمع کن.')])+'</section>'+'<section><h2>راهنمای معامله خودرو</h2>'+cards([('/guides/used-car-checklist/','راهنمای خرید خودرو کارکرده','چک‌لیست بازدید، کارشناسی و بررسی قیمت'),('/guides/sell-car-checklist/','چک‌لیست فروش خودرو','آماده‌سازی عکس، قیمت و هماهنگی بازدید'),('/sell-car/','ثبت رایگان آگهی فروش خودرو','برای فروش ماشین، ثبت آگهی را شروع کن')])+'</section>')
+write('/car-guide/','قیمت روز، مقایسه و راهنمای خرید خودرو','قیمت مدل‌های خودرو، پنج مقایسه کاربردی و سه راهنمای بودجه؛ از بررسی قیمت تا مشاهده آگهی در پلاک.','<p class="kicker">پیش از خرید، انتخابت را روشن کن</p><h1>از قیمت امروز تا انتخاب خودروی بعدی</h1><p class="lead">قیمت تیپ دقیق را ببین، دو گزینه را مقایسه کن و هزینه خرید را با بودجه‌ات بسنج.</p><nav class="toc" aria-label="بخش‌های راهنما"><a href="/prices/">جدول قیمت روز خودروها</a><a href="#compare-models">مقایسه خودرو</a><a href="#budget-guides">انتخاب با بودجه</a></nav><section id="price-models"><h2>قیمت روز خودروها</h2><div class="actions"><a class="button" href="/prices/">مشاهده جدول قیمت روز داخلی، مونتاژی و وارداتی</a></div>'+price_directory.markup(list(registered_models.values()),opened=True)+cards(pricecards)+'</section>'+used_links+'<section id="compare-models"><h2>کدام خودرو برای تو مناسب‌تر است؟</h2>'+cards(compcards)+'</section><section id="budget-guides"><h2>بودجه تو، فهرست انتخاب تو</h2>'+cards(budgetcards)+'</section>'+actions()+'<section><h2>بودجه واردات خودرو</h2>'+cards([('/import-cost/','محاسبه هزینه واردات خودرو','قیمت خرید خارجی، نرخ ارز و هزینه‌های جانبی را با مبالغ استعلام‌شده جمع کن.')])+'</section>'+'<section><h2>راهنمای معامله خودرو</h2>'+cards([('/guides/used-car-checklist/','راهنمای خرید خودرو کارکرده','چک‌لیست بازدید، کارشناسی و بررسی قیمت'),('/guides/sell-car-checklist/','چک‌لیست فروش خودرو','آماده‌سازی عکس، قیمت و هماهنگی بازدید'),('/sell-car/','ثبت رایگان آگهی فروش خودرو','برای فروش ماشین، ثبت آگهی را شروع کن')])+'</section>')
+guide_path=ROOT/'car-guide/index.html'
+guide_path.write_text(price_directory.assets(guide_path.read_text(encoding='utf-8')),encoding='utf-8')
 # Additional model pages are maintained separately; never overwrite their HTML.
 extra_slugs=["tiggo-7-pro","tiggo-8-pro","fidelity","dignity","jac-j4","toyota-corolla","toyota-camry","mazda-3","hyundai-tucson","kia-sportage","ikco-rira","haima-s7","mvm-x22","mvm-x55-pro","lamari-eama","kmc-j7","toyota-rav4","hyundai-elantra","kia-cerato"]
 extra_paths=[]
