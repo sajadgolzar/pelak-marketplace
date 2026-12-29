@@ -7353,7 +7353,7 @@ async function authCheck(){
   if(userId===uid&&recovery)return;
   const seq=++recoverySeq;vehicleCategoryReturn=null;uid=userId;recovery=null;draftCache=uid?read(draftKey(),null):null;updateDraftUi();
   if(!uid)return;
-  const {createLocalDraftRecovery}=await import('/pelak-local-draft-recovery.mjs?v=1');
+  const {createLocalDraftRecovery}=await import('/pelak-local-draft-recovery.mjs?v=2');
   if(seq!==recoverySeq||user?.id!==userId)return;
   recovery=createLocalDraftRecovery({owner:uid,kind:'vehicle'});
   const cached=await recovery.load();

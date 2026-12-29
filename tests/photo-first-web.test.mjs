@@ -151,3 +151,11 @@ test('failed preview shows a readable status without a broken-image icon',async(
  assert.match(tile.children[2].textContent,/ارسال ناموفق/);
  assert.equal(f.context.window.pelakGalleryFiles().length,1);
 });
+
+test('returning from category picker atomically replaces only valid local photos; existing edited ads are protected',async()=>{
+ const f=fixture();f.context.File=File;f.context.smartGallery=()=>{};f.context.navigator.onLine=false;
+ const a=new File(['a'],'one.jpg',{type:'image/jpeg',lastModified:1}),b=new File(['b'],'two.jpg',{type:'image/jpeg',lastModified:2});
+ f.choose([a]);assert.equal(f.context.window.pelakReplaceVehicleIntakeFiles([a,a]),false);assert.equal(f.context.window.pelakGalleryFiles().map(x=>x.name).join(),'one.jpg');
+ assert.equal(f.context.window.pelakReplaceVehicleIntakeFiles([b,a]),true);assert.equal(f.context.window.pelakGalleryFiles().map(x=>x.name).join(),'two.jpg,one.jpg');
+ f.ids.editingId.value='existing-ad';assert.equal(f.context.window.pelakReplaceVehicleIntakeFiles([]),false);assert.equal(f.context.window.pelakGalleryFiles().length,2);assert.equal(f.removed.length,0);
+});

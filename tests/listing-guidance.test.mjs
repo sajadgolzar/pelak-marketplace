@@ -176,11 +176,11 @@ test('vehicle wizard final preview and confirmation are real, separate UI states
  const form=el('listingForm');form.querySelectorAll=s=>s==='[data-pelak-step]'?parts:badges;form.querySelector=()=>({scrollIntoView(){}});
  for(let i=0;i<5;i++){const p=el('part'+i);p.dataset.pelakStep=String(i);parts.push(p);badges.push(el('badge'+i));}
  for(const [id,value] of Object.entries({make:'ایران خودرو',model:'۲۰۷',trim:'',year:'2024',title:'تست خودرو',price:'900000000',currency:'IRR',country:'ایران',city:'کرج',mileage:'1200',description:'توضیح آزمایشی',vehicleStatus:'ready'}))el(id,value);
- for(const id of ['pelakStepNext','pelakStepBack','pelakStepError','pelakVehicleConfirmation','sellerPanel','pelakVehicleConfirmationMessage','pelakVehicleConfirmationTitle','pelakVehicleConfirmationMine','pelakVehicleConfirmationNew','sellerMessage','pelakSellerBrandOpen','pelakSellerModelSelect','pelakSellerTrimSelect','pelakStepIntro','pelakTomanNote','pelakListingSummary','resetForm','photos','editingId','priceNegotiable'])el(id);
+ for(const id of ['pelakStepNext','pelakStepBack','pelakStepChangeCategory','pelakStepError','pelakVehicleConfirmation','sellerPanel','pelakVehicleConfirmationMessage','pelakVehicleConfirmationTitle','pelakVehicleConfirmationMine','pelakVehicleConfirmationNew','sellerMessage','pelakSellerBrandOpen','pelakSellerModelSelect','pelakSellerTrimSelect','pelakStepIntro','pelakTomanNote','pelakListingSummary','resetForm','photos','editingId','priceNegotiable'])el(id);
  ids.pelakStepError.parentElement={before:n=>events.push(n.id)};ids.currency.options=[];
  const win={pelakValidListingYear:()=>true,pelakModelYearText:()=>2024,PelakLocation:{legacyInvalid:()=>null},pelakNavigate:v=>events.push(v),pelakVehiclePaintReviewPhotos:()=>events.push('preview')};
  const doc={getElementById:id=>ids[id]};Function('window','document','pelakShowSellerContact','msg',snippet+'})();')(win,doc,()=>events.push('contact'),(...msg)=>notes.push(msg));
- assert.equal(parts[0].hidden,false);assert.equal(ids.pelakStepBack.hidden,true);
+ assert.equal(parts[0].hidden,false);assert.equal(ids.pelakStepBack.hidden,true);assert.equal(ids.pelakStepChangeCategory.hidden,true);
  for(let i=0;i<4;i++)ids.pelakStepNext.click();
  assert.equal(parts[4].hidden,false);assert.equal(ids.pelakStepNext.hidden,true);assert.equal(ids.resetForm.hidden,true);
  assert.match(ids.pelakListingSummary.textContent,/تست خودرو[\s\S]*کرج[\s\S]*توضیح آزمایشی/);
