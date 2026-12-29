@@ -1,5 +1,6 @@
 """Render three exact 1405 Peugeot 207 zero-car market quotes from vetted snapshots."""
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
+from zoneinfo import ZoneInfo
 from html import escape
 import json
 import re
@@ -69,7 +70,26 @@ process.stdout.write(JSON.stringify(process.argv.slice(1).map(d=>fmt.format(new 
     return json.loads(raw)
 
 
-def render(day, prices, history):
+def capture_note(fetched_at, day):
+    """Distinguish the saved batch from intraday quotes, without claiming their exact update times."""
+    captured = None
+    if isinstance(fetched_at, str):
+        try:
+            parsed = datetime.fromisoformat(fetched_at)
+            if parsed.tzinfo is not None:
+                captured = parsed.astimezone(ZoneInfo('Asia/Tehran'))
+        except ValueError:
+            pass
+    note = 'خلاصهٔ نوبت روزانه؛ جدول قیمت تازه ممکن است در طول روز به‌روزتر باشد.'
+    if captured is None:
+        return f'<p class="hint">{note}</p>'
+    clock = captured.strftime('%H:%M').translate(str.maketrans('0123456789', '۰۱۲۳۴۵۶۷۸۹'))
+    capture_date = escape(persian_dates(captured.date())[0]) + '، ' if captured.date() != day else ''
+    return (f'<p class="hint">زمان ثبت بستهٔ داده: <time datetime="{captured.isoformat()}">'
+            f'{capture_date}{clock}</time> به وقت تهران. {note}</p>')
+
+
+def render(day, prices, history, fetched_at=None):
     if not day or not prices:
         return ''
     before = day - timedelta(days=7)
@@ -96,7 +116,7 @@ def render(day, prices, history):
         dates += f' · تغییر نسبت به <time datetime="{before}">{escape(labels[1])}</time> (۷ روز قبل)'
     return ('<section class="panel summary207" aria-labelledby="summary207-title">'
             '<h2 id="summary207-title">قیمت بازار پژو ۲۰۷ مدل ۱۴۰۵</h2>'
-            f'<p class="hint">{dates} · خودرو صفر</p><ul>{"".join(items)}</ul>'
+            f'<p class="hint">{dates} · خودرو صفر</p>{capture_note(fetched_at, day)}<ul>{"".join(items)}</ul>'
             '<p class="hint">بر اساس دادهٔ همراه‌مکانیک؛ نه قیمت کارخانه یا معاملهٔ قطعی.</p>'
             '<a href="#market-heading">جدول کامل تیپ‌ها</a> · <a href="/prices/weekly/">گزارش هفتگی بازار</a></section>')
 
@@ -111,7 +131,7 @@ def refresh(page, history, snapshot, day):
     if page.count(START) != 1 or page.count(END) != 1 or page.index(START) >= page.index(END):
         raise ValueError('Missing or unordered 207 summary markers')
     pattern = re.escape(START) + r'.*?' + re.escape(END)
-    updated = re.sub(pattern, lambda _: span(render(day, prices, history)), page, count=1, flags=re.S)
+    updated = re.sub(pattern, lambda _: span(render(day, prices, history, snapshot.get('fetchedAt'))), page, count=1, flags=re.S)
     return updated, history, bool(prices)
 
 

@@ -4,7 +4,7 @@ from html import escape
 import re
 
 from build_weekly_prices import SOURCE, amount, local_date
-from build_207_summary import persian_dates
+from build_207_summary import persian_dates, capture_note
 
 PAGE = 'prices/dena-plus/index.html'
 START, END = '<!--DENA_SUMMARY_START-->', '<!--DENA_SUMMARY_END-->'
@@ -51,6 +51,7 @@ def render(snapshot, day):
     return ('<section class="panel" aria-labelledby="dena-summary-title">'
             '<h2 id="dena-summary-title">قیمت دنا پلاس صفر مدل ۱۴۰۴ و ۱۴۰۵</h2>'
             f'<p class="hint">آخرین جدول تأییدشدهٔ این بخش: <time datetime="{day}">{stamp}</time>؛ قیمت برآوردی بازار خودرو صفر.</p>'
+            f'{capture_note(snapshot.get("fetchedAt"), day)}'
             '<div class="table-wrap" tabindex="0" role="region" aria-label="قیمت ثبت‌شدهٔ دنا پلاس">'
             '<table><thead><tr><th scope="col">تیپ</th><th scope="col">سال ساخت</th><th scope="col">قیمت بازار</th></tr></thead><tbody>'
             + ''.join(items) + '</tbody></table></div>'

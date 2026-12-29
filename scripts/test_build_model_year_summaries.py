@@ -17,6 +17,19 @@ class YearSummaries(unittest.TestCase):
     def test_mixed_calendar_year_labels(self):
         self.assertEqual(m.year_text([1404,1405,2024,2025]),'۱۴۰۴ و ۱۴۰۵ شمسی، ۲۰۲۴ و ۲۰۲۵ میلادی')
 
+    def test_capture_time_distinguishes_daily_batch_from_live_table(self):
+        note=m.capture_note('2026-12-29T09:34:49.071Z',DAY)
+        self.assertIn('۱۳:۰۴',note)
+        self.assertIn('2026-12-29T13:04:49.071000+03:30',note)
+        self.assertIn('به وقت تهران',note)
+        self.assertIn('جدول قیمت تازه ممکن است در طول روز به‌روزتر باشد',note)
+        overnight=m.capture_note('2026-12-29T22:00:00Z',DAY)
+        self.assertIn('۹ دی',overnight)
+        self.assertIn('۰۱:۳۰',overnight)
+        for missing in (None,'invalid','2026-12-29T12:00:00'):
+            self.assertNotIn('<time',m.capture_note(missing,DAY))
+            self.assertIn('به‌روزتر باشد',m.capture_note(missing,DAY))
+
     def test_exact_identity_year_timestamp_and_currency(self):
         rows = [row(),row(id='q2',trim='GX-L',price=900_000_000),
             row(id='q3',year=1404,price=700_000_000),
@@ -75,6 +88,7 @@ class YearSummaries(unittest.TestCase):
         for slug,html in pages.items():
             current=(ROOT/'prices'/slug/'index.html').read_text()
             self.assertEqual(html,current,slug)
+            self.assertIn(m.capture_note(snapshot['fetchedAt'],day),html,slug)
             self.assertEqual(html.count(m.START),1,slug)
             self.assertEqual(html.count('<!--MARKET_START-->'),1,slug)
             self.assertEqual(html.count('id="market-content"'),1,slug)

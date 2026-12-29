@@ -22,7 +22,7 @@ if not isinstance(snapshot.get('rows'),list) or not snapshot['rows']: raise Valu
 # The summary is a dated view of official daily snapshots, not the live API.
 summary_day=summary207.local_date(max(snapshot['rows'],key=lambda r:datetime.fromisoformat(r['updatedAt']))['updatedAt'])
 summary_prices=summary207.observations(snapshot,summary_day)[1]
-summary_markup=summary207.span(summary207.render(summary_day,summary_prices,summary207.read_history(ROOT)))
+summary_markup=summary207.span(summary207.render(summary_day,summary_prices,summary207.read_history(ROOT),snapshot.get("fetchedAt")))
 def link(path,text,cls=''):
  return f'<a href="{E(path)}"'+(f' class="{cls}"' if cls else '')+f'>{E(text)}</a>'
 def actions(query=None,ref=None):
