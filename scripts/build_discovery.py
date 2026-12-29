@@ -8,6 +8,7 @@ from build_weekly_prices import build as build_weekly_prices
 import build_207_summary as summary207
 import build_dena_summary as dena_summary
 import build_model_year_summaries as model_year_summaries
+import build_brand_price_hubs as brand_hubs
 from datetime import datetime
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 DATA=json.loads((ROOT/'discovery-content.json').read_text())
@@ -145,7 +146,7 @@ for m in expanded_models:
  title='قیمت روز '+name+'؛ صفر و کارکرده'
  # Exact row links carry immutable quote refs. A short/shared source code
  # must not preselect an unrelated model in the estimator.
- brand_query_models={'X5','C','X2','7x','L7','T8','BZ4','ID4','LX(SX)','VX(QX)','HR-V','Q5 E-tron','K3','H6','T9','T5','C3-XR','ZR-V','cx50','ID.UNYX','EZ6','X3','A','U5 پلاس','BZ3','X35','VS5','511','SX5','SR3','SR6','EV5','GS8'}
+ brand_query_models={'X5','C','X2','7x','L7','T8','BZ4','ID4','LX(SX)','VX(QX)','HR-V','Q5 E-tron','K3','H6','T9','T5','C3-XR','ZR-V','cx50','ID.UNYX','EZ6','X3','A','U5 پلاس','BZ3','X35','VS5','511','SX5','SR3','SR6','EV5','GS8','DL5','6HEV','ENS1','H5','کاپراB','سری 3','سری 2','CR-V','CX30','آریزو 6 پرو','پارس\u200c نوا'}
  cta=actions(model) if model not in brand_query_models else '<div class="actions">'+link('/car-price','تخمین قیمت کارکرده','button')+link('/?q='+urllib.parse.quote(brand+' '+model),'مشاهده آگهی‌های همین مدل','button secondary')+'</div>'
  body='<p class="kicker">قیمت خودرو</p><h1>'+E(title)+'</h1><p class="lead">'+E(m['intro'])+'</p>'+cta
  body+='<p class="hint">'+link('/sell-car/','ثبت رایگان آگهی فروش '+name)+'</p>'+market('price',slug,True)
@@ -171,7 +172,7 @@ daily_html=daily_price_page.read_text(encoding='utf-8')
 for marker in ('id="daily-prices"','id="daily-search"','href="https://pelakauto.ir/prices/"','id="daily-guides"'):
  if marker not in daily_html: raise ValueError('Daily price page missing '+marker)
 # Move the expansion block into the complete, compact, crawlable directory.
-daily_html=price_directory.install_daily(daily_html, list(registered_models.values()))
+daily_html=brand_hubs.install_navigation(price_directory.install_daily(daily_html, list(registered_models.values())))
 daily_price_page.write_text(daily_html,encoding='utf-8')
 price_date=datetime.fromisoformat(snapshot['fetchedAt'].replace('Z','+00:00')).date().isoformat()
 paths.append('/prices/')
@@ -179,7 +180,7 @@ write('/comparisons/','مقایسه خودرو؛ انتخاب مناسب نیا�
 write('/buying-guides/','راهنمای خرید خودرو بر اساس بودجه','راهنمای خرید خودرو تا یک، دو و سه میلیارد تومان با گزینه‌های قیمت تازه و بررسی هزینه کل خرید.','<h1>با بودجه تو چه خودرویی مناسب است؟</h1><p class="lead">بودجه را انتخاب کن؛ گزینه‌های صفر و مسیر بررسی کارکرده جدا نشان داده می‌شوند.</p>'+cards(budgetcards,'h2')+'<section aria-labelledby="budget-guide-method"><h2 id="budget-guide-method">قبل از انتخاب خودرو، بودجه واقعی را مشخص کنید</h2><p>قیمت درج\u200cشده در آگهی تمام هزینه خرید نیست. پیش از انتخاب، مبلغی را برای کارشناسی فنی و بدنه، انتقال مالکیت، بیمه، سرویس\u200cهای اولیه و هزینه\u200cهای احتمالی کنار بگذارید. بهتر است سقف قیمت خودرو را کمی پایین\u200cتر از کل بودجه خود تعیین کنید تا پس از معامله تحت فشار مالی قرار نگیرید.</p><h2>خودروی صفر بخریم یا کارکرده؟</h2><p>در خودروی صفر، وضعیت گارانتی، زمان تحویل، تیپ دقیق و هزینه\u200cهای جانبی را بررسی کنید. در خودروی کارکرده، فقط به سال ساخت و کیلومترشمار اکتفا نکنید؛ سوابق سرویس، سلامت شاسی، رنگ\u200cشدگی، وضعیت موتور و گیربکس و مدارک خودرو باید بررسی شوند. کارشناسی مستقل پیش از پرداخت وجه می\u200cتواند ریسک معامله را کاهش دهد.</p><h2>قیمت\u200cها را با آگهی\u200cهای واقعی مقایسه کنید</h2><p>برای مقایسه منصفانه، خودروهایی را کنار هم بگذارید که از نظر تیپ، سال ساخت، کارکرد و وضعیت بدنه و فنی مشابه باشند. قیمت پیشنهادی فروشنده لزوماً قیمت نهایی معامله نیست. می\u200cتوانید از <a href="/prices/">جدول قیمت روز خودرو</a> برای شناخت بازه بازار و از <a href="/car-price">ابزار تخمین قیمت خودرو</a> برای برآورد اولیه استفاده کنید؛ سپس آگهی\u200cهای مشابه را بررسی کنید.</p><h2>راهنماهای خرید بر اساس بودجه</h2><p>برای دیدن گزینه\u200cها و نکات هر بازه، یکی از راهنماهای زیر را انتخاب کنید:</p><ul><li><a href="/buying-guides/budget-1-billion/">خرید خودرو با بودجه یک میلیارد تومان</a></li><li><a href="/buying-guides/budget-2-billion/">خرید خودرو با بودجه دو میلیارد تومان</a></li><li><a href="/buying-guides/budget-3-billion/">خرید خودرو با بودجه سه میلیارد تومان</a></li></ul><p>اگر قصد فروش خودرو دارید، <a href="/sell-car/">راهنمای ثبت رایگان آگهی فروش خودرو</a> را ببینید.</p></section>')
 write('/car-guide/','قیمت روز، مقایسه و راهنمای خرید خودرو','قیمت مدل‌های خودرو، پنج مقایسه کاربردی و سه راهنمای بودجه؛ از بررسی قیمت تا مشاهده آگهی در پلاک.','<p class="kicker">پیش از خرید، انتخابت را روشن کن</p><h1>از قیمت امروز تا انتخاب خودروی بعدی</h1><p class="lead">قیمت تیپ دقیق را ببین، دو گزینه را مقایسه کن و هزینه خرید را با بودجه‌ات بسنج.</p><nav class="toc" aria-label="بخش‌های راهنما"><a href="/prices/">جدول قیمت روز خودروها</a><a href="#compare-models">مقایسه خودرو</a><a href="#budget-guides">انتخاب با بودجه</a></nav><section id="price-models"><h2>قیمت روز خودروها</h2><div class="actions"><a class="button" href="/prices/">مشاهده جدول قیمت روز داخلی، مونتاژی و وارداتی</a></div>'+price_directory.markup(list(registered_models.values()),opened=True)+cards(pricecards)+'</section>'+used_links+'<section id="compare-models"><h2>کدام خودرو برای تو مناسب‌تر است؟</h2>'+cards(compcards)+'</section><section id="budget-guides"><h2>بودجه تو، فهرست انتخاب تو</h2>'+cards(budgetcards)+'</section>'+actions()+'<section><h2>بودجه واردات خودرو</h2>'+cards([('/import-cost/','محاسبه هزینه واردات خودرو','قیمت خرید خارجی، نرخ ارز و هزینه‌های جانبی را با مبالغ استعلام‌شده جمع کن.')])+'</section>'+'<section><h2>راهنمای معامله خودرو</h2>'+cards([('/guides/used-car-checklist/','راهنمای خرید خودرو کارکرده','چک‌لیست بازدید، کارشناسی و بررسی قیمت'),('/guides/sell-car-checklist/','چک‌لیست فروش خودرو','آماده‌سازی عکس، قیمت و هماهنگی بازدید'),('/sell-car/','ثبت رایگان آگهی فروش خودرو','برای فروش ماشین، ثبت آگهی را شروع کن')])+'</section>')
 guide_path=ROOT/'car-guide/index.html'
-guide_path.write_text(price_directory.assets(guide_path.read_text(encoding='utf-8')),encoding='utf-8')
+guide_path.write_text(brand_hubs.install_navigation(price_directory.assets(guide_path.read_text(encoding='utf-8'))),encoding='utf-8')
 # Additional model pages are maintained separately; never overwrite their HTML.
 extra_slugs=["tiggo-7-pro","tiggo-8-pro","fidelity","dignity","jac-j4","toyota-corolla","toyota-camry","mazda-3","hyundai-tucson","kia-sportage","ikco-rira","haima-s7","mvm-x22","mvm-x55-pro","lamari-eama","kmc-j7","toyota-rav4","hyundai-elantra","kia-cerato"]
 extra_paths=[]
@@ -194,6 +195,8 @@ for slug in extra_slugs:
 for slug, page in model_year_summaries.prepare(ROOT,snapshot,summary_day).items():
  (ROOT/'prices'/slug/'index.html').write_text(page,encoding='utf-8')
  model_lastmods['/prices/'+slug+'/']=summary_day.isoformat()
+brand_hubs.write_pages(ROOT,snapshot,summary_day,write)
+for slug,_,_,_ in brand_hubs.BRANDS: model_lastmods[brand_hubs.path(slug)]=summary_day.isoformat()
 news_date=build_news(ROOT)
 build_registration(ROOT)
 weekly_prices=build_weekly_prices(ROOT)

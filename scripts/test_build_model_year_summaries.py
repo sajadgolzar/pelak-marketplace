@@ -123,5 +123,62 @@ class YearSummaries(unittest.TestCase):
         self.assertEqual(m.refresh(new,model,{1406:[('S',123456789)]},date(2027,3,21),'۱ فروردین ۱۴۰۶'),new)
         self.assertEqual(previous.count('rel="canonical"'),new.count('rel="canonical"'))
 
+
+class BrandHubs(unittest.TestCase):
+    def test_brand_page_dated_prices_and_exact_models(self):
+        import build_brand_price_hubs as b
+        snapshot=json.loads((ROOT/'pelak-market-snapshot.json').read_text())
+        day=m.local_date(snapshot['fetchedAt'])
+        pages=b.prepare(ROOT,snapshot,day)
+        models=m.registry(ROOT)
+        groups=m.observed(snapshot,day,models)
+        self.assertEqual(len(pages),len(b.BRANDS))
+        for slug,name,brands,_ in b.BRANDS:
+            html=pages[slug]
+            current=(ROOT/'prices'/'brands'/slug/'index.html').read_text()
+            self.assertEqual(html,current,slug)
+            self.assertEqual(html.count(b.START),1)
+            block=html.split(b.START)[1].split(b.END)[0]
+            self.assertIn(f'datetime="{day}"',block)
+            self.assertIn('زمان ثبت بستهٔ داده',block)
+            self.assertIn('نه قیمت کارخانه یا معامله قطعی',block)
+            for mid,mname,brand,_ in models:
+                linked=f'href="/prices/{mid}/"' in block
+                self.assertEqual(linked,brand in brands,(slug,mid))
+                if linked:
+                    sec=block.split(f'id="brand-model-{mid}"',1)[1].split('<li id="brand-model-',1)[0]
+                    for year,rows in groups[mid].items():
+                        self.assertIn(f'data-brand-year="{year}"',sec)
+                        self.assertIn(m.amount(min(v for _,v in rows)),sec)
+                        self.assertIn(m.amount(max(v for _,v in rows)),sec)
+            self.assertIn(f'rel="canonical" href="https://pelakauto.ir{b.path(slug)}"',html)
+        sitemap=(ROOT/'sitemap.xml').read_text()
+        self.assertEqual(b.update_sitemap(sitemap,day,pages),sitemap)
+        for file in ('prices/index.html','car-guide/index.html'):
+            html=(ROOT/file).read_text()
+            self.assertEqual(b.install_navigation(html),html)
+            nav=html.split(b.NAV_START)[1].split(b.NAV_END)[0]
+            for slug,_,_,_ in b.BRANDS:self.assertEqual(nav.count(f'href="{b.path(slug)}"'),1)
+
+    def test_brand_and_model_pages_refresh_from_simulated_next_day(self):
+        from datetime import datetime,timedelta
+        import build_brand_price_hubs as b
+        snapshot=json.loads((ROOT/'pelak-market-snapshot.json').read_text())
+        day=m.local_date(snapshot['fetchedAt'])+timedelta(days=1)
+        snapshot['fetchedAt']=(datetime.fromisoformat(snapshot['fetchedAt'])+timedelta(days=1)).isoformat()
+        for row in snapshot['rows']:
+            row['updatedAt']=(datetime.fromisoformat(row['updatedAt'])+timedelta(days=1)).isoformat()
+        for row in snapshot['rows']:
+            if row['brand']=='بی ام و' and row['model']=='سری 3':
+                row['price']=12345678901
+        pages=b.prepare(ROOT,snapshot,day)
+        models=m.prepare(ROOT,snapshot,day)
+        for html in pages.values(): self.assertIn(f'datetime="{day}"',html)
+        self.assertIn('۱۲٬۳۴۵٬۶۷۸٬۹۰۱',pages['bmw'])
+        self.assertIn('۱۲٬۳۴۵٬۶۷۸٬۹۰۱',models['bmw-3-series'])
+        self.assertNotIn('۱۲٬۳۴۵٬۶۷۸٬۹۰۱',pages['honda'])
+        sitemap=b.update_sitemap((ROOT/'sitemap.xml').read_text(),day,pages)
+        for slug in pages:self.assertIn(f'<loc>https://pelakauto.ir{b.path(slug)}</loc><lastmod>{day}</lastmod>',sitemap)
+
 if __name__ == '__main__':
     unittest.main()

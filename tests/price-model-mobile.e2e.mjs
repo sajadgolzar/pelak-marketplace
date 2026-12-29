@@ -46,7 +46,17 @@ try{
   }
   assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${slug} horizontal overflow at 320px`);pages++;
  }
- assert.ok(pages>=48&&groups>=81&&prices>=228,{pages,groups,prices});await narrow.close();
+ assert.ok(pages>=48&&groups>=81&&prices>=228,{pages,groups,prices});
+ for(const slug of ['ikco','saipa','toyota','hyundai','kia','fownix','mvm','kmc','bmw','honda']){
+  await p.goto(origin+'/prices/brands/'+slug+'/',{waitUntil:'load'});
+  const section=p.locator('#brand-price-summary');
+  assert.ok(await section.isVisible(),slug);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),slug+' brand page overflow at 320px');
+  for(const amount of await section.locator('bdi').all()){
+   const b=await amount.boundingBox();assert.ok(b&&b.x>=-1&&b.x+b.width<=321,slug+' amount clipped');
+  }
+ }
+ await narrow.close();
  console.log(JSON.stringify({engine,width:320,javaScript:false,pages,groups,prices}));
  // Test directory filtering on the regular mobile layout and actual calculator rows on both X3 pages.
  const mobile=await context(390,true),q=await mobile.newPage();q.setDefaultTimeout(15000);await q.clock.setFixedTime(new Date(now));
@@ -69,6 +79,19 @@ try{
   const disclosures=q.locator('#model-year-summary details.year-trim-prices');if(await disclosures.count())await disclosures.first().locator('summary').click();
   assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${slug} horizontal overflow at 390px`);
  }
+ // Brand comparisons contain real dated links and prices, not a second API.
+ await q.goto(origin+'/prices/',{waitUntil:'domcontentloaded'});
+ const brandDirectory=q.locator('#brand-price-directory');
+ await brandDirectory.locator('summary').click();
+ assert.equal(await brandDirectory.locator('a').count(),10);
+ for(const slug of ['ikco','saipa','toyota','hyundai','kia','fownix','mvm','kmc','bmw','honda']){
+  await q.goto(origin+'/prices/brands/'+slug+'/',{waitUntil:'domcontentloaded'});
+  const section=q.locator('#brand-price-summary');
+  assert.ok(await section.isVisible(),slug);
+  assert.ok(await section.locator('li[id^="brand-model-"]').count()>=2,slug);
+  assert.ok(await section.locator('time').count()>=2,slug);
+  assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),slug+' brand page overflow at 390px');
+ }
  await mobile.close();
- console.log(JSON.stringify({engine,width:390,models:MODELS.length,directories:2,liveTables:6}));
+ console.log(JSON.stringify({engine,width:390,models:MODELS.length,directories:2,liveTables:6,brandPages:10}));
 }finally{await browser.close();await new Promise(r=>server.close(r));}
