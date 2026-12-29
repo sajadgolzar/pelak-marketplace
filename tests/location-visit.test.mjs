@@ -6,8 +6,10 @@ const code=readFileSync('pelak-location.js','utf8'),origin='https://pelakauto.ir
 function storage(seed={}){const m=new Map(Object.entries(seed));return{getItem:k=>m.get(k)??null,setItem:(k,v)=>m.set(k,v),removeItem:k=>m.delete(k)};}
 function run(s,kind='navigate',referrer='',legacyFilter=storage()){
  const window={sessionStorage:s,localStorage:legacyFilter,performance:{getEntriesByType:()=>[{type:kind}]}};
- const document={referrer,readyState:'loading',addEventListener:()=>{}};
- vm.runInNewContext(code,{window,document,location:{origin},URL});
+ const events=[];const document={referrer,readyState:'loading',addEventListener:()=>{},dispatchEvent:e=>{events.push(e.type);return true;}};
+ vm.runInNewContext(code,{window,document,location:{origin},URL,Event});
+ assert.deepEqual(events,['pelak:searchable-select-ready']);
+ assert.equal(typeof window.PelakSearchableSelect,'function');
  return window.PelakLocation;
 }
 const rasht={province:'گیلان',city:'رشت',radiusKm:5,rangeCities:[['گیلان','رشت']],searchPoint:{latitude:37.281234,longitude:49.581234}};
