@@ -1,0 +1,89 @@
+from datetime import date
+from pathlib import Path
+import json
+import unittest
+import build_model_year_summaries as m
+from build_weekly_prices import SOURCE
+
+ROOT = Path(__file__).resolve().parents[1]
+DAY = date(2026, 12, 29)
+MODELS = [['quick','کوییک','سایپا','کوییک'],['runna-plus','رانا پلاس','ایران خودرو','رانا']]
+def row(id='q-1405', brand='سایپا', model='کوییک', trim='S', year=1405, price=800_000_000, updatedAt='2026-12-29T07:00:00+03:30'):
+    return dict(id=id,brand=brand,model=model,trim=trim,year=year,price=price,updatedAt=updatedAt)
+def feed(rows):
+    return {'schema':1,'currency':'TOMAN','source':{'url':SOURCE},'fetchedAt':'2026-12-29T07:30:00+03:30','rows':rows}
+
+class YearSummaries(unittest.TestCase):
+    def test_exact_identity_year_timestamp_and_currency(self):
+        rows = [row(),row(id='q2',trim='GX-L',price=900_000_000),
+            row(id='q3',year=1404,price=700_000_000),
+            row(id='q4',brand='OTHER',price=1),
+            row(id='q5',model='کوییک دیگر',price=1),
+            row(id='q6',price=1,trim='OLD',updatedAt='2026-12-28T07:00:00+03:30'),
+            row(id='q7',price=1,trim='FUTURE',updatedAt='2026-12-29T09:00:00+03:30'),
+            row(id='q8',price=-1,trim='INVALID'),row(id='q9',year=5,trim='INVALID'),
+            row(id='r1',brand='ایران خودرو',model='رانا',trim='پلاس TU5P'),
+            row(id='r2',brand='ایران خودرو',model='رانا',trim='LX',price=1)]
+        groups=m.observed(feed(rows),DAY,MODELS)
+        self.assertEqual(groups['quick'][1405],[('S',800_000_000),('GX-L',900_000_000)])
+        self.assertEqual(groups['quick'][1404],[('S',700_000_000)])
+        self.assertEqual(groups['runna-plus'][1405],[('پلاس TU5P',800_000_000)])
+        with self.assertRaises(ValueError): m.observed({**feed(rows),'currency':'IRR'},DAY,MODELS)
+        with self.assertRaises(ValueError): m.observed(feed(rows+[row()]),DAY,MODELS)
+        with self.assertRaises(ValueError): m.observed(feed(rows+[row(id='duplicate')]),DAY,MODELS)
+
+    def test_dated_range_and_escaped_exact_years(self):
+        groups={1405:[('S',800_000_000),('<script>',900_000_000)],1404:[('S',700_000_000)]}
+        html=m.render('کوییک',groups,DAY,'۸ دی ۱۴۰۵')
+        self.assertIn('datetime="2026-12-29"',html)
+        self.assertIn('قیمت کوییک مدل ۱۴۰۵ (شمسی)',html)
+        self.assertIn('۸۰۰٬۰۰۰٬۰۰۰</bdi> تا <bdi>۹۰۰٬۰۰۰٬۰۰۰</bdi>',html)
+        self.assertIn('۷۰۰٬۰۰۰٬۰۰۰',html)
+        self.assertNotIn('<script>',html)
+        self.assertIn('&lt;script&gt;',html)
+        self.assertIn('قیمت کارخانه یا معامله قطعی نیست',html)
+        self.assertIn('میلادی',m.render('خودرو',{2025:[('A',1)]},DAY,'۸ دی'))
+        self.assertNotIn('<bdi>',m.render('کوییک',{},DAY,'۸ دی'))
+        self.assertIn('۱۴۰۴ و ۱۴۰۵',m.metadata('کوییک',groups)[0])
+        self.assertNotIn('۱۴۰۴',m.metadata('کوییک',{1405:[('S',1)]})[0])
+
+    def test_actual_pages_reproduce_and_preserve_distinct_207_and_dena(self):
+        snapshot=json.loads((ROOT/'pelak-market-snapshot.json').read_text())
+        day=m.local_date(snapshot['fetchedAt'])
+        pages=m.prepare(ROOT,snapshot,day)
+        models=m.registry(ROOT)
+        groups=m.observed(snapshot,day,models)
+        self.assertEqual(len(pages),len(models)-1)
+        self.assertNotIn('dena-plus',pages)
+        sitemap=(ROOT/'sitemap.xml').read_text()
+        self.assertEqual(m.update_sitemap(sitemap,day,pages),sitemap)
+        for slug,html in pages.items():
+            current=(ROOT/'prices'/slug/'index.html').read_text()
+            self.assertEqual(html,current,slug)
+            self.assertEqual(html.count(m.START),1,slug)
+            self.assertEqual(html.count('<!--MARKET_START-->'),1,slug)
+            self.assertEqual(html.count('id="market-content"'),1,slug)
+            for year in groups[slug]:
+                self.assertEqual(html.count(f'id="price-year-{year}"'),1,slug)
+        self.assertIn('<!--207_SUMMARY_START-->',pages['peugeot-207'])
+        self.assertIn('صفر و کارکرده؛ دنده‌ای و اتوماتیک',pages['peugeot-207'])
+        self.assertIn('<!--DENA_SUMMARY_START-->',(ROOT/'prices/dena-plus/index.html').read_text())
+        with self.assertRaises(ValueError):
+            m.update_sitemap(sitemap,day,['not-a-model'])
+
+    def test_refresh_updates_existing_markers_without_repeating_section(self):
+        snapshot=json.loads((ROOT/'pelak-market-snapshot.json').read_text())
+        day=m.local_date(snapshot['fetchedAt'])
+        previous=(ROOT/'prices/quick/index.html').read_text()
+        model=next(r for r in m.registry(ROOT) if r[0]=='quick')
+        new=m.refresh(previous,model,{1406:[('S',123456789)]},date(2027,3,21),'۱ فروردین ۱۴۰۶')
+        self.assertEqual(new.count(m.START),1)
+        self.assertIn('۱۲۳٬۴۵۶٬۷۸۹',new)
+        self.assertIn('id="price-year-1406"',new)
+        self.assertNotIn('id="price-year-1405"',new)
+        self.assertIn('تخمین قیمت کارکردهٔ همین مدل',new)
+        self.assertEqual(m.refresh(new,model,{1406:[('S',123456789)]},date(2027,3,21),'۱ فروردین ۱۴۰۶'),new)
+        self.assertEqual(previous.count('rel="canonical"'),new.count('rel="canonical"'))
+
+if __name__ == '__main__':
+    unittest.main()

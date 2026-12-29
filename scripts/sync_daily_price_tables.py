@@ -14,6 +14,7 @@ from zoneinfo import ZoneInfo
 
 import build_207_summary as summary207
 import build_dena_summary as dena_summary
+import build_model_year_summaries as model_year_summaries
 
 TEHRAN = ZoneInfo("Asia/Tehran")
 SOURCE = "https://www.hamrah-mechanic.com/carprice/"
@@ -177,8 +178,22 @@ def main():
         report["dena_summary"] = "updated" if dena_updated is not None else "unchanged"
     except Exception as exc:
         report["dena_summary"] = {"status": "held-for-review", "reason": str(exc)[:180]}
+    # Use the same verified batch for existing model/year search summaries.
+    # A summary problem must not block publication of the primary price feed.
+    year_pages = {}
+    try:
+        candidate_pages = model_year_summaries.prepare(
+            base, data, args.date, {"peugeot-207": updated_page})
+        candidate_sitemap = model_year_summaries.update_sitemap(
+            checked_sitemap, args.date, candidate_pages)
+        checked_sitemap, year_pages = candidate_sitemap, candidate_pages
+        report["model_year_summaries"] = {"status": "updated", "pages": len(year_pages)}
+    except Exception as exc:
+        report["model_year_summaries"] = {"status": "held-for-review", "reason": str(exc)[:180]}
     if args.write:
-        summary_page.write_text(updated_page,encoding="utf-8")
+        summary_page.write_text(year_pages.pop("peugeot-207", updated_page),encoding="utf-8")
+        for slug, page in year_pages.items():
+            (base/"prices"/slug/"index.html").write_text(page,encoding="utf-8")
         if dena_updated is not None:
             dena_page.write_text(dena_updated,encoding="utf-8")
         history_path.write_text(summary207.serialize(history),encoding="utf-8")
