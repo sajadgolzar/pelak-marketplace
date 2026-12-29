@@ -13,6 +13,7 @@ import re
 from zoneinfo import ZoneInfo
 
 import build_207_summary as summary207
+import build_dena_summary as dena_summary
 
 TEHRAN = ZoneInfo("Asia/Tehran")
 SOURCE = "https://www.hamrah-mechanic.com/carprice/"
@@ -160,8 +161,26 @@ def main():
         summary_page.read_text(encoding="utf-8"), summary207.read_history(base), data, args.date
     )
     report["peugeot207_summary"] = has_prices
+    # Refresh the dated Dena summary from this same verified batch; a summary
+    # issue must not block the existing daily price publishing workflow.
+    dena_page = base / dena_summary.PAGE
+    dena_updated = None
+    try:
+        dena_previous = dena_page.read_text(encoding="utf-8")
+        candidate = dena_summary.refresh(dena_previous, data, args.date)
+        if candidate != dena_previous:
+            dena_sitemap = re.compile(r"(<loc>https://pelakauto\.ir/prices/dena-plus/</loc><lastmod>)[0-9-]+(</lastmod>)")
+            candidate_sitemap, count = dena_sitemap.subn(lambda m: f"{m[1]}{args.date}{m[2]}", checked_sitemap)
+            if count != 1:
+                raise ValueError("Missing or repeated Dena sitemap timestamp")
+            checked_sitemap, dena_updated = candidate_sitemap, candidate
+        report["dena_summary"] = "updated" if dena_updated is not None else "unchanged"
+    except Exception as exc:
+        report["dena_summary"] = {"status": "held-for-review", "reason": str(exc)[:180]}
     if args.write:
         summary_page.write_text(updated_page,encoding="utf-8")
+        if dena_updated is not None:
+            dena_page.write_text(dena_updated,encoding="utf-8")
         history_path.write_text(summary207.serialize(history),encoding="utf-8")
         snapshot.write_text(json.dumps(data,ensure_ascii=False,separators=(",",":"))+"\n",encoding="utf-8")
         tables.write_text(html,encoding="utf-8")
