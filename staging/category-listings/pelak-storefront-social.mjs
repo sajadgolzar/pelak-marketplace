@@ -7,41 +7,54 @@ const action=(db,p_action,p_data={})=>db.rpc('pelak_storefront_social_api_v1',{p
 const checked=async(db,a,p)=>{const r=await action(db,a,p);if(r?.error)throw r.error;return r?.data;};
 const label=(fa,en)=>document.documentElement.lang==='fa'?fa:en;
 const sharePath='M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10';
-const bookmarkPath='M6 4h12v17l-6-4-6 4z';
+const bookmarkPath='M6 3h12v18l-6-4-6 4z';
+const compactStatus=new WeakMap();
+function cardStatus(db){let entry=compactStatus.get(db);if(!entry||Date.now()-entry.at>60000){entry={at:Date.now(),promise:checked(db,'status').catch(e=>{compactStatus.delete(db);throw e;})};compactStatus.set(db,entry);}return entry.promise;}
 function button(name,path,cls){const b=document.createElement('button');b.type='button';b.className=cls;b.setAttribute('aria-label',name);b.title=name;const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d',path);svg.append(p);b.append(svg);return b;}
 function login(){if(window.pelakNavigate)window.pelakNavigate('auth');else location.assign('/?pelakView=auth');}
 let loader;
 function ui(){if(window.PelakListingSocial)return Promise.resolve(window.PelakListingSocial);if(!loader)loader=new Promise((resolve,reject)=>{let script=[...document.scripts].find(s=>s.src.includes('/pelak-listing-social.js')),fresh=!script;if(fresh){script=document.createElement('script');script.async=true;script.src='/pelak-listing-social.js?v=37';}let timeout;const done=()=>{clearTimeout(timeout);window.PelakListingSocial?resolve(window.PelakListingSocial):reject(Error('social unavailable'));};script.addEventListener('load',done,{once:true});script.addEventListener('error',()=>{clearTimeout(timeout);if(fresh)script.remove();reject(Error('social unavailable'));},{once:true});timeout=setTimeout(done,5000);if(fresh)document.head.append(script);}).catch(e=>{loader=null;throw e;});return loader;}
-export function mountStorefrontSocial({db,kind,key,host,onShare,onReady,onUnavailable,onLogin=login}){
- let disposed=false,epoch=0,instance,subscription,listen,booking=false;
+export function mountStorefrontSocial({db,kind,key,host,onShare,onReady,onUnavailable,onLogin=login,compact=false,onSettled=()=>{}}){
+ let disposed=false,epoch=0,instance,subscription,listen,observer,booking=false;
  const clean=()=>{instance?.dispose();instance=null;if(listen)window.removeEventListener('pelak:store-bookmarked',listen);listen=null;host.replaceChildren();host.hidden=true;host.style.setProperty('display','none','important');onUnavailable?.();};
- const dispose=()=>{disposed=true;epoch++;subscription?.unsubscribe?.();clean();};
+ const dispose=()=>{disposed=true;epoch++;observer?.disconnect();subscription?.unsubscribe?.();clean();};
  if(!db?.rpc||!valid(kind,key)||!host)return {dispose};
- host.hidden=true;host.style.setProperty('display','none','important');host.className='pelak-detail-socialbar pelak-store-socialbar';globalThis.PelakPublicCard?.installStyle?.(host.ownerDocument);
+ host.hidden=true;host.style.setProperty('display','none','important');host.className=compact?'pelak-store-socialbar pelak-store-card-social':'pelak-detail-socialbar pelak-store-socialbar';globalThis.PelakPublicCard?.installStyle?.(host.ownerDocument);
  const target={target_kind:kind,target_key:kind==='store'?key.toLowerCase():key},synthetic=kind+':'+target.target_key;
  const active=t=>!disposed&&t===epoch&&host.isConnected;
  async function start(){const t=++epoch;clean();try{
-  if((await checked(db,'status'))?.enabled!==true||!active(t))return;
+  const status=await (compact?cardStatus(db):checked(db,'status'));if(status?.enabled!==true||!active(t))return;
   const widget=await ui();if(!active(t))return;
   const slot=document.createElement('div');slot.className='pelak-category-social-host';host.append(slot);let stats=null;
   const proxy={auth:db.auth,storage:db.storage,rpc:async(name,args)=>{
     if(name!=='pelak_social_api_v1')return db.rpc(name,args);
+    if(compact&&args.p_action==='status')return {data:status,error:null};
     const {listing_id,...p}=args.p_data||{}; // remove synthetic ID at boundary
     const response=await action(db,args.p_action,{...p,...target});
     if(args.p_action==='stats'&&!response.error)stats=response.data;
     return response;
   }};
-  const mounted=await widget.mount({db:proxy,listing:{id:synthetic,listing_status:'published'},host:slot,onLogin});
-  if(!active(t)){mounted?.dispose();return;}if(!mounted||!stats||!Object.hasOwn(stats,'bookmarked')){mounted?.dispose();clean();return;}
+  const mounted=await widget.mount({db:proxy,listing:{id:synthetic,listing_status:'published'},host:slot,onLogin,compact});
+  if(!active(t)){mounted?.dispose();return;}if(!mounted||!stats||!Object.hasOwn(stats,'bookmarked')||!Object.hasOwn(stats,'likes')){mounted?.dispose();clean();return;}
   instance=mounted;let saved=stats.bookmarked===true;
-  const share=button(label('اشتراک‌گذاری','Share'),sharePath,'pelak-category-share'),bookmark=button(label('نشان فروشگاه','Bookmark store'),bookmarkPath,'pelak-category-bookmark-shared');
+  const share=button(label('اشتراک‌گذاری','Share'),sharePath,compact?'pelak-store-share pelak-category-share':'pelak-category-share'),bookmark=button(label('نشان فروشگاه','Bookmark store'),bookmarkPath,'pelak-category-bookmark-shared');
   share.onclick=()=>onShare?.();const paint=()=>bookmark.setAttribute('aria-pressed',String(saved));paint();
   bookmark.onclick=async()=>{if(booking||!active(t))return;booking=true;bookmark.disabled=true;try{const {data,error}=await db.auth.getSession();if(!active(t))return;if(error||!data?.session?.user||data.session.user.is_anonymous){onLogin();return;}const r=await checked(db,'bookmark',{...target,saved:!saved});if(!active(t))return;if(typeof r?.saved!=='boolean')throw Error('not confirmed');saved=r.saved;paint();window.dispatchEvent(new CustomEvent('pelak:store-bookmarked',{detail:{kind,key:target.target_key,source:bookmark}}));}catch{if(active(t)){const msg=slot.querySelector('[role=status]');if(msg)msg.textContent=label('ثبت نشان انجام نشد. دوباره تلاش کنید.','Could not save bookmark.');}}finally{booking=false;bookmark.disabled=false;}};
   listen=e=>{if(e.detail?.kind===kind&&e.detail?.key===target.target_key&&e.detail.source!==bookmark)void checked(db,'stats',target).then(r=>{if(active(t)){saved=r.bookmarked===true;paint();}}).catch(()=>{});};window.addEventListener('pelak:store-bookmarked',listen);
-  host.append(share,bookmark);host.hidden=false;host.style.removeProperty('display');onReady?.();
- }catch{if(active(t))clean();}}
- const sub=db.auth?.onAuthStateChange?.((event)=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)){epoch++;clean();queueMicrotask(()=>{if(!disposed)void start();});}});subscription=sub?.data?.subscription;void start();return {dispose};
+  host.append(share,bookmark);host.hidden=false;if(compact)host.style.setProperty('display','contents','important');else host.style.removeProperty('display');onReady?.();
+ }catch{if(active(t))clean();}finally{if(active(t))onSettled();}}
+ function activate(){if(disposed||!host.isConnected)return;const sub=db.auth?.onAuthStateChange?.((event)=>{if(['SIGNED_IN','SIGNED_OUT','USER_UPDATED'].includes(event)){epoch++;clean();queueMicrotask(()=>{if(!disposed)void start();});}});subscription=sub?.data?.subscription;void start();}
+ if(compact&&typeof IntersectionObserver==='function'){observer=new IntersectionObserver(entries=>{if(entries.some(e=>e.isIntersecting)){observer.disconnect();activate();}},{rootMargin:'150px'});observer.observe(host.parentElement||host);}else activate();return {dispose};
 }
+
+export function mountStorefrontCardSocial({db,kind,key,bar,shareButton,onSettled=()=>{}}){
+ if(!db?.rpc||!bar||!shareButton||!valid(kind,key))return {dispose(){}};
+ const host=document.createElement('div');bar.prepend(host);
+ const doc=bar.ownerDocument;if(!doc.getElementById('pelak-store-card-social-style')){const style=doc.createElement('style');style.id='pelak-store-card-social-style';style.textContent='html[dir] body .pelak-shared-card-social .pelak-store-card-social .pelak-category-bookmark-shared[aria-pressed=true] svg{fill:#D6A74C!important;stroke:#A77820!important}';doc.head.append(style);}
+ const fallback=visible=>{shareButton.hidden=!visible;if(visible)shareButton.style.removeProperty('display');else shareButton.style.setProperty('display','none','important');};
+ return mountStorefrontSocial({db,kind,key,host,compact:true,onSettled,onShare:()=>shareButton.click(),onReady:()=>fallback(false),onUnavailable:()=>fallback(true)});
+}
+
 export function mountStorefrontFavorites({db,host}){
  let disposed=false,epoch=0;host.hidden=true;const dispose=()=>{disposed=true;epoch++;window.removeEventListener('pelak:store-bookmarked',reload);host.replaceChildren();host.hidden=true;};
  const h=document.createElement('h3');h.textContent=label('کسب‌وکارهای نشان‌شده','Saved stores');const list=document.createElement('div'),status=document.createElement('p');status.setAttribute('role','status');
