@@ -2637,7 +2637,7 @@ function renderPublic(){pelakDrawPublicRows(pelakFilteredPublic());}
 window.pelakResetPublicFilters=function(){
  const ids=['makeFilter','countryFilter','statusFilter','searchText','modelFilter','trimFilter','yearMinFilter','yearMaxFilter','kmMaxFilter','priceMinFilter','priceMaxFilter','currencyFilter','negotiableFilter','engineMinFilter','engineMaxFilter','powerMinFilter','powerMaxFilter','filter_body_condition','filter_technical_condition','filter_comprehensive_insurance','filter_third_party_insurance','customModelFilter','customTrimFilter','pelakQuickQuery'];
  ids.forEach(id=>{const el=$(id);if(el){el.value='';if(el.tagName==='SELECT'&&!Array.from(el.options).some(o=>o.value===''))el.selectedIndex=0;}});
- window.pelakSyncSearchModelYears?.();renderPublic();window.pelakPaintCompactVehicleCount?.();
+ window.pelakSyncSearchModelYears?.();window.pelakSyncBrandInline?.();renderPublic();window.pelakPaintCompactVehicleCount?.();
 };
 // Give the already-running anonymous edge request a brief head start. If the
 // direct fallback starts, keep the edge candidate alive until either wins.
@@ -4248,13 +4248,13 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
    }
    return rows.concat(listingRows);
  }
- function matching(q){
+ function matching(q,limit=10){
    if(!q)return [];
    const terms=normalize(q);
    return searchableRows().filter(r=>r.key.includes(terms)).sort((a,b)=>{
       const score=r=>r.ownKey===terms?0:r.ownKey.startsWith(terms)?1:r.kind==='brand'&&r.key.startsWith(terms)?2:r.kind==='model'?3:4;
       return score(a)-score(b)||a.path.length-b.path.length;
-   }).slice(0,10);
+   }).slice(0,limit);
  }
  function selectOption(sel,value){
    if(!value){sel.value='';return;}
@@ -4279,9 +4279,11 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
    menu.setAttribute('role','listbox');wrap.appendChild(menu);
    holder.appendChild(wrap);
    let matches=[],timer=0,composing=false;
-   const hide=()=>{menu.hidden=true;menu.replaceChildren();matches=[];input.setAttribute('aria-expanded','false');};
-   const refresh=()=>{
-     matches=input.value.trim()?matching(input.value):(showSuggestionsWhenEmpty?rows.filter(r=>r.kind==='brand').slice(0,10):[]);
+   const arrow=showSuggestionsWhenEmpty?input.closest('.field')?.querySelector('#pelakOpenBrandPicker'):null;
+   const hide=()=>{clearTimeout(timer);menu.hidden=true;menu.replaceChildren();matches=[];input.setAttribute('aria-expanded','false');arrow?.setAttribute('aria-expanded','false');};
+   const refresh=(all=false)=>{
+     const allBrands=()=>[{make:'',model:'',trim:'',kind:'brand',path:'همه برندها'},...searchableRows().filter(r=>r.kind==='brand')];
+     matches=all&&showSuggestionsWhenEmpty?allBrands():input.value.trim()?matching(input.value,showSuggestionsWhenEmpty?150:10):(showSuggestionsWhenEmpty?allBrands():[]);
      menu.replaceChildren();
      if(!matches.length){hide();return;}
      const title=document.createElement('div');title.className='pelak-suggestion-heading';title.textContent='پیشنهادهای قابل انتخاب';menu.appendChild(title);
@@ -4293,19 +4295,22 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
        btn.addEventListener('click',()=>{input.value=item.path;hide();onChoose(item);});
        menu.appendChild(btn);
      }
-     menu.hidden=false;input.setAttribute('aria-expanded','true');
+     menu.hidden=false;input.setAttribute('aria-expanded','true');arrow?.setAttribute('aria-expanded','true');
    };
    input.setAttribute('autocomplete','off');input.setAttribute('aria-autocomplete','list');input.setAttribute('aria-expanded','false');
-   input.addEventListener('input',()=>{if(composing)return;clearTimeout(timer);timer=setTimeout(refresh,75);});
+   // The inline advanced picker must not replace a result while the user is tapping it.
+   // Its bounded list updates synchronously; the separate quick-search suggestions remain debounced.
+   input.addEventListener('input',()=>{if(composing)return;clearTimeout(timer);if(showSuggestionsWhenEmpty)refresh();else timer=setTimeout(refresh,75);});
    input.addEventListener('compositionstart',()=>{composing=true;clearTimeout(timer);});
    input.addEventListener('compositionend',()=>{composing=false;clearTimeout(timer);refresh();});
    input.addEventListener('focus',()=>{if(input.value.trim()||showSuggestionsWhenEmpty)refresh();});
+   if(showSuggestionsWhenEmpty){input.setAttribute('role','combobox');input.addEventListener('click',()=>{if(menu.hidden)refresh();});}
    input.addEventListener('keydown',e=>{
      if(e.key==='Escape'){hide();return;}
      if(e.key==='Enter'&&matches.length){e.preventDefault();e.stopImmediatePropagation();const item=matches[0];input.value=item.path;hide();onChoose(item);}
    },true);
-   document.addEventListener('pointerdown',e=>{if(!holder.contains(e.target))hide();});
-   return {hide,refresh};
+   document.addEventListener(showSuggestionsWhenEmpty?'click':'pointerdown',e=>{const scope=showSuggestionsWhenEmpty?input.closest('.field'):holder;if(!scope?.contains(e.target))hide();});
+   return {hide,refresh,openAll:()=>{clearTimeout(timer);refresh(true);}};
  }
  // Preserve the existing, fast seller-brand picker; this replaces only the ineffective search datalist.
  // One brand field in advanced search: do not create a second, redundant input.
@@ -4472,7 +4477,7 @@ function bootstrap(){
  const toggle=$('pelakCompactFilterToggle'),box=doc.querySelector('.searchbox'),search=$('pelakQuickQuery');
  if(!toggle||!box||!search)return;
  let active=null;
- const fields=()=>[...box.querySelectorAll('input,select')].filter(n=>n.id!=='searchText'&&n.type!=='hidden'&&!n.disabled);
+ const fields=()=>[...box.querySelectorAll('input,select')].filter(n=>n.id!=='searchText'&&n.type!=='hidden'&&!n.disabled&&!n.hasAttribute('data-pelak-searchable-query'));
  const paint=()=>{if(doc.documentElement.classList.contains('pelak-real-category-active'))return;let n=0,local=window.PelakLocation?.get();try{const selected=pelakGlobalSearchFilters();n=Object.keys(selected).filter(k=>k!=='q'&&!k.startsWith('_pelak')&&!(k==='country'&&local?.province)).length;}catch{for(const f of fields()){if(['engineSearchUnit','priceSearchUnit'].includes(f.id)||f.id==='countryFilter'&&local?.province)continue;if(f.value?.trim()&&(f.tagName!=='SELECT'||f.selectedIndex!==0))n++;}}if(local?.province)n++;const sort=doc.querySelector('.pelak-sort-row button[aria-pressed=true]');if(sort&&sort.dataset.sort!=='newest')n++;const badge=toggle.querySelector('[data-pelak-filter-count]');if(badge){badge.hidden=!n;badge.textContent=n.toLocaleString('fa-IR');}toggle.setAttribute('aria-label',n?'فیلترها، '+n+' فیلتر فعال':'فیلترها');};
  window.pelakPaintCompactVehicleCount=paint;
  function open(){
@@ -4482,15 +4487,16 @@ function bootstrap(){
   const head=doc.createElement('div'),title=doc.createElement('h2'),close=doc.createElement('button'),actions=doc.createElement('div'),clear=doc.createElement('button'),apply=doc.createElement('button');
   head.className='pelak-filter-sheet-head';title.id='pelakVehicleFilterTitle';title.textContent='فیلترهای خودرو';close.type='button';close.textContent='بستن';close.onclick=()=>dialog.close();head.append(title,close);dialog.append(head);
   const moved=[];const move=node=>{if(!node)return;const marker=doc.createComment('pelak compact');node.before(marker);moved.push([marker,node,node.hidden,node.classList.contains('hidden')]);node.hidden=false;node.classList.remove('hidden');dialog.append(node);};
-  move($('pelakVehicleSubtabs'));move(doc.querySelector('#cars .pelak-sort-row'));move(box);
+  move($('pelakVehicleSubtabs'));move(doc.querySelector('#cars .pelak-sort-row'));move(box);window.pelakSyncBrandInline?.();
+  const filterPickers=[];const mountFilters=()=>{const mount=window.PelakSearchableSelect;if(!mount||filterPickers.length)return;for(const [id,label] of [['modelFilter','مدل خودرو'],['trimFilter','تیپ خودرو'],['yearMinFilter','سال از'],['yearMaxFilter','سال تا']]){const field=dialog.querySelector('#'+id);if(field)filterPickers.push(mount(field,{label}));}};mountFilters();doc.addEventListener('pelak:searchable-select-ready',mountFilters,{once:true});
   const type=$('pelakVehicleType');if(type)type.value='auto';
   actions.className='pelak-filter-sheet-actions';clear.type=apply.type='button';clear.dataset.pelakClearAll='';apply.dataset.pelakApply='';clear.textContent='پاک کردن همه';apply.textContent='نمایش آگهی‌ها';actions.append(clear,apply);dialog.append(actions);
-  clear.onclick=()=>{window.pelakResetPublicFilters?.();dialog.querySelector('[data-sort=newest]')?.click();window.PelakLocation?.set?.({});paint();};
+  clear.onclick=()=>{window.pelakResetPublicFilters?.();dialog.querySelector('[data-sort=newest]')?.click();window.PelakLocation?.set?.({});filterPickers.forEach(p=>p.sync());paint();};
   apply.onclick=()=>{$('searchBtn')?.click();dialog.close();};
   // Existing submit and dependent select handlers remain attached to their original DOM nodes.
   const realSubmit=$('searchBtn');const afterSubmit=()=>{if(dialog.open)dialog.close();};
   realSubmit?.addEventListener('click',afterSubmit);
-  dialog.addEventListener('close',()=>{realSubmit?.removeEventListener('click',afterSubmit);for(const [marker,node,hidden,cls] of moved){if(marker.parentNode)marker.replaceWith(node);node.hidden=hidden;node.classList.toggle('hidden',cls);}box.classList.add('hidden');dialog.remove();active=null;toggle.setAttribute('aria-expanded','false');paint();toggle.focus({preventScroll:true});},{once:true});
+  dialog.addEventListener('close',()=>{realSubmit?.removeEventListener('click',afterSubmit);doc.removeEventListener('pelak:searchable-select-ready',mountFilters);filterPickers.forEach(p=>p.dispose());for(const [marker,node,hidden,cls] of moved){if(marker.parentNode)marker.replaceWith(node);node.hidden=hidden;node.classList.toggle('hidden',cls);}box.classList.add('hidden');dialog.remove();active=null;toggle.setAttribute('aria-expanded','false');paint();toggle.focus({preventScroll:true});},{once:true});
   active=dialog;doc.body.append(dialog);toggle.setAttribute('aria-expanded','true');dialog.showModal();return true;
  }
  window.pelakOpenCompactVehicleFilters=open;toggle.addEventListener('click',open);
@@ -4629,14 +4635,16 @@ if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',bootstrap,
    setSelect(make,item.make);
    setSelect(model,item.model||'');
    setSelect(trim,item.trim||'');
-   input.value=item.path;
-   selectedPath=item.path;
+   input.value=item.make?item.path:'';
+   selectedPath=input.value;
    if(typeof window.renderPublic==='function')window.renderPublic();
  }
  const attached=api.attach(input,holder,chooseHere,true);
+ picker.setAttribute('aria-haspopup','listbox');picker.setAttribute('aria-controls','pelakBrandInlineSuggestions');picker.addEventListener('click',e=>{e.preventDefault();e.stopImmediatePropagation();const expanded=input.getAttribute('aria-expanded')==='true';if(expanded)attached.hide();else attached.openAll();},true);
  const suggestions=holder.querySelector('.pelak-suggestions');
  if(suggestions)suggestions.id='pelakBrandInlineSuggestions';
  let selectedPath='';
+ window.pelakSyncBrandInline=()=>{input.value=[make.value,make.value?model.value:'',make.value&&model.value?trim.value:''].filter(Boolean).join(' / ');selectedPath=input.value;attached.hide();};
  make.addEventListener('change',()=>{
    const v=make.value;
    // When a make is selected from the full brand picker, show it in the same field.
@@ -4684,7 +4692,7 @@ const normalizeToBrand=v=>{
   ||brands.find(n=>String(aliases[n]||'').split(/\s+/).some(a=>canon(a)===key))
   ||brands.find(n=>canon(String(aliases[n]||''))===key)||'';
 };
-let persistedBrand='';
+let persistedBrand='',brandPicker=null,brandChoice=null,modelPicker=null,trimPicker=null,yearPicker=null;
 const unique=a=>[...new Set(a.filter(Boolean))].sort((a,b)=>a.localeCompare(b,'fa'));
 function fillSelect(select,items,placeholder,allowOther){select.replaceChildren(new Option(placeholder,''),...unique(items).map(v=>new Option(v,v)));
  if(allowOther)select.add(new Option('مدل / تیپ دیگر (در فهرست نیست)','__other__'));
@@ -4713,7 +4721,7 @@ function refreshModels(selectedModel='',selectedTrim=''){
  else{modelChoice.value='';modelInput.value='';}
  refreshTrims(selectedTrim);
 }
-function chooseBrand(name){if(!brands.includes(name))return;const changed=(normalizeToBrand(brandInput.value)||brandInput.value)!==name;persistedBrand='';brandInput.value=name;brandLabel.textContent=name;refreshModels(changed?'':modelInput.value,changed?'':trimInput.value);window.pelakSyncModelYearPicker?.(name);hide();}
+function chooseBrand(name){if(!brands.includes(name))return;const changed=(normalizeToBrand(brandInput.value)||brandInput.value)!==name;persistedBrand='';brandInput.value=name;brandLabel.textContent=name;refreshModels(changed?'':modelInput.value,changed?'':trimInput.value);window.pelakSyncModelYearPicker?.(name);syncBrandPicker();hide();}
 // Cache normalized labels and reuse existing buttons instead of rebuilding on every keystroke.
 const searchableBrands=brands.map(name=>({name,key:canon(name+' '+(aliases[name]||'')),button:(()=>{const b=document.createElement('button');b.type='button';b.dataset.brand=name;b.textContent=name;return b;})()}));
 const INITIAL_BATCH=36;
@@ -4737,6 +4745,23 @@ function render(){
 }
 function scheduleRender(){if(isComposing)return;clearTimeout(searchTimer);searchTimer=setTimeout(render,100);}
 function flushRender(){clearTimeout(searchTimer);render();}
+function syncBrandPicker(){
+ if(!brandChoice||!brandPicker)return;
+ for(const o of [...brandChoice.options])if(o.dataset.pelakLegacyBrand==='1')o.remove();
+ const value=normalizeToBrand(brandInput.value)||brandInput.value;
+ if(value&&!brands.includes(value)){const item=new Option(value,value);item.disabled=true;item.dataset.pelakLegacyBrand='1';brandChoice.add(item);}
+ brandChoice.value=value;
+ brandPicker.sync();modelPicker?.sync();trimPicker?.sync();yearPicker?.sync();
+}
+function setupVehicleSearchable(){
+ const mount=window.PelakSearchableSelect,old=$('pelakSellerBrandOpen');if(!mount||brandPicker||!old?.parentNode)return;
+ brandChoice=document.createElement('select');brandChoice.id='pelakSellerBrandChoice';brandChoice.setAttribute('aria-label','برند خودرو');brandChoice.append(new Option('انتخاب یا جست‌وجوی برند',''),...brands.map(name=>new Option(name,name)));old.before(brandChoice);
+ brandChoice.addEventListener('change',()=>{if(brands.includes(brandChoice.value))chooseBrand(brandChoice.value);else syncBrandPicker();});
+ brandPicker=mount(brandChoice,{label:'برند خودرو',matches:q=>new Set(searchableBrands.filter(b=>b.key.includes(canon(q))).map(b=>b.name)),optionChosen:v=>brands.includes(v)||v===''&&brandInput.value===''});
+ old.hidden=true;old.style.setProperty('display','none','important');const label=document.querySelector('label[for="pelakSellerBrandOpen"]');if(label)label.htmlFor=brandChoice.id;
+ modelPicker=mount(modelChoice,{label:'مدل خودرو'});trimPicker=mount(trimChoice,{label:'تیپ خودرو'});const year=$('year');if(year?.tagName==='SELECT')yearPicker=mount(year,{label:'سال ساخت'});
+ window.pelakVehicleBrandField=()=>brandPicker?.input||old;syncBrandPicker();
+}
 function show(){modal.classList.add('open');modal.setAttribute('aria-hidden','false');search.value='';shownLimit=INITIAL_BATCH;lastQuery='';flushRender();}
 function hide(){clearTimeout(searchTimer);modal.classList.remove('open');modal.setAttribute('aria-hidden','true');}
 $('pelakSellerBrandOpen').addEventListener('click',show);
@@ -4761,8 +4786,8 @@ function updatePrice(){if(neg.checked){price.value='';price.disabled=true;price.
  priceHint.textContent=Number.isFinite(val)&&val>0?'قیمت: '+val.toLocaleString('fa-IR',{maximumFractionDigits:2})+' '+($('currency').value==='IRR'&&$('priceEntryUnit')?.value==='toman'?'تومان':$('currency').selectedOptions[0].textContent):'مبلغ را وارد کن و واحد آن را مشخص کن.';}
 neg.addEventListener('change',updatePrice);price.addEventListener('input',updatePrice);$('currency').addEventListener('change',updatePrice);
 price.addEventListener('blur',()=>{if(!neg.checked){const val=window.pelakPriceNumber(price.value);if(Number.isFinite(val)&&val>0)price.value=val.toLocaleString('en-US',{useGrouping:true,maximumFractionDigits:2});updatePrice();}});
-window.pelakSellerReset=()=>{persistedBrand='';brandInput.value='';brandLabel.textContent='انتخاب برند از فهرست';modelInput.value='';trimInput.value='';modelChoice.replaceChildren(new Option('ابتدا برند را انتخاب کنید',''));modelChoice.disabled=true;trimChoice.replaceChildren(new Option('ابتدا مدل را انتخاب کنید',''));trimChoice.disabled=true;otherModel.value='';otherTrim.value='';otherModel.classList.add('hidden');otherTrim.classList.add('hidden');neg.checked=false;price.value='';window.pelakSyncModelYearPicker?.('');updatePrice();};
-window.pelakSellerLoadListing=r=>{const b=normalizeToBrand(r.make);persistedBrand=String(r.make||'');brandInput.value=persistedBrand;brandLabel.textContent=b||persistedBrand||'انتخاب برند از فهرست';refreshModels(r.model||'',r.trim||'');window.pelakSyncModelYearPicker?.(b||persistedBrand);neg.checked=!!r.price_negotiable;price.value=r.price_negotiable?'':String(r.price??'');updatePrice();};
+window.pelakSellerReset=()=>{persistedBrand='';brandInput.value='';brandLabel.textContent='انتخاب برند از فهرست';modelInput.value='';trimInput.value='';modelChoice.replaceChildren(new Option('ابتدا برند را انتخاب کنید',''));modelChoice.disabled=true;trimChoice.replaceChildren(new Option('ابتدا مدل را انتخاب کنید',''));trimChoice.disabled=true;otherModel.value='';otherTrim.value='';otherModel.classList.add('hidden');otherTrim.classList.add('hidden');neg.checked=false;price.value='';window.pelakSyncModelYearPicker?.('');syncBrandPicker();updatePrice();};
+window.pelakSellerLoadListing=r=>{const b=normalizeToBrand(r.make);persistedBrand=String(r.make||'');brandInput.value=persistedBrand;brandLabel.textContent=b||persistedBrand||'انتخاب برند از فهرست';refreshModels(r.model||'',r.trim||'');window.pelakSyncModelYearPicker?.(b||persistedBrand);syncBrandPicker();neg.checked=!!r.price_negotiable;price.value=r.price_negotiable?'':String(r.price??'');updatePrice();};
 window.pelakSellerValidate=()=>{
  if(!brands.includes(brandInput.value)&&(!persistedBrand||brandInput.value!==persistedBrand)){brandLabel.textContent='لطفاً برند را از فهرست انتخاب کن';return false;}
  if(!modelInput.value.trim()||modelChoice.value===''){modelChoice.focus();return false;}
@@ -4771,7 +4796,7 @@ window.pelakSellerValidate=()=>{
  if(!neg.checked){const amount=window.pelakPriceNumber(price.value);if(!Number.isFinite(amount)||amount<=0){price.focus();return false;}}
  return true;
 };
-window.pelakSellerReset();
+window.pelakSellerReset();document.addEventListener('pelak:searchable-select-ready',setupVehicleSearchable);setupVehicleSearchable();
 })();
 </script><script id="pelak-v516-unit-fields">/* PELAK 5.16: selectable units, numeric presets; save normalized values. */
 (function(){'use strict';
@@ -5595,7 +5620,7 @@ window.pelakOpenVipAssistant=pelakOpenVipLazily;
  }
  function notice(v){err.textContent=v||'';}
  function firstInvalid(s){
-  if(s===1){if(!$('make').value.trim())return[$('pelakSellerBrandOpen'),'ابتدا برند خودرو را انتخاب کنید.'];
+  if(s===1){if(!$('make').value.trim())return[window.pelakVehicleBrandField?.()||$('pelakSellerBrandOpen'),'ابتدا برند خودرو را انتخاب کنید.'];
    if(!$('model').value.trim())return[$('pelakSellerModelSelect').classList.contains('hidden')?$('pelakSellerOtherModel'):$('pelakSellerModelSelect'),'مدل خودرو را انتخاب کنید.'];
    if(!window.pelakValidListingYear($('year').value))return[$('year'),'سال ساخت را از فهرست انتخاب کنید.'];
    if($('pelakSellerTrimSelect').value==='__other__'&&!$('trim').value.trim())return[$('pelakSellerOtherTrim'),'نام تیپ انتخاب‌شده را بنویسید.'];
@@ -8057,8 +8082,8 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 })();
 </script>
 
-<script src="/pelak-location.js?v=11" defer></script>
-<script src="/pelak-category-live.js?v=64" defer></script>
+<script src="/pelak-location.js?v=12" defer></script>
+<script src="/pelak-category-live.js?v=65" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

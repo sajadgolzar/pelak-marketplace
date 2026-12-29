@@ -123,7 +123,9 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
   // Safari touch buttons may not receive focus; keep the list alive until their click.
   matches.addEventListener('pointerdown',e=>{if(e.target.closest('button'))e.preventDefault();});
   toggle.addEventListener('pointerdown',e=>e.preventDefault());
-  tradeField.addEventListener('focusout',e=>{if(!tradeField.contains(e.relatedTarget))closeTrades();});
+  // Close after outside click, not on focusout: collapsing earlier can move the tapped action.
+  const outsideTrade=e=>{if(!tradeField.isConnected){document.removeEventListener('click',outsideTrade);return;}if(!tradeField.contains(e.target))closeTrades();};document.addEventListener('click',outsideTrade);
+  tradeField.addEventListener('keydown',e=>{if(e.key==='Tab')queueMicrotask(()=>{if(!tradeField.contains(document.activeElement))closeTrades();});});
   select.addEventListener('change',syncSelection);
   const inputLabel=node('label');inputLabel.className='pelak-store-trade-label';inputLabel.append(caption,tradeSearch);
   inputRow.append(inputLabel,toggle);tradeField.append(inputRow,select,matches);syncSelection();return tradeField;
