@@ -145,7 +145,7 @@ for m in expanded_models:
  title='قیمت روز '+name+'؛ صفر و کارکرده'
  # Exact row links carry immutable quote refs. A short/shared source code
  # must not preselect an unrelated model in the estimator.
- brand_query_models={'X5','C','X2','7x','L7','T8','BZ4','ID4','LX(SX)','VX(QX)','HR-V','Q5 E-tron','K3','H6','T9','T5','C3-XR','ZR-V','cx50'}
+ brand_query_models={'X5','C','X2','7x','L7','T8','BZ4','ID4','LX(SX)','VX(QX)','HR-V','Q5 E-tron','K3','H6','T9','T5','C3-XR','ZR-V','cx50','ID.UNYX','EZ6','X3','A','U5 پلاس','BZ3','X35','VS5','511','SX5','SR3','SR6','EV5','GS8'}
  cta=actions(model) if model not in brand_query_models else '<div class="actions">'+link('/car-price','تخمین قیمت کارکرده','button')+link('/?q='+urllib.parse.quote(brand+' '+model),'مشاهده آگهی‌های همین مدل','button secondary')+'</div>'
  body='<p class="kicker">قیمت خودرو</p><h1>'+E(title)+'</h1><p class="lead">'+E(m['intro'])+'</p>'+cta
  body+='<p class="hint">'+link('/sell-car/','ثبت رایگان آگهی فروش '+name)+'</p>'+market('price',slug,True)

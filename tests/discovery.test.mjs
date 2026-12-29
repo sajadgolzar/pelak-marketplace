@@ -195,3 +195,21 @@ test('both price hubs contain a single crawlable complete model directory before
   }else assert.ok(html.indexOf(end)<html.indexOf('class="cards"'));
  }
 });
+
+test('new X3 guides keep BMW and BAC source identities and listing queries separate',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const snapshot=JSON.parse(await read('pelak-market-snapshot.json'));
+ const at=Date.parse(snapshot.fetchedAt)+60000;
+ const bmw=modelRows(snapshot,'bmw-x3',at),bac=modelRows(snapshot,'bac-x3',at);
+ assert.ok(bmw.length>0&&bac.length>0);
+ assert.ok(bmw.every(r=>r.brand==='بی ام و'&&r.model==='X3'));
+ assert.ok(bac.every(r=>r.brand==='بک'&&r.model==='X3'));
+ for(const [slug,brand,rows,other] of [['bmw-x3','بی ام و',bmw,bac],['bac-x3','بک',bac,bmw]]){
+  const html=await read('prices/'+slug+'/index.html');
+  const live=renderMarket(snapshot,'price',slug,at);
+  for(const output of [html,live])assert.ok(output.includes('/?q='+encodeURIComponent(brand+' X3')),slug);
+  for(const r of rows)assert.ok(live.includes('ref='+encodeURIComponent(r.id)),slug);
+  for(const r of other)assert.ok(!live.includes('ref='+encodeURIComponent(r.id)),slug);
+ }
+});
