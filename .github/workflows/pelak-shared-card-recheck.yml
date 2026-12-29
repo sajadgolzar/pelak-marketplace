@@ -43,6 +43,9 @@ jobs:
       - run: node tests/listing-intake-return.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
+      - run: node tests/vehicle-engine-save.e2e.mjs
+        env:
+          PELAK_ENGINE: ${{matrix.engine}}
       - run: node tests/seo-seller-entry.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
