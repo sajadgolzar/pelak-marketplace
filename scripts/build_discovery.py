@@ -130,8 +130,36 @@ for b in DATA['budgets']:
  body+=f'''<section class="panel"><h2>سقف واقعی خرید خودت را حساب کن</h2><p>هزینه‌ها را با مبلغ واقعی یا برآورد خودت وارد کن؛ هیچ نرخ قانونی یا هزینه ثابتی در این فرم فرض نشده است.</p><form id="ownership-form" class="filter"><label>کل بودجه (تومان)<input id="total-budget" inputmode="numeric" value="{b['cap']}" required></label><label>جمع هزینه‌های کنارگذاشته‌شده (تومان)<input id="ownership-costs" inputmode="numeric" value="0" required></label><button type="submit">محاسبه سقف خرید</button></form><p class="hint">کارشناسی، بیمه، هزینه‌های معامله و سرویس اولیه را طبق وضعیت واقعی خودت جمع کن. این محاسبه، قیمت خودرو یا مبلغ الزامی هزینه‌ها را تعیین نمی‌کند.</p><p id="ownership-result" role="status"></p></section>'''
  body+='<section><h2>مسیر بررسی آگهی کارکرده</h2><ol><li>تیپ، سال، کارکرد و وضعیت بدنه را از فروشنده بخواه.</li><li>چند آگهی واقعاً مشابه را کنار هم بگذار؛ قیمت درخواستی را با قیمت معامله قطعی یکی ندان.</li><li>قبل از تصمیم نهایی، گزارش کارشناسی مستقل و هزینه رفع ایرادها را بگیر.</li></ol>'+actions()+'</section><section><h2>مقایسه‌هایی که به انتخاب کمک می‌کنند</h2>'+cards([('/comparisons/'+c['slug']+'/',c['title'],'مقایسه کاربرد و نسخه مشخص؛ قرارگرفتن در بودجه را با جدول تازه بررسی کن') for c in DATA['comparisons'][:4]])+'</section>'
  write('/buying-guides/'+b['slug']+'/',title,'گزینه‌های صفر تا '+b['label']+' بر اساس قیمت تازه، راهنمای بررسی کارکرده و محاسبه سقف هزینه خرید.',body,('راهنمای خرید با بودجه','/buying-guides/'),True)
+# Curated new price guides use the same exact market registry and current daily
+# source. Keep model-specific guidance separate from the verified year data.
+expanded_models=json.loads((ROOT/'price-model-expansion.json').read_text(encoding='utf-8'))
+registered_models={m[0]:m for m in model_year_summaries.registry(ROOT)}
+if len({m['slug'] for m in expanded_models})!=len(expanded_models):
+ raise ValueError('Duplicate expanded model')
+for m in expanded_models:
+ slug,name,brand,model=(m[k] for k in ('slug','name','brand','model'))
+ path='/prices/'+slug+'/'
+ if registered_models.get(slug)!=[slug,name,brand,model] or path in paths or slug in m['related'] or not all(r in registered_models for r in m['related']):
+  raise ValueError('Invalid expanded price model: '+slug)
+ title='قیمت روز '+name+'؛ صفر و کارکرده'
+ # The exact row links in market() carry immutable quote refs. The shared
+ # name X5 is ambiguous between brands, so do not preselect a wrong model.
+ cta=actions(model) if model!='X5' else '<div class="actions">'+link('/car-price','تخمین قیمت کارکرده','button')+link('/?q='+urllib.parse.quote(brand+' '+model),'مشاهده آگهی‌های همین مدل','button secondary')+'</div>'
+ body='<p class="kicker">قیمت خودرو</p><h1>'+E(title)+'</h1><p class="lead">'+E(m['intro'])+'</p>'+cta
+ body+='<p class="hint">'+link('/sell-car/','ثبت رایگان آگهی فروش '+name)+'</p>'+market('price',slug,True)
+ body+='<section><h2>قبل از مقایسه قیمت '+E(name)+'، تیپ و سال را بررسی کن</h2><p>'+E(m['guide'])+'</p></section>'
+ body+='<section class="panel"><h2>تخمین قیمت '+E(name)+' کارکرده</h2><p>در جدول «تخمین همین تیپ» را انتخاب کن تا مرجع دقیق قیمت خودرو صفر به تخمین‌گر منتقل شود. سال، کارکرد، وضعیت بدنه و تعمیرات را تکمیل کن؛ مبلغ نهایی به کارشناسی و شرایط معامله بستگی دارد.</p></section>'
+ body+='<section class="panel" aria-label="تاریخچه قیمت خودرو"><h2>نمودار تاریخچه قیمت '+E(name)+'</h2><p>تغییر قیمت بازار را برای همان تیپ و سال، فقط در بازه‌هایی که داده کافی دارند، بررسی کن.</p>'+link('/prices/history/?q='+urllib.parse.quote(brand+' '+model),'مشاهده نمودار همین مدل','button secondary')+'</section>'
+ body+='<section><h2>قیمت خودروهای دیگر برای مقایسه</h2><ul>'+''.join('<li>'+link('/prices/'+r+'/','قیمت روز '+registered_models[r][1])+'</li>' for r in m['related'])+'</ul></section>'
+ body+='<nav class="actions" aria-label="ادامه در پلاک">'+link('/','مشاهده همه آگهی‌های پلاک','button')+link('/prices/','همه قیمت‌های خودرو','button secondary')+'</nav>'
+ write(path,title,'قیمت روز '+name+' به تفکیک تیپ و سال ساخت، جدول قیمت صفر و تخمین کارکرده.',body,('قیمت روز خودرو','/prices/'))
+ # New URLs must also load the updated registry in previously cached browsers.
+ page=ROOT/path.strip('/')/'index.html'
+ page.write_text(page.read_text(encoding='utf-8').replace('/discovery.mjs?v=3','/discovery.mjs?v=5'),encoding='utf-8')
+expansion_cards=[('/prices/'+m['slug']+'/','قیمت '+m['name'],m['intro']) for m in expanded_models]
 pricecards=[('/prices/'+m['slug']+'/', 'قیمت '+m['name'],m['intro']) for m in DATA['models']]
 pricecards.extend([('/prices/ikco-rira/', 'قیمت ری\u200cرا ایران خودرو', 'در ری\u200cرا، سال تولید، نسخه تجهیزات و شرایط گارانتی را از روی مدارک مشخص کنید؛ قیمت تحویل فوری را با حواله مقایسه نکنید.'), ('/prices/haima-s7/', 'قیمت هایما S7 توربو', 'تیپ و سال تولید S7 توربو را با مشخصات سند و جدول تطبیق دهید؛ نسخه\u200cهای متفاوت را با یک قیمت مشترک نسنجید.'), ('/prices/mvm-x22/', 'قیمت ام\u200cوی\u200cام X22', 'نام دقیق تیپ و گیربکس را از مدارک استخراج کنید؛ مدل\u200cهای X22 و دیگر خانواده\u200cهای ام\u200cوی\u200cام را یکی فرض نکنید.'), ('/prices/mvm-x55-pro/', 'قیمت ام\u200cوی\u200cام X55 پرو', 'سال ساخت و نام کامل تیپ X55 پرو را از روی سند مشخص کنید؛ شرایط گارانتی و تحویل روی مبلغ معامله اثر دارد.'), ('/prices/lamari-eama/', 'قیمت لاماری ایما', 'ایما را با نام دقیق نسخه در جدول و مدارک مقایسه کنید؛ تیپ\u200cهای دیگر لاماری را جایگزین این مدل نکنید.'), ('/prices/kmc-j7/', 'قیمت کی\u200cام\u200cسی J7', 'در مقایسه قیمت، J7 و J7 EV را جدا در نظر بگیرید؛ این جدول فقط مدل J7 را پوشش می\u200cدهد.'), ('/prices/toyota-rav4/', 'قیمت تویوتا راو ۴', 'نسخه بنزینی و هیبریدی را یکی فرض نکنید؛ این جدول فقط ردیف\u200cهای راو ۴ با نام دقیق منبع را نمایش می\u200cدهد.'), ('/prices/hyundai-elantra/', 'قیمت هیوندای النترا', 'سال میلادی، نسل و تیپ وارداتی النترا را از روی سند مشخص کنید؛ نمونه\u200cهای وارداتی متفاوت ممکن است تجهیزات یکسان نداشته باشند.'), ('/prices/kia-cerato/', 'قیمت کیا سراتو', 'نسل، سال میلادی و تیپ سراتو را از روی مدارک تعیین کنید؛ قیمت نمونه\u200cهای مونتاژی قدیمی را با خودرو صفر وارداتی یکسان ندانید.')])
+pricecards.extend(expansion_cards)
 compcards=[('/comparisons/'+c['slug']+'/',c['title'],c['scope']) for c in DATA['comparisons']]
 budgetcards=[('/buying-guides/'+b['slug']+'/', 'خرید خودرو با '+b['label'],'گزینه‌های صفر داخل بودجه، راهنمای کارکرده و سقف هزینه خرید') for b in DATA['budgets']]
 # The daily market updater owns the full price index (snapshot, search and tables).
@@ -140,6 +168,21 @@ daily_price_page=ROOT/'prices/index.html'
 daily_html=daily_price_page.read_text(encoding='utf-8')
 for marker in ('id="daily-prices"','id="daily-search"','href="https://pelakauto.ir/prices/"','id="daily-guides"'):
  if marker not in daily_html: raise ValueError('Daily price page missing '+marker)
+# Append only links inside the existing model directory; daily price rows,
+# search logic and source timestamps remain byte-for-byte unchanged.
+expansion_start='<!--EXPANDED_PRICE_GUIDES_START-->'
+expansion_end='<!--EXPANDED_PRICE_GUIDES_END-->'
+expansion_links=expansion_start+''.join(link(p,t.removeprefix('قیمت '),'card') for p,t,_ in expansion_cards)+expansion_end
+if expansion_start in daily_html or expansion_end in daily_html:
+ if daily_html.count(expansion_start)!=1 or daily_html.count(expansion_end)!=1 or daily_html.index(expansion_start)>=daily_html.index(expansion_end):
+  raise ValueError('Invalid expanded price link markers')
+ i,j=daily_html.index(expansion_start),daily_html.index(expansion_end)+len(expansion_end)
+ daily_html=daily_html[:i]+expansion_links+daily_html[j:]
+else:
+ tail='</div></section></main>'
+ if daily_html.count(tail)!=1: raise ValueError('Missing model directory ending')
+ daily_html=daily_html.replace(tail,expansion_links+tail,1)
+daily_price_page.write_text(daily_html,encoding='utf-8')
 price_date=datetime.fromisoformat(snapshot['fetchedAt'].replace('Z','+00:00')).date().isoformat()
 paths.append('/prices/')
 write('/comparisons/','مقایسه خودرو؛ انتخاب مناسب نیاز و بودجه','پنج مقایسه کاربردی خودرو با تفکیک نسخه، تفاوت‌های مستند و اتصال به قیمت روز در پلاک.','<h1>مقایسه خودرو</h1><p class="lead">ابتدا نسخه دقیق را مشخص کن، بعد تفاوت‌ها را با نیاز واقعی خودت بسنج.</p>'+cards(compcards,'h2'))
