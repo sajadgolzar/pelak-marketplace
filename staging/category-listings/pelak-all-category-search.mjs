@@ -163,7 +163,7 @@ export function mountAllCategorySearch(root,db,{capabilities={},location={},onOp
   if(key==='auto'&&!store&&typeof window.pelakRenderMarketplaceCarCard==='function'){
    const same=window.pelakRenderMarketplaceCarCard(row);if(same){items.push(same);append(same.node);same.activate();return;}
   }
-  const card=createCategoryCard({...row,category:store?storefrontPublicCategory(row):key},{db,category:store?storefrontPublicCategory(row):key,store,prime:key==='auto'&&!store&&target.children.length<3,onOpen:store?(onOpenStore?()=>onOpenStore(storefrontPublicCategory(row),row.id):undefined):key==='auto'?undefined:sourceCard=>openCategoryDetail(row,{db,sourceCard})});
+  const card=createCategoryCard({...row,category:store?storefrontPublicCategory(row):key},{db,category:store?storefrontPublicCategory(row):key,store,prime:!store&&target.children.length<2,onOpen:store?(onOpenStore?()=>onOpenStore(storefrontPublicCategory(row),row.id):undefined):key==='auto'?undefined:sourceCard=>openCategoryDetail(row,{db,sourceCard})});
   items.push(card);append(card.node);
  }
  async function load(){

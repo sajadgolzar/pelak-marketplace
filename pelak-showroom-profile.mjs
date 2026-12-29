@@ -1,3 +1,4 @@
+import {mountStorefrontCardSocial} from './staging/category-listings/pelak-storefront-social.mjs';
 import {createStorefrontProfile,storefrontIcon,shareStorefront} from './staging/category-listings/pelak-storefront-profile.mjs';
 const labels={
  fa:['نمایشگاه خودرو','آگهی فعال','مشاهده نمایشگاه','✓ تأییدشده توسط پلاک','اشتراک','تماس','موقعیت','محدودهٔ اعلام‌شده (نه موقعیت دقیق): ','بیشتر','کمتر','تصویر نمایشگاه','آدرس: ','عکس پروفایل','لینک کپی شد'],
@@ -24,12 +25,13 @@ function style(doc){
 .pelak-showroom-cover{margin:5px 0;padding:0;border:0}.pelak-showroom-cover summary{font-size:12px;cursor:pointer;color:#11673f;min-height:36px}.pelak-showroom-cover img{display:block;width:100%;max-height:220px;object-fit:contain;border-radius:10px;background:#edf2f7}.pelak-showroom-profile .pelak-store-profile-copy h3{text-align:start}
 `;doc.head.append(s);
 }
-export function createVehicleStoreCard(row,{doc=document,avatarNode,avatarURL,onOpen}={}){
+export function createVehicleStoreCard(row,{doc=document,avatarNode,avatarURL,onOpen,db}={}){
  if(!validSlug(row.slug))return null;
  style(doc);const t=locale(doc),card=el(doc,'article','card pelak-vehicle-store-card'),media=el(doc,'div','pelak-vehicle-store-media'),body=el(doc,'div','pelak-vehicle-store-copy'),title=el(doc,'h3','',row.name),place=el(doc,'p','pelak-vehicle-store-location'),count=el(doc,'p','pelak-vehicle-store-count',countLabel(doc,row.cars==null?null:Number(row.cars),false)),actions=el(doc,'div','pelak-vehicle-store-actions'),feedback=el(doc,'div','pelak-vehicle-store-feedback'),open=el(doc,onOpen?'button':'a','showroom-card-link pelak-vehicle-store-open',t[2]),shareBtn=el(doc,'button','pelak-store-share');
  title.dir='auto';if(avatarNode)media.append(avatarNode);else{media.append(storefrontIcon(doc,'store'));if(https(avatarURL)){const img=el(doc,'img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.hidden=true;img.onload=()=>{img.hidden=false;};img.onerror=()=>img.remove();img.src=avatarURL;media.append(img);}}
  body.append(title,el(doc,'p','pelak-vehicle-store-trade',t[0]));if(row.city){place.append(storefrontIcon(doc,'pin'),doc.createTextNode(row.city));body.append(place);}body.append(count);if(row.verified===true)body.append(el(doc,'span','pelak-store-verified',t[3]));if(onOpen){open.type='button';open.onclick=onOpen;}else open.href='/?showroom='+encodeURIComponent(row.slug);
- shareBtn.type='button';shareBtn.setAttribute('aria-label',t[4]);shareBtn.title=t[4];shareBtn.append(storefrontIcon(doc,'share'));feedback.setAttribute('role','status');shareBtn.onclick=()=>void share(row,feedback);actions.append(open,shareBtn,feedback);card.append(media,body,actions);card.dataset.showroomSlug=row.slug;return card;
+ shareBtn.type='button';shareBtn.setAttribute('aria-label',t[4]);shareBtn.title=t[4];shareBtn.append(storefrontIcon(doc,'share'));feedback.setAttribute('role','status');shareBtn.onclick=()=>void share(row,feedback);open.classList.add('pelak-category-open','pelak-short-open');shareBtn.className='pelak-store-share pelak-category-share';const bar=el(doc,'div','pelak-vehicle-store-social');bar.append(shareBtn,feedback);actions.append(open);if(globalThis.PelakPublicCard)globalThis.PelakPublicCard.assemble({card,media,body,actions,social:bar});else{actions.append(shareBtn,feedback);card.append(media,body,actions);}card.dataset.showroomSlug=row.slug;
+ let disposed=false,social;card.__pelakDisposeStoreCard=()=>{disposed=true;social?.dispose?.();};if(db)queueMicrotask(()=>{if(!disposed&&card.isConnected)social=mountStorefrontCardSocial({db,kind:'showroom',key:row.slug,bar,shareButton:shareBtn});});return card;
 }
 export function mountVehicleStoreProfile(row,{doc=document,avatarURL,coverURL,db}={}){
  if(!validSlug(row.slug))return null;style(doc);const t=locale(doc),description=[row.bio,row.address?t[11]+row.address:''].filter(Boolean).join('\n');
