@@ -15,6 +15,7 @@ from zoneinfo import ZoneInfo
 import build_207_summary as summary207
 import build_dena_summary as dena_summary
 import build_model_year_summaries as model_year_summaries
+import build_brand_price_hubs as brand_hubs
 
 TEHRAN = ZoneInfo("Asia/Tehran")
 SOURCE = "https://www.hamrah-mechanic.com/carprice/"
@@ -190,7 +191,19 @@ def main():
         report["model_year_summaries"] = {"status": "updated", "pages": len(year_pages)}
     except Exception as exc:
         report["model_year_summaries"] = {"status": "held-for-review", "reason": str(exc)[:180]}
+    # Brand comparisons are generated from the same vetted batch. Isolate
+    # their refresh so the daily primary feed never depends on SEO pages.
+    brand_pages = {}
+    try:
+        candidate_brands = brand_hubs.prepare(base, data, args.date)
+        candidate_sitemap = brand_hubs.update_sitemap(checked_sitemap, args.date, candidate_brands)
+        checked_sitemap, brand_pages = candidate_sitemap, candidate_brands
+        report["brand_price_summaries"] = {"status": "updated", "pages": len(brand_pages)}
+    except Exception as exc:
+        report["brand_price_summaries"] = {"status": "held-for-review", "reason": str(exc)[:180]}
     if args.write:
+        for slug, page in brand_pages.items():
+            (base/"prices"/"brands"/slug/"index.html").write_text(page,encoding="utf-8")
         summary_page.write_text(year_pages.pop("peugeot-207", updated_page),encoding="utf-8")
         for slug, page in year_pages.items():
             (base/"prices"/slug/"index.html").write_text(page,encoding="utf-8")
