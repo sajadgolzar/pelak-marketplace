@@ -138,8 +138,9 @@ export function openListingIntake({doc=document,choices=intakeChoices,state={},o
  const header=node('div',null,'pelak-intake-head'),stepText=node('small'),close=button('بستن',()=>dialog.close());header.append(stepText,close);
  const progress=node('div',null,'pelak-intake-steps');dialog.append(header,progress,body,status,footer);doc.body.append(dialog);
  const setMessage=m=>status.textContent=m;let dismissCategory=null;
- dialog.addEventListener('pointerdown',e=>dismissCategory?.(e));
- dialog.addEventListener('focusin',e=>dismissCategory?.(e));
+ // Closing before the pointer click moves the sticky footer and can swallow Back.
+ dialog.addEventListener('click',e=>dismissCategory?.(e));
+ dialog.addEventListener('keydown',e=>{if(e.key==='Tab')queueMicrotask(()=>{if(!dialog.contains(doc.activeElement))return;dismissCategory?.({target:doc.activeElement});});});
  function move(n){if(busy)return;step=n;changed();render();}
  function render(){
   dismissCategory=null;cleanURLs();body.replaceChildren();footer.replaceChildren();status.textContent='';progress.replaceChildren(...[0,1,2].map(n=>node('i',null,n<=step?'active':'')));stepText.textContent='مرحله '+(step+1).toLocaleString('fa-IR')+' از ۳';
