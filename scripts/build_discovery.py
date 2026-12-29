@@ -4,6 +4,7 @@ from build_news import build as build_news
 from build_registration import build as build_registration
 from build_weekly_prices import build as build_weekly_prices
 import build_207_summary as summary207
+import build_dena_summary as dena_summary
 from datetime import datetime
 ROOT=pathlib.Path(__file__).resolve().parents[1]
 DATA=json.loads((ROOT/'discovery-content.json').read_text())
@@ -35,7 +36,7 @@ def cards(items,heading='h3'):
  return '<div class="cards">'+''.join(f'<a class="card" href="{E(p)}"><{heading}>{E(t)}</{heading}><p>{E(d)}</p></a>' for p,t,d in items)+'</div>'
 # Keep reviewed search-snippet copy distinct from the visible title and structured article.
 SEARCH_META={
- '/prices/dena-plus/':('قیمت دنا پلاس؛ توربو اتوماتیک آپشنال و شش‌دنده','قیمت دنا پلاس توربو اتوماتیک آپشنال و شش‌دنده را جداگانه ببین؛ قیمت روز صفر، مشخصات تیپ‌ها و تخمین قیمت دنا پلاس کارکرده در پلاک.'),
+ '/prices/dena-plus/':('قیمت دنا پلاس ۱۴۰۴ و ۱۴۰۵؛ دنده‌ای و توربو اتوماتیک','قیمت بازار دنا پلاس صفر مدل ۱۴۰۴ و ۱۴۰۵؛ شش‌دنده، لوآپشن و توربو اتوماتیک آپشنال با تاریخ داده و تخمین قیمت کارکرده.'),
  '/comparisons/tara-vs-shahin/':('تارا یا شاهین اتوماتیک؛ مقایسه و انتخاب',None),
 }
 def write(path,title,description,body,parent=None,article=False):
@@ -78,6 +79,9 @@ for m in DATA['models']:
  title=config['title'] if config else 'قیمت روز '+m['name']+'؛ صفر و راهنمای قیمت کارکرده'
  model_lastmods['/prices/'+m['slug']+'/']='2026-12-25'
  overview=(summary_markup+compare_207()) if m['slug']=='peugeot-207' else ''
+ if m['slug']=='dena-plus':
+  overview=dena_summary.span(snapshot,summary_day)
+  if dena_summary.observations(snapshot,summary_day): model_lastmods['/prices/dena-plus/']=summary_day.isoformat()
  body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1>'+overview+f'<p class="lead">{E(m["intro"])}</p>'+actions(m['query'])+seller_link(m['slug'])+market('price',m['slug'],True)+price_model_notes(config)
  body+='<section class="panel" aria-label="تاریخچه قیمت خودرو"><h2>نمودار تاریخچه قیمت '+E(m['name'])+'</h2><p>روند قیمت پیشنهادی خودروهای صفر را به تفکیک تیپ و سال ساخت دقیق، با تاریخ منبع و بازه‌های دارای داده کافی مشاهده کن. نمودار، قیمت معامله قطعی نیست.</p>'+link('/prices/history/?q='+urllib.parse.quote(m['query']),'مشاهده نمودار همین مدل','button secondary')+'</section>'
  body+=sections([('قبل از مقایسه قیمت، تیپ را مشخص کن',m['trim']),('در بازدید چه چیزهایی را بررسی کنیم؟',m['inspect']),('چطور از قیمت روز به تصمیم خرید برسیم؟',m['decision'])])

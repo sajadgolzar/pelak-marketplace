@@ -31,14 +31,14 @@ test('refreshed 207 and Dena price pages keep one live price table, the source, 
  for(const [slug,trim] of [['peugeot-207','TU3 یا TU5P'],['dena-plus','توربو اتوماتیک آپشنال']]){
   const html=await read('prices/'+slug+'/index.html');
   if(slug==='peugeot-207')assert.match(html,/<title>قیمت روز.*صفر و کارکرده/);
-  else assert.match(html,/<title>قیمت دنا پلاس؛ توربو اتوماتیک آپشنال و شش‌دنده \| پلاک<\/title>/);
+  else assert.match(html,/<title>قیمت دنا پلاس ۱۴۰۴ و ۱۴۰۵؛ دنده‌ای و توربو اتوماتیک \| پلاک<\/title>/);
   const canonical='https://pelakauto.ir/prices/'+slug+'/';
   assert.ok(html.includes('rel="canonical" href="'+canonical+'"'));
   assert.ok(html.includes(trim));
   assert.ok(html.includes('id="price-model-notes"'));
   assert.ok(html.includes('https://www.hamrah-mechanic.com/carprice/'));
   assert.equal((html.match(/<!--MARKET_START-->/g)||[]).length,1);
-  assert.ok(sitemap.includes('<loc>'+canonical+'</loc><lastmod>2026-12-25</lastmod>'));
+  assert.match(sitemap.split('<loc>'+canonical+'</loc>')[1]||'',/^<lastmod>\d{4}-\d{2}-\d{2}<\/lastmod>/);
  }
  assert.ok(!(await read('prices/tara/index.html')).includes('id="price-model-notes"'));
 });
