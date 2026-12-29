@@ -78,3 +78,51 @@ test('price guides disclose source, offer authentic listing entry and do not den
   if(model) assert.ok(html.includes('href="/prices/history/?q='+encodeURIComponent(model.query)+'">نمودار تاریخچه همین مدل</a>'),slug);
  }
 });
+
+test('expanded guides match exact source models and connect both directories and sitemap',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const config=JSON.parse(await read('price-model-expansion.json'));
+ const {MODELS}=await import('../pelak-market-view.mjs');
+ const snapshot=JSON.parse(await read('pelak-market-snapshot.json'));
+ const at=Date.parse(snapshot.fetchedAt)+60000;
+ const hub=await read('prices/index.html'),guide=await read('car-guide/index.html'),sitemap=await read('sitemap.xml');
+ const manifest=JSON.parse(await read('discovery-manifest.json'));
+ const titles=new Set();
+ assert.equal(new Set(config.map(m=>m.slug)).size,config.length);
+ for(const m of config){
+  const path='/prices/'+m.slug+'/';
+  const canonical='https://pelakauto.ir'+path;
+  assert.deepEqual(MODELS.find(x=>x[0]===m.slug),[m.slug,m.name,m.brand,m.model]);
+  const html=await read('prices/'+m.slug+'/index.html');
+  assert.equal(html.split('rel="canonical" href="'+canonical+'"').length,2,m.slug);
+  for(const marker of ['MARKET_START','MODEL_YEAR_SUMMARY_START']) assert.equal(html.split('<!--'+marker+'-->').length,2,m.slug);
+  for(const snippet of ['discovery.mjs?v=5','href="/sell-car/"','href="/prices/history/?q=','href="/"','https://www.hamrah-mechanic.com/carprice/']) assert.ok(html.includes(snippet),m.slug+' '+snippet);
+  assert.ok(!html.includes('noindex'),m.slug);
+  assert.ok(hub.includes('href="'+path+'"')&&guide.includes('href="'+path+'"'),m.slug);
+  assert.equal(sitemap.split('<loc>'+canonical+'</loc>').length,2,m.slug);
+  assert.equal(manifest.pages.filter(p=>p===path).length,1,m.slug);
+  for(const related of m.related) assert.ok(html.includes('href="/prices/'+related+'/"'),m.slug);
+  titles.add(html.match(/<title>(.*?)<\/title>/)[1]);
+  const expected=usable(snapshot,at).filter(r=>r.brand===m.brand&&r.model===m.model);
+  assert.deepEqual(modelRows(snapshot,m.slug,at).map(r=>r.id).sort(),expected.map(r=>r.id).sort(),m.slug);
+  if(expected.length){
+   const table=renderMarket(snapshot,'price',m.slug,at);
+   for(const r of expected) assert.ok(table.includes('ref='+encodeURIComponent(r.id)),m.slug);
+  }
+ }
+ assert.equal(titles.size,config.length);
+});
+
+test('same-name X5 and hybrid RAV4 guides do not mix brands or powertrains',()=>{
+ const mvm={...row,brand:'ام وی ام',model:'X5',id:'mvm-x5'};
+ const kmc={...mvm,brand:'کی ام سی',id:'kmc-x5'};
+ const hybrid={...row,brand:'تویوتا',model:'راو4 - هیبرید',id:'rav4-hybrid'};
+ assert.deepEqual(modelRows(d([mvm,kmc]),'mvm-x5',now).map(r=>r.id),['mvm-x5']);
+ const html=renderMarket(d([mvm,kmc]),'price','mvm-x5',now);
+ assert.ok(html.includes('/?q='+encodeURIComponent('ام وی ام X5')));
+ assert.ok(!html.includes('ref=kmc-x5'));
+ const conventional={...hybrid,model:'راو 4',id:'rav4-conventional'};
+ assert.deepEqual(modelRows(d([hybrid,conventional]),'toyota-rav4-hybrid',now).map(r=>r.id),['rav4-hybrid']);
+ assert.deepEqual(modelRows(d([hybrid,conventional]),'toyota-rav4',now).map(r=>r.id),['rav4-conventional']);
+});

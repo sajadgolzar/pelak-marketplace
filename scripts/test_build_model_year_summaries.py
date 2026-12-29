@@ -14,6 +14,9 @@ def feed(rows):
     return {'schema':1,'currency':'TOMAN','source':{'url':SOURCE},'fetchedAt':'2026-12-29T07:30:00+03:30','rows':rows}
 
 class YearSummaries(unittest.TestCase):
+    def test_mixed_calendar_year_labels(self):
+        self.assertEqual(m.year_text([1404,1405,2024,2025]),'۱۴۰۴ و ۱۴۰۵ شمسی، ۲۰۲۴ و ۲۰۲۵ میلادی')
+
     def test_exact_identity_year_timestamp_and_currency(self):
         rows = [row(),row(id='q2',trim='GX-L',price=900_000_000),
             row(id='q3',year=1404,price=700_000_000),
