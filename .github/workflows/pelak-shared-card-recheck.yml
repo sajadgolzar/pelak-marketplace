@@ -37,6 +37,9 @@ jobs:
       - run: node tests/owner-category-delete.e2e.mjs && node tests/owner-unified-mine.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
+      - run: node tests/listing-intake-return.e2e.mjs
+        env:
+          PELAK_ENGINE: ${{matrix.engine}}
       - run: node tests/seo-seller-entry.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
