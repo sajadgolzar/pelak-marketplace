@@ -97,7 +97,7 @@ test('expanded guides match exact source models and connect both directories and
   const html=await read('prices/'+m.slug+'/index.html');
   assert.equal(html.split('rel="canonical" href="'+canonical+'"').length,2,m.slug);
   for(const marker of ['MARKET_START','MODEL_YEAR_SUMMARY_START']) assert.equal(html.split('<!--'+marker+'-->').length,2,m.slug);
-  for(const snippet of ['discovery.mjs?v=5','href="/sell-car/"','href="/prices/history/?q=','href="/"','https://www.hamrah-mechanic.com/carprice/']) assert.ok(html.includes(snippet),m.slug+' '+snippet);
+  for(const snippet of ['discovery.mjs?v='+(m.scriptVersion??5),'href="/sell-car/"','href="/prices/history/?q=','href="/"','https://www.hamrah-mechanic.com/carprice/']) assert.ok(html.includes(snippet),m.slug+' '+snippet);
   assert.ok(!html.includes('noindex'),m.slug);
   assert.ok(hub.includes('href="'+path+'"')&&guide.includes('href="'+path+'"'),m.slug);
   assert.equal(sitemap.split('<loc>'+canonical+'</loc>').length,2,m.slug);
@@ -125,4 +125,31 @@ test('same-name X5 and hybrid RAV4 guides do not mix brands or powertrains',()=>
  const conventional={...hybrid,model:'راو 4',id:'rav4-conventional'};
  assert.deepEqual(modelRows(d([hybrid,conventional]),'toyota-rav4-hybrid',now).map(r=>r.id),['rav4-hybrid']);
  assert.deepEqual(modelRows(d([hybrid,conventional]),'toyota-rav4',now).map(r=>r.id),['rav4-conventional']);
+});
+
+test('brand-specific short-code links and KMC X5 stay distinct from MVM X5',()=>{
+ const kmc={...row,brand:'کی ام سی',model:'X5',id:'kmc-x5'};
+ const mvm={...kmc,brand:'ام وی ام',id:'mvm-x5'};
+ assert.deepEqual(modelRows(d([kmc,mvm]),'kmc-x5',now).map(r=>r.id),['kmc-x5']);
+ const kmcHtml=renderMarket(d([kmc,mvm]),'price','kmc-x5',now);
+ assert.ok(kmcHtml.includes('/?q='+encodeURIComponent('کی ام سی X5')));
+ assert.ok(!kmcHtml.includes('ref=mvm-x5'));
+ const c={...row,brand:'بنز',model:'C',trim:'200L',id:'c-200l',year:2025};
+ assert.ok(renderMarket(d([c]),'price','mercedes-c-class',now).includes('/?q='+encodeURIComponent('بنز C')));
+});
+
+test('each expanded price guide preserves the common entry bridge; Lumiere stays on the canonical Camry page',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const read=path=>readFile(new URL('../'+path,import.meta.url),'utf8');
+ const {ENTRY_BRIDGE,ENTRY_STYLE}=await import('../pelak-entry-bridge.mjs');
+ for(const m of JSON.parse(await read('price-model-expansion.json'))){
+  const html=await read('prices/'+m.slug+'/index.html');
+  assert.equal(html.split(ENTRY_BRIDGE).length,2,m.slug);
+  assert.equal(html.split(ENTRY_STYLE).length,2,m.slug);
+  assert.ok(html.indexOf(ENTRY_BRIDGE)<html.indexOf('<main'),m.slug);
+ }
+ const camry=await read('prices/toyota-camry/index.html');
+ assert.match(camry,/<h2>قیمت تویوتا کمری لومیر و سایر تیپ‌ها<\/h2>/);
+ assert.ok(camry.includes('rel="canonical" href="https://pelakauto.ir/prices/toyota-camry/"'));
+ assert.ok(camry.includes(ENTRY_BRIDGE));
 });
