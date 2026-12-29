@@ -71,6 +71,11 @@ function install(){
   }
   sync();
  };
+ window.pelakReplaceVehicleIntakeFiles=restored=>{
+  if(!owner()||window.pelakSavingListing||editId()||!Array.isArray(restored)||restored.length>8||savedPaths().length||[...entries.values()].some(e=>e.claimed))return false;
+  const seen=new Set();for(const f of restored){if(!(f instanceof File)||!f.size||f.size>10485760||!validFile(f)||seen.has(signature(f)))return false;seen.add(signature(f));}
+  smartShots=[];smartGallery();replacements.clear();files=restored.slice();selectionError='';input.value='';sync();return true;
+ };
  const skip=document.getElementById('pelakGallerySkipRejected');
  window.pelakGallerySelectionWarning=()=>selectionError;
  if(skip)skip.addEventListener('click',()=>{selectionError='';if(!files.length)input.value='';paint();});

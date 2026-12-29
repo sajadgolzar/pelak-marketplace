@@ -109,8 +109,10 @@ try{
   assert.equal(await p.evaluate(()=>PelakLocation.get().city),'رشت');assert.equal(await loc.locator('span').textContent(),'رشت');
   await p.locator('#pelakRealCategoryTabs [data-category=all]').click();
   const all=p.locator('.pelak-unified-ad-feed');await all.locator('[data-pelak-all-id]').first().waitFor();
-  await toolbar.locator('#pelakQuickQuery').fill('نقاشی');await all.locator('[data-pelak-all-id]').first().waitFor();
-  assert.equal(await all.locator('[data-pelak-all-id]').count()>0,true);
+  await toolbar.locator('#pelakQuickQuery').fill('نقاشی');
+  // Wait for the matching replacement feed, not a row from the pre-search feed.
+  await p.waitForFunction(()=>{const root=document.querySelector('.pelak-unified-ad-feed');return root&&[...root.querySelectorAll('[data-pelak-all-id] h3')].some(h=>h.textContent.trim()==='نقاشی آزمایشی')&&document.querySelector('.pelak-all-search-input')?.value==='نقاشی';});
+  assert.equal(await all.getByText('نقاشی آزمایشی',{exact:true}).count(),1);
   assert.equal(await p.locator('.pelak-all-search-input').inputValue(),'نقاشی');assert.equal(await p.locator('.pelak-all-search-input').isVisible(),false);
   await p.locator('#pelakRealCategoryTabs [data-category=services]').click();
   const defaultMarket=p.locator('#pelakRealCategoryHost');await defaultMarket.getByText('نقاشی آزمایشی',{exact:true}).waitFor();assert.equal(await defaultMarket.getByText('نقاشی آزمایشی',{exact:true}).count(),1);assert.equal(await defaultMarket.locator('.pelak-category-card--listing').count(),4);for(const row of combinedRows)assert.equal(await defaultMarket.getByText(row.title,{exact:true}).count(),1);assert.deepEqual(await defaultMarket.locator('.pelak-category-card--listing h3').allTextContents(),combinedRows.map(row=>row.title));await saveShot('stage76-market-default');assert.equal(await defaultMarket.locator('[data-market-subgroup=all]').getAttribute('aria-pressed'),'true');

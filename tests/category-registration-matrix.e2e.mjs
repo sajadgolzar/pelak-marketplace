@@ -463,11 +463,10 @@ async function intakeBusinessCase(p,width){
  await p.locator('#pelakHomeFreeListing').click();await intake.getByRole('button',{name:'ادامه بدون عکس',exact:true}).click();
  await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);await intake.getByRole('button',{name:'ادامه',exact:true}).click();
  const search=intake.getByLabel('جست‌وجوی دسته یا رستهٔ شغلی',{exact:true});
- await search.waitFor();assert.equal(await intake.getByRole('button',{name:/ثبت کسب‌وکار|نمایشگاه مجازی/}).count(),0);
+ await search.waitFor();assert.equal(await search.getAttribute('aria-expanded'),'false');await search.click();assert.equal(await intake.getByRole('button',{name:/ثبت کسب‌وکار|نمایشگاه مجازی/}).count(),0);
  const suggested=intake.locator('[data-choice="job:electrician"]');assert.equal(await suggested.getAttribute('data-suggested'),'1');assert.equal(await suggested.getAttribute('aria-pressed'),'false');
  await search.fill('هیچ‌چیز یافت نمی‌شود');await intake.getByText('نتیجه‌ای پیدا نشد. عبارت دیگری جست‌وجو کن.').waitFor();
- await search.fill('نقاشی ساختمان');const corrected=intake.locator('[data-choice="trade:decor"]');await corrected.click();assert.equal(await corrected.getAttribute('aria-pressed'),'true');
- assert.match(await intake.locator('.pelak-intake-picked').innerText(),/نقاشی و دکوراسیون داخلی/);
+ await search.fill('نقاشی ساختمان');const corrected=intake.locator('[data-choice="trade:decor"]');await corrected.click();assert.equal(await search.getAttribute('aria-expanded'),'false');assert.match(await search.inputValue(),/نقاشی و دکوراسیون داخلی/);await search.click();assert.equal(await corrected.getAttribute('aria-selected'),'true');await search.press('Escape');assert.equal(await search.getAttribute('aria-expanded'),'false');
  await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();await p.waitForFunction(()=>qa.lastRoute==='auth');
  assert.equal((await p.evaluate(()=>qa.loginIntent)).route,'intake');assert.equal((await rowData(p)).length,0);
  await p.evaluate(()=>{qa.auth(qa.A);window.pelakResumeListingIntakeAfterLogin();});
@@ -485,10 +484,10 @@ async function otherIntakeCase(p,width){
  await photoFile(p,intake);await intake.locator('figure').waitFor();
  await intake.getByRole('button',{name:'ادامه',exact:true}).click();
  await intake.getByLabel('عنوان آگهی',{exact:true}).fill('فروش پژو ۲۰۷');await intake.getByRole('button',{name:'ادامه',exact:true}).click();
- assert.match(await intake.locator('[data-choice=auto]').innerText(),/پیشنهاد/);
+ await intake.getByRole('combobox').click();assert.match(await intake.locator('[data-choice=auto]').innerText(),/پیشنهاد/);
  assert.equal(await intake.locator('[data-choice=other]').count(),1);assert.equal(await intake.locator('[data-choice=newspaper]').count(),1);
  await intake.getByRole('button',{name:'قبلی',exact:true}).click();await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);
- await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.locator('[data-choice=other]').click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();
+ await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.getByRole('combobox').click();await intake.locator('[data-choice=other]').click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();
  const f=p.getByRole('form',{name:'فرم ثبت آگهی'}).filter({visible:true});await f.waitFor();await p.waitForFunction(()=>![...document.querySelectorAll('form[aria-label="فرم ثبت آگهی"]')].some(f=>f.offsetParent&&f.inert));
  assert.equal(await f.locator('input[required]:visible').first().inputValue(),title);await f.getByRole('button',{name:'مرحلهٔ قبل',exact:true}).click();
  const c={k:'other',photo:false};const preview=await fillForm(p,f,c,{validation:true,title});await submit(p,preview);
@@ -508,13 +507,13 @@ async function intakePhotoCase(p,width){
  await intake.getByRole('button',{name:'ادامه',exact:true}).click();
  await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);
  if(width===390&&process.env.PELAK_PREVIEW_DIR)await intake.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/intake-title.png'});
- await intake.getByRole('button',{name:'ادامه',exact:true}).click();const suggestion=intake.locator('[data-choice=property]');
+ await intake.getByRole('button',{name:'ادامه',exact:true}).click();const suggestion=intake.locator('[data-choice=property]');await intake.getByRole('combobox').click();
  assert.match(await suggestion.innerText(),/پیشنهاد/);assert.equal(await suggestion.getAttribute('aria-pressed'),'false');
  if(width===390&&process.env.PELAK_PREVIEW_DIR)await intake.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/intake-category.png'});
  await intake.getByRole('button',{name:'قبلی',exact:true}).click();assert.equal(await intake.getByLabel('عنوان آگهی',{exact:true}).inputValue(),title);
  await intake.getByRole('button',{name:'قبلی',exact:true}).click();assert.equal(await intake.locator('figure').count(),1);
  await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.getByRole('button',{name:'ادامه',exact:true}).click();
- await suggestion.click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();
+ await intake.getByRole('combobox').click();await suggestion.click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();
  const f=p.getByRole('form',{name:'فرم ثبت آگهی'}).filter({visible:true});await f.waitFor();await p.waitForFunction(()=>![...document.querySelectorAll('form[aria-label="فرم ثبت آگهی"]')].some(f=>f.offsetParent&&f.inert));
  const input=f.locator('input[required]:visible').first();assert.equal(await input.inputValue(),title);
  await f.getByRole('button',{name:'مرحلهٔ قبل',exact:true}).click();
@@ -524,7 +523,7 @@ async function intakePhotoCase(p,width){
  assert.equal((await p.evaluate(()=>qa.calls())).filter(x=>x.kind==='upload').length,1);
  await close(p,c);
  // A second intake cannot overwrite an existing category draft.
- async function initialForm(title){await p.locator('#pelakHomeFreeListing').click();await intake.getByRole('button',{name:'ادامه بدون عکس',exact:true}).click();await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.locator('[data-choice=property]').click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();await f.waitFor();await p.waitForFunction(()=>![...document.querySelectorAll('form[aria-label="فرم ثبت آگهی"]')].some(f=>f.offsetParent&&f.inert));}
+ async function initialForm(title){await p.locator('#pelakHomeFreeListing').click();await intake.getByRole('button',{name:'ادامه بدون عکس',exact:true}).click();await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.getByRole('combobox').click();await intake.locator('[data-choice=property]').click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();await f.waitFor();await p.waitForFunction(()=>![...document.querySelectorAll('form[aria-label="فرم ثبت آگهی"]')].some(f=>f.offsetParent&&f.inert));}
  await initialForm('پیش‌نویس قبلی ملک');assert.equal(await f.locator('input[required]:visible').first().inputValue(),'پیش‌نویس قبلی ملک');await close(p,c);
  await initialForm('عنوان جدید حساب اول');assert.equal(await f.locator('input[required]:visible').first().inputValue(),'پیش‌نویس قبلی ملک');await status(p).filter({hasText:'پیش‌نویس قبلی بازیابی شد'}).waitFor({state:'visible'});await close(p,c);
  await p.locator('#pelakHomeFreeListing').click();await intake.getByText('عنوان جدید حساب اول',{exact:true}).waitFor();await intake.getByRole('button',{name:'بستن',exact:true}).click();
@@ -557,3 +556,4 @@ try{
  }));
 }finally{await browser.close();server.close();}
 if(fail.length){console.error(JSON.stringify(fail,null,2));process.exitCode=1;}
+
