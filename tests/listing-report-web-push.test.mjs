@@ -1,0 +1,23 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import vm from 'node:vm';
+import {readFileSync} from 'node:fs';
+test('report Web Push uses the existing admin destination, no report contents and no duplicate display',async()=>{
+ const listeners={},notifications=[],opens=[];
+ const self={registration:{scope:'https://pelakauto.ir/',showNotification:async(title,options)=>notifications.push({title,options})},addEventListener:(name,fn)=>listeners[name]=fn};
+ vm.runInNewContext(readFileSync('pelak-sw.js','utf8'),{self,URL,clients:{matchAll:async()=>[],openWindow:async url=>opens.push(url)}});
+ let work;
+ listeners.push({data:{json:()=>({id:'102',kind:'listing_report',title:'private listing content',reason:'private report text'})},waitUntil:p=>{work=p}});
+ await work;
+ assert.equal(notifications.length,1);
+ assert.equal(notifications[0].title,'پلاک | گزارش جدید آگهی');
+ assert.match(notifications[0].options.body,/گزارش جدید/);
+ assert.equal(notifications[0].options.tag,'102');
+ assert.equal(notifications[0].options.renotify,false);
+ assert.equal(notifications[0].options.data.target,'admin');
+ assert.doesNotMatch(JSON.stringify(notifications),/private listing content|private report text/);
+ let closed=false;
+ listeners.notificationclick({notification:{close:()=>{closed=true},data:notifications[0].options.data},waitUntil:p=>{work=p}});
+ await work;assert.ok(closed);assert.equal(opens.length,1);
+ assert.equal(new URL(opens[0]).searchParams.get('pelakView'),'admin');
+});

@@ -95,6 +95,8 @@ jobs:
         run: node --test tests/public-all-feed.test.mjs
       - name: Test strict preview cache and non-sensitive server timing
         run: node --test tests/public-preview-cache.test.mjs
+      - name: Verify report and existing administrator notification routes
+        run: node --test tests/listing-report-web-push.test.mjs tests/showroom-review-web-push.test.mjs tests/published-revision-push.test.mjs tests/category-review-notification-web.test.mjs
       - name: Verify website entrypoints exist
         run: |
           set -euo pipefail
