@@ -1,3 +1,4 @@
+import {mountSearchableSelect} from './pelak-searchable-select.mjs';
 import {restoreBrowseField} from './pelak-browse-filters.mjs';
 import {geographicMatch,annotateGeography,withPublicPointFields} from '../../pelak-geography-core.mjs';
 import {applySearchLocation} from './pelak-all-category-search.mjs';
@@ -33,7 +34,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
  function opt(target,value,label){const a=e('option',label);a.value=value;target.append(a);}
  opt(work,'','همهٔ شیوه‌های کار');for(const mode of ['حضوری','دورکاری','ترکیبی'])opt(work,mode,mode);
  opt(trade,'','همهٔ رسته‌ها');for(const group of tradeGroups){const og=e('optgroup');og.label=group.label;for(const t of group.trades)opt(og,t.id,t.label);trade.append(og);}
- filters.append(jobSearch,...(!location?[jobCity]:[]),work,trade);
+ filters.append(jobSearch,...(!location?[jobCity]:[]),work,trade);const tradePicker=mountSearchableSelect(trade,{matches:q=>new Set(findTrades(q).map(t=>t.id))});
  const more=button('آگهی‌های بیشتر',()=>{});more.onclick=null;wrapper.append(h,intro,sections,filters,controls,message,grid,more,detail,editor);const pager=bindNearEnd(more,fetchPage);
  let firstChoose=true,alive=true,active=0,unmountEditor=null,kind='newspaper',displayedRows=[],cards=[],offset=0,hasMore=false;const seen=new Set();
  const modes=Object.fromEntries(Object.entries(names).map(([key,label])=>{const b=button(label,()=>choose(key));b.dataset.newspaperCategory=key;b.prepend(sectionIcon(key));return [key,b];}));
@@ -42,7 +43,7 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   if(!Object.hasOwn(modes,key))return;
   kind=key;unmountEditor?.();unmountEditor=null;
   for(const [id,b] of Object.entries(modes))b.setAttribute('aria-pressed',String(id===kind));
-  filters.hidden=false;jobSearch.placeholder=kind==='jobs'?'عنوان شغل یا کارفرما':'جستجو در آگهی‌های روزنامه‌ای';jobSearch.setAttribute('aria-label',kind==='jobs'?'جست‌وجوی عنوان شغل یا کارفرما':'جستجو در آگهی‌های روزنامه‌ای');work.hidden=trade.hidden=kind!=='jobs';jobSearch.value='';work.value='';trade.value='';if(firstChoose)for(const field of [jobSearch,jobCity,work,trade])restoreBrowseField(field,initialFilters);firstChoose=false;
+  filters.hidden=false;jobSearch.placeholder=kind==='jobs'?'عنوان شغل یا کارفرما':'جستجو در آگهی‌های روزنامه‌ای';jobSearch.setAttribute('aria-label',kind==='jobs'?'جست‌وجوی عنوان شغل یا کارفرما':'جستجو در آگهی‌های روزنامه‌ای');work.hidden=trade.hidden=kind!=='jobs';jobSearch.value='';work.value='';trade.value='';if(firstChoose)for(const field of [jobSearch,jobCity,work,trade])restoreBrowseField(field,initialFilters);firstChoose=false;tradePicker.sync();
   intro.textContent=intros[kind];
   if(register)register.textContent=registerLabels[kind];if(!initialId)void load();onSectionChange?.(kind);
  }
@@ -88,5 +89,5 @@ export function mountNewspaper(root,db,{canSubmit=false,openLogin,initialId=null
   }catch(e){if(alive&&turn===active)message.textContent=e.message;throw e;}
  }
  function load(){++active;offset=0;hasMore=false;seen.clear();displayedRows=[];grid.hidden=false;cards.splice(0).forEach(c=>c.dispose());grid.replaceChildren();detail.replaceChildren();pager.reset();void pager.start();}
- choose(initialSection==='lost_documents'?'lost_items':Object.hasOwn(names,initialSection)?initialSection:'newspaper');if(initialId&&/^[0-9a-f-]{36}$/i.test(initialId)){void view(initialId);initialId=null;}else if(initialId){initialId=null;load();}return ()=>{closeCategoryDetail();alive=false;++active;clearTimeout(filterTimer);pager.close();cards.splice(0).forEach(c=>c.dispose());observer?.disconnect();unmountEditor?.();root.replaceChildren();};
+ choose(initialSection==='lost_documents'?'lost_items':Object.hasOwn(names,initialSection)?initialSection:'newspaper');if(initialId&&/^[0-9a-f-]{36}$/i.test(initialId)){void view(initialId);initialId=null;}else if(initialId){initialId=null;load();}return ()=>{closeCategoryDetail();alive=false;++active;clearTimeout(filterTimer);pager.close();cards.splice(0).forEach(c=>c.dispose());observer?.disconnect();unmountEditor?.();tradePicker.dispose();root.replaceChildren();};
 }

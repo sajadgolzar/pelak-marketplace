@@ -36,7 +36,7 @@ try{for(const width of [320,390,1365]){
  await name.fill('دفتر آزمایشی');await form.getByRole('button',{name:'ارسال برای بررسی'}).click();assert.equal(await p.evaluate(()=>window.writes.length),0);
  await prov.selectOption('گیلان');assert.equal(await city.isDisabled(),false);assert(await city.locator('option').filter({hasText:'رشت'}).count());assert.equal(await city.locator('option[value="تهران"]').count(),0);
  await city.selectOption('رشت');await prov.selectOption('تهران');assert.equal(await city.inputValue(),'');assert.equal(await city.locator('option[value="رشت"]').count(),0);await prov.selectOption('گیلان');await city.selectOption('فومن');
- const labels=await form.locator('.pelak-ad-editor__field').evaluateAll(nodes=>nodes.map(e=>({label:e.getBoundingClientRect().width,field:e.querySelector('input,select,textarea').getBoundingClientRect().width,display:getComputedStyle(e).display})));
+ const labels=await form.locator('.pelak-ad-editor__field').evaluateAll(nodes=>nodes.map(e=>({label:e.getBoundingClientRect().width,field:(e.querySelector('.pelak-sselect-field')||e.querySelector('input,select,textarea')).getBoundingClientRect().width,display:getComputedStyle(e).display})));
  assert(labels.every(v=>v.display==='grid'&&Math.abs(v.label-v.field)<3),JSON.stringify(labels));assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
  if(width===390){
   await form.getByRole('button',{name:'انتخاب موقعیت روی نقشه'}).click();await form.locator('.pelak-geo-map').waitFor();

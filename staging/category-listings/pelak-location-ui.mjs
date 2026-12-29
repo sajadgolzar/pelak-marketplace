@@ -1,3 +1,4 @@
+import {mountSearchableSelect} from './pelak-searchable-select.mjs';
 import {annotateGeography,geographicMatch} from '../../pelak-geography-core.mjs';
 import {createLocationRegistry,createLocationStore,normalizeLocation,applyLocationQuery,bindRegistrationLocation} from './pelak-location-core.mjs';
 import provinces from './iran-provinces-cities.json';
@@ -14,13 +15,19 @@ try{
  if(!resume)storage.removeItem(visitKey);
 }catch{storage=undefined;}
 const store=createLocationStore(registry,storage,visitKey);const legacy=new WeakMap();
+function bindSearchableRegistration(province,city){
+ const picker=bindRegistrationLocation(registry,province,city);let pp=null,cp=null;
+ const sync=()=>{pp?.sync();cp?.sync();};queueMicrotask(()=>{if(!province.isConnected||!city.isConnected)return;pp=mountSearchableSelect(province,{label:province.getAttribute('aria-label')||'استان'});cp=mountSearchableSelect(city,{label:city.getAttribute('aria-label')||'شهر'});sync();});
+ return {setCity(...args){picker.setCity(...args);sync();},reset(){picker.reset();sync();},valid:picker.valid};
+}
+
 function bindCityInput(input){
  if(!input?.parentNode)return null;if(legacy.has(input))return legacy.get(input);
  const doc=input.ownerDocument,wrap=doc.createElement('div'),province=doc.createElement('select'),city=doc.createElement('select'),country=input.id==='city'?doc.getElementById('country'):null;
  wrap.className='pelak-registration-location';province.id=input.id+'Province';city.id=input.id+'Selection';
  const field=(title,a)=>{const label=doc.createElement('label'),name=doc.createElement('span'),star=doc.createElement('span');name.textContent=title.replace(/\s*\*\s*$/,'');star.textContent=' *';star.className='pelak-required-star';star.setAttribute('aria-hidden','true');name.append(star);label.htmlFor=a.id;a.setAttribute('aria-label',title);label.append(name,a);return label;};
  wrap.append(field('استان *',province),field('شهر *',city));input.after(wrap);
- const picker=bindRegistrationLocation(registry,province,city);let domestic=null;
+ const picker=bindSearchableRegistration(province,city);let domestic=null;
  const title=doc.querySelector('label[for="'+input.id+'"]');
  function sync(){
   const iran=!country||country.value==='ایران';
@@ -37,7 +44,8 @@ function bindCityInput(input){
 }
 function legacyInvalid(id){const input=document.getElementById(id);return input?bindCityInput(input)?.invalid()??null:null;}
 function syncLegacy(id){const input=document.getElementById(id);if(input)bindCityInput(input)?.sync();}
-window.PelakLocation=Object.freeze({...store,applyQuery:applyLocationQuery,bindCityInput,bindRegistrationSelect:(province,city)=>bindRegistrationLocation(registry,province,city),legacyInvalid,syncLegacy,annotate:(node,row)=>annotateGeography(node,row,store.get()),matches:row=>geographicMatch(row,store.get())!=='outside'});
+window.PelakLocation=Object.freeze({...store,applyQuery:applyLocationQuery,bindCityInput,bindRegistrationSelect:bindSearchableRegistration,legacyInvalid,syncLegacy,annotate:(node,row)=>annotateGeography(node,row,store.get()),matches:row=>geographicMatch(row,store.get())!=='outside'});
+window.PelakSearchableSelect=mountSearchableSelect;document.dispatchEvent(new Event('pelak:searchable-select-ready'));
 document.addEventListener('focusin',e=>{if(['city','pelakProfileCity'].includes(e.target?.id))syncLegacy(e.target.id);});
 function mountRegistrationFields(){for(const id of ['city','pelakProfileCity'])syncLegacy(id);}
 function mount(){
@@ -51,16 +59,16 @@ function mount(){
  reset.onclick=()=>store.set({});store.subscribe(v=>{paint();window.dispatchEvent(new CustomEvent('pelak:location-change',{detail:v}));});paint();if(store.get().province)queueMicrotask(()=>window.dispatchEvent(new CustomEvent('pelak:location-change',{detail:store.get()})));
  select.onclick=()=>{
   if(document.getElementById('pelakLocationDialog'))return;
-  const dialog=el('dialog');dialog.id='pelakLocationDialog';dialog.dir='rtl';dialog.className='pelak-location-dialog';dialog.setAttribute('aria-labelledby','pelakLocationTitle');const title=el('h2','محدودهٔ جستجو'),close=el('button','بستن');title.id='pelakLocationTitle';close.type='button';close.onclick=()=>dialog.close();const province=el('select'),city=el('select'),search=el('input');province.setAttribute('aria-label','استان');city.setAttribute('aria-label','شهر');search.type='search';search.placeholder='جستجوی شهر';search.setAttribute('aria-label','جستجوی شهر');const note=el('p');note.className='pelak-location-note';const apply=el('button','نمایش آگهی‌ها');apply.type='button';apply.className='pelak-location-apply';
+  const dialog=el('dialog');dialog.id='pelakLocationDialog';dialog.dir='rtl';dialog.className='pelak-location-dialog';dialog.setAttribute('aria-labelledby','pelakLocationTitle');const title=el('h2','محدودهٔ جستجو'),close=el('button','بستن');title.id='pelakLocationTitle';close.type='button';close.onclick=()=>dialog.close();const province=el('select'),city=el('select');province.setAttribute('aria-label','استان');city.setAttribute('aria-label','شهر');let pp=null,cp=null;const note=el('p');note.className='pelak-location-note';const apply=el('button','نمایش آگهی‌ها');apply.type='button';apply.className='pelak-location-apply';
   const add=(target,key,text)=>{const o=el('option',text??key);o.value=key;target.append(o);};add(province,'','همهٔ مناطق');for(const p of registry.provinces)add(province,p);let chosen=store.get();province.value=chosen.province;
-  function updateCities(keep=''){const q=normalizeLocation(search.value).toLocaleLowerCase('fa');city.replaceChildren();add(city,'','همهٔ شهرهای استان');for(const c of registry.cities(province.value))if(!q||normalizeLocation(c).toLocaleLowerCase('fa').includes(q))add(city,c);city.disabled=!province.value;search.disabled=!province.value;if(Array.from(city.options).some(o=>o.value===keep))city.value=keep;note.textContent=registry.state({province:province.value,city:city.value}).ambiguous?'ممکن است بعضی آگهی‌های قدیمیِ شهرهای هم‌نام به‌دقت تفکیک نشوند.':'';}
+  function updateCities(keep=''){city.replaceChildren();add(city,'','همهٔ شهرهای استان');for(const c of registry.cities(province.value))add(city,c);city.disabled=!province.value;if(Array.from(city.options).some(o=>o.value===keep))city.value=keep;note.textContent=registry.state({province:province.value,city:city.value}).ambiguous?'ممکن است بعضی آگهی‌های قدیمیِ شهرهای هم‌نام به‌دقت تفکیک نشوند.':'';pp?.sync();cp?.sync();}
   let scope={...chosen},disposeMap=null,loadingMap=false;const mapRoot=el('section'),mapButton=el('button','انتخاب محله یا روی نقشه');mapButton.type='button';mapButton.className='pelak-map-launch';mapRoot.hidden=true;
   const read=()=>({...scope,province:province.value,city:city.value});
   const clearScope=()=>{scope={province:province.value,city:city.value};disposeMap?.refresh?.();};
-  function onChoose(next){province.value=next.province;search.value='';updateCities(next.city);scope={...next};}
-  province.onchange=()=>{search.value='';updateCities();clearScope();};search.oninput=()=>{const old=city.value;updateCities(old);if(old!==city.value)clearScope();};city.onchange=()=>{note.textContent=registry.state({province:province.value,city:city.value}).ambiguous?'برخی آگهی‌های قدیمی شهرهای هم‌نام به‌دقت تفکیک نمی‌شوند.':'';clearScope();};updateCities(chosen.city);
+  function onChoose(next){province.value=next.province;updateCities(next.city);scope={...next};}
+  province.onchange=()=>{updateCities();clearScope();};city.onchange=()=>{note.textContent=registry.state({province:province.value,city:city.value}).ambiguous?'برخی آگهی‌های قدیمی شهرهای هم‌نام به‌دقت تفکیک نمی‌شوند.':'';clearScope();};updateCities(chosen.city);
   mapButton.onclick=async()=>{if(loadingMap)return;mapRoot.hidden=!mapRoot.hidden;if(mapRoot.hidden){mapButton.textContent='انتخاب محله یا روی نقشه';return;}mapButton.textContent='بستن نقشه';if(disposeMap){disposeMap.refresh();return;}loadingMap=true;mapRoot.textContent='در حال آماده‌سازی نقشه محلی…';try{const m=await import('/pelak-geography-map.mjs?v=7');if(!dialog.isConnected)return;disposeMap=await m.mountGeographyMap(mapRoot,{read,onChoose,registry,onPointConfirm:()=>{store.set(read());dialog.close();}});}catch{mapRoot.textContent='نقشه فعلاً در دسترس نیست؛ انتخاب استان و شهر همچنان قابل استفاده است.';}finally{loadingMap=false;}};
-  apply.onclick=()=>{store.set(read());dialog.close();};const head=el('div');head.className='pelak-location-dialog-head';head.append(title,close);dialog.append(head,el('label','استان'),province,el('label','شهر'),search,city,note,mapButton,mapRoot,apply);document.body.append(dialog);dialog.addEventListener('close',()=>{disposeMap?.();dialog.remove();select.focus();},{once:true});dialog.showModal();
+  apply.onclick=()=>{store.set(read());dialog.close();};const head=el('div');head.className='pelak-location-dialog-head';head.append(title,close);dialog.append(head,el('label','استان'),province,el('label','شهر'),city,note,mapButton,mapRoot,apply);document.body.append(dialog);pp=mountSearchableSelect(province,{label:'استان'});cp=mountSearchableSelect(city,{label:'شهر'});dialog.addEventListener('close',()=>{disposeMap?.();pp?.dispose();cp?.dispose();dialog.remove();select.focus();},{once:true});dialog.showModal();
   if(chosen.neighborhood||chosen.radiusKm)mapButton.click();};
  if(new URLSearchParams(location.search).get('pelakGeo')==='1')queueMicrotask(()=>{select.click();const u=new URL(location.href);u.searchParams.delete('pelakGeo');history.replaceState(null,'',u.pathname+u.search+u.hash);});
 }

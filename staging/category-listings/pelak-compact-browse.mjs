@@ -1,5 +1,5 @@
 const filterPaths=' .pelak-category-catalog-controls,.pelak-storefront-directory-filters,.pelak-paper-job-filters,.pelak-market-subgroups,.pelak-category-switch,.pelak-category-subtabs,.pelak-paper-subtabs'.trim();
-const searchPaths='.pelak-all-search-input,.pelak-category-catalog-controls input[type="search"],.pelak-storefront-directory-filters input[type="search"],.pelak-paper-job-filters input[type="search"]';
+const searchPaths='.pelak-all-search-input,.pelak-category-catalog-controls input[type="search"]:not([data-pelak-searchable-query]),.pelak-storefront-directory-filters input[type="search"]:not([data-pelak-searchable-query]),.pelak-paper-job-filters input[type="search"]:not([data-pelak-searchable-query])';
 const icons={filter:'<path d="M4 7h16M4 17h16"/><circle cx="9" cy="7" r="2"/><circle cx="15" cy="17" r="2"/>'};
 export function mountCompactCategory(root,{home=false}={}){
  const doc=root.ownerDocument,win=doc.defaultView;if(home&&!doc.getElementById('pelakSharedSearchToolbar')||!home&&!doc.getElementById('pelakStandaloneToolbar'))return ()=>{};const make=(tag,txt)=>{const a=doc.createElement(tag);if(txt!==undefined)a.textContent=txt;return a;};
@@ -14,7 +14,7 @@ export function mountCompactCategory(root,{home=false}={}){
  }
  if(!toggle||!proxy)return ()=>{};
  const prior={placeholder:proxy.placeholder,label:proxy.getAttribute('aria-label'),value:proxy.value};
- const count=()=>{let n=0;for(const node of root.querySelectorAll(filterPaths.split(',').map(p=>p+' :is(input,select)').join(','))){if(node===currentSearch||node.disabled||node.hidden||node.type==='hidden')continue; if(node.tagName==='SELECT'){if(node.value&&node.selectedIndex!==0)n++;}else if(node.value.trim())n++;}
+ const count=()=>{let n=0;for(const node of root.querySelectorAll(filterPaths.split(',').map(p=>p+' :is(input,select)').join(','))){if(node===currentSearch||node.disabled||node.hidden||node.type==='hidden'||node.hasAttribute('data-pelak-searchable-query'))continue; if(node.tagName==='SELECT'){if(node.value&&node.selectedIndex!==0)n++;}else if(node.value.trim())n++;}
   // A non-default public subgroup and intent are meaningful filter choices.
   for(const a of root.querySelectorAll('.pelak-market-subgroups [aria-pressed=true],.pelak-category-switch [aria-pressed=true],.pelak-category-subtabs [data-intent][aria-pressed=true],.pelak-paper-subtabs [aria-pressed=true]'))if(a!==a.parentElement?.querySelector('button'))n++;
   if(win.PelakLocation?.get()?.province)n++;return n;};
@@ -39,8 +39,8 @@ export function mountCompactCategory(root,{home=false}={}){
  function setOpen(v){expanded=v;root.classList.toggle('pelak-compact-expanded',v);paint();if(v)head.scrollIntoView({block:'nearest'});else toggle.focus({preventScroll:true});}
  function reset(){
   // Retain original event handlers; reset native controls and apply once.
-  const fields=[...root.querySelectorAll(filterPaths.split(',').map(p=>p+' :is(input,select)').join(','))].filter(n=>!n.disabled&&n.type!=='hidden');
-  for(const n of fields){if(n.hasAttribute('data-pelak-vehicle-type'))continue;if(n.tagName==='SELECT')n.selectedIndex=0;else n.value='';}
+  const fields=[...root.querySelectorAll(filterPaths.split(',').map(p=>p+' :is(input,select)').join(','))].filter(n=>!n.disabled&&n.type!=='hidden'&&!n.hasAttribute('data-pelak-searchable-query'));
+  for(const n of fields){if(n.hasAttribute('data-pelak-vehicle-type'))continue;if(n.tagName==='SELECT'){n.selectedIndex=0;n.dispatchEvent(new Event('pelak:searchable-sync'));}else n.value='';}
   proxy.value='';if(currentSearch){currentSearch.value='';currentSearch.dispatchEvent(new Event('input',{bubbles:true}));}
   else fields.find(n=>n.tagName==='SELECT')?.dispatchEvent(new Event('change',{bubbles:true}));
   // Reset initial subcategory and intent with the genuine existing controls.

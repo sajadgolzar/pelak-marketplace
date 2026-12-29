@@ -1,3 +1,4 @@
+import {mountSearchableSelect} from './staging/category-listings/pelak-searchable-select.mjs';
 import {estimate,isFresh,normalize,digits,number} from './pelak-price-core.mjs';
 const $=id=>document.getElementById(id),fmt=v=>new Intl.NumberFormat('fa-IR').format(v);
 const formatSolarYear = new Intl.NumberFormat('fa-IR', { useGrouping: false }).format;
@@ -7,16 +8,18 @@ function hideResult(){$('result').hidden=true;$('error').hidden=true;}
 function options(id,items,placeholder){const s=$(id);s.replaceChildren();if(placeholder)s.add(new Option(placeholder,''));for(const [value,label]of items)s.add(new Option(label,value));}
 const unique=arr=>[...new Set(arr)].sort((a,b)=>a.localeCompare(b,'fa'));
 function brandRows(){return data.rows.filter(r=>r.brand===$('brand').value);}
-function matchedRows(){const tokens=normalize(digits($('brand-search').value)).toLowerCase().split(/\s+/).filter(Boolean);return data.rows.filter(r=>tokens.every(t=>normalize(digits(r.brand+' '+r.model+' '+r.trim)).toLowerCase().includes(t)));}
+function matchedRows(query){const tokens=normalize(digits(query)).toLowerCase().split(/\s+/).filter(Boolean);return (data?.rows||[]).filter(r=>tokens.every(t=>normalize(digits(r.brand+' '+r.model+' '+r.trim)).toLowerCase().includes(t)));}
 function modelRows(){return brandRows().filter(r=>r.model===$('model').value);}
 function trimRows(){return modelRows().filter(r=>r.trim===$('trim').value);}
-function resetModels(){options('model',unique(brandRows().filter(r=>matchedRows().includes(r)).map(r=>r.model)).map(v=>[v,v]),'انتخاب مدل');options('trim',[],'ابتدا مدل را انتخاب کن');options('base',[],'انتخاب مدل و تیپ');options('year',[],'انتخاب مدل و تیپ');}
-function searchBrands(){const prev=$('brand').value;const all=unique(matchedRows().map(r=>r.brand));options('brand',all.map(v=>[v,v]),all.length?'انتخاب برند':'برندی پیدا نشد');if(all.includes(prev))$('brand').value=prev;else if(all.length===1)$('brand').value=all[0];resetModels();hideResult();}
+function resetModels(){options('model',unique(brandRows().map(r=>r.model)).map(v=>[v,v]),'انتخاب مدل');options('trim',[],'ابتدا مدل را انتخاب کن');options('base',[],'انتخاب مدل و تیپ');options('year',[],'انتخاب مدل و تیپ');}
+function searchBrands(){const prev=$('brand').value;const all=unique(data.rows.map(r=>r.brand));options('brand',all.map(v=>[v,v]),all.length?'انتخاب برند':'برندی پیدا نشد');if(all.includes(prev))$('brand').value=prev;else if(all.length===1)$('brand').value=all[0];resetModels();hideResult();}
 function setYears(){const row=data.rows.find(r=>r.id===$('base').value);if(!row)return;options('year',Array.from({length:6},(_,i)=>[String(row.year-i),formatYear(row.year-i)+(row.year<1700?' شمسی':' میلادی')]));hideResult();}
 $('brand').addEventListener('change',()=>{resetModels();hideResult();});
 $('model').addEventListener('change',()=>{options('trim',unique(modelRows().map(r=>r.trim)).map(v=>[v,v]),'انتخاب تیپ');options('base',[],'انتخاب تیپ');options('year',[],'انتخاب تیپ');hideResult();});
 $('trim').addEventListener('change',()=>{const rows=trimRows().sort((a,b)=>b.year-a.year);options('base',rows.map(r=>[r.id,formatYear(r.year)+(r.year<1700?' شمسی':' میلادی')+' — '+fmt(r.price)+' تومان']));setYears();});
-$('base').addEventListener('change',setYears);$('brand-search').addEventListener('input',searchBrands);
+$('base').addEventListener('change',setYears);
+const pickers=[mountSearchableSelect($('brand'),{label:'برند خودرو',matches:q=>new Set(matchedRows(q).map(r=>r.brand))}),mountSearchableSelect($('model'),{label:'مدل خودرو'}),mountSearchableSelect($('trim'),{label:'تیپ خودرو'}),mountSearchableSelect($('base'),{label:'سال مدل صفرِ مبنا'}),mountSearchableSelect($('year'),{label:'سال ساخت خودروی شما'})];
+const syncPickers=()=>pickers.forEach(p=>p.sync());
 for(const id of ids)$(id).addEventListener('input',hideResult);
 for (const id of ['km', 'repairs', 'insurance']) {
  const input = $(id);
@@ -64,11 +67,11 @@ async function load(){const request=++revision;$('fields').disabled=true;$('refr
  $('fields').disabled=false;searchBrands();
  const params=new URLSearchParams(location.search),ref=params.get('ref'),model=params.get('model');
  const chosen=ref?data.rows.find(r=>r.id===ref):null;
- if(chosen){$('brand-search').value=chosen.model;searchBrands();$('brand').value=chosen.brand;resetModels();$('model').value=chosen.model;$('model').dispatchEvent(new Event('change'));$('trim').value=chosen.trim;$('trim').dispatchEvent(new Event('change'));$('base').value=chosen.id;setYears();}
- else if(model&&model.length<=80){$('brand-search').value=model;searchBrands();
-  const exactBrands=unique(data.rows.filter(r=>r.model===model).map(r=>r.brand));
-  if(exactBrands.length===1){$('brand').value=exactBrands[0];resetModels();}
+ if(chosen){$('brand').value=chosen.brand;resetModels();$('model').value=chosen.model;$('model').dispatchEvent(new Event('change'));$('trim').value=chosen.trim;$('trim').dispatchEvent(new Event('change'));$('base').value=chosen.id;setYears();}
+ else if(model&&model.length<=80){const exactBrands=unique(data.rows.filter(r=>r.model===model).map(r=>r.brand)),matchingBrands=unique(matchedRows(model).map(r=>r.brand));
+  if(exactBrands.length===1||matchingBrands.length===1){$('brand').value=exactBrands.length===1?exactBrands[0]:matchingBrands[0];resetModels();}
   const exact=[...$('model').options].find(o=>o.value===model);if(exact){$('model').value=exact.value;$('model').dispatchEvent(new Event('change'));}}
+ syncPickers();
 
  }catch(e){$('market-status').textContent=e.message==='Unavailable'?'قیمت تازه در دسترس نیست؛ کمی بعد دوباره تلاش کن.':e.message;}finally{if(request===revision)$('refresh').disabled=false;}
 }
