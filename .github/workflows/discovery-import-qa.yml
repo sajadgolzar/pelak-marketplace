@@ -2,9 +2,9 @@ name: PELAK discovery and import calculator QA
 on:
   push:
     branches: [fix/discovery-import-budget-20261128, fix/discovery-generator-ownership-20261129, main]
-    paths: ['.github/workflows/discovery-import-qa.yml','pelak-import-cost*.mjs','pelak-market-view.mjs','scripts/build_discovery.py','scripts/*207*.py','scripts/*dena*.py','scripts/*model_year_summaries.py','prices/dena-plus/**','scripts/sync_daily_price_tables.py','prices/peugeot-207/**','import-cost/**','sitemap.xml','prices/index.html','pelak-market-snapshot.json','car-guide/index.html']
+    paths: ['.github/workflows/discovery-import-qa.yml','pelak-import-cost*.mjs','pelak-market-view.mjs','scripts/build_discovery.py','scripts/*207*.py','scripts/*dena*.py','scripts/*model_year_summaries.py','prices/dena-plus/**','scripts/sync_daily_price_tables.py','prices/peugeot-207/**','import-cost/**','sitemap.xml','prices/index.html','pelak-market-snapshot.json','car-guide/index.html','tests/price-model-mobile.e2e.mjs','tests/discovery.test.mjs','pelak-model-directory.*','discovery.css']
   pull_request:
-    paths: ['.github/workflows/discovery-import-qa.yml','scripts/build_discovery.py','scripts/*model_year_summaries.py','scripts/sync_daily_price_tables.py','prices/**','pelak-market-view.mjs','sitemap.xml']
+    paths: ['.github/workflows/discovery-import-qa.yml','scripts/build_discovery.py','scripts/*model_year_summaries.py','scripts/sync_daily_price_tables.py','prices/**','pelak-market-view.mjs','sitemap.xml','tests/price-model-mobile.e2e.mjs','tests/discovery.test.mjs','pelak-model-directory.*','discovery.css']
 permissions:
   contents: read
 jobs:
@@ -27,3 +27,25 @@ jobs:
           test -s import-cost/index.html
           grep -Fq 'https://pelakauto.ir/import-cost/' sitemap.xml
           grep -Fq 'href="/import-cost/"' index.html
+  price-model-mobile:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        engine: [chromium, firefox, webkit]
+    container:
+      image: mcr.microsoft.com/playwright:v1.56.1-noble@sha256:f1e7e01021efd65dd1a2c56064be399f3e4de00fd021ac561325f2bfbb2b837a
+      options: --ipc=host
+    env:
+      HOME: /root
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit --package-lock=false playwright@1.56.1
+      - name: Price pages and model directory on narrow phone layouts
+        run: node tests/price-model-mobile.e2e.mjs
+        env:
+          PELAK_ENGINE: ${{ matrix.engine }}
