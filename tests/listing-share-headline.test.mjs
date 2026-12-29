@@ -54,22 +54,24 @@ test('legacy query rewrites actual title; homepage, expired and non-public rows 
   }
  } finally {globalThis.fetch=originalFetch;globalThis.HTMLRewriter=savedRewriter;}
 });
-test('frontend share and clipboard contain one clean link, with the headline above it',async()=>{
+test('frontend native share matches category preview; copy contains one URL and SMS retains headline',async()=>{
  const source=readFileSync(new URL('../index.html',import.meta.url),'utf8');
  const block=source.match(/ function shareableListing[\s\S]*?(?= function publishLabel)/)[0];
  const calls=[],writes=[];
  const context={ URL,btoa,isUUID:value=>value===id,navigator:{share: async x=>calls.push(x),clipboard:{writeText:async x=>writes.push(x)}},alert(){} };
  runInNewContext(block,context);
  await context.nativeShare(row); await context.pelakCopyLink(row);
- assert.equal(calls[0].text,row.title);assert.equal(calls[0].url,origin+'/a/'+Buffer.from(id.replaceAll('-',''),'hex').toString('base64url'));
+ assert.equal(calls[0].title,row.title);assert.equal(Object.hasOwn(calls[0],'text'),false);assert.equal(calls[0].url,origin+'/a/'+Buffer.from(id.replaceAll('-',''),'hex').toString('base64url'));
  const code=new URL(calls[0].url).pathname.split('/').at(-1);
  assert.equal(followShortLink({params:{code}}).headers.get('Location'),origin+'/ads/'+id+'/?src=share');
  assert.ok(calls[0].url.length<(origin+'/?listing='+id+'&src=share').length);
- assert.equal(writes[0],row.title+'\n'+calls[0].url);
+ assert.equal(writes[0],calls[0].url);assert.equal(context.shareMessage(row),row.title+'\n'+calls[0].url);
  await context.nativeShare({...row,listing_status:'draft'});
  await context.pelakCopyLink({...row,expires_at:'2000-01-01'});
  assert.equal(calls.length,1);assert.equal(writes.length,1);
- context.btoa=undefined;
+ context.navigator.share=async()=>{throw Object.assign(Error('user cancelled'),{name:'AbortError'});};await context.nativeShare(row);assert.equal(writes.length,1);
+ context.navigator.share=undefined;await context.nativeShare(row);assert.equal(writes[1],calls[0].url);
+ context.navigator.share=async x=>calls.push(x);context.btoa=undefined;
  await context.nativeShare(row);
  assert.equal(calls[1].url,origin+'/?listing='+id+'&src=share');
 });
@@ -125,4 +127,27 @@ test('external legacy share URL redirects to canonical detail, internal listing 
  assert.ok(html.includes('data-share-target="/all/?focus=car:'+id+'"'));
  assert.ok(html.includes('href="/?listing='+id+'"'));
 
+});
+
+test('all supported public category share pages carry their own title and canonical URL; sensitive categories keep their safe image policy',async()=>{
+ const {marketDetail}=await import('../pelak-market-public.mjs');
+ const path=origin+'/market/ad/'+id+'/';
+ const photo=id+'/aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa.jpg';
+ for(const category of ['property','motor','parts','services','car_wanted','newspaper','other','jobs','lost_items','lost_documents','roommates']){
+  const privatePreview=['lost_items','lost_documents','roommates'].includes(category);
+  const title='عنوان آگهی '+category;
+  const item={id,category,intent:'offer',title,city:'رشت',published_at:'2026-01-01T00:00:00Z',expires_at:'2030-01-01T00:00:00Z',photo_paths:[photo]};
+  const fetcher=async()=>new Response(JSON.stringify([item]));
+  const res=await marketDetail(new Request(path), 'ad',id,fetcher,Date.parse('2026-12-29'));
+  const page=await res.text();
+  assert.equal(res.status,200,category);
+  assert.match(page,new RegExp('<meta property="og:title" content="'+title+' \\|'));
+  assert.ok(page.includes('<meta property="og:url" content="'+path+'">'),category);
+  assert.ok(page.includes('<meta property="og:image" content="'+(privatePreview?origin+'/pelak-icon-512.png':path+'cover')+'">'),category);
+  assert.equal(res.headers.has('X-Robots-Tag'),privatePreview,category);
+  assert.ok(page.includes('data-share-target="/all/?focus=ad:'+id+'"'),category);
+ }
+ const card=readFileSync(new URL('../staging/category-listings/pelak-category-card.mjs',import.meta.url),'utf8');
+ assert.match(card,/navigator\.share\(\{title:row\.title\?\?row\.name,url:link\}\)/);
+ assert.match(card,/navigator\.clipboard\.writeText\(link\)/);
 });

@@ -2926,6 +2926,11 @@ function pelakReturnHomeAfterLogin(){
  pelakRememberListingLogin(null);
  pelakRememberDealerLogin('');
  if(categoryIntent){
+  // The business registration entry is a dedicated page. After verification
+  // return to that same page instead of opening a modal over vehicle listings.
+  if(categoryIntent.category==='business'&&categoryIntent.panel==='store'&&categoryIntent.initialIntent==='offer'){
+   window.location.assign('/businesses/?register=1');return;
+  }
   if(typeof window.pelakResumeCategoryAfterLogin==='function'){if(window.pelakResumeCategoryAfterLogin(categoryIntent))return;}
   else window.pelakDeferredCategoryLogin=categoryIntent;
  }
@@ -5911,8 +5916,8 @@ body.pelak-quick-edit-open{overflow:hidden}
  }
  function shareHeadline(row){const clean=value=>typeof value==='string'?value.replace(/[\u0000-\u001f\u007f\u202a-\u202e\u2066-\u2069]/g,' ').replace(/\s+/gu,' ').trim():'';const value=clean(row.title)||[clean(row.make),clean(row.model)].filter(Boolean).join(' ')||'آگهی خودرو';const chars=Array.from(value);return chars.length<=120?value:chars.slice(0,119).join('').trimEnd()+'…';}
  function shareMessage(row){return shareHeadline(row)+'\n'+shareUrl(row);}
- async function pelakCopyLink(row){if(!shareableListing(row))return;const message=shareMessage(row);try{await navigator.clipboard.writeText(message);alert('عنوان و لینک آگهی کپی شد.');}catch(_){prompt('عنوان و لینک را کپی کن:',message);}}
- async function nativeShare(row){if(!shareableListing(row))return;try{if(navigator.share){await navigator.share({text:shareHeadline(row),url:shareUrl(row)});return;}}catch(e){if(e?.name==='AbortError')return;}
+ async function pelakCopyLink(row){if(!shareableListing(row))return;const link=shareUrl(row);try{await navigator.clipboard.writeText(link);alert('لینک آگهی کپی شد.');}catch(_){prompt('لینک آگهی را کپی کن:',link);}}
+ async function nativeShare(row){if(!shareableListing(row))return;try{if(navigator.share){await navigator.share({title:shareHeadline(row),url:shareUrl(row)});return;}}catch(e){if(e?.name==='AbortError')return;}
   await pelakCopyLink(row);
  }
  function publishLabel(r){return pelakPublicPublishLabel(r);}
@@ -8110,7 +8115,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=12" defer></script>
-<script src="/pelak-category-live.js?v=67" defer></script>
+<script src="/pelak-category-live.js?v=68" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>
