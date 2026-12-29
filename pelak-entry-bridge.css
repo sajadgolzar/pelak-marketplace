@@ -1,0 +1,21 @@
+/* A visible, server-rendered way into the marketplace from an indexed page.
+   Non-sticky; no JS, network data, popup, redirect or layout shift. */
+.pelak-entry-bridge{box-sizing:border-box;max-width:1080px;margin:12px auto 0;padding:0 20px;font-family:var(--pelak-persian-font,Vazirmatn,Tahoma,sans-serif);direction:rtl}
+.pelak-entry-bridge__inner{box-sizing:border-box;display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:64px;padding:12px 16px;border:1px solid #dfe9e5;border-radius:14px;background:#f0f8f4;color:#11243d;line-height:1.55}
+.pelak-entry-bridge__copy{display:grid;gap:2px;min-width:0}
+.pelak-entry-bridge__copy strong{font-size:15px;font-weight:800}
+.pelak-entry-bridge__copy span{font-size:12px;color:#46605b}
+.pelak-entry-bridge__actions{display:flex;flex-wrap:wrap;gap:8px;align-items:stretch}
+.pelak-entry-bridge__actions a{box-sizing:border-box;display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:8px 13px;border:1px solid #0b7651;border-radius:9px;font-size:13px;font-weight:750;text-decoration:none;line-height:1.4;white-space:nowrap}
+.pelak-entry-bridge__actions a:first-child{background:#08784f;color:#fff}
+.pelak-entry-bridge__actions a:last-child{background:#fff;color:#0b6548}
+.pelak-entry-bridge__actions a:focus-visible{outline:3px solid #11243d;outline-offset:3px}
+@media(max-width:640px){
+ .pelak-entry-bridge{margin-top:8px;padding:0 12px}
+ .pelak-entry-bridge__inner{padding:9px 10px;display:grid;gap:7px;min-height:0;border-radius:12px}
+ .pelak-entry-bridge__copy{display:block}
+ .pelak-entry-bridge__copy strong{font-size:13px;display:block}
+ .pelak-entry-bridge__copy span{font-size:11px;display:block}
+ .pelak-entry-bridge__actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+ .pelak-entry-bridge__actions a{font-size:12px;padding:8px 6px;white-space:normal;text-align:center;min-width:0}
+}

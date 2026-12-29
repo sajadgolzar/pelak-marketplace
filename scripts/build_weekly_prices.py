@@ -1,4 +1,5 @@
 """Generate dated weekly price articles from two provenance-pinned PELAK snapshots."""
+from pelak_entry_bridge import ENTRY_STYLE, ENTRY_BRIDGE
 from argparse import ArgumentParser
 from datetime import date, datetime
 from decimal import Decimal
@@ -90,8 +91,8 @@ def layout(title,desc,path,body):
 <html lang="fa" dir="rtl"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>{escape(title)} | پلاک</title><meta name="description" content="{escape(desc)}">
 <link rel="canonical" href="{BASE}{path}"><meta property="og:title" content="{escape(title)} | پلاک"><meta property="og:url" content="{BASE}{path}">
-<link rel="stylesheet" href="/pelak-font.css?v=1"><link rel="stylesheet" href="/discovery.css?v=2"><style>{CSS}</style></head>
-<body><header><div><a class="brand" href="/">PEL<span>A</span>K | پلاک</a><nav class="topnav" aria-label="قیمت‌ها"><a href="/prices/">قیمت روز</a><a href="/car-price">تخمین کارکرده</a></nav></div></header>
+<link rel="stylesheet" href="/pelak-font.css?v=1"><link rel="stylesheet" href="/discovery.css?v=2"><style>{CSS}</style>{ENTRY_STYLE}</head>
+<body><header><div><a class="brand" href="/">PEL<span>A</span>K | پلاک</a><nav class="topnav" aria-label="قیمت‌ها"><a href="/prices/">قیمت روز</a><a href="/car-price">تخمین کارکرده</a></nav></div></header>{ENTRY_BRIDGE}
 <main><nav class="crumbs" aria-label="مسیر صفحه"><a href="/">پلاک</a> / <a href="/prices/">قیمت روز</a> / <a href="{ROUTE}">گزارش هفتگی</a></nav>{body}</main>
 <footer><a href="/prices/">جدول قیمت روز</a> · <a href="/sell-car/">ثبت رایگان آگهی فروش خودرو</a></footer></body></html>
 '''

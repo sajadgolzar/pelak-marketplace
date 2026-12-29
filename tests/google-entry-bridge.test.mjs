@@ -1,0 +1,42 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {readFileSync, readdirSync, statSync} from 'node:fs';
+import {join} from 'node:path';
+import {ENTRY_STYLE,ENTRY_BRIDGE} from '../pelak-entry-bridge.mjs';
+const read=p=>readFileSync(new URL('../'+p,import.meta.url),'utf8');
+test('bridge is real visible same-origin navigation, no redirect, tracking or injected content',()=>{
+ assert.match(ENTRY_BRIDGE,/<a href="\/">/);
+ assert.match(ENTRY_BRIDGE,/<a href="\/all\/">/);
+ assert.doesNotMatch(ENTRY_BRIDGE,/<script|<iframe|onclick|target=|https?:|\?/i);
+ assert.match(ENTRY_BRIDGE,/ورود به صفحه اصلی/);
+ assert.match(ENTRY_BRIDGE,/همه آگهی‌ها/);
+ assert.doesNotMatch(read('pelak-entry-bridge.css'),/@import|position\s*:\s*(fixed|sticky)|url\(/i);
+});
+test('all generated and separately curated discovery content includes exactly one shared bridge before main',()=>{
+ const sitemap=read('sitemap.xml');
+ const entries=[...sitemap.matchAll(/<loc>https:\/\/pelakauto\.ir([^<]+)<\/loc>/g)].map(m=>m[1]);
+ const staticPages=entries.map(p=>p==='/'?'index.html':p.endsWith('/')?p.slice(1)+'index.html':p.slice(1)+'.html');
+ const extra=new Set(['news/index.html','registration/index.html','prices/history/index.html','brands/index.html','car-price.html','legal/index.html']);
+ let examined=0;
+ for(const file of staticPages){
+  const page=read(file);
+  if(!page.includes('/discovery.css')&&!extra.has(file))continue;
+  examined++;
+  assert.equal(page.split(ENTRY_BRIDGE).length,2,file);
+  assert.equal(page.split(ENTRY_STYLE).length,2,file);
+  assert.ok(page.indexOf(ENTRY_STYLE)<page.indexOf('</head>'),file);
+  assert.ok(page.indexOf(ENTRY_BRIDGE)<page.indexOf('<main'),file);
+ }
+ assert.ok(examined>=55);
+ assert.ok(!read('index.html').includes(ENTRY_BRIDGE),'main app must not become cluttered');
+});
+test('daily regeneration and dynamic public listing shells keep the identical entry bridge',()=>{
+ const python=read('scripts/pelak_entry_bridge.py');
+ assert.ok(python.includes(ENTRY_BRIDGE));
+ assert.ok(python.includes(ENTRY_STYLE));
+ for(const p of ['scripts/build_discovery.py','scripts/build_news.py','scripts/build_registration.py','scripts/build_weekly_prices.py','scripts/add_seo_models_20261203.py','pelak-public-ads.mjs','pelak-market-public.mjs']){
+  const s=read(p);
+  assert.ok(s.includes('ENTRY_BRIDGE')&&s.includes('ENTRY_STYLE'),p);
+ }
+ assert.ok(read('scripts/price-history-template.html').includes(ENTRY_BRIDGE));
+});
