@@ -19,7 +19,7 @@ test('administrator receives a bounded page with server totals',async()=>{
  assert.equal(f.calls[0].p_risk,'all');assert.equal(f.calls[0].p_limit,30);assert.equal(f.calls[0].p_status,'draft');
  assert.equal(f.ctx.adminRows.length,1);assert.equal(f.ctx.adminRows[0]._fullReviewAllowed,true);
  assert.equal(f.get('adminPagePrev').disabled,true);assert.equal(f.get('adminPageNext').disabled,false);
- assert.equal(f.get('adminTotal').textContent,'کل خودرو: '+(150).toLocaleString('fa-IR'));
+ assert.equal(f.get('adminTotal').textContent,'کل آگهی‌ها: '+(150).toLocaleString('fa-IR'));
 });
 test('risk labels do not imply verified fraud or approval',()=>{
  const f=fixture();assert.equal(f.ctx.adminRiskLabel({listing_status:'draft',risk_score:null}),'هنوز امتیازدهی نشده');
