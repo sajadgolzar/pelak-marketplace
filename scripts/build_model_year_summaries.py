@@ -10,7 +10,7 @@ import re
 from collections import defaultdict
 
 from build_weekly_prices import SOURCE, amount, fa, local_date
-from build_207_summary import persian_dates
+from build_207_summary import persian_dates, capture_note
 
 START = '<!--MODEL_YEAR_SUMMARY_START-->'
 END = '<!--MODEL_YEAR_SUMMARY_END-->'
@@ -92,12 +92,13 @@ def year_text(years):
     return ' و '.join(('، '.join(labels[:-1]), labels[-1])) if len(labels) > 1 else (labels[0] if labels else '')
 
 
-def render(name, groups, day, label):
+def render(name, groups, day, label, captured_note=None):
     stamp = f'<time datetime="{day}">{escape(label)}</time>'
     out = ('<section id="model-year-summary" aria-labelledby="model-year-heading">'
            f'<h3 id="model-year-heading">خلاصه قیمت بازار {escape(name)} بر اساس سال ساخت</h3>'
            f'<p class="hint">دادهٔ ثبت‌شده در {stamp}؛ فقط خودرو صفر و تیپ‌های دارای قیمت در همین تاریخ. '
            f'منبع: <a href="{SOURCE}">همراه‌مکانیک</a>؛ قیمت کارخانه یا معامله قطعی نیست.</p>')
+    out += captured_note if captured_note is not None else capture_note(None, day)
     if not groups:
         return out + '<p>در دادهٔ این تاریخ، قیمت تأییدشدهٔ این مدل ثبت نشده است. جدول تازه را بررسی کن.</p></section>'
     out += '<ul>'
@@ -151,12 +152,12 @@ def replace_one(doc, pattern, replacement):
     return doc
 
 
-def refresh(doc, model, groups, day, label):
+def refresh(doc, model, groups, day, label, captured_note=None):
     slug, name, _, _ = model
     canonical = f'https://pelakauto.ir/prices/{slug}/'
     if doc.count(f'rel="canonical" href="{canonical}"') != 1 or doc.count(f'data-key="{slug}"') != 1:
         raise ValueError('Wrong canonical model page')
-    block = START + render(name, groups, day, label) + END
+    block = START + render(name, groups, day, label, captured_note) + END
     if START in doc or END in doc:
         if doc.count(START) != 1 or doc.count(END) != 1:
             raise ValueError('Repeated summary markers')
@@ -184,6 +185,7 @@ def prepare(root, snapshot, day, overrides=None):
     models = registry(root)
     groups = observed(snapshot, day, models)
     label = persian_dates(day)[0]
+    captured_note = capture_note(snapshot.get("fetchedAt"), day)
     overrides = overrides or {}
     pages = {}
     for model in models:
@@ -192,7 +194,7 @@ def prepare(root, snapshot, day, overrides=None):
             continue
         path = root / 'prices' / slug / 'index.html'
         previous = overrides[slug] if slug in overrides else path.read_text(encoding='utf-8')
-        pages[slug] = refresh(previous, model, groups[slug], day, label)
+        pages[slug] = refresh(previous, model, groups[slug], day, label, captured_note)
     return pages
 
 
