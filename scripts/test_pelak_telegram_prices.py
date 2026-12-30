@@ -103,5 +103,69 @@ class DailyTelegramPolicy(unittest.TestCase):
             self.assertEqual(persist.call_count,3)
 
 
+    def test_both_live_domains_match_exact_batch(self):
+        now = datetime.now(p.TEHRAN)
+        table = self.html(now).encode("utf-8")
+        expected = p.load_prices(table.decode("utf-8"), now)
+        with patch.object(p, "fetch_live_price_file", side_effect=[table, b"snapshot", table, b"snapshot"]) as fetch:
+            self.assertTrue(p.verify_live_prices(expected, b"snapshot"))
+        self.assertEqual([x.args[0] for x in fetch.call_args_list],
+                         [o + s for o in p.LIVE_PRICE_ORIGINS for s in ("/prices/", "/pelak-market-snapshot.json")])
+
+    def test_same_day_changed_row_on_second_domain_blocks_send(self):
+        now = datetime.now(p.TEHRAN)
+        table = self.html(now)
+        expected = p.load_prices(table, now)
+        changed = table.replace("۱٬۰۰۰٬۰۰۰٬۰۰۰", "۲٬۰۰۰٬۰۰۰٬۰۰۰", 1)
+        with patch.object(p, "fetch_live_price_file",
+                          side_effect=[table.encode(), b"snapshot", changed.encode()]):
+            self.assertFalse(p.verify_live_prices(expected, b"snapshot"))
+
+    def test_snapshot_mismatch_or_network_failure_blocks_send(self):
+        now = datetime.now(p.TEHRAN)
+        table = self.html(now)
+        expected = p.load_prices(table, now)
+        with patch.object(p, "fetch_live_price_file", side_effect=[table.encode(), b"different"]):
+            self.assertFalse(p.verify_live_prices(expected, b"snapshot"))
+        with patch.object(p, "fetch_live_price_file", side_effect=OSError("offline")):
+            self.assertFalse(p.verify_live_prices(expected, b"snapshot"))
+
+    def test_gate_failure_never_renders_or_sends(self):
+        now = datetime.now(p.TEHRAN)
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            table = root / "prices" / "index.html"
+            table.parent.mkdir()
+            table.write_text(self.html(now), encoding="utf-8")
+            (root / "pelak-market-snapshot.json").write_bytes(b"snapshot")
+            argv = ["sender", "--font", str(root / "font"), "--state", work,
+                    "--published-table", str(table), "--out", work]
+            with patch.object(sys, "argv", argv), patch.object(p, "verify_live_prices", return_value=False), \
+                 patch.object(p, "build_photo") as render, patch.object(p, "publish") as send:
+                with self.assertRaises(RuntimeError):
+                    p.main()
+                render.assert_not_called()
+                send.assert_not_called()
+
+    def test_changed_batch_after_render_never_sends(self):
+        now = datetime.now(p.TEHRAN)
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work)
+            table = root / "prices" / "index.html"
+            table.parent.mkdir()
+            table.write_text(self.html(now), encoding="utf-8")
+            (root / "pelak-market-snapshot.json").write_bytes(b"snapshot")
+            font = root / "font"
+            font.write_bytes(b"font")
+            argv = ["sender", "--font", str(font), "--state", work,
+                    "--published-table", str(table), "--out", work]
+            with patch.object(sys, "argv", argv), patch.object(p, "verify_live_prices", side_effect=[True, False]), \
+                 patch.object(p, "build_photo", return_value=(Path("mock.jpg"), "caption", 21)), \
+                 patch.object(p, "publish") as send:
+                with self.assertRaises(RuntimeError):
+                    p.main()
+                send.assert_not_called()
+
+
 if __name__ == "__main__":
     unittest.main()

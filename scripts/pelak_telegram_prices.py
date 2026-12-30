@@ -120,6 +120,44 @@ def load_prices(body, now, require_today=True):
     return stamp, parsed.groups
 
 
+LIVE_PRICE_ORIGINS = ("https://pelakauto.ir", "https://pelakauto.com")
+MAX_LIVE_PRICE_BYTES = 6_000_000
+
+
+def fetch_live_price_file(url):
+    req = Request(url, headers={"Cache-Control": "no-cache", "Pragma": "no-cache",
+                                "User-Agent": "PelakPricePublicationCheck/1"})
+    with HTTP.open(req, timeout=8) as response:
+        if response.status != 200 or response.geturl() != url:
+            raise ValueError("unexpected live price response")
+        raw = response.read(MAX_LIVE_PRICE_BYTES + 1)
+    if len(raw) > MAX_LIVE_PRICE_BYTES:
+        raise ValueError("live price response exceeds limit")
+    return raw
+
+
+def verify_live_prices(expected, snapshot, wait=0):
+    """Fail closed until both public sites expose the same dated tables and snapshot."""
+    deadline = time.monotonic() + min(max(wait, 0), 120)
+    while True:
+        try:
+            now = datetime.now(TEHRAN)
+            if expected[0].date() != now.date():
+                return False
+            for origin in LIVE_PRICE_ORIGINS:
+                table = fetch_live_price_file(origin + "/prices/").decode("utf-8")
+                if load_prices(table, now) != expected:
+                    raise ValueError("live price table differs from source")
+                live_snapshot = fetch_live_price_file(origin + "/pelak-market-snapshot.json")
+                if live_snapshot != snapshot:
+                    raise ValueError("live market snapshot differs from source")
+            return True
+        except (OSError, ValueError):
+            if time.monotonic() >= deadline:
+                return False
+            time.sleep(min(5, max(0, deadline - time.monotonic())))
+
+
 def iran_date(stamp):
     script = ("const d=new Date(process.argv[1]);"
               "process.stdout.write(new Intl.DateTimeFormat('fa-IR-u-ca-persian',"
@@ -337,13 +375,10 @@ def main():
         if parsed is None:
             print("No freshly dated public price table for today in Tehran; nothing sent.")
             return
-        if args.wait:
-            time.sleep(min(args.wait, 120))
-        # Main is the source deployed to the site. No external fallback is accepted.
-        parsed = load_prices(args.published_table.read_text(encoding="utf-8"), datetime.now(TEHRAN))
-        if parsed is None:
-            print("Tehran day changed before publication; nothing sent.")
-            return
+        snapshot_path = args.published_table.resolve().parent.parent / "pelak-market-snapshot.json"
+        snapshot = snapshot_path.read_bytes()
+        if not verify_live_prices(parsed, snapshot, args.wait):
+            raise RuntimeError("Both public domains must expose the same current price batch before Telegram publication; nothing sent.")
     stamp, groups = parsed
     font = base64.b64encode(args.font.read_bytes()).decode("ascii")
     reports = [(group[0], *build_photo(work, group, stamp, groups, font, preview=bool(args.preview))) for group in GROUPS]
@@ -351,6 +386,8 @@ def main():
         for key, photo, _, count in reports:
             print(key, count, photo)
         return
+    if not verify_live_prices(parsed, snapshot):
+        raise RuntimeError("Live price batch changed before send; nothing sent.")
     publish(args.state.resolve(), stamp.date(), reports)
 
 
