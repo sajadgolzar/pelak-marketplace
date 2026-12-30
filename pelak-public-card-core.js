@@ -426,8 +426,9 @@ html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public
  grid-column:1;grid-row:1;position:relative;display:grid;place-items:center;overflow:hidden;background:#eaf0f2;width:100%!important;height:auto!important;min-height:0!important;max-height:none!important;aspect-ratio:1/1!important;border-radius:12px!important;margin:0!important;isolation:isolate
 }
 html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card .pelak-shared-card-media>img{
- position:absolute;inset:0;width:100%;height:100%;object-fit:contain!important
+ position:absolute;inset:0;width:100%;height:100%;object-fit:cover!important
 }
+html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card.pelak-category-card--store .pelak-shared-card-media>img{object-fit:contain!important}
 html[dir] :is(body,#carsGrid,.pelak-global-car-grid) article.pelak-shared-public-card.pelak-compact-card>.pelak-shared-card-body{
  grid-column:2;grid-row:1;min-width:0;padding:2px 0!important;padding-inline-start:10px!important;overflow:visible!important
 }
