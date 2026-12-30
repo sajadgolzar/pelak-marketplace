@@ -67,14 +67,14 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
             else if (count > 0) {
                 val pager = rememberCycleGalleryPager(count)
                 val displayed = remember(car.imagePaths) { mutableStateMapOf<String, Boolean>() }
-                val warm = if (!cached) PrefetchAdjacentListingPhoto(car.imagePaths, galleryLogicalIndex(pager.settledPage,count), displayed.keys, null, ListingPhotoSize.CARD, cyclic = true) else null
+                val warm = if (!cached) PrefetchAdjacentListingPhoto(car.imagePaths, galleryLogicalIndex(pager.settledPage,count), displayed.keys, null, ListingPhotoSize.CARD, cyclic = true,listingId=car.id.takeIf{car.listingStatus=="published"},relayIndices=car.photoRelayIndices) else null
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
                 HorizontalPager(state = pager,modifier = Modifier.fillMaxSize().testTag("feed-gallery-"+car.id),beyondViewportPageCount = 0) { physical ->
                     val i = galleryLogicalIndex(physical,count)
                     CarPhoto(car.imagePaths.getOrNull(i),car.title,null,
                         Modifier.fillMaxSize().then(if (cached) Modifier else Modifier.clickable(onClick = onOpen)),
                         thumbnail = true, cacheOnly = cached, warmup = if (i == 0) coverWarmup ?: warm else warm,
-                        publicRelayUrl=car.id.takeIf{car.listingStatus=="published"}?.let{publicListingPhotoRelay(it,false,i,true)},
+                        publicRelayUrl=car.id.takeIf{car.listingStatus=="published"}?.let{id->car.photoRelayIndices.getOrNull(i)?.let{idx->publicListingPhotoRelay(id,false,idx,true)}},
                         showWait = !cached && physical != galleryCycleInitial(count),
                         onPhotoReady = {
                             car.imagePaths.getOrNull(i)?.let { displayed[it] = true }

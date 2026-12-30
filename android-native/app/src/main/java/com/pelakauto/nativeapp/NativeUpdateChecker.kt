@@ -42,7 +42,7 @@ private suspend fun fetchUpdateInfo(): UpdateInfo {
 }
 
 @Composable
-internal fun NativeUpdateChecker(modifier: Modifier = Modifier, compactHeader: Boolean = false) {
+internal fun NativeUpdateChecker(modifier: Modifier = Modifier, compactHeader: Boolean = false,headerDarkText:Boolean=false) {
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     var checking by remember { mutableStateOf(false) }
@@ -83,7 +83,7 @@ internal fun NativeUpdateChecker(modifier: Modifier = Modifier, compactHeader: B
         if (compactHeader) Text(
             if (checking) "در حال بررسی…" else if (availableUpdate != null) "نسخه جدید\nآماده است" else "بررسی\nبه‌روزرسانی",
             fontSize = 11.sp,
-            color = androidx.compose.ui.graphics.Color.White,
+            color=if(headerDarkText)androidx.compose.ui.graphics.Color(0xFF11243D) else androidx.compose.ui.graphics.Color.White,
             textAlign = androidx.compose.ui.text.style.TextAlign.Center,
             maxLines = 2
         ) else Text(if (checking) "در حال بررسی…" else if (availableUpdate != null) "نسخه جدید آماده است" else "بررسی به‌روزرسانی")

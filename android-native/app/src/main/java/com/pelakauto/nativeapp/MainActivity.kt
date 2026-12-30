@@ -195,18 +195,18 @@ internal fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modi
 }
 
 @Composable
-private fun ListingGallery(paths: List<String>, title: String, jwt: String?, preloadEnabled: Boolean, listingId:String?, onOpen: (Int) -> Unit) {
+private fun ListingGallery(paths: List<String>, title: String, jwt: String?, preloadEnabled: Boolean, listingId:String?,relayIndices:List<Int>,onOpen: (Int) -> Unit) {
     if (paths.isEmpty()) return
     val pager = rememberCycleGalleryPager(paths.size)
     val displayed = remember(paths, jwt) { mutableStateMapOf<String, Boolean>() }
-    val warm = PrefetchAdjacentListingPhoto(paths, galleryLogicalIndex(pager.settledPage,paths.size), displayed.keys, jwt, ListingPhotoSize.GALLERY, enabled = preloadEnabled, cyclic = true)
+    val warm = PrefetchAdjacentListingPhoto(paths, galleryLogicalIndex(pager.settledPage,paths.size), displayed.keys, jwt, ListingPhotoSize.GALLERY, enabled = preloadEnabled, cyclic = true,listingId=listingId,relayIndices=relayIndices)
     Box(Modifier.fillMaxWidth().aspectRatio(1.12f).clip(RoundedCornerShape(16.dp)).background(ListingTint)) {
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { physical ->
             val page = galleryLogicalIndex(physical,paths.size)
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true, warmup = warm,
-                publicRelayUrl = listingId?.let{publicListingPhotoRelay(it,false,page,false)},
+                publicRelayUrl=listingId?.let{id->relayIndices.getOrNull(page)?.let{idx->publicListingPhotoRelay(id,false,idx,false)}},
                 onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
         }
         }
@@ -224,7 +224,7 @@ internal fun ListingDetailGalleryActions(
     saved: Boolean, favoriteBusy: Boolean, preloadEnabled: Boolean = true, onPhoto: (Int) -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ListingGallery(car.imagePaths, car.title, jwt, preloadEnabled,car.id.takeIf{jwt==null&&car.listingStatus=="published"},onPhoto)
+        ListingGallery(car.imagePaths, car.title, jwt, preloadEnabled,car.id.takeIf{jwt==null&&car.listingStatus=="published"},car.photoRelayIndices,onPhoto)
         if (car.listingStatus == "published") {
             HorizontalDivider(color = ListingLine, modifier = Modifier.padding(horizontal = 10.dp))
             NativeSocialBar(social, car, session, onLogin, onComments, onShare, onFavorite, saved, favoriteBusy)
@@ -297,7 +297,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
                         Modifier.fillMaxSize().graphicsLayer {
                             scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
                         }, contentScale = androidx.compose.ui.layout.ContentScale.Fit, highResolution = true, warmup = warm,
-                        publicRelayUrl=car.id.takeIf{jwt==null&&car.listingStatus=="published"}?.let{publicListingPhotoRelay(it,false,page,false)},
+                        publicRelayUrl=car.id.takeIf{jwt==null&&car.listingStatus=="published"}?.let{id->car.photoRelayIndices.getOrNull(page)?.let{idx->publicListingPhotoRelay(id,false,idx,false)}},
                         onPhotoReady = { path?.let { displayed[it] = true } })
                 }
             }
@@ -366,11 +366,13 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private fun revisionDeadlineMillis(raw: String?): Long? {
-    if (raw.isNullOrBlank()) return null
-    return runCatching { java.time.OffsetDateTime.parse(raw).toInstant().toEpochMilli() }
-        .recoverCatching { java.time.Instant.parse(raw).toEpochMilli() }
-        .getOrNull()
+private fun revisionDeadlineMillis(raw:String?):Long? {
+    if(raw.isNullOrBlank())return null
+    return runCatching {
+        val fraction=Regex("\\.(\\d+)").find(raw)?.groupValues?.get(1)
+        val date=if(fraction==null)raw else raw.replaceFirst("."+fraction,"."+fraction.padEnd(3,'0').take(3))
+        java.text.SimpleDateFormat(if(fraction==null)"yyyy-MM-dd'T'HH:mm:ssXXX" else "yyyy-MM-dd'T'HH:mm:ss.SSSXXX",java.util.Locale.US).apply{isLenient=false}.parse(date)?.time
+    }.getOrNull()
 }
 
 
@@ -833,16 +835,16 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         topBar = {
             Column {
                 BoxWithConstraints(
-                    modifier = Modifier.fillMaxWidth().background(Navy).statusBarsPadding()
-                        .height(60.dp).padding(horizontal = 10.dp),
+                    modifier = Modifier.fillMaxWidth().background(if(BuildConfig.PELAK_STAGE9_SURFACE)Color.White else Navy).statusBarsPadding()
+                        .height(if(BuildConfig.PELAK_STAGE9_SURFACE)48.dp else 60.dp).padding(horizontal = 10.dp),
                     contentAlignment = Alignment.Center
                 ) {
                     val logoWidth = minOf(136.dp, maxWidth * 0.40f)
-                    PelakWordmark(Modifier.width(logoWidth).height(34.dp))
-                    if (reauthUser != null) TextButton(onClick = { showReauth = true }, modifier = Modifier.align(Alignment.CenterStart).width((maxWidth - logoWidth) / 2f)) { Text("ورود مجدد", color = Color.White, fontSize = 11.sp) }
+                    PelakWordmark(Modifier.width(logoWidth).height(34.dp),darkLetters=BuildConfig.PELAK_STAGE9_SURFACE)
+                    if (reauthUser != null) TextButton(onClick = { showReauth = true }, modifier = Modifier.align(Alignment.CenterStart).width((maxWidth - logoWidth) / 2f)) { Text("ورود مجدد",color=if(BuildConfig.PELAK_STAGE9_SURFACE)Navy else Color.White,fontSize=11.sp) }
                     NativeUpdateChecker(
                         modifier = Modifier.align(Alignment.CenterEnd).width((maxWidth - logoWidth) / 2f),
-                        compactHeader = true
+                        compactHeader = true,headerDarkText=BuildConfig.PELAK_STAGE9_SURFACE
                     )
                 }
                 if(BuildConfig.PELAK_STAGE9_SURFACE && tab in listOf(0,11)&&selected==null&&!keyboardVisible){

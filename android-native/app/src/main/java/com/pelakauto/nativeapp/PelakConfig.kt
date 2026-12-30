@@ -15,6 +15,7 @@ internal object PelakConfig {
     const val API_ROOT = "https://pelakauto.ir"
     private val lock = Mutex()
     private var key: String? = null
+    private var retryAfter=0L
     private var prefs: android.content.SharedPreferences? = null
     fun initialize(context: Context) {
         prefs = context.applicationContext.getSharedPreferences("pelak_tehran_public_runtime", Context.MODE_PRIVATE)
@@ -27,8 +28,12 @@ internal object PelakConfig {
         // The current public homepage delivers a short-lived anonymous key in this
         // exact runtime script. We do not execute downloaded JS, parse unrelated
         // content, send credentials, or embed a one-day key in the APK.
-        val reply = PelakHttp.getPublicRuntime()
-        val fresh = runtimePublicKey(reply,now) ?: throw IOException("کلید عمومی اتصال پلاک در دسترس نیست؛ دوباره تلاش کنید.")
+        if(android.os.SystemClock.elapsedRealtime()<retryAfter)throw IOException("اتصال به پلاک برقرار نشد؛ دوباره تلاش کنید.")
+        val fresh=try {
+            runtimePublicKey(PelakHttp.getPublicRuntime(),System.currentTimeMillis()/1000L)
+                ?:throw IOException("کلید عمومی اتصال پلاک در دسترس نیست؛ دوباره تلاش کنید.")
+        }catch(c:kotlinx.coroutines.CancellationException){throw c}catch(e:Exception){retryAfter=android.os.SystemClock.elapsedRealtime()+8000L;throw e}
+        retryAfter=0L
         key=fresh; prefs?.edit()?.putString("anon",fresh)?.apply()
         fresh
     }

@@ -45,7 +45,7 @@ internal fun marketPhotoPath(id: String, path: String): Boolean =
 
 internal data class NativeMarketAd(val id: String, val category: String, val title: String, val city: String,
     val details: Map<String, String>, val amountToman: String?, val intent: String,
-    val photos: List<String>, val publishedAt: String?) {
+    val photos: List<String>, val publishedAt: String?,val photoRelayIndices:List<Int> = photos.indices.toList()) {
     val label: String get() = when (category) {
         "property" -> "املاک"; "motor" -> "موتورسیکلت"; "parts" -> "لوازم یدکی"
         "services" -> "خدمات و کسب‌وکارها"; "car_wanted" -> "درخواست خرید خودرو"
@@ -87,11 +87,10 @@ internal fun parsePublicMarketAds(raw: String): List<NativeMarketAd> {
             if (value.isNullOrBlank()) null else key to value.take(1300)
         }?.toMap().orEmpty()
         val paths = row.optJSONArray("photo_paths")
-        val photos = if (category == "lost_documents" || paths == null) emptyList() else
-            (0 until paths.length()).mapNotNull { paths.optString(it).takeIf { path -> marketPhotoPath(id,path) } }.distinct().take(8)
+        val indexed=if(category=="lost_documents"||paths==null)emptyList() else (0 until paths.length()).mapNotNull{idx->paths.optString(idx).takeIf{path->marketPhotoPath(id,path)}?.let{idx to it}}.distinctBy{it.second}.take(8)
         NativeMarketAd(id, category, row.optString("title").takeIf{it.isNotBlank()}?:return@mapNotNull null, row.optString("city").takeUnless { it == "null" }.orEmpty(),
             fields, row.opt("amount_toman")?.takeUnless { it == JSONObject.NULL }?.toString(),
-            row.optString("intent", "offer"), photos, row.optString("published_at").takeIf { marketTime.matches(it) })
+            row.optString("intent", "offer"),indexed.map{it.second},row.optString("published_at").takeIf{marketTime.matches(it)},indexed.map{it.first})
     }
 }
 internal fun marketCategoryFilter(destination: MarketplaceDestination): Set<String> = when (destination) {
@@ -104,6 +103,35 @@ internal fun marketCategoryFilter(destination: MarketplaceDestination): Set<Stri
     MarketplaceDestination.ALL -> publicMarketCategories
     else -> emptySet()
 }
+// The same anonymous, no-store first-page API used by the web home. Validate
+// its exact public data envelope before use, otherwise use normal REST paging.
+internal const val FAST_MARKET_PAGE=12
+internal fun validNativeMixedFeed(raw:String,nowMillis:Long):Pair<JSONArray,JSONArray>?=runCatching {
+    val p=JSONObject(raw)
+    if(p.optInt("v")!=1||p.opt("propertyReady")!=true)return@runCatching null
+    val snapshot=marketTimeKey(p.optString("snapshot")).first
+    if(snapshot==Long.MIN_VALUE||kotlin.math.abs(nowMillis-snapshot)>120000L)return@runCatching null
+    val cars=p.optJSONArray("car")?:return@runCatching null
+    val catalog=p.optJSONArray("catalog")?:return@runCatching null
+    if(cars.length()>13||catalog.length()>25)return@runCatching null
+    fun valid(rows:JSONArray,car:Boolean):Boolean {
+        val seen=mutableSetOf<String>()
+        for(i in 0 until rows.length()){
+            val row=rows.optJSONObject(i)?:return false
+            val id=row.optString("id");if(!marketUuid.matches(id)||!seen.add(id.lowercase())||!row.has("expires_at"))return false
+            if(!row.isNull("expires_at")&&marketTimeKey(row.optString("expires_at")).first<=nowMillis)return false
+            if(car&&row.optString("listing_status")!="published")return false
+            if(!car&&row.optString("category") !in publicMarketCategories)return false
+            if(!row.has("published_at")||(!row.isNull("published_at")&&!marketTime.matches(row.optString("published_at"))))return false
+            val paths=row.optJSONArray(if(car)"image_paths" else "photo_paths")
+            if(paths!=null&&(paths.length()>20||(0 until paths.length()).any{idx->!safeNativePhotoPath(paths.optString(idx))}))return false
+        }
+        return true
+    }
+    if(!valid(cars,true)||!valid(catalog,false))return@runCatching null
+    cars to catalog
+}.getOrNull()
+internal fun safeNativePhotoPath(value:String):Boolean=value.isNotBlank()&&value.length<=500&&!Regex("^[a-z][a-z0-9+.-]*:|[\\\\?#]",RegexOption.IGNORE_CASE).containsMatchIn(value)&&value.split('/').none{it.isBlank()||it=="."||it==".."}
 internal fun marketSearchTerm(text: String): String = text.replace(Regex("[^\\p{L}\\p{N}\\s]"), " ").trim().replace(Regex("\\s+"), " ").take(80)
 internal data class NativeMarketCursor(val id: String, val time: String?) {
     init { require(marketUuid.matches(id) && (time == null || marketTime.matches(time))) }
@@ -143,7 +171,7 @@ internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
                     value=null
                     val url=try {kotlinx.coroutines.withTimeoutOrNull(12_000L){
                         if(photoLoader!=null)photoLoader(path)
-                        else if(retry==0)publicListingPhotoRelay(ad.id,true,index,!full)?:api.publicCategoryPhoto(ad.id,path,!full)
+                        else if(retry==0)ad.photoRelayIndices.getOrNull(index)?.let{publicListingPhotoRelay(ad.id,true,it,!full)}?:api.publicCategoryPhoto(ad.id,path,!full)
                         else api.publicCategoryPhoto(ad.id,path,!full)
                     }}catch(c:CancellationException){throw c}catch(_:Exception){null}
                     value=url?.let{Triple(path,retry,it)};failed=url==null
@@ -185,9 +213,10 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
         loading = true; error = false
         try {
             if (nextRequest == 0) delay(300)
+            val first=cursor==null
             val page = api.publicMarketPage(destination, query, city, cursor)
             rows = (rows + page).distinctBy { it.kind + ":" + it.id }
-            more = page.size == 18
+            more = page.size >= (if(first&&destination==MarketplaceDestination.ALL&&query.isBlank()&&city.isBlank())FAST_MARKET_PAGE else 18)
             cursor = page.lastOrNull()?.let { NativeMarketCursor(it.id,it.time) } ?: cursor
         } catch (cancel: CancellationException) { throw cancel }
         catch (_: Exception) { error = true }

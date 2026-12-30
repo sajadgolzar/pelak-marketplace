@@ -125,17 +125,18 @@ private val photoSigningSlots = Semaphore(2)
 
 @Composable
 internal fun rememberListingPhotoWarmup(
-    paths: List<String>, jwt: String?, size: ListingPhotoSize, slots: Semaphore = photoPrefetchSlots
+    paths: List<String>, jwt: String?, size: ListingPhotoSize, slots: Semaphore = photoPrefetchSlots,listingId:String?=null,relayIndices:List<Int>?=null
 ): ListingPhotoWarmup<ImageBitmap> {
     val context = LocalContext.current
     val api = remember { PelakApi() }
     val scope = rememberCoroutineScope()
-    return remember(context, scope, paths, jwt, size, slots) {
+    return remember(context, scope, paths, jwt, size, slots,listingId,relayIndices) {
         ListingPhotoWarmup<ImageBitmap>(scope, slots) { next ->
             val loader = context.imageLoader
             val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size))
             loader.memoryCache?.get(key)?.bitmap?.asImageBitmap() ?: run {
-                val url = api.signedPhoto(next, jwt) ?: return@ListingPhotoWarmup null
+                val relay=listingId?.takeIf{jwt==null}?.let{id->relayIndices?.getOrNull(paths.indexOf(next))?.let{idx->publicListingPhotoRelay(id,false,idx,size==ListingPhotoSize.CARD)}}
+                val url=relay?:api.signedPhoto(next,jwt)?:return@ListingPhotoWarmup null
                 val result = loader.execute(ImageRequest.Builder(context).data(url).apply {
                     listingPhotoCache(next, jwt, size)
                 }.build())
@@ -154,9 +155,9 @@ internal fun rememberFeedCoverWarmup(paths: List<String>): ListingPhotoWarmup<Im
 @Composable
 internal fun PrefetchAdjacentListingPhoto(
     paths: List<String>, current: Int, displayed: Set<String>, jwt: String?, size: ListingPhotoSize,
-    enabled: Boolean = true, cyclic: Boolean = false
+    enabled: Boolean = true, cyclic: Boolean = false,listingId:String?=null,relayIndices:List<Int>?=null
 ): ListingPhotoWarmup<ImageBitmap> {
-    val warm=rememberListingPhotoWarmup(paths,jwt,size)
+    val warm=rememberListingPhotoWarmup(paths,jwt,size,listingId=listingId,relayIndices=relayIndices)
     val shown=paths.getOrNull(current)
     val nextIndex=if(cyclic&&paths.size>1&&current in paths.indices)galleryAdvance(current,paths.size,1) else listingPhotoNeighbor(current,paths.size)
     val next=nextIndex?.let(paths::getOrNull)?.takeUnless{it==shown}

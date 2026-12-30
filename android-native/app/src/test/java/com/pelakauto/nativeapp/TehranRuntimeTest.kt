@@ -30,4 +30,15 @@ class TehranRuntimeTest {
         val data=org.json.JSONArray().put(JSONObject().put("category","unknown")).put(row)
         val result=parsePublicMarketAds(data.toString()).single();assertEquals("سایر",result.label);assertTrue(result.officialUrl.contains("/all/?focus=ad:"));assertEquals(setOf("motor","car_wanted"),marketCategoryFilter(MarketplaceDestination.VEHICLES));assertTrue(marketCategoryFilter(MarketplaceDestination.ALL).contains("other"))
     }
+    @Test fun fastFeedRejectsStalePrivateMalformedAndUnknownRows(){
+        val nowMs=1_798_602_228_000L;val stamp="2026-12-30T03:43:48Z"
+        val row=JSONObject().put("id","12345678-1234-4234-8234-123456789abc").put("category","other").put("title","نمونه").put("published_at",stamp).put("expires_at",JSONObject.NULL)
+        val payload=JSONObject().put("v",1).put("propertyReady",true).put("snapshot",stamp).put("car",org.json.JSONArray()).put("catalog",org.json.JSONArray().put(row))
+        assertNotNull(validNativeMixedFeed(payload.toString(),nowMs))
+        assertNull(validNativeMixedFeed(payload.toString(),nowMs+300_000))
+        row.put("category","private");assertNull(validNativeMixedFeed(payload.toString(),nowMs))
+        row.put("category","other").put("photo_paths",org.json.JSONArray().put("https://foreign.example/secret"));assertNull(validNativeMixedFeed(payload.toString(),nowMs))
+        row.remove("photo_paths");row.put("expires_at","2026-12-30T01:00:00Z");assertNull(validNativeMixedFeed(payload.toString(),nowMs))
+        assertEquals(12,FAST_MARKET_PAGE)
+    }
 }

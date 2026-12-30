@@ -13,9 +13,9 @@ import androidx.compose.ui.platform.LocalContext
 /** Extract the approved PELAK lettering from the original 512px artwork.
  * Keep the original white letters and red A; no car silhouette, frame or slogan. */
 @Composable
-internal fun PelakWordmark(modifier: Modifier = Modifier) {
+internal fun PelakWordmark(modifier: Modifier = Modifier,darkLetters:Boolean=false) {
     val resources = LocalContext.current.resources
-    val wordmark = remember(resources) {
+    val wordmark = remember(resources,darkLetters) {
         val source = BitmapFactory.decodeResource(resources, R.mipmap.ic_launcher,
             BitmapFactory.Options().apply { inScaled = false })
         val scaled = if (source.width == 512 && source.height == 512) source
@@ -29,7 +29,9 @@ internal fun PelakWordmark(modifier: Modifier = Modifier) {
             val pixel = pixels[i]
             val red = (pixel ushr 16) and 255
             val alpha = ((red - 48) * 255 / 132).coerceIn(0, 255)
-            pixels[i] = (alpha shl 24) or (pixel and 0x00ffffff)
+            val green=(pixel ushr 8) and 255;val blue=pixel and 255
+            val letters=if(darkLetters&&kotlin.math.abs(red-green)<35&&kotlin.math.abs(red-blue)<35)0x11243D else pixel and 0x00ffffff
+            pixels[i]=(alpha shl 24) or letters
         }
         val result = Bitmap.createBitmap(pixels, width, height, Bitmap.Config.ARGB_8888)
         if (scaled !== source) scaled.recycle()

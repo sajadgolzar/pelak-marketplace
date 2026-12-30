@@ -18,6 +18,7 @@ class NativeMarketCatalogueTest {
             .put("photo_paths",JSONArray(listOf("$id/$filename","$other/$filename","$id/../$filename","https://example.com/image.jpg"))))
         val row=parsePublicMarketAds(raw.toString()).single()
         assertEquals(listOf("$id/$filename"),row.photos)
+        assertEquals(listOf(0),row.photoRelayIndices)
         assertNull(row.cardPresentation().price)
         assertTrue(row.cardPresentation().sellerPhone.isEmpty())
         assertTrue(row.officialUrl.startsWith("https://pelakauto.ir/services/?ad="))

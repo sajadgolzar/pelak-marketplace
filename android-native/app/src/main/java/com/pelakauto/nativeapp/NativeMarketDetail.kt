@@ -107,7 +107,7 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
                         }
                     }
                     if(ad.category=="property") Text("مالکیت ملک توسط پلاک استعلام نشده است.",fontSize=12.sp,color=Color(0xFF52647A))
-                    if(social!=null) NativeCategorySocialActions(ad,social,session,onLogin,onComments,share,onBookmarkChanged,showFallbackShare=false)
+                    if(social!=null) NativeCategorySocialActions(ad,social,session,onLogin,onComments,share,onBookmarkChanged,showFallbackShare=true)
                     if(social!=null)TextButton(onClick={if(session==null)onLogin() else reporting=true},modifier=Modifier.fillMaxWidth().testTag("report-category-listing")){
                         Text("گزارش آگهی")
                     }
@@ -127,7 +127,7 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
                             modifier=Modifier.weight(1f).testTag("market-contact-sms")) {Text("پیامک")}
                     }
                 }
-                if(!readySocial)OutlinedButton(onClick=share,modifier=Modifier.fillMaxWidth().testTag("category-standalone-share")) {Text("اشتراک‌گذاری")}
+                if(social==null)OutlinedButton(onClick=share,modifier=Modifier.fillMaxWidth().testTag("category-standalone-share")) {Text("اشتراک‌گذاری")}
             }
         }
     }

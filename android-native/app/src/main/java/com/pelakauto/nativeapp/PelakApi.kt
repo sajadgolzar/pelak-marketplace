@@ -45,7 +45,8 @@ internal data class Car(
     val review: PelakApi.RevisionNotice? = null,
     val submitted: Boolean = false,
     val publishedAt: String? = null,
-    val createdAt: String? = null
+    val createdAt: String? = null,
+    val photoRelayIndices:List<Int> = imagePaths.indices.toList()
 ) {
     val imagePath: String? get() = imagePaths.firstOrNull()
     fun priceLabel(): String {
@@ -203,12 +204,13 @@ internal class PelakApi {
         Unit
     }
 
-    private val carFields = "id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,image_paths,seller_phone,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,published_at"
+    private val carFields = "id,user_id,title,make,model,trim,year,mileage_km,price,price_negotiable,currency,country,city,description,vehicle_status,listing_status,image_paths,seller_phone,seller_contact_consent,engine_cc,engine_power_hp,body_condition,technical_condition,comprehensive_insurance,third_party_insurance,published_at"
     private fun parseCars(response: String): List<Car> {
         val list = JSONArray(response)
         return (0 until list.length()).map { index ->
             val j = list.getJSONObject(index)
-            val paths = j.optJSONArray("image_paths")
+            val paths=j.optJSONArray("image_paths")
+            val indexed=if(paths==null)emptyList() else (0 until paths.length()).mapNotNull{idx->paths.optString(idx).takeIf(::safeNativePhotoPath)?.let{idx to it}}.distinctBy{it.second}.take(8)
             Car(
                 id = j.optString("id"),
                 userId = j.optString("user_id"),
@@ -226,12 +228,12 @@ internal class PelakApi {
                 description = j.optString("description"),
                 vehicleStatus = j.optString("vehicle_status"),
                 listingStatus = j.optString("listing_status"),
-                imagePaths = if (paths == null) emptyList() else (0 until paths.length())
-                    .mapNotNull { paths.optString(it).takeIf(String::isNotBlank) }.distinct().take(8),
-                sellerPhone = if (j.isNull("seller_phone")) "" else j.optString("seller_phone"),
+                imagePaths=indexed.map{it.second},
+                sellerPhone = if (j.isNull("seller_phone") || (j.optString("listing_status")=="published"&&!j.optBoolean("seller_contact_consent",false))) "" else j.optString("seller_phone"),
                 condition = VehicleCondition.fromJson(j),
                 publishedAt = if (j.isNull("published_at")) null else j.optString("published_at").takeIf { it.isNotBlank() },
-                createdAt = if (j.isNull("created_at")) null else j.optString("created_at").takeIf { it.isNotBlank() }
+                createdAt = if (j.isNull("created_at")) null else j.optString("created_at").takeIf { it.isNotBlank() },
+                photoRelayIndices=indexed.map{it.first}
             )
         }
     }
@@ -255,6 +257,17 @@ internal class PelakApi {
     // service-role credential, user write, or API provider is introduced.
     suspend fun publicMarketPage(destination: MarketplaceDestination, text: String, city: String,
         cursor: NativeMarketCursor?): List<NativeMarketRow> = withContext(Dispatchers.IO) {
+        if(destination==MarketplaceDestination.ALL&&text.isBlank()&&city.isBlank()&&cursor==null){
+            // No account token, no key bootstrap and no second request on a healthy first page.
+            val data=try {
+                kotlinx.coroutines.withTimeoutOrNull(12_000L){
+                    val request=okhttp3.Request.Builder().url(PelakConfig.API_ROOT+"/api/public-all-feed").header("Accept","application/json").header("Cache-Control","no-store").get().build()
+                    val reply=PelakHttp.client.newCall(request).boundedReply(1024*1024)
+                    if(reply.code==200)validNativeMixedFeed(reply.body,System.currentTimeMillis()) else null
+                }
+            }catch(c:kotlinx.coroutines.CancellationException){throw c}catch(_:Exception){null}
+            if(data!=null) return@withContext mergeMarketRows(parseCars(data.first.toString()),parsePublicMarketAds(data.second.toString()),FAST_MARKET_PAGE)
+        }
         kotlinx.coroutines.coroutineScope {
             val word = marketSearchTerm(text)
             val town = marketSearchTerm(city)
