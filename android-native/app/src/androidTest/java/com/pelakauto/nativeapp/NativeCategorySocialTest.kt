@@ -145,24 +145,29 @@ class NativeCategorySocialTest {
         var reads=0
         var available by mutableStateOf(false)
         val state=categorySocialState(PelakApi()){action,_,_->
-            if(action=="stats"){reads++;if(available)stats() else JSONObject()} else error("unexpected")
+            if(action=="stats"){reads++;if(available)stats().put("likes",123456).put("dislikes",9999).put("comments",30) else JSONObject()} else error("unexpected")
         }
         compose.setContent{MaterialTheme{
             LaunchedEffect(available){if(state.enabled)state.refresh(listing.id,null)}
-            NativeMarketDetail(listing,PelakApi(),{},contactLoader={null},
-                social=state,onShare={shares++})
+            NativeMarketDetail(listing,PelakApi(),{},contactLoader={null},social=state,onShare={shares++})
         }}
-        compose.onNodeWithTag("category-standalone-share").assertIsDisplayed().performClick()
-        compose.onNodeWithContentDescription("اشتراک‌گذاری").assertDoesNotExist()
-        compose.runOnIdle{check(shares==1);state.enabled=true}
-        compose.waitUntil(8000){reads>0}
-        compose.onNodeWithTag("category-standalone-share").assertIsDisplayed().performClick()
-        compose.onNodeWithContentDescription("اشتراک‌گذاری").assertDoesNotExist()
-        compose.runOnIdle{check(shares==2);available=true}
-        compose.waitUntil(8000){compose.onAllNodesWithContentDescription("اشتراک‌گذاری").fetchSemanticsNodes().isNotEmpty()}
+        val labels=listOf("لایک","دیسلایک","دیدگاه‌ها","اشتراک‌گذاری","نشان")
+        fun bounds()=labels.map{label->compose.onNodeWithContentDescription(label).assertIsDisplayed().fetchSemanticsNode().boundsInRoot}
+        compose.onNodeWithContentDescription("اشتراک‌گذاری").performScrollTo()
+        val before=bounds()
         compose.onNodeWithTag("category-standalone-share").assertDoesNotExist()
         compose.onAllNodesWithContentDescription("اشتراک‌گذاری").assertCountEquals(1)
-        compose.onNodeWithContentDescription("اشتراک‌گذاری").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("اشتراک‌گذاری").performClick()
+        compose.runOnIdle{check(shares==1);state.enabled=true}
+        compose.waitUntil(8000){reads>0}
+        check(bounds()==before){"Icon row moved while capability was loading"}
+        compose.onNodeWithContentDescription("اشتراک‌گذاری").performClick()
+        compose.runOnIdle{check(shares==2);available=true}
+        compose.waitUntil(8000){state.stats[listing.id]?.optInt("likes")==123456}
+        check(bounds()==before){"Icon row moved after multi-digit counters loaded"}
+        compose.onNodeWithTag("category-standalone-share").assertDoesNotExist()
+        compose.onAllNodesWithContentDescription("اشتراک‌گذاری").assertCountEquals(1)
+        compose.onNodeWithContentDescription("اشتراک‌گذاری").performClick()
         compose.runOnIdle{check(shares==3)}
     }
 

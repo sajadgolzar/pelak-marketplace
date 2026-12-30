@@ -66,7 +66,6 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
     social:NativeSocialState?=null,session:PelakSession?=null,onLogin:()->Unit={},onComments:()->Unit={},onBookmarkChanged:()->Unit={},onShare:(()->Unit)?=null) {
     val context=LocalContext.current
     val share={onShare?.invoke() ?: openOfficialMarketAd(context,ad,true)}
-    val readySocial=social?.let{it.enabled && it.stats[ad.id]?.let(::validCategorySocialStats)==true}==true
     var expandedPhoto by remember(ad.id){mutableStateOf<Int?>(null)}
     var reporting by remember(ad.id,session?.userId){mutableStateOf(false)}
     if(reporting && session!=null)NativeCategoryReportDialog(ad,session,api,{reporting=false})
@@ -92,6 +91,7 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
                     if (ad.photos.isNotEmpty()) Box(Modifier.fillMaxWidth().aspectRatio(1.2f).clip(RoundedCornerShape(14.dp))) {
                         NativeCategoryGallery(ad,api,full=true,onOpenIndex={expandedPhoto=it}) {}
                     }
+                    if(social!=null) NativeCategorySocialActions(ad,social,session,onLogin,onComments,share,onBookmarkChanged,showFallbackShare=true)
                     Text(listOf(ad.label,ad.city,if(ad.intent=="wanted")"درخواست خرید" else "").filter { it.isNotBlank() }.joinToString(" · "),color=Color(0xFF52647A))
                     ad.amountToman?.toBigDecimalOrNull()?.let { amount ->
                         Text((if(ad.intent=="wanted")"بودجه: " else "")+java.text.NumberFormat.getNumberInstance(java.util.Locale.US).format(amount)+" تومان",
@@ -107,7 +107,6 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
                         }
                     }
                     if(ad.category=="property") Text("مالکیت ملک توسط پلاک استعلام نشده است.",fontSize=12.sp,color=Color(0xFF52647A))
-                    if(social!=null) NativeCategorySocialActions(ad,social,session,onLogin,onComments,share,onBookmarkChanged,showFallbackShare=true)
                     if(social!=null)TextButton(onClick={if(session==null)onLogin() else reporting=true},modifier=Modifier.fillMaxWidth().testTag("report-category-listing")){
                         Text("گزارش آگهی")
                     }
