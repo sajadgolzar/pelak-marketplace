@@ -81,6 +81,9 @@ try{for(const width of (process.env.QA_WIDTHS||'320,390,1365').split(',').map(Nu
  await p.route('**/sample-initial.svg',async r=>{observePhoto();await photoGate;await r.continue();});
  await p.evaluate(()=>openInitialListingFixture());
  const firstMedia=p.locator('.pelak-category-card-media');
+ const firstRow=p.locator('.pelak-shared-card-social');
+ const position=row=>row.evaluate(e=>[...e.querySelectorAll('button,.pelak-social-reserved')].filter(n=>n.getClientRects().length).map(n=>{const b=n.getBoundingClientRect(),svg=n.querySelector('svg'),r=svg?.getBoundingClientRect();return {x:Math.round(b.x),y:Math.round(b.y),w:Math.round(b.width),h:Math.round(b.height),iconX:Math.round(r?.x),iconY:Math.round(r?.y),iconW:Math.round(r?.width),iconH:Math.round(r?.height)};}).sort((a,b)=>a.x-b.x));
+ let firstGeometry;
  try{
   let timeout;try{await Promise.race([photoRequested,new Promise((_,reject)=>{timeout=setTimeout(()=>reject(Error('fresh initial photo request not observed')),10000);})]);}finally{clearTimeout(timeout);}
   await p.waitForFunction(()=>window.initialStatsRequested===true);
@@ -88,10 +91,15 @@ try{for(const width of (process.env.QA_WIDTHS||'320,390,1365').split(',').map(Nu
   const before=await firstMedia.evaluate(n=>({pending:n.classList.contains('pelak-initial-photo-pending'),fallback:getComputedStyle(n.querySelector('.pelak-category-card-fallback')).visibility,loaded:[...n.querySelectorAll('img:not([hidden])')].some(i=>i.naturalWidth>0)}));
   assert.deepEqual(before,{pending:true,fallback:'hidden',loaded:false});
   assert.equal(await p.locator('.pelak-social-reserved').count(),4);
+  firstGeometry=await position(firstRow);assert.equal(firstGeometry.length,5);assert.equal(new Set(firstGeometry.map(r=>r.y)).size,1);
  }finally{releasePhoto();await p.evaluate(()=>window.releaseInitialStats?.());}
  await p.waitForFunction(()=>{const n=document.querySelector('.pelak-category-card-media img:not([hidden])');return n?.naturalWidth>0;});
  assert.equal(await firstMedia.evaluate(n=>n.classList.contains('pelak-initial-photo-pending')),false);
  await p.locator('.pelak-category-card .ps-reaction[data-action=like]').waitFor();await p.waitForFunction(()=>!document.querySelector('.pelak-social-reserved'));
+ const afterGeometry=await position(firstRow);assert.deepEqual(afterGeometry,firstGeometry,'all five actual SVG/44px targets must replace pending glyphs without moving');console.log(JSON.stringify({width,before:firstGeometry,after:afterGeometry}));
+ // Verify count width changes cannot move any button or icon; exact counts remain in the DOM.
+ await firstRow.evaluate(e=>{[...e.querySelectorAll('.ps-action-count')].forEach((n,i)=>n.textContent=['۱۲۳٬۴۵۶','۹٬۹۹۹','۰'][i]);});
+ assert.deepEqual(await position(firstRow),firstGeometry,'large count changes must not move any slot');
  assert.deepEqual(errors,[]);await p.close();console.log(width,JSON.stringify(shape),'store & showroom real adapter browser flow, two accounts, off-gate, SMS/map and scroll width PASS');
 }}finally{await browser.close();server.close();}
 

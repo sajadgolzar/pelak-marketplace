@@ -119,6 +119,7 @@ function install(){
   if(shareAction){const share=document.createElement('button');share.type='button';share.className='pelak-feed-share';share.setAttribute('aria-label',({fa:'اشتراک‌گذاری',en:'Share',ar:'مشاركة',ka:'გაზიარება'})[document.documentElement.lang]||'Share');share.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10"/></svg>';share.addEventListener('click',()=>shareAction.click());row.append(share);shareAction.remove();}
   const bookmarkSlot=overlay.querySelector('#pelakDetailBookmarkSlot');const bookmark=bookmarkSlot?.querySelector('button.pelak-bookmark');
   if(bookmark){bookmark.classList.remove('pelak-detail-bookmark');row.append(bookmark);bookmarkSlot.hidden=true;}
+  window.PelakPublicCard?.reserveSocial?.(row);
   const detailBody=overlay.querySelector('#pelakDetailBody');
   (detailBody||host).append(row);
   const state={row,slot,instance:null,observer:null};active=state;
@@ -149,7 +150,7 @@ let scriptPromise=null,seq=0,current=null;
 const dispose=()=>{current?.dispose();current=null};
 function load(){if(window.PelakShowroomInventory)return Promise.resolve(window.PelakShowroomInventory);
  if(scriptPromise)return scriptPromise;
- scriptPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/pelak-showroom-inventory.js?v=7';s.async=true;s.onload=()=>window.PelakShowroomInventory?resolve(window.PelakShowroomInventory):reject(Error('missing'));s.onerror=()=>{s.remove();reject(Error('load'))};document.head.append(s)}).catch(e=>{scriptPromise=null;throw e});return scriptPromise}
+ scriptPromise=new Promise((resolve,reject)=>{const s=document.createElement('script');s.src='/pelak-showroom-inventory.js?v=8';s.async=true;s.onload=()=>window.PelakShowroomInventory?resolve(window.PelakShowroomInventory):reject(Error('missing'));s.onerror=()=>{s.remove();reject(Error('load'))};document.head.append(s)}).catch(e=>{scriptPromise=null;throw e});return scriptPromise}
 function install(){
  const previous=window.pelakShowFreeShowroom,overlay=document.getElementById('pelakProOverlay'),host=document.getElementById('pelakProOverlayBody');
  if(typeof previous!=='function'||previous.pelakInventoryWrapped||!overlay||!host)return;

@@ -217,7 +217,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
    if(!field){field=el('input');field.readOnly=true;field.setAttribute('aria-label','لینک آگهی');(shareBar||menuActions).append(field);}field.value=link;field.focus();field.select();feedback.textContent='لینک آمادهٔ کپی است.';
   });
   if(store){storeShare=b;b.className='pelak-store-share pelak-category-share';b.setAttribute('aria-label','اشتراک‌گذاری');b.title='اشتراک‌گذاری';b.replaceChildren(storefrontIcon(document,'share'));}else if(shareBar){b.className='pelak-category-share';b.setAttribute('aria-label','اشتراک‌گذاری');b.title='اشتراک‌گذاری';const svg=document.createElementNS('http://www.w3.org/2000/svg','svg'),p=document.createElementNS(svg.namespaceURI,'path');svg.setAttribute('viewBox','0 0 24 24');svg.setAttribute('aria-hidden','true');p.setAttribute('d','M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10');svg.append(p);b.replaceChildren(svg);}
-  (shareBar||menuActions).append(feedback,b);if(preview&&shareBar)settleSocial=PublicCard.reserveSocial?.(shareBar,b)||(()=>{});
+  (shareBar||menuActions).append(feedback,b);if(shareBar)settleSocial=PublicCard.reserveSocial?.(shareBar,b)||(()=>{});
  }
  let reportButton=null;const enableReport=()=>{if(closed||reportButton||!full||store||category==='auto'||!idPattern.test(String(row.id))||!window.PelakCategorySafetyReady)return;reportButton=btn('گزارش',()=>void showCategoryReport(db,row.id));reportButton.setAttribute('aria-label','گزارش تخلف آگهی');menuActions.append(reportButton);};
  enableReport();if(full&&!store&&category!=='auto'&&!reportButton)window.addEventListener('pelak:category-safety-ready',enableReport,{once:true});
