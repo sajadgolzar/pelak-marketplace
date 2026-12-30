@@ -213,3 +213,33 @@ test('new X3 guides keep BMW and BAC source identities and listing queries separ
   for(const r of other)assert.ok(!live.includes('ref='+encodeURIComponent(r.id)),slug);
  }
 });
+
+test('expanded budget bands select real registered passenger models and do not duplicate cheaper bands',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {BUDGETS,BUDGET_EXCLUDED,MODELS,budgetBandRows}=await import('../pelak-market-view.mjs');
+ const read=p=>readFile(new URL('../'+p,import.meta.url),'utf8');
+ const cfg=JSON.parse(await read('discovery-content.json')),snapshot=JSON.parse(await read('pelak-market-snapshot.json'));
+ const at=Date.parse(snapshot.fetchedAt)+60000;
+ const eligible=new Set(MODELS.filter(m=>!BUDGET_EXCLUDED.includes(m[0])).map(m=>JSON.stringify(m.slice(2))));
+ assert.deepEqual(BUDGETS,cfg.budgets.map(b=>[b.slug,b.cap,...(b.minimum?[b.minimum]:[])]));
+ const all=new Set();
+ for(const [key,cap,low] of BUDGETS.filter(b=>b.length===3)){
+  const rows=budgetBandRows(snapshot,low,cap,at);
+  assert.ok(rows.length>0&&rows.length<=30,key);
+  const known=new Set(rows.map(r=>JSON.stringify([r.brand,r.model])));
+  assert.ok(known.size>=5,key);
+  for(const r of rows){
+   assert.ok(r.price>low&&r.price<=cap&&eligible.has(JSON.stringify([r.brand,r.model])),key);
+   assert.ok(!all.has(r.id),r.id);all.add(r.id);
+  }
+  const doc=await read('buying-guides/'+key+'/index.html');
+  assert.match(doc,/id="decision-price-summary"/);assert.match(doc,/discovery.mjs\?v=10/);
+  const table=renderMarket(snapshot,'budget',key,at);
+  assert.equal((table.match(/role="row"/g)||[]).length,rows.length+1);
+  for(const r of rows)assert.ok(table.includes('ref='+encodeURIComponent(r.id)));
+ }
+ // An older low-price trim must not be used to sneak under the price ceiling.
+ const fixture=d([{...row,price:4200000000},{...row,id:'old',year:1404,price:3500000000}]);
+ assert.equal(budgetBandRows(fixture,3000000000,4000000000,now).length,0);
+ assert.equal(budgetBandRows(fixture,4000000000,5000000000,now).length,1);
+});

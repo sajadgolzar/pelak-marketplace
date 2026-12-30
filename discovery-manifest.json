@@ -18,9 +18,15 @@
     "/comparisons/tara-vs-shahin/",
     "/comparisons/quick-vs-saina/",
     "/comparisons/atlas-vs-quick/",
+    "/comparisons/207-vs-tara/",
+    "/comparisons/dena-vs-shahin/",
     "/buying-guides/budget-1-billion/",
     "/buying-guides/budget-2-billion/",
     "/buying-guides/budget-3-billion/",
+    "/buying-guides/budget-4-billion/",
+    "/buying-guides/budget-5-billion/",
+    "/buying-guides/budget-7-billion/",
+    "/buying-guides/budget-10-billion/",
     "/prices/fownix-fx/",
     "/prices/mvm-x33-cross/",
     "/prices/fownix-arrizo-8/",
@@ -177,6 +183,6 @@
     "/prices/kia-cerato/"
   ],
   "pricePages": 163,
-  "comparisonPages": 5,
-  "budgetPages": 3
+  "comparisonPages": 7,
+  "budgetPages": 7
 }
