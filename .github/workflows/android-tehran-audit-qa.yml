@@ -6,7 +6,7 @@ on:
 permissions:
   contents: read
 concurrency:
-  group: android-tehran-audit-qa
+  group: android-tehran-audit-qa-${{ github.sha }}
   cancel-in-progress: true
 jobs:
   compile:
