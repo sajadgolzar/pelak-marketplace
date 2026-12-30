@@ -62,7 +62,7 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
             if (model.isNotBlank() && model != car.title) Text(model,color = muted,fontSize = 12.sp,maxLines = 1,overflow = TextOverflow.Ellipsis)
         }
         val count = car.imagePaths.size
-        Box(Modifier.fillMaxWidth().aspectRatio(if (count > 0) 4f / 3f else 2f).background(Color(0xFFEDF1F5))) {
+        Box(Modifier.fillMaxWidth().aspectRatio(if (count > 0) 1f else 2f).background(Color(0xFFEDF1F5))) {
             if (marketMedia != null) marketMedia()
             else if (count > 0) {
                 val pager = rememberCycleGalleryPager(count)
@@ -74,6 +74,7 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
                     CarPhoto(car.imagePaths.getOrNull(i),car.title,null,
                         Modifier.fillMaxSize().then(if (cached) Modifier else Modifier.clickable(onClick = onOpen)),
                         thumbnail = true, cacheOnly = cached, warmup = if (i == 0) coverWarmup ?: warm else warm,
+                        publicRelayUrl=car.id.takeIf{car.listingStatus=="published"}?.let{publicListingPhotoRelay(it,false,i,true)},
                         showWait = !cached && physical != galleryCycleInitial(count),
                         onPhotoReady = {
                             car.imagePaths.getOrNull(i)?.let { displayed[it] = true }
@@ -183,9 +184,21 @@ internal fun PelakGlyph(kind: String, color: Color, modifier: Modifier = Modifie
 }
 
 @Composable
-internal fun PelakFeedAction(kind: String, label: String, count: String? = null, selected: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, onClick: () -> Unit) {
+internal fun PelakFeedAction(kind: String, label: String, count: String? = null, selected: Boolean = false, enabled: Boolean = true, modifier: Modifier = Modifier, fixedSocialSlot:Boolean=false, onClick: () -> Unit) {
     val navy = Color(0xFF10233F)
     val color = when { selected && kind == "like" -> Color(0xFFD52F50); !enabled -> navy.copy(alpha = 0.45f); selected && kind == "bookmark" -> Color(0xFFA77820); else -> navy }
+    if(fixedSocialSlot) {
+        Column(modifier.height(55.dp)
+            .semantics{contentDescription=label;this.selected=selected}
+            .clickable(enabled=enabled,role=androidx.compose.ui.semantics.Role.Button,onClick=onClick),
+            horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
+            PelakGlyph(kind,color,Modifier.size(21.dp),selected)
+            Box(Modifier.fillMaxWidth().height(16.dp),contentAlignment=Alignment.Center){
+                if(count!=null)Text(count,fontSize=10.sp,fontWeight=FontWeight.SemiBold,color=color,maxLines=1,overflow=TextOverflow.Ellipsis,softWrap=false)
+            }
+        }
+        return
+    }
     Row(modifier.heightIn(min = 48.dp).widthIn(min = 44.dp)
         .semantics { contentDescription = label; this.selected = selected }
         .clickable(enabled = enabled, role = androidx.compose.ui.semantics.Role.Button, onClick = onClick)

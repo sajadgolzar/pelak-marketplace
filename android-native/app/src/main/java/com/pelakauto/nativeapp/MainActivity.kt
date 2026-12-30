@@ -195,7 +195,7 @@ internal fun ListingPhotoCount(index: Int, count: Int, modifier: Modifier = Modi
 }
 
 @Composable
-private fun ListingGallery(paths: List<String>, title: String, jwt: String?, preloadEnabled: Boolean, onOpen: (Int) -> Unit) {
+private fun ListingGallery(paths: List<String>, title: String, jwt: String?, preloadEnabled: Boolean, listingId:String?, onOpen: (Int) -> Unit) {
     if (paths.isEmpty()) return
     val pager = rememberCycleGalleryPager(paths.size)
     val displayed = remember(paths, jwt) { mutableStateMapOf<String, Boolean>() }
@@ -206,6 +206,7 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, pre
             val page = galleryLogicalIndex(physical,paths.size)
             CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true, warmup = warm,
+                publicRelayUrl = listingId?.let{publicListingPhotoRelay(it,false,page,false)},
                 onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
         }
         }
@@ -223,7 +224,7 @@ internal fun ListingDetailGalleryActions(
     saved: Boolean, favoriteBusy: Boolean, preloadEnabled: Boolean = true, onPhoto: (Int) -> Unit
 ) {
     Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ListingGallery(car.imagePaths, car.title, jwt, preloadEnabled, onPhoto)
+        ListingGallery(car.imagePaths, car.title, jwt, preloadEnabled,car.id.takeIf{jwt==null&&car.listingStatus=="published"},onPhoto)
         if (car.listingStatus == "published") {
             HorizontalDivider(color = ListingLine, modifier = Modifier.padding(horizontal = 10.dp))
             NativeSocialBar(social, car, session, onLogin, onComments, onShare, onFavorite, saved, favoriteBusy)
@@ -296,6 +297,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
                         Modifier.fillMaxSize().graphicsLayer {
                             scaleX = scale; scaleY = scale; translationX = offset.x; translationY = offset.y
                         }, contentScale = androidx.compose.ui.layout.ContentScale.Fit, highResolution = true, warmup = warm,
+                        publicRelayUrl=car.id.takeIf{jwt==null&&car.listingStatus=="published"}?.let{publicListingPhotoRelay(it,false,page,false)},
                         onPhotoReady = { path?.let { displayed[it] = true } })
                 }
             }
@@ -315,7 +317,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
 internal data class NotificationRoute(val kind: String, val sourceId: String, val event: Long)
 
 class MainActivity : ComponentActivity() {
-    private companion object { val coldStartGate = PelakColdStartGate() }
+    private companion object { val coldStartGate = PelakColdStartGate();val loaderReady=java.util.concurrent.atomic.AtomicBoolean(false) }
     private var notification by mutableStateOf<NotificationRoute?>(null)
     private fun readNotification(intent: Intent?) {
         val kind = intent?.getStringExtra("pelak_kind")
@@ -331,6 +333,9 @@ class MainActivity : ComponentActivity() {
     }
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        PelakConfig.initialize(applicationContext)
+        // Coil must not forward signed storage URLs through redirects.
+        if(loaderReady.compareAndSet(false,true))coil.Coil.setImageLoader(coil.ImageLoader.Builder(applicationContext).okHttpClient { PelakHttp.client }.build())
         readNotification(intent)
         val showStartupIntro = coldStartGate.claim(
             restored = savedInstanceState != null,
@@ -393,11 +398,13 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         valid ?: java.util.UUID.randomUUID().toString().also { prefs.edit().putString("visitor_v2", it).apply() }
     }
     val scope = rememberCoroutineScope()
-    var tab by rememberSaveable { mutableIntStateOf(0) }
+    var tab by rememberSaveable { mutableIntStateOf(11) }
     var registrationChosen by rememberSaveable { mutableStateOf(false) }
-    var selectedMarket by rememberSaveable { mutableStateOf(MarketplaceDestination.AUTO.name) }
+    var selectedMarket by rememberSaveable { mutableStateOf(MarketplaceDestination.ALL.name) }
+    var activeService by rememberSaveable {mutableStateOf(PelakServiceTab.MARKET)}
     val launchMarketplace=rememberMarketplaceLauncher()
     fun chooseMarket(destination: MarketplaceDestination) {
+        activeService=PelakServiceTab.MARKET
         when (destination) {
             MarketplaceDestination.AUTO -> { selectedMarket = destination.name; tab = 0 }
             MarketplaceDestination.PAYMENT -> launchMarketplace(destination)
@@ -405,7 +412,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         }
     }
     var returnAfterLogin by rememberSaveable { mutableIntStateOf(-1) }
-    val publicShowrooms = rememberPublicShowrooms(api, active = tab == 0)
+    val publicShowrooms = rememberPublicShowrooms(api, active = tab == 0 || (tab==11&&selectedMarket==MarketplaceDestination.ALL.name))
     val marketStores = rememberMarketStorefronts(api,MarketplaceDestination.valueOf(selectedMarket),active=tab==11)
     var cars by remember { mutableStateOf<List<Car>>(emptyList()) }
     var mine by remember { mutableStateOf<List<Car>>(emptyList()) }
@@ -629,7 +636,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     searched = results
                     searchHasMore = results.size == 100
                 }
-            } catch (_: Exception) {
+            } catch(c:kotlinx.coroutines.CancellationException){throw c} catch (_: Exception) {
                 if (tab == 1 && search == requestedSearch)
                     searchError = "خطای جست‌وجوی سرور؛ دوباره تلاش کن."
             } finally {
@@ -776,7 +783,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
             homeHasMore = false
         }
     }
-    LaunchedEffect(publicFilters) { refresh() }
+    LaunchedEffect(tab,publicFilters) { if(tab==0)refresh() else homeRefreshJob?.cancel() }
     LaunchedEffect(tab, session?.userId) {
         if (tab == 6) session?.let { refreshFavorites(it) }
     }
@@ -796,11 +803,17 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         }
     }
 
-    BackHandler(enabled = tab != 0 && selected == null && expandedPhoto == null) {
-        if (tab == 4) {returnAfterLogin = -1;pendingMarketLogin=null}
-        if (tab == 11) selectedMarket = MarketplaceDestination.AUTO.name
-        if (tab == 2 && registrationChosen && editing == null && editingRevision == null) registrationChosen = false
-        else tab = if (tab == 10) 9 else if (tab in listOf(3, 6, 7, 8)) 4 else 0
+    BackHandler(enabled = (tab!=11 || selectedMarket!=MarketplaceDestination.ALL.name || activeService!=PelakServiceTab.MARKET) && selected==null && expandedPhoto==null) {
+        when {
+            activeService!=PelakServiceTab.MARKET -> activeService=PelakServiceTab.MARKET
+            tab==2&&registrationChosen&&editing==null&&editingRevision==null -> registrationChosen=false
+            tab in listOf(3,6,7,8) -> tab=4
+            tab==10 -> tab=9
+            else -> {
+                if(tab==4){returnAfterLogin=-1;pendingMarketLogin=null}
+                selectedMarket=MarketplaceDestination.ALL.name;tab=11
+            }
+        }
     }
 
     // Keep the actual home screen composed and its original loading effects active.
@@ -832,7 +845,10 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         compactHeader = true
                     )
                 }
-                if (tab == 0 && selected == null && !showReauth && !keyboardVisible) {
+                if(BuildConfig.PELAK_STAGE9_SURFACE && tab in listOf(0,11)&&selected==null&&!keyboardVisible){
+                    PelakServiceTabs(activeService){activeService=it}
+                }
+                if (activeService==PelakServiceTab.MARKET && (tab == 0 || (tab==11&&selectedMarket==MarketplaceDestination.ALL.name)) && selected == null && !showReauth && !keyboardVisible) {
                     PublicShowroomTicker(publicShowrooms) { showroom ->
                         publicShowroomPage(showroom.slug)?.let { url ->
                             try { context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url))) }
@@ -842,7 +858,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                         }
                     }
                 }
-                if (tab == 11 && selected == null && !showReauth && !keyboardVisible) {
+                if (activeService==PelakServiceTab.MARKET && tab == 11 && selected == null && !showReauth && !keyboardVisible) {
                     PublicShowroomTicker(marketStores,avatarLoader={api.publicMarketStorefrontAvatar(it)}) { entry ->
                         marketStorefrontUrl(entry)?.let { url ->
                             try { context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(url))) }
@@ -865,6 +881,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             (tab == 10 && item.third == 9) ||
                             (tab == 11 && item.third == 0),
                         onClick = {
+                            activeService=PelakServiceTab.MARKET
                             if (item.third == 2 && tab != 2) { editing = null; editingRevision = null; registrationChosen = false }
                             if (item.third != 4) {returnAfterLogin = -1;pendingMarketLogin=null}
                             tab = if (item.third == 0 && selectedMarket != MarketplaceDestination.AUTO.name) 11 else item.third
@@ -878,7 +895,9 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         }
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
-            when (tab) {
+            if(BuildConfig.PELAK_STAGE9_SURFACE&&tab in listOf(0,11)&&activeService!=PelakServiceTab.MARKET) {
+                PelakServicePanel(activeService,{activeService=PelakServiceTab.MARKET},{launchMarketplace(MarketplaceDestination.MAP_PICKER)})
+            } else when (tab) {
                 0, 1 -> {
                     val filtered = if (tab == 0) cars.takeIf { homeDisplayedFilters == publicFilters }.orEmpty() else searched
                     ListingsPanel(
@@ -2524,13 +2543,14 @@ internal fun CarPhoto(
     galleryPreview: Boolean = false,
     warmup: ListingPhotoWarmup<androidx.compose.ui.graphics.ImageBitmap>? = null,
     showWait: Boolean = false,
+    publicRelayUrl:String?=null,
     onPhotoReady: () -> Unit = {}
 ) {
     val photoSize = when {
         highResolution -> ListingPhotoSize.FULL
         thumbnail -> ListingPhotoSize.CARD
         galleryPreview -> ListingPhotoSize.GALLERY
-        else -> null
+        else -> ListingPhotoSize.GALLERY
     }
     val context = LocalContext.current
     val api = remember { PelakApi() }
@@ -2555,7 +2575,7 @@ internal fun CarPhoto(
     val joined by produceState<Pair<kotlinx.coroutines.Deferred<androidx.compose.ui.graphics.ImageBitmap?>,
         androidx.compose.ui.graphics.ImageBitmap?>?>(null, pending) {
         if (pending != null) {
-            val bitmap = try { pending.await() }
+            val bitmap = try { kotlinx.coroutines.withTimeoutOrNull(10_000L){pending.await()} }
                 catch (c: kotlinx.coroutines.CancellationException) {
                     if (!pending.isCancelled) throw c else null
                 }
@@ -2586,16 +2606,18 @@ internal fun CarPhoto(
     // Public cached images can be decoded from disk before attempting to sign
     // again. Cached catalogue previews never request a signing URL.
     val probe = path != null && photoSize != null && jwt == null && retry == 0 && !cacheMiss
-    val url by produceState<String?>(null, path, jwt, retry, probe, cacheOnly) {
-        value = null
-        if (!probe && !cacheOnly) {
-            failed = false
-            loaded = false
-            value = path?.let { api.signedPhoto(it, jwt, forceRefresh = retry > 0) }
-            if (path != null && value == null) failed = true
+    val resolved by produceState<Triple<String,Int,String>?>(null,path,jwt,retry,probe,cacheOnly,publicRelayUrl){
+        value=null
+        if(!probe&&!cacheOnly&&path!=null){
+            failed=false;loaded=false
+            val url=if(jwt==null&&retry==0&&publicRelayUrl!=null)publicRelayUrl
+                else kotlinx.coroutines.withTimeoutOrNull(12_000L){api.signedPhoto(path,jwt,forceRefresh=retry>0)}
+            value=url?.let{Triple(path,retry,it)}
+            if(url==null)failed=true
         }
     }
-    val data = if (probe) "https://pelakauto.ir/" else if (cacheOnly) null else url
+    val url=resolved?.takeIf{it.first==path&&it.second==retry}?.third
+    val data=if(probe)"https://pelakauto.ir/" else if(cacheOnly)null else url
     val request = remember(data, path, jwt, photoSize, retry, probe) {
         coil.request.ImageRequest.Builder(context).data(data)
             .apply {
@@ -2621,6 +2643,7 @@ internal fun CarPhoto(
                 onSuccess = { loaded = true; failed = false; onPhotoReady() },
                 onError = {
                     if (probe) { cacheMiss = true; loaded = false }
+                    else if(retry==0 && jwt==null && publicRelayUrl!=null){retry++;loaded=false}
                     else { failed = true; loaded = false }
                 })
         }

@@ -8,7 +8,7 @@ import org.json.JSONArray
 
 internal fun marketStorefrontScope(destination: MarketplaceDestination): Set<String> = when(destination) {
     MarketplaceDestination.PROPERTY -> setOf("property")
-    MarketplaceDestination.MOTOR -> setOf("motor")
+    MarketplaceDestination.MOTOR,MarketplaceDestination.VEHICLES -> setOf("motor")
     MarketplaceDestination.MARKET -> setOf("business","parts")
     else -> emptySet()
 }

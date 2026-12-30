@@ -62,7 +62,7 @@ internal fun NativeCategorySocialActions(ad:NativeMarketAd,state:NativeSocialSta
         if(state.enabled) try {state.refresh(ad.id,session);error=false}
         catch(c:CancellationException){throw c}catch(_:Exception){error=true}
     }
-    if(state.enabled && stats!=null && validCategorySocialStats(stats)) {
+    if(showFallbackShare || (state.enabled && stats!=null && validCategorySocialStats(stats))) {
         NativeSocialBar(state,ad.cardPresentation(),session,onLogin,onComments,onShare,
             onFavorite={
                 if(session==null)onLogin()
@@ -70,7 +70,7 @@ internal fun NativeCategorySocialActions(ad:NativeMarketAd,state:NativeSocialSta
                     try{state.categoryBookmark(ad.id,session);error=false;onBookmarkChanged()}
                     catch(c:CancellationException){throw c}catch(_:Exception){error=true;onBookmarkChanged()}
                 }
-            },saved=stats.optBoolean("bookmarked"),favoriteBusy=state.votePending(ad.id),refreshOnMount=false)
+            },saved=stats?.optBoolean("bookmarked")==true,favoriteBusy=state.votePending(ad.id)||!state.enabled||stats==null,refreshOnMount=false)
     } else if(showFallbackShare) Row(Modifier.fillMaxWidth().padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
         PelakFeedAction("share","اشتراک‌گذاری",onClick=onShare)
         Spacer(Modifier.weight(1f))

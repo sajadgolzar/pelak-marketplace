@@ -225,5 +225,5 @@ internal fun photoCacheKey(path: String, jwt: String?): String {
     // Keep signed-in private images isolated from public image caches and other sessions.
     val scope = if (jwt == null) "public" else java.security.MessageDigest.getInstance("SHA-256")
         .digest(jwt.toByteArray()).joinToString("") { "%02x".format(it) }
-    return "$scope:$path"
+    return "tehran-v1:$scope:$path"
 }

@@ -79,9 +79,9 @@ class NativeCategorySocialTest {
             LaunchedEffect(enabled){state.activate()}
             NativeCategorySocialActions(listing,state,null,{login++},{},{})
         }}
-        compose.onNodeWithContentDescription("نشان").assertDoesNotExist()
+        compose.onNodeWithContentDescription("نشان").assertIsNotEnabled()
         compose.runOnIdle{enabled=true}
-        compose.waitUntil(8000){compose.onAllNodesWithContentDescription("نشان").fetchSemanticsNodes().isNotEmpty()}
+        compose.waitUntil(8000){runCatching{compose.onNodeWithContentDescription("نشان").assertIsEnabled();true}.getOrDefault(false)}
         compose.onNodeWithContentDescription("نشان").performClick()
         compose.runOnIdle{check(login==1 && writes==0)}
     }

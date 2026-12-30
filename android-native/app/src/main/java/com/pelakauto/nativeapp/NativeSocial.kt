@@ -148,12 +148,12 @@ internal fun NativeSocialBar(state: NativeSocialState, car: Car, session: PelakS
     }
     androidx.compose.runtime.CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Ltr) {
         Row(Modifier.fillMaxWidth().padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            PelakFeedAction("like", "لایک", visibleListingSocialCount(stats?.optLong("likes")), stats?.optInt("my_vote") == 1, canVote, modifier = Modifier.weight(1f)) { vote(1) }
-            PelakFeedAction("dislike", "دیسلایک", visibleListingSocialCount(stats?.optLong("dislikes")), stats?.optInt("my_vote") == -1, canVote, modifier = Modifier.weight(1f)) { vote(-1) }
-            PelakFeedAction("comments", "دیدگاه‌ها", visibleListingSocialCount(stats?.optLong("comments")), modifier = Modifier.weight(1f), onClick = onComments)
-            if (onShare != null) PelakFeedAction("share", "اشتراک‌گذاری", onClick = onShare)
-            Spacer(Modifier.weight(0.3f))
-            if (onFavorite != null) PelakFeedAction("bookmark", if (saved) "حذف نشان" else "نشان", selected = saved, enabled = !favoriteBusy, onClick = onFavorite)
+            PelakFeedAction("like","لایک",visibleListingSocialCount(stats?.optLong("likes")),stats?.optInt("my_vote")==1,canVote,modifier=Modifier.weight(1f),fixedSocialSlot=true){vote(1)}
+            PelakFeedAction("dislike","دیسلایک",visibleListingSocialCount(stats?.optLong("dislikes")),stats?.optInt("my_vote")==-1,canVote,modifier=Modifier.weight(1f),fixedSocialSlot=true){vote(-1)}
+            PelakFeedAction("comments","دیدگاه‌ها",visibleListingSocialCount(stats?.optLong("comments")),enabled=state.enabled,modifier=Modifier.weight(1f),fixedSocialSlot=true,onClick=onComments)
+            PelakFeedAction("share","اشتراک‌گذاری",enabled=onShare!=null,modifier=Modifier.weight(1f),fixedSocialSlot=true){onShare?.invoke()}
+            PelakFeedAction("bookmark",if(saved)"حذف نشان" else "نشان",selected=saved,enabled=!favoriteBusy&&onFavorite!=null,modifier=Modifier.weight(1f),fixedSocialSlot=true){onFavorite?.invoke()}
+
         }
     }
     if (error) TextButton(onClick = { scope.launch { try { state.refresh(car.id, session); error = false } catch (c: CancellationException) { throw c } catch (_: Exception) {} } }) { Text("تلاش مجدد") }

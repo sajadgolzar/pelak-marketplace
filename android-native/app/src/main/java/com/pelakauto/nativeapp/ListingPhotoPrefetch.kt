@@ -2,6 +2,7 @@ package com.pelakauto.nativeapp
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
 import android.graphics.drawable.BitmapDrawable
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
@@ -47,7 +48,7 @@ internal fun ImageRequest.Builder.listingPhotoCache(path: String, jwt: String?, 
         scale(if (size == ListingPhotoSize.CARD) Scale.FILL else Scale.FIT)
     }
     memoryCacheKey(listingPhotoMemoryKey(path, jwt, size))
-    diskCacheKey(key)
+    diskCacheKey(listingPhotoMemoryKey(path, jwt, size))
 }
 
 // Opening at the beginning queues 2, 3, 4...; when opening full screen in
@@ -74,7 +75,7 @@ internal class ListingPhotoWarmup<T>(
         if (active?.first == path) return active.second
         if (active?.second?.isCompleted == false || !slots.tryAcquire()) return null
         val task = scope.async(start = CoroutineStart.LAZY) {
-            val result = try { load(path) }
+            val result = try { kotlinx.coroutines.withTimeoutOrNull(10_000L) { load(path) } }
             catch (c: kotlinx.coroutines.CancellationException) { throw c }
             catch (_: Exception) { null }
             attempted.add(path)
@@ -103,6 +104,11 @@ internal class ListingPhotoWarmup<T>(
                 next.join()
             }
         }
+    }
+
+    fun retain(current:String?, next:String?) {
+        val active=running ?: return
+        if(active.first!=current && active.first!=next)pause()
     }
 
     fun pause() {
@@ -150,40 +156,18 @@ internal fun PrefetchAdjacentListingPhoto(
     paths: List<String>, current: Int, displayed: Set<String>, jwt: String?, size: ListingPhotoSize,
     enabled: Boolean = true, cyclic: Boolean = false
 ): ListingPhotoWarmup<ImageBitmap> {
-    val context = LocalContext.current
-    val api = remember { PelakApi() }
-    val warm = rememberListingPhotoWarmup(paths, jwt, size)
-    val shown = paths.getOrNull(current)
-    val nextIndex = if (cyclic && paths.size > 1 && current in paths.indices) galleryAdvance(current,paths.size,1) else listingPhotoNeighbor(current,paths.size)
-    val next = nextIndex?.let(paths::getOrNull)?.takeUnless { it == shown }
-    val ready = shown != null && shown in displayed
-    val useBatch = jwt == null && size != ListingPhotoSize.CARD
-    // Resolve public gallery URLs in one request, without delaying the visible
-    // photo or starting parallel downloads. A missed batch uses normal signing.
-    LaunchedEffect(warm, enabled, useBatch) {
-        if (enabled && useBatch) {
-            val todo = galleryWarmupOrder(paths, current).filter { path ->
-                val key = MemoryCache.Key(listingPhotoMemoryKey(path, jwt, size))
-                context.imageLoader.memoryCache?.get(key) == null
-            }
-            if (todo.isNotEmpty() && photoSigningSlots.tryAcquire()) {
-                try { api.primePublicPhotoUrls(todo) } finally { photoSigningSlots.release() }
-            }
+    val warm=rememberListingPhotoWarmup(paths,jwt,size)
+    val shown=paths.getOrNull(current)
+    val nextIndex=if(cyclic&&paths.size>1&&current in paths.indices)galleryAdvance(current,paths.size,1) else listingPhotoNeighbor(current,paths.size)
+    val next=nextIndex?.let(paths::getOrNull)?.takeUnless{it==shown}
+    val ready=shown!=null && shown in displayed
+    DisposableEffect(warm){onDispose{warm.pause()}}
+    LaunchedEffect(warm,shown,next,ready,enabled){
+        if(!enabled || size==ListingPhotoSize.FULL) warm.pause()
+        else {
+            warm.retain(shown,next)
+            if(ready && next!=null)warm.begin(next)
         }
-    }
-    LaunchedEffect(warm, next, enabled, useBatch, if (size == ListingPhotoSize.CARD) ready else true) {
-        if (!useBatch && enabled && next != null && (size != ListingPhotoSize.CARD || ready)) {
-            val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size))
-            if (context.imageLoader.memoryCache?.get(key) == null && photoSigningSlots.tryAcquire()) {
-                try { api.signedPhoto(next, jwt) } finally { photoSigningSlots.release() }
-            }
-        }
-    }
-    LaunchedEffect(warm, next, current, ready, enabled) {
-        if (!enabled) warm.pause()
-        else if (ready && size != ListingPhotoSize.CARD)
-            warm.loadInOrder(galleryWarmupOrder(paths, current)) { it in displayed }
-        else if (next != null && ready) warm.begin(next)
     }
     return warm
 }
@@ -195,7 +179,7 @@ internal suspend fun primePublicListingCover(context: android.content.Context, a
     )) != null
     if (hasMemory) return
     val hasDisk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        try { loader.diskCache?.openSnapshot(photoCacheKey(cover, null))?.use { true } ?: false }
+        try { loader.diskCache?.openSnapshot(listingPhotoMemoryKey(cover, null, ListingPhotoSize.CARD))?.use { true } ?: false }
         catch (_: java.io.IOException) { false }
     }
     if (!hasDisk) api.signedPhoto(cover)

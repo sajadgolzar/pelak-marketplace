@@ -30,6 +30,9 @@ import androidx.compose.ui.unit.sp
 // until their native implementation has been integrated and independently tested.
 internal enum class MarketplaceDestination(val title: String, val path: String, val icon: ImageVector) {
     ALL("همه", "/all/", Icons.Outlined.GridView),
+    VEHICLES("وسایل نقلیه", "/all/", Icons.Outlined.DirectionsCar),
+    OTHER("سایر", "/all/", Icons.Outlined.MoreHoriz),
+    MAP_PICKER("انتخاب موقعیت روی نقشه", "/?pelakGeo=1", Icons.Outlined.Map),
     AUTO("خودرو", "/ads/", Icons.Outlined.DirectionsCar),
     PROPERTY("املاک", "/property/", Icons.Outlined.Home),
     MOTOR("موتورسیکلت", "/motorcycles/", Icons.Outlined.TwoWheeler),
@@ -67,9 +70,8 @@ internal enum class MarketplaceDestination(val title: String, val path: String, 
 
 // No horizontal category scrolling; the visible grouping matches the website.
 internal val marketplaceCategories = listOf(
-    MarketplaceDestination.ALL, MarketplaceDestination.AUTO,
-    MarketplaceDestination.PROPERTY, MarketplaceDestination.MOTOR,
-    MarketplaceDestination.MARKET, MarketplaceDestination.NEWS,
+    MarketplaceDestination.ALL, MarketplaceDestination.VEHICLES,
+    MarketplaceDestination.PROPERTY, MarketplaceDestination.MARKET, MarketplaceDestination.NEWS, MarketplaceDestination.OTHER,
     MarketplaceDestination.PAYMENT
 )
 

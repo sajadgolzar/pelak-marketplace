@@ -19,6 +19,7 @@ import java.util.Locale
 import java.util.UUID
 import java.util.concurrent.TimeUnit
 import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.HttpUrl.Companion.toHttpUrl
 import okhttp3.RequestBody.Companion.toRequestBody
 
 internal data class Car(
@@ -80,56 +81,37 @@ internal data class RadarRule(val id: String, val slot: Int, val make: String, v
 internal data class RadarAlert(val id: String, val radarId: String, val listingId: String, val kind: String, val oldPrice: String?, val newPrice: String?, val currency: String, val observedAt: String, val isRead: Boolean)
 
 internal class PelakApi {
-    private val preferredPhotoRelay = java.util.concurrent.atomic.AtomicBoolean(false)
-    private val photoUploadClient = okhttp3.OkHttpClient.Builder()
-        .connectTimeout(7, TimeUnit.SECONDS)
-        .writeTimeout(18, TimeUnit.SECONDS)
-        .readTimeout(20, TimeUnit.SECONDS)
-        .callTimeout(25, TimeUnit.SECONDS)
-        .retryOnConnectionFailure(false)
-        .followRedirects(false)
-        .followSslRedirects(false)
-        .build()
-    private val photoProbeClient = photoUploadClient.newBuilder()
-        .connectTimeout(6, TimeUnit.SECONDS)
-        .callTimeout(6, TimeUnit.SECONDS)
-        .build()
+    private val photoUploadClient get()=PelakHttp.client
+    private val photoProbeClient get()=PelakHttp.client
 
-    private fun perform(
+    private suspend fun perform(
         route: String,
         method: String = "GET",
         data: JSONObject? = null,
         jwt: String? = null,
         prefer: String = "return=representation"
     ): String {
-        val connection = URL(PelakConfig.API_ROOT + route).openConnection() as HttpURLConnection
-        try {
-            connection.requestMethod = method
-            connection.connectTimeout = 15000
-            connection.readTimeout = 15000
-            connection.setRequestProperty("apikey", PelakConfig.PUBLIC_KEY)
-            connection.setRequestProperty("Accept", "application/json")
-            if (jwt != null) connection.setRequestProperty("Authorization", "Bearer " + jwt)
-            if (data != null) {
-                connection.doOutput = true
-                connection.setRequestProperty("Content-Type", "application/json; charset=utf-8")
-                connection.setRequestProperty("Prefer", prefer)
-                connection.outputStream.use { it.write(data.toString().toByteArray(StandardCharsets.UTF_8)) }
+        require(route.startsWith("/auth/v1/") || route.startsWith("/rest/v1/") || route.startsWith("/storage/v1/"))
+        val key=PelakConfig.publicKey()
+        val target=(PelakConfig.API_ROOT+route).toHttpUrl()
+        require(target.scheme=="https" && target.host=="pelakauto.ir" && target.port==443 && target.username.isEmpty() && target.password.isEmpty())
+        val request=okhttp3.Request.Builder().url(target)
+            .header("apikey",key).header("Accept","application/json")
+            .header("Authorization","Bearer "+(jwt?:key)).header("Cache-Control","no-store")
+        val jsonBody=data?.toString()?.toRequestBody("application/json; charset=utf-8".toMediaType())
+        if(data!=null)request.header("Prefer",prefer)
+        val reply=PelakHttp.client.newCall(request.method(method,jsonBody).build()).boundedReply()
+        val code=reply.code; val body=reply.body
+        if(code !in 200..299) {
+            if(route=="/auth/v1/token?grant_type=refresh_token") {
+                val error=runCatching { JSONObject(body) }.getOrNull()
+                val reason=error?.optString("error_code").orEmpty().ifBlank { error?.optString("code").orEmpty() }
+                val message=error?.optString("msg").orEmpty().ifBlank{error?.optString("message").orEmpty()}
+                if(invalidRefreshSession(code,reason,message))throw PelakReauthRequired()
             }
-            val code = connection.responseCode
-            val source = if (code in 200..299) connection.inputStream else connection.errorStream
-            val body = source?.bufferedReader(Charsets.UTF_8)?.use { it.readText() } ?: ""
-            if (code !in 200..299) {
-                if (route == "/auth/v1/token?grant_type=refresh_token") {
-                    val error = runCatching { JSONObject(body) }.getOrNull()
-                    val reason = error?.optString("error_code").orEmpty().ifBlank { error?.optString("code").orEmpty() }
-                    val message = error?.optString("msg").orEmpty().ifBlank { error?.optString("message").orEmpty() }
-                    if (invalidRefreshSession(code, reason, message)) throw PelakReauthRequired()
-                }
-                throw PelakHttpException(code)
-            }
-            return body
-        } finally { connection.disconnect() }
+            throw PelakHttpException(code)
+        }
+        return body
     }
 
     suspend fun social(action: String, data: JSONObject = JSONObject(), session: PelakSession? = null): Any = withContext(Dispatchers.IO) {
@@ -202,7 +184,7 @@ internal class PelakApi {
         require(bytes.size in 1..262144)
         val request = okhttp3.Request.Builder()
             .url(PelakConfig.API_ROOT + "/storage/v1/object/pelak-social-avatars/" + Uri.encode(path, "/"))
-            .header("apikey", PelakConfig.PUBLIC_KEY)
+            .header("apikey", PelakConfig.publicKey())
             .header("Authorization", "Bearer " + session.accessToken)
             .header("x-upsert", "true")
             .header("Cache-Control", "60")
@@ -245,7 +227,7 @@ internal class PelakApi {
                 vehicleStatus = j.optString("vehicle_status"),
                 listingStatus = j.optString("listing_status"),
                 imagePaths = if (paths == null) emptyList() else (0 until paths.length())
-                    .mapNotNull { paths.optString(it).takeIf(String::isNotBlank) },
+                    .mapNotNull { paths.optString(it).takeIf(String::isNotBlank) }.distinct().take(8),
                 sellerPhone = if (j.isNull("seller_phone")) "" else j.optString("seller_phone"),
                 condition = VehicleCondition.fromJson(j),
                 publishedAt = if (j.isNull("published_at")) null else j.optString("published_at").takeIf { it.isNotBlank() },
@@ -282,7 +264,7 @@ internal class PelakApi {
                 (if (town.isBlank()) "" else "&city=ilike.*" + Uri.encode(town) + "*") +
                 (cursor?.parameters() ?: "") + "&order=published_at.desc.nullslast,id.desc&limit=18"
             val cars = async {
-                if (destination != MarketplaceDestination.ALL) emptyList() else {
+                if (destination !in setOf(MarketplaceDestination.ALL,MarketplaceDestination.VEHICLES)) emptyList() else {
                     val search = if (word.isBlank()) "" else "&or=(" +
                         listOf("title","make","model","trim","city").joinToString(","){it+".ilike.*"+Uri.encode(word)+"*"} + ")"
                     parseCars(perform("/rest/v1/listings?select=" + carFields + "&listing_status=eq.published" + base + search))
@@ -311,22 +293,12 @@ internal class PelakApi {
         rows.optJSONObject(0)?.optString("contact_phone")?.takeIf(::marketContactValid)
     }
 
-    suspend fun publicCategoryPhoto(id: String, path: String): String? = withContext(Dispatchers.IO) {
+    suspend fun publicCategoryPhoto(id: String, path: String, thumbnail:Boolean=true): String? = withContext(Dispatchers.IO) {
         require(marketPhotoPath(id,path))
         val response = JSONObject(perform("/storage/v1/object/sign/pelak-category-photos/" + Uri.encode(path,"/"),
-            "POST",JSONObject().put("expiresIn",300).put("transform",JSONObject().put("width",640).put("quality",68).put("resize","contain"))))
+            "POST",JSONObject().put("expiresIn",300).apply { if(thumbnail)put("transform",JSONObject().put("width",640).put("quality",68).put("resize","contain")) }))
         val signed = response.optString("signedURL")
-        val url = when {
-            signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
-            signed.startsWith("/object/sign/") || signed.startsWith("/render/image/sign/") -> PelakConfig.API_ROOT + "/storage/v1" + signed
-            signed.startsWith(PelakConfig.API_ROOT + "/storage/v1/") -> signed
-            else -> return@withContext null
-        }
-        val uri = Uri.parse(url)
-        val trusted = uri.scheme == "https" && uri.host == Uri.parse(PelakConfig.API_ROOT).host &&
-            (uri.path?.startsWith("/storage/v1/object/sign/pelak-category-photos/") == true ||
-                uri.path?.startsWith("/storage/v1/render/image/sign/pelak-category-photos/") == true)
-        url.takeIf {trusted}
+        trustedSignedStorageUrl(PelakConfig.API_ROOT,"pelak-category-photos",path,signed)
     }
 
     suspend fun publicMarketStorefronts(destination: MarketplaceDestination): List<PublicShowroomCard> = withContext(Dispatchers.IO) {
@@ -334,7 +306,7 @@ internal class PelakApi {
         if(scope.isEmpty()) return@withContext emptyList()
         val filter = when(destination) {
             MarketplaceDestination.PROPERTY -> "&or=(category.eq.property,and(category.eq.business,trade_key.eq.realestate))"
-            MarketplaceDestination.MOTOR -> "&category=eq.motor"
+            MarketplaceDestination.MOTOR, MarketplaceDestination.VEHICLES -> "&category=eq.motor"
             MarketplaceDestination.MARKET -> "&or=(category.eq.parts,and(category.eq.business,or(trade_key.is.null,trade_key.neq.realestate)))"
             else -> return@withContext emptyList()
         }
@@ -347,17 +319,7 @@ internal class PelakApi {
         val response=JSONObject(perform("/storage/v1/object/sign/pelak-storefront-avatars/" + Uri.encode(path,"/"),
             "POST",JSONObject().put("expiresIn",120).put("transform",JSONObject().put("width",64).put("height",64).put("quality",68).put("resize","cover"))))
         val signed=response.optString("signedURL")
-        val url=when {
-            signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
-            signed.startsWith("/object/sign/") || signed.startsWith("/render/image/sign/") -> PelakConfig.API_ROOT + "/storage/v1" + signed
-            signed.startsWith(PelakConfig.API_ROOT + "/storage/v1/") -> signed
-            else -> return@withContext null
-        }
-        val uri=Uri.parse(url)
-        val trusted=uri.scheme=="https" && uri.host==Uri.parse(PelakConfig.API_ROOT).host &&
-            (uri.path?.startsWith("/storage/v1/object/sign/pelak-storefront-avatars/")==true ||
-                uri.path?.startsWith("/storage/v1/render/image/sign/pelak-storefront-avatars/")==true)
-        url.takeIf {trusted}
+        trustedSignedStorageUrl(PelakConfig.API_ROOT,"pelak-storefront-avatars",path,signed)
     }
 
     private fun radarOwner(session: PelakSession) = "&user_id=eq." + Uri.encode(session.userId)
@@ -510,12 +472,7 @@ internal class PelakApi {
                 perform(route, "POST", payload, null)
             }
             val signed = JSONObject(response).optString("signedURL")
-            val url = when {
-                signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
-                signed.startsWith("/object/sign/") -> PelakConfig.API_ROOT + "/storage/v1" + signed
-                signed.startsWith("https://" + Uri.parse(PelakConfig.API_ROOT).host + "/storage/v1/") -> signed
-                else -> return@withContext null
-            }
+            val url=trustedSignedStorageUrl(PelakConfig.API_ROOT,"car-images",path,signed) ?: return@withContext null
             maintainSignedPhotoCache()
             photoUrls[key] = SignedPhoto(url, System.currentTimeMillis() + 12 * 60 * 1000)
             url
@@ -664,7 +621,7 @@ internal class PelakApi {
         newSession(raw, session.email)
     }
 
-    private fun accountUser(session: PelakSession): JSONObject =
+    private suspend fun accountUser(session: PelakSession): JSONObject =
         JSONObject(perform("/auth/v1/user", jwt = session.accessToken))
             .also { check(it.optString("id") == session.userId) { "حساب فعال تغییر کرده است." } }
 
@@ -781,7 +738,7 @@ internal class PelakApi {
             val bytes = prepared?.also { require(jpegBytesValid(it)) } ?: preparePhotoBounded(resolver, image, rotation, 512 * 1024)
             val request = okhttp3.Request.Builder()
                 .url(PelakConfig.API_ROOT + "/storage/v1/object/car-images/" + Uri.encode(path, "/"))
-                .header("apikey", PelakConfig.PUBLIC_KEY)
+                .header("apikey", PelakConfig.publicKey())
                 .header("Authorization", "Bearer " + session.accessToken)
                 .header("x-upsert", "false")
                 .post(bytes.toRequestBody("image/jpeg".toMediaType())).build()
@@ -824,108 +781,40 @@ internal class PelakApi {
                 catch (_: Exception) { throw java.io.IOException("آماده‌سازی عکس ناموفق") }
             val prepMs = android.os.SystemClock.elapsedRealtime() - started
             val path = session.userId + "/" + photoId + ".jpg"
-            val firstRelay = preferredPhotoRelay.get()
-            val diagnostics = mutableListOf<String>()
-            var ambiguous = false
-            for (relay in listOf(firstRelay, !firstRelay)) {
-                val route = if (relay) "relay" else "direct"
-                val begin = android.os.SystemClock.elapsedRealtime()
-                val endpoint = if (relay) photoRelayUrl(session.userId, photoId)
-                    else PelakConfig.API_ROOT + "/storage/v1/object/car-images/" + Uri.encode(path, "/")
-                val builder = okhttp3.Request.Builder().url(endpoint)
-                    .header("Authorization", "Bearer " + session.accessToken)
-                    .header("x-upsert", "false")
-                    .post(bytes.toRequestBody("image/jpeg".toMediaType()))
-                if (!relay) builder.header("apikey", PelakConfig.PUBLIC_KEY)
-                try {
-                    var stop = false
-                    photoUploadClient.newCall(builder.build()).execute().use { response ->
-                        val status = response.code
-                        val elapsed = android.os.SystemClock.elapsedRealtime() - begin
-                        diagnostics += "$route HTTP $status ${elapsed}ms"
-                        if (response.isSuccessful) {
-                            preferredPhotoRelay.set(relay)
-                            android.util.Log.i("PelakPhoto", "prep=${prepMs}ms bytes=${bytes.size} " + diagnostics.joinToString(";"))
-                            return@withContext path
-                        }
-                        // Duplicate may mean the previous request actually succeeded.
-                        val duplicate = status == 409 || (status == 400 &&
-                            Regex("duplicate|already.?exists", RegexOption.IGNORE_CASE)
-                                .containsMatchIn(response.peekBody(8192).string()))
-                        if (duplicate || status >= 500) ambiguous = true
-                        // Do not retry authorization or size failures at the same storage origin.
-                        if (!relay && status in listOf(401, 403, 413)) {
-                            if (!ambiguous) throw IllegalArgumentException("HTTP $status")
-                            stop = true
-                        }
-                        if (duplicate) stop = true
-                    }
-                    if (stop) break
-                } catch (cancel: kotlinx.coroutines.CancellationException) {
-                    throw cancel
-                } catch (failure: IllegalArgumentException) {
-                    throw failure
-                } catch (failure: Exception) {
-                    ambiguous = true
-                    diagnostics += "$route ${failure.javaClass.simpleName} ${android.os.SystemClock.elapsedRealtime() - begin}ms"
-                }
-            }
-            // Reconcile once after the transport attempts, not twice after every failed attempt.
-            if (ambiguous && photoExists(session, path, bytes.size, firstRelay)) {
-                android.util.Log.i("PelakPhoto", "recovered; prep=${prepMs}ms bytes=${bytes.size}")
-                return@withContext path
-            }
-            val detail = diagnostics.joinToString("; ")
-            android.util.Log.w("PelakPhoto", "prep=${prepMs}ms bytes=${bytes.size} $detail")
-            throw java.io.IOException("ارسال ناموفق: $detail")
-        }
-
-    private fun photoRelayUrl(owner: String, photo: String): String =
-        "https://pelakauto.ir/api/native-photo-upload?owner=" + Uri.encode(owner) + "&photo=" + Uri.encode(photo)
-
-    private fun photoExists(session: PelakSession, path: String, expectedBytes: Int, relayFirst: Boolean): Boolean {
-        val filename = path.substringAfterLast('/')
-        val photoId = filename.removeSuffix(".jpg")
-        for (relay in listOf(relayFirst, !relayFirst)) {
+            val endpoint=PelakConfig.API_ROOT+"/storage/v1/object/car-images/"+Uri.encode(path,"/")
+            val request=okhttp3.Request.Builder().url(endpoint).header("Authorization","Bearer "+session.accessToken)
+                .header("apikey",PelakConfig.publicKey()).header("x-upsert","false")
+                .post(bytes.toRequestBody("image/jpeg".toMediaType())).build()
+            var ambiguous=false
             try {
-                val builder = okhttp3.Request.Builder()
-                    .header("Authorization", "Bearer " + session.accessToken)
-                    .header("Cache-Control", "no-cache")
-                if (relay) {
-                    builder.url(photoRelayUrl(session.userId, photoId) + "&size=" + expectedBytes).get()
-                } else {
-                    val payload = JSONObject().put("prefix", session.userId)
-                        .put("search", filename).put("limit", 20)
-                    builder.url(PelakConfig.API_ROOT + "/storage/v1/object/list/car-images")
-                        .header("apikey", PelakConfig.PUBLIC_KEY)
-                        .post(payload.toString().toRequestBody("application/json".toMediaType()))
-                }
-                photoProbeClient.newCall(builder.build()).execute().use { response ->
-                    if (response.isSuccessful) {
-                        val body = response.body?.string().orEmpty()
-                        val found = if (relay) JSONObject(body).optBoolean("exists", false)
-                            else matchesUploadedPhoto(body, filename, expectedBytes)
-                        if (found) return true
-                    }
-                }
-            } catch (_: Exception) { /* The other trusted route may still respond. */ }
+                val reply=photoUploadClient.newCall(request).boundedReply(64*1024)
+                if(reply.code in 200..299)return@withContext path
+                if(reply.code in listOf(401,403,413))throw PelakHttpException(reply.code)
+                ambiguous=reply.code==409||reply.code>=500||(reply.code==400&&Regex("duplicate|already.?exists",RegexOption.IGNORE_CASE).containsMatchIn(reply.body))
+                if(!ambiguous)throw PelakHttpException(reply.code)
+            }catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+            catch(error:PelakHttpException){throw error}
+            catch(_:java.io.IOException){ambiguous=true}
+            // Exactly one owner-scoped reconciliation; never retry the write automatically.
+            if(ambiguous&&photoExists(session,path,bytes.size))return@withContext path
+            throw java.io.IOException("ارسال عکس تأیید نشد؛ اتصال را بررسی کنید و دوباره تلاش کنید.")
         }
-        return false
+
+    private suspend fun photoExists(session:PelakSession,path:String,expectedBytes:Int):Boolean {
+        require(path.startsWith(session.userId+"/"))
+        val filename=path.substringAfterLast('/')
+        return try {
+            val payload=JSONObject().put("prefix",session.userId).put("search",filename).put("limit",20)
+            val body=perform("/storage/v1/object/list/car-images","POST",payload,session.accessToken)
+            matchesUploadedPhoto(body,filename,expectedBytes)
+        }catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}catch(_:Exception){false}
     }
 
-    suspend fun removeUnattachedPhoto(session: PelakSession, path: String) =
-        withContext(Dispatchers.IO) {
-            val conn = URL(PelakConfig.API_ROOT + "/storage/v1/object/car-images/" +
-                Uri.encode(path, "/")).openConnection() as HttpURLConnection
-            try {
-                conn.requestMethod = "DELETE"
-                conn.connectTimeout = 10000; conn.readTimeout = 10000
-                conn.setRequestProperty("apikey", PelakConfig.PUBLIC_KEY)
-                conn.setRequestProperty("Authorization", "Bearer " + session.accessToken)
-                if (conn.responseCode !in 200..299) throw IllegalStateException("پاک‌سازی عکس ناتمام ماند")
-            } finally { conn.disconnect() }
-            Unit
-        }
+    suspend fun removeUnattachedPhoto(session:PelakSession,path:String)=withContext(Dispatchers.IO){
+        require(path.startsWith(session.userId+"/")&&path.split('/').size==2)
+        perform("/storage/v1/object/car-images/"+Uri.encode(path,"/"),"DELETE",jwt=session.accessToken)
+        Unit
+    }
 
     suspend fun reportListing(session: PelakSession, listingId: String, category: String, details: String) =
         withContext(Dispatchers.IO) {
@@ -1037,7 +926,7 @@ internal class PelakApi {
         val path = "${session.userId}/${thread.id}/$id.jpg"
         val request = okhttp3.Request.Builder()
             .url(PelakConfig.API_ROOT + "/storage/v1/object/support-images/" + Uri.encode(path, "/"))
-            .header("apikey", PelakConfig.PUBLIC_KEY)
+            .header("apikey", PelakConfig.publicKey())
             .header("Authorization", "Bearer " + session.accessToken)
             .header("x-upsert", "false")
             .post(bytes.toRequestBody("image/jpeg".toMediaType())).build()
@@ -1055,11 +944,7 @@ internal class PelakApi {
     suspend fun signedSupportScreenshot(session: PelakSession, path: String): String? = withContext(Dispatchers.IO) {
         val signed = JSONObject(perform("/storage/v1/object/sign/support-images/" + Uri.encode(path, "/"),
             "POST", JSONObject().put("expiresIn", 300), session.accessToken)).optString("signedURL")
-        when {
-            signed.startsWith("/storage/v1/") -> PelakConfig.API_ROOT + signed
-            signed.startsWith("/object/sign/") -> PelakConfig.API_ROOT + "/storage/v1" + signed
-            else -> null
-        }
+        trustedSignedStorageUrl(PelakConfig.API_ROOT,"support-images",path,signed)
     }
 
     suspend fun sendSupportMessage(session: PelakSession, thread: SupportThread, id: String, body: String,
@@ -1106,7 +991,7 @@ internal class PelakApi {
         require(bytes.size in 1..(5 * 1024 * 1024))
         val request = okhttp3.Request.Builder()
             .url(PelakConfig.API_ROOT + "/storage/v1/object/pelak-showrooms/" + Uri.encode(path, "/"))
-            .header("apikey", PelakConfig.PUBLIC_KEY)
+            .header("apikey", PelakConfig.publicKey())
             .header("Authorization", "Bearer " + session.accessToken)
             .header("x-upsert", "false")
             .post(bytes.toRequestBody("image/jpeg".toMediaType())).build()

@@ -80,4 +80,11 @@ class ListingPhotoWarmupTest {
         assertEquals(listOf("2", "3"), galleryWarmupOrder(listOf("1", "2", "1", "3"), 0))
         assertTrue(galleryWarmupOrder(all, 4).isEmpty())
     }
+    @Test fun staleSpeculativeTransferIsCancelledAndReleasesPermit()=runBlocking {
+        val slots=Semaphore(1);val started=CompletableDeferred<Unit>();val gate=CompletableDeferred<Unit>()
+        val warm=ListingPhotoWarmup(this,slots){path->if(path=="old"){started.complete(Unit);gate.await()};path}
+        val first=warm.begin("old")!!;started.await();warm.retain("current","next");first.join()
+        assertTrue(first.isCancelled);assertNull(warm.pending("old"));assertEquals(1,slots.availablePermits)
+        assertEquals("next",warm.begin("next")!!.await());assertEquals(1,slots.availablePermits)
+    }
 }

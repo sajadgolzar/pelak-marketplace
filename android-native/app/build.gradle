@@ -17,6 +17,8 @@ android {
         versionCode 62
         versionName '0.4.55'
         resConfigs 'fa', 'en', 'ar', 'ka'
+        // Final enablement requires verified matching public web release; QA opts in only.
+        buildConfigField 'boolean', 'PELAK_STAGE9_SURFACE', (project.findProperty('pelakStage9Surface') == 'true' ? 'true' : 'false')
         buildConfigField 'String', 'FIREBASE_APP_ID', '\"1:245022577031:android:8bc31b15733dba8ce58322\"'
         buildConfigField 'String', 'FIREBASE_API_KEY', '\"AIzaSyBJWadEPLZdrwcnKI9sFk64IfvDfUed8Xo\"'
         buildConfigField 'String', 'FIREBASE_SENDER_ID', '\"245022577031\"'

@@ -5,6 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -27,6 +28,7 @@ internal fun marketContactValid(phone: String): Boolean = Regex("^\\+98[0-9]{10}
 
 // Match the existing category form's public fields; never render arbitrary JSON keys.
 private val marketDetailsAllowed = mapOf(
+    "other" to setOf("متن آگهی"),
     "services" to setOf("رستهٔ شغلی","شرح خدمات","محدودهٔ خدمت","توضیحات"),
     "car_wanted" to setOf("برند و مدل موردنظر","حدود سال ساخت","توضیحات"),
     "motor" to setOf("مدل","مدل موردنظر","سال ساخت","حدود سال ساخت","کارکرد (کیلومتر)","توضیحات"),
@@ -65,6 +67,7 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
     val context=LocalContext.current
     val share={onShare?.invoke() ?: openOfficialMarketAd(context,ad,true)}
     val readySocial=social?.let{it.enabled && it.stats[ad.id]?.let(::validCategorySocialStats)==true}==true
+    var expandedPhoto by remember(ad.id){mutableStateOf<Int?>(null)}
     var reporting by remember(ad.id,session?.userId){mutableStateOf(false)}
     if(reporting && session!=null)NativeCategoryReportDialog(ad,session,api,{reporting=false})
     var retry by remember(ad.id) { mutableIntStateOf(0) }
@@ -87,7 +90,7 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
                 Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()),
                     verticalArrangement=Arrangement.spacedBy(10.dp)) {
                     if (ad.photos.isNotEmpty()) Box(Modifier.fillMaxWidth().aspectRatio(1.2f).clip(RoundedCornerShape(14.dp))) {
-                        NativeCategoryGallery(ad,api,full=true) { openOfficialMarketAd(context,ad) }
+                        NativeCategoryGallery(ad,api,full=true,onOpenIndex={expandedPhoto=it}) {}
                     }
                     Text(listOf(ad.label,ad.city,if(ad.intent=="wanted")"درخواست خرید" else "").filter { it.isNotBlank() }.joinToString(" · "),color=Color(0xFF52647A))
                     ad.amountToman?.toBigDecimalOrNull()?.let { amount ->
@@ -128,4 +131,18 @@ internal fun NativeMarketDetail(ad: NativeMarketAd, api: PelakApi, onClose: () -
             }
         }
     }
+    expandedPhoto?.let{initial->
+        Dialog(onDismissRequest={expandedPhoto=null},properties=DialogProperties(usePlatformDefaultWidth=false)){
+            Column(Modifier.fillMaxSize().systemBarsPadding().background(Color(0xFF101722)).padding(12.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Text(ad.title,Modifier.weight(1f),color=Color.White,fontWeight=FontWeight.Bold,maxLines=1)
+                    TextButton(onClick={expandedPhoto=null}){Text("بستن",color=Color.White)}
+                }
+                Box(Modifier.fillMaxWidth().weight(1f)){
+                    NativeCategoryGallery(ad,api,full=true,expanded=true,initialIndex=initial){}
+                }
+            }
+        }
+    }
+
 }

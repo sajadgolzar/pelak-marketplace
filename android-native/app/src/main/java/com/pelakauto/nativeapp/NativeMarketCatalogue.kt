@@ -36,7 +36,7 @@ import org.json.JSONObject
 import java.math.BigDecimal
 
 internal val publicMarketCategories = setOf("property", "motor", "services", "parts", "car_wanted",
-    "newspaper", "jobs", "lost_items", "lost_documents", "roommates")
+    "newspaper", "jobs", "lost_items", "lost_documents", "roommates", "other")
 internal val marketUuid = Regex("^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$", RegexOption.IGNORE_CASE)
 private val marketTime = Regex("^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d{1,9})?(?:Z|[+-]\\d{2}:\\d{2})$")
 internal fun marketPhotoPath(id: String, path: String): Boolean =
@@ -50,12 +50,12 @@ internal data class NativeMarketAd(val id: String, val category: String, val tit
         "property" -> "املاک"; "motor" -> "موتورسیکلت"; "parts" -> "لوازم یدکی"
         "services" -> "خدمات و کسب‌وکارها"; "car_wanted" -> "درخواست خرید خودرو"
         "jobs" -> "فرصت شغلی"; "lost_items", "lost_documents" -> "گمشده و پیداشده"
-        "roommates" -> "هم‌خانه"; else -> "روزنامه"
+        "roommates" -> "هم‌خانه"; "other" -> "سایر"; else -> "روزنامه"
     }
     val officialUrl: String get() = "https://pelakauto.ir" + when (category) {
         "property" -> "/property/"; "motor" -> "/motorcycles/"; "parts" -> "/parts/"
-        "services" -> "/services/"; "car_wanted" -> "/wanted-cars/"; else -> "/newspaper/"
-    } + "?ad=" + Uri.encode(id) + (if (category in setOf("jobs","lost_items","lost_documents","roommates")) "&section=" + category else "")
+        "services" -> "/services/"; "car_wanted" -> "/wanted-cars/"; "other" -> "/all/"; else -> "/newspaper/"
+    } + (if(category=="other")"?focus=ad:" else "?ad=") + Uri.encode(id) + (if (category in setOf("jobs","lost_items","lost_documents","roommates")) "&section=" + category else "")
     val shareUrl: String get() = "https://pelakauto.ir/all/?focus=ad:" + Uri.encode(id)
     // Presentation adapter only. It is never passed to vehicle APIs or vehicle-owned social state.
     fun cardPresentation(): Car {
@@ -71,11 +71,11 @@ internal data class NativeMarketAd(val id: String, val category: String, val tit
 }
 internal fun parsePublicMarketAds(raw: String): List<NativeMarketAd> {
     val array = JSONArray(raw)
-    return (0 until array.length()).map { index ->
-        val row = array.getJSONObject(index)
-        val id = row.getString("id")
-        val category = row.getString("category")
-        require(marketUuid.matches(id) && category in publicMarketCategories)
+    return (0 until array.length()).mapNotNull { index ->
+        val row = array.optJSONObject(index) ?: return@mapNotNull null
+        val id = row.optString("id")
+        val category = row.optString("category")
+        if(!marketUuid.matches(id)||category !in publicMarketCategories)return@mapNotNull null
         val detail = row.opt("details")
         val obj = when (detail) {
             is JSONObject -> detail
@@ -89,7 +89,7 @@ internal fun parsePublicMarketAds(raw: String): List<NativeMarketAd> {
         val paths = row.optJSONArray("photo_paths")
         val photos = if (category == "lost_documents" || paths == null) emptyList() else
             (0 until paths.length()).mapNotNull { paths.optString(it).takeIf { path -> marketPhotoPath(id,path) } }.distinct().take(8)
-        NativeMarketAd(id, category, row.getString("title"), row.optString("city").takeUnless { it == "null" }.orEmpty(),
+        NativeMarketAd(id, category, row.optString("title").takeIf{it.isNotBlank()}?:return@mapNotNull null, row.optString("city").takeUnless { it == "null" }.orEmpty(),
             fields, row.opt("amount_toman")?.takeUnless { it == JSONObject.NULL }?.toString(),
             row.optString("intent", "offer"), photos, row.optString("published_at").takeIf { marketTime.matches(it) })
     }
@@ -97,6 +97,8 @@ internal fun parsePublicMarketAds(raw: String): List<NativeMarketAd> {
 internal fun marketCategoryFilter(destination: MarketplaceDestination): Set<String> = when (destination) {
     MarketplaceDestination.PROPERTY -> setOf("property")
     MarketplaceDestination.MOTOR -> setOf("motor")
+    MarketplaceDestination.VEHICLES -> setOf("motor","car_wanted")
+    MarketplaceDestination.OTHER -> setOf("other")
     MarketplaceDestination.MARKET -> setOf("services","parts")
     MarketplaceDestination.NEWS -> setOf("newspaper","jobs","lost_items","lost_documents","roommates")
     MarketplaceDestination.ALL -> publicMarketCategories
@@ -124,52 +126,39 @@ internal fun openOfficialMarketAd(context: Context, ad: NativeMarketAd, share: B
 
 @Composable
 internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
-    photoLoader: suspend (String) -> String? = { api.publicCategoryPhoto(ad.id,it) }, full: Boolean = false, onOpen: () -> Unit) {
-    val count = ad.photos.size
-    if (count == 0) {
-        Box(Modifier.fillMaxSize().background(Color(0xFFEDF1F5)).clickable(onClick = onOpen), contentAlignment = Alignment.Center) {
-            Text(ad.label, fontWeight = FontWeight.SemiBold, color = Color(0xFF52647A))
-        }
+    photoLoader: (suspend (String) -> String?)? = null, full:Boolean=false,expanded:Boolean=false,initialIndex:Int=0,onOpenIndex:((Int)->Unit)?=null,onOpen:()->Unit) {
+    val count=ad.photos.size
+    if(count==0){
+        Box(Modifier.fillMaxSize().background(Color(0xFFEDF1F5)).clickable(onClick=onOpen),contentAlignment=Alignment.Center){Text(ad.label,fontWeight=FontWeight.SemiBold,color=Color(0xFF52647A))}
         return
     }
-    val pager = rememberCycleGalleryPager(count)
-    val scope = rememberCoroutineScope()
-    val urls = remember(ad.id,ad.photos) { mutableMapOf<String,Pair<Long,Deferred<String?>>>() }
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
-        HorizontalPager(state = pager, modifier = Modifier.fillMaxSize().testTag("category-gallery-" + ad.id),
-            beyondViewportPageCount = if (count > 1) 1 else 0) { page ->
-            val path = ad.photos[galleryLogicalIndex(page,count)]
-            val context = LocalContext.current
-            var retry by remember(path) { mutableIntStateOf(0) }
-            var failed by remember(path,retry) { mutableStateOf(false) }
-            var loaded by remember(path,retry) { mutableStateOf(false) }
-            val url by produceState<String?>(null, path, retry) {
-                value = null
-                val now=android.os.SystemClock.elapsedRealtime()
-                val pending=synchronized(urls) {
-                    val previous=urls[path]
-                    if (retry==0 && previous!=null && previous.first>now) previous.second
-                    else scope.async { photoLoader(path) }.also { urls[path]=(now+120_000L) to it }
+    val pager=rememberCycleGalleryPager(count,initialIndex)
+    Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
+        CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl){
+            HorizontalPager(state=pager,modifier=Modifier.fillMaxSize().testTag("category-gallery-"+ad.id),beyondViewportPageCount=0){physical->
+                val index=galleryLogicalIndex(physical,count); val path=ad.photos[index]; val context=LocalContext.current
+                var retry by remember(path){mutableIntStateOf(0)}
+                var failed by remember(path,retry){mutableStateOf(false)};var loaded by remember(path,retry){mutableStateOf(false)}
+                val resolved by produceState<Triple<String,Int,String>?>(null,path,retry,full,expanded){
+                    value=null
+                    val url=try {kotlinx.coroutines.withTimeoutOrNull(12_000L){
+                        if(photoLoader!=null)photoLoader(path)
+                        else if(retry==0)publicListingPhotoRelay(ad.id,true,index,!full)?:api.publicCategoryPhoto(ad.id,path,!full)
+                        else api.publicCategoryPhoto(ad.id,path,!full)
+                    }}catch(c:CancellationException){throw c}catch(_:Exception){null}
+                    value=url?.let{Triple(path,retry,it)};failed=url==null
                 }
-                value=try {pending.await()} catch(cancel:CancellationException){throw cancel} catch(_:Exception){null}
-                failed=value==null
-                if(failed) synchronized(urls){if(urls[path]?.second===pending) urls.remove(path)}
-            }
-            Box(Modifier.fillMaxSize().background(Color(0xFFEDF1F5)), contentAlignment = Alignment.Center) {
-                if (url != null) {
-                    val request = remember(url, path) { ImageRequest.Builder(context).data(url)
-                        .diskCachePolicy(CachePolicy.DISABLED).memoryCacheKey("market-public:" + path)
-                        .crossfade(false).build() }
-                    AsyncImage(request, ad.title, Modifier.fillMaxSize().clickable(onClick = onOpen),
-                        contentScale = if (full || ad.category == "services") ContentScale.Fit else ContentScale.Crop,
-                        onSuccess = { loaded = true; failed = false },
-                        onError = { failed = true })
+                val url=resolved?.takeIf{it.first==path&&it.second==retry}?.third
+                Box(Modifier.fillMaxSize().background(Color(0xFFEDF1F5)),contentAlignment=Alignment.Center){
+                    if(url!=null){
+                        val request=remember(url,path,full,expanded){ImageRequest.Builder(context).data(url).size(if(expanded)1600 else if(full)960 else 400)
+                            .diskCachePolicy(CachePolicy.DISABLED).memoryCacheKey("tehran-market-public:"+path+(if(expanded)":full" else if(full)":detail" else ":card")).crossfade(false).build()}
+                        AsyncImage(request,ad.title,Modifier.fillMaxSize().clickable{if(onOpenIndex!=null)onOpenIndex(index)else onOpen()},contentScale=if(full)ContentScale.Fit else ContentScale.Crop,
+                            onSuccess={loaded=true;failed=false},onError={if(retry==0&&photoLoader==null)retry++ else failed=true})
+                    }
+                    if(failed)TextButton(onClick={retry++}){Text("تلاش مجدد برای عکس")}else if(!loaded)ListingPhotoWaiting()
                 }
-                if (failed) TextButton(onClick = { retry++ }) { Text("تلاش مجدد برای عکس") }
-                else if (!loaded) ListingPhotoWaiting()
             }
-        }
         }
         ListingPhotoCount(galleryLogicalIndex(pager.currentPage,count),count,Modifier.align(Alignment.BottomCenter).padding(8.dp))
     }
@@ -217,6 +206,10 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
                 }
                 Text("جدیدترین آگهی‌ها",fontWeight=FontWeight.Bold,color=Color(0xFF11243D))
                 MarketplaceCategoryWebActions(destination,onWebDestination)
+                if(destination==MarketplaceDestination.VEHICLES)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    TextButton(onClick={onChoose(MarketplaceDestination.AUTO)},modifier=Modifier.weight(1f)){Text("فیلترهای خودرو")}
+                    TextButton(onClick={onChoose(MarketplaceDestination.MOTOR)},modifier=Modifier.weight(1f)){Text("فقط موتورسیکلت")}
+                }
             }
         }
         items(rows,key={it.kind + ":" + it.id}) { row ->

@@ -13,8 +13,8 @@ import javax.crypto.spec.GCMParameterSpec
 
 /** Session tokens are encrypted with a device-local Android Keystore AES key. No plaintext JWT in preferences. */
 internal class PelakSessionStore(context: Context) {
-    private val preferences = context.applicationContext.getSharedPreferences("pelak_native_secure", Context.MODE_PRIVATE)
-    private val alias = "pelak_native_session_aes_v1"
+    private val preferences = context.applicationContext.getSharedPreferences("pelak_native_tehran_secure_v1", Context.MODE_PRIVATE)
+    private val alias = "pelak_native_tehran_session_aes_v1"
     private fun key(): SecretKey {
         val store = KeyStore.getInstance("AndroidKeyStore").apply { load(null) }
         (store.getKey(alias, null) as? SecretKey)?.let { return it }
