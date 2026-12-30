@@ -119,6 +119,7 @@ function install(){
   if(shareAction){const share=document.createElement('button');share.type='button';share.className='pelak-feed-share';share.setAttribute('aria-label',({fa:'اشتراک‌گذاری',en:'Share',ar:'مشاركة',ka:'გაზიარება'})[document.documentElement.lang]||'Share');share.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 2 7 11l-5-2 20-7ZM22 2l-7 20-4-10M11 12l11-10"/></svg>';share.addEventListener('click',()=>shareAction.click());row.append(share);shareAction.remove();}
   const bookmarkSlot=overlay.querySelector('#pelakDetailBookmarkSlot');const bookmark=bookmarkSlot?.querySelector('button.pelak-bookmark');
   if(bookmark){bookmark.classList.remove('pelak-detail-bookmark');row.append(bookmark);bookmarkSlot.hidden=true;}
+  window.PelakPublicCard?.reserveSocial?.(row);
   const detailBody=overlay.querySelector('#pelakDetailBody');
   (detailBody||host).append(row);
   const state={row,slot,instance:null,observer:null};active=state;
