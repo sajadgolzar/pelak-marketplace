@@ -30,6 +30,33 @@ async function testViewport(width, height, label) {
   });
   await page.locator('html.pelak-approved-ui').waitFor({ state: 'attached', timeout: 15000 });
   await page.locator('#pelakApprovedTools').waitFor({ state: 'visible', timeout: 15000 });
+  const stage9=page.locator('#pelakStage9Tabs button[data-service]');
+  assert.equal(await stage9.count(),4,label+': four service entry points');
+  assert.equal(await stage9.nth(0).getAttribute('aria-current'),'page',label+': marketplace default');
+  assert.deepEqual(await stage9.locator('.pelak-stage9-experimental').allTextContents(),['آزمایشی','آزمایشی']);
+  const stage9Geometry=await page.locator('#pelakStage9Shell').evaluate(h=>({
+    color:getComputedStyle(h).backgroundColor,
+    top:h.querySelector('.navin').getBoundingClientRect().height,
+    overflow:[...h.querySelectorAll('button[data-service]')].some(b=>b.scrollWidth>b.clientWidth+1)
+  }));
+  assert.equal(stage9Geometry.color,'rgb(255, 255, 255)',label+': compact white header');
+  assert.ok(stage9Geometry.top>=42&&stage9Geometry.top<=48&&!stage9Geometry.overflow,label+': compact header geometry');
+  for(const [i,key] of [[1,'taxi'],[2,'food'],[3,'map']]){
+    await stage9.nth(i).click();
+    assert.equal(await stage9.nth(i).getAttribute('aria-pressed'),'true');
+    assert.equal(await stage9.nth(0).getAttribute('aria-pressed'),'false');
+    assert.ok(await page.locator('#pelakServicePanel-'+key).isVisible());
+    assert.ok(await page.locator('#pelakQuickQuery').isVisible(),label+': original marketplace remains available');
+  }
+  await page.locator('#pelakLocationBar .pelak-location-trigger').waitFor({state:'attached',timeout:15000});
+  await page.locator('#pelakStage9MapOpen').click();
+  await page.locator('#pelakLocationDialog').waitFor({state:'visible',timeout:15000});
+  assert.ok(await page.locator('#pelakLocationDialog .pelak-map-launch').isVisible(),label+': existing geographic picker is used');
+  assert.ok(await page.locator('#pelakLocationDialog section').isVisible(),label+': map expands');
+  await page.locator('#pelakLocationDialog .pelak-location-dialog-head button').click();
+  await stage9.nth(0).click();
+  assert.equal(await stage9.nth(0).getAttribute('aria-current'),'page',label+': return to marketplace');
+
   const tools = page.locator('#pelakApprovedTools .pelak-tool-grid');
   assert.equal(await tools.locator(':scope > :is(a,button):visible').count(), 5, label + ': five visible tools; one virtual business hub');
   assert.equal(await tools.evaluate(el=>getComputedStyle(el).gridTemplateColumns.trim().split(/\s+/).length),width<=760?3:5,label+': fixed tool columns after stylesheet activation');
