@@ -212,7 +212,7 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
     LaunchedEffect(destination, query, city, revision, nextRequest) {
         loading = true; error = false
         try {
-            if (nextRequest == 0) delay(300)
+            if(nextRequest==0&&(query.isNotBlank()||city.isNotBlank()))delay(300)
             val first=cursor==null
             val page = api.publicMarketPage(destination, query, city, cursor)
             rows = (rows + page).distinctBy { it.kind + ":" + it.id }

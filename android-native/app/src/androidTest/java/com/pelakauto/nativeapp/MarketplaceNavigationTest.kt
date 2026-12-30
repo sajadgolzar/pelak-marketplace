@@ -123,10 +123,12 @@ class MarketplaceNavigationTest {
         compose.onNodeWithTag("register-native-vehicle").performClick()
         compose.runOnIdle{check(vehicle && route==null)}
         categoryRegistrationDestinations.forEach { destination ->
-            val tag="register-"+destination.name
-            compose.onNodeWithTag("market-registration-chooser").performScrollToNode(hasTestTag(tag))
-            compose.onNodeWithTag(tag).performClick()
-            compose.runOnIdle {check(route==destination && destination.url.startsWith("https://pelakauto.ir/"))}
+            val picker="register-category-picker"
+            compose.onNodeWithTag("market-registration-chooser").performScrollToNode(hasTestTag(picker))
+            compose.onNodeWithTag(picker).performClick()
+            compose.onNodeWithTag(picker+"-search").performTextReplacement(destination.title)
+            compose.onNodeWithTag(picker+"-item-"+destination.title).performClick()
+            compose.runOnIdle{check(route==destination&&destination.url.startsWith("https://pelakauto.ir/"))}
         }
     }
 

@@ -94,4 +94,13 @@ class NativeDraftRecoveryTest {
             file.delete()
         }
     }
+    @Test fun freshVehicleFormStartsWithPhotoSelectionWithoutAnyWrite(){
+        val owner="qa-fresh-"+java.util.UUID.randomUUID()
+        val session=PelakSession("fixture-only",owner,"","fixture-only",Long.MAX_VALUE)
+        compose.setContent{MaterialTheme{DraftPanel(PelakApi(),session,null,false,onSaved={error("no live write")},loadVerifiedPhone={null})}}
+        compose.onNodeWithTag("draft-first-photo-panel").assertIsDisplayed()
+        compose.onNodeWithText("افزودن عکس").assertIsDisplayed()
+        compose.onNodeWithTag("listing-editor").performScrollToNode(hasText("عنوان آگهی",substring=true))
+        compose.onNodeWithText("عنوان آگهی",substring=true).assertExists()
+    }
 }

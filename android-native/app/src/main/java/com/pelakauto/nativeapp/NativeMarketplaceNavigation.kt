@@ -242,38 +242,29 @@ internal fun MarketplaceDiscoverHub(onNativeDiscover: () -> Unit, onRadar: () ->
 }
 
 @Composable
-internal fun MarketplaceRegistrationChooser(onVehicle: () -> Unit, onOther: () -> Unit,
-    onCategory: (MarketplaceDestination) -> Unit = { onOther() }) {
-    LazyColumn(Modifier.fillMaxSize().testTag("market-registration-chooser"),
-        contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)) {
-        item("heading") {
-            Text("ثبت آگهی", style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MarketNavy)
-            Text("نوع آگهی را انتخاب کن. ثبت آگهی رایگان است.",color=Color(0xFF53657A),fontSize=13.sp)
+internal fun MarketplaceRegistrationChooser(onVehicle:()->Unit,onOther:()->Unit,
+    onCategory:(MarketplaceDestination)->Unit={onOther()}) {
+    var selected by rememberSaveable{mutableStateOf("")}
+    val categories=categoryRegistrationDestinations.associateBy{it.title}
+    LazyColumn(Modifier.fillMaxSize().testTag("market-registration-chooser"),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
+        item("heading"){
+            Text("ثبت آگهی",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MarketNavy)
+            Text("ثبت آگهی رایگان است. ابتدا عکس را آماده کن.",color=Color(0xFF53657A),fontSize=13.sp)
         }
-        item("vehicle") {
-            MarketplaceFeatureCard("ثبت آگهی خودرو", "فرم فعلی پلاک · در اپ", Icons.Outlined.DirectionsCar,
-                Color(0xFFE8F5E9),Modifier.fillMaxWidth().testTag("register-native-vehicle"),onVehicle)
+        item("unified"){
+            MarketplaceFeatureCard("ثبت آگهی جدید","فرم یکپارچه و انتخاب عکس · وب رسمی پلاک",Icons.Outlined.AddCircleOutline,
+                Color(0xFFE8F5E9),Modifier.fillMaxWidth().testTag("register-web-categories"),onOther)
         }
-        item("instructions") {
-            Text("سایر دسته‌ها · فرم رسمی وب پلاک",fontWeight=FontWeight.Bold,color=MarketNavy)
-            Text("دسته را انتخاب کن؛ در صفحهٔ بازشده، دکمهٔ ثبت آگهی را بزن.",fontSize=12.sp,color=Color(0xFF53657A))
+        item("vehicle"){
+            MarketplaceFeatureCard("ثبت آگهی خودرو در اپ","انتخاب عکس، مشخصات و پیش‌نویس محلی",Icons.Outlined.DirectionsCar,
+                Color(0xFFF5F6F7),Modifier.fillMaxWidth().testTag("register-native-vehicle"),onVehicle)
         }
-        categoryRegistrationDestinations.chunked(2).forEachIndexed { index, group ->
-            item("category-" + index) {
-                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                    group.forEach { destination ->
-                        MarketplaceFeatureCard(destination.title,
-                            if(destination==MarketplaceDestination.REGISTER_BUSINESS) "فرم فروشگاه · وب پلاک" else "دسته و ثبت آگهی · وب پلاک",
-                            destination.icon,Color(0xFFE8F0FE),
-                            Modifier.weight(1f).testTag("register-" + destination.name)) {onCategory(destination)}
-                    }
-                }
+        item("category"){
+            Text("ورود مستقیم به یک دسته",fontWeight=FontWeight.Bold,color=MarketNavy)
+            RequiredLocationPicker("دسته آگهی",selected,categories.keys.toList(),true,"register-category-picker"){label->
+                selected=label;categories[label]?.let(onCategory)
             }
-        }
-        item("other") {
-            TextButton(onClick=onOther,modifier=Modifier.fillMaxWidth().testTag("register-web-categories")) {
-                Text("انتخاب نوع آگهی در وب پلاک")
-            }
+            Text("برای سایر دسته‌ها، فرم رسمی وب پلاک باز می‌شود. در صورت نیاز خود سایت ورود را مدیریت می‌کند.",fontSize=12.sp,color=Color(0xFF53657A))
         }
     }
 }

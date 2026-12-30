@@ -458,7 +458,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var session by remember { mutableStateOf<PelakSession?>(store.load()) }
     val social = remember(session?.userId) { NativeSocialState(api) }
     val categorySocial=remember(session?.userId){categorySocialState(api)}
-    LaunchedEffect(categorySocial){try{categorySocial.activate()}catch(c:kotlinx.coroutines.CancellationException){throw c}catch(_:Exception){}}
+    LaunchedEffect(categorySocial){delay(800L);try{categorySocial.activate()}catch(c:kotlinx.coroutines.CancellationException){throw c}catch(_:Exception){}}
     var marketDetail by remember{mutableStateOf<NativeMarketAd?>(null)}
     var marketComments by remember(session?.userId){mutableStateOf<NativeMarketAd?>(null)}
     var returnMarketDetail by remember(session?.userId){mutableStateOf<NativeMarketAd?>(null)}
@@ -471,7 +471,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
         tab=4
     }
     var commentsCar by remember(session?.userId) { mutableStateOf<Car?>(null) }
-    LaunchedEffect(social) { try { social.activate() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {} }
+    LaunchedEffect(social) { delay(800L);try { social.activate() } catch (c: kotlinx.coroutines.CancellationException) { throw c } catch (_: Exception) {} }
     var editing by remember { mutableStateOf<Car?>(null) }
     var openReviewFor by remember { mutableStateOf<String?>(null) }
     var editingRevision by remember { mutableStateOf<PublishedListingRevision?>(null) }
@@ -2335,13 +2335,22 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
             Text("مرحله \u2066${step + 1}\u2069 از \u20663\u2069", fontWeight = FontWeight.Bold, color = Navy)
             LinearProgressIndicator(progress = { (step + 1) / 3f }, modifier = Modifier.fillMaxWidth())
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                listOf("مشخصات", "قیمت و موقعیت", "عکس و ثبت").forEachIndexed { index, label ->
+                (if(editing==null&&revision==null)listOf("عکس و مشخصات","قیمت و موقعیت","بررسی و ثبت") else listOf("مشخصات","قیمت و موقعیت","عکس و ثبت")).forEachIndexed { index, label ->
                     Text(label, fontSize = 11.sp,
                         color = if (index == step) Navy else Color.Gray)
                 }
             }
         }
         if (step == 0) {
+        if(editing==null&&revision==null) item {
+            Column(Modifier.fillMaxWidth().testTag("draft-first-photo-panel"),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                Text("اول عکس‌های آگهی را انتخاب کن",fontWeight=FontWeight.Bold,color=Navy)
+                ListingGuideText(R.string.listing_guide_photos)
+                DraftPhotoEditor(photos,photoErrors,session.accessToken,!working,prepStatus){next->
+                    photos=next;photoErrors=photoErrors.filterKeys{id->next.any{photo->photo.id==id}}
+                }
+            }
+        }
         item { ListingGuide(R.string.listing_guide_title) { NativeField("عنوان آگهی", title, required=true) { title = it } } }
         item { ListingGuide(R.string.listing_guide_make) { VehicleBrandField(make, "برند خودرو",required=true) { if (it != make) { model = ""; trim = "" }; make = it } } }
         item { ListingGuide(R.string.listing_guide_model) { VehicleDetailField(model, make, null, "مدل خودرو",required=true) { if (it != model) trim = ""; model = it } } }
