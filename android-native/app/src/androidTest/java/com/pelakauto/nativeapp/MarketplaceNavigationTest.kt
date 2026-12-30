@@ -126,7 +126,7 @@ class MarketplaceNavigationTest {
             val picker="register-category-picker"
             compose.onNodeWithTag("market-registration-chooser").performScrollToNode(hasTestTag(picker))
             compose.onNodeWithTag(picker).performClick()
-            compose.onNodeWithTag(picker+"-search").performTextReplacement(destination.title)
+            compose.onNodeWithTag(picker+"-search").performTextInput(destination.title)
             compose.onNodeWithTag(picker+"-item-"+destination.title).performClick()
             compose.runOnIdle{check(route==destination&&destination.url.startsWith("https://pelakauto.ir/"))}
         }
