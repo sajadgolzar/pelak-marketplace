@@ -110,5 +110,33 @@
     "sourcePublished": "2026-12-29",
     "registrationUrl": "https://saipa.iranecar.com/",
     "capacityDependent": true
+  },
+  {
+    "slug": "g-run-emkoo-hybrid-sale-1405-10-09",
+    "maker": "جیران موتور",
+    "model": "جی‌ای‌سی امکو ۲.۰ هیبرید GE مدل ۲۰۲۵",
+    "plan": "فروش فوری نقدی؛ قیمت اعلامی ۹ میلیارد و ۳۱۴ میلیون و ۲۰۰ هزار تومان؛ پیش‌پرداخت ۱۰٪ (۹۳۱ میلیون و ۴۲۰ هزار تومان)؛ تغییر احتمالی عوارض و هزینه‌های دولتی تا تحویل طبق بخشنامه",
+    "startsAt": "2026-12-30T10:00:00+03:30",
+    "endsAt": null,
+    "delivery": "۱۵ روز کاری پس از تکمیل وجه و عقد قرارداد؛ منتخبان سه روز کاری پس از پیامک برای تکمیل وجه فرصت دارند",
+    "sourceName": "بخشنامه رسمی جیران موتور در اتونوین (اطلاعیه ۹ دی)",
+    "sourceUrl": "https://autonovin.ir/public/ae2f0c9d-d1a8-4d5c-8075-c48fc5caa948.pdf",
+    "sourcePublished": "2026-12-30",
+    "registrationUrl": "https://autonovin.ir/",
+    "capacityDependent": true
+  },
+  {
+    "slug": "g-run-empow-gs-sale-1405-10-09",
+    "maker": "جیران موتور",
+    "model": "جی‌ای‌سی امپو GS مدل ۲۰۲۵",
+    "plan": "فروش فوری نقدی؛ قیمت اعلامی ۸ میلیارد و ۴۳۹ میلیون و ۱۰۰ هزار تومان؛ پیش‌پرداخت ۱۰٪ (۸۴۳ میلیون و ۹۱۰ هزار تومان)؛ تغییر احتمالی عوارض و هزینه‌های دولتی تا تحویل طبق بخشنامه",
+    "startsAt": "2026-12-30T10:00:00+03:30",
+    "endsAt": null,
+    "delivery": "۱۵ روز کاری پس از تکمیل وجه و عقد قرارداد؛ منتخبان سه روز کاری پس از پیامک برای تکمیل وجه فرصت دارند",
+    "sourceName": "بخشنامه رسمی جیران موتور در اتونوین (اطلاعیه ۹ دی)",
+    "sourceUrl": "https://autonovin.ir/public/85ef1873-1a09-4289-8944-c72a34c38409.pdf",
+    "sourcePublished": "2026-12-30",
+    "registrationUrl": "https://autonovin.ir/",
+    "capacityDependent": true
   }
 ]
