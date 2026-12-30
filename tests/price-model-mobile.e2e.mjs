@@ -5,7 +5,7 @@ import {readFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
 import path from 'node:path';
 import {createRequire} from 'node:module';
-import {MODELS,modelRows} from '../pelak-market-view.mjs';
+import {MODELS,modelRows,BUDGETS,budgetBandRows} from '../pelak-market-view.mjs';
 const PW=createRequire(import.meta.url)('playwright');
 const engine=process.env.PELAK_ENGINE||'chromium',root=process.cwd();
 const snapshot=JSON.parse(await readFile(path.join(root,'pelak-market-snapshot.json'),'utf8'));
@@ -56,6 +56,15 @@ try{
    const b=await amount.boundingBox();assert.ok(b&&b.x>=-1&&b.x+b.width<=321,slug+' amount clipped');
   }
  }
+ for(const route of ['/buying-guides/budget-4-billion/','/buying-guides/budget-5-billion/','/buying-guides/budget-7-billion/','/buying-guides/budget-10-billion/','/comparisons/207-vs-tara/','/comparisons/dena-vs-shahin/']){
+  await p.goto(origin+route,{waitUntil:'load'});
+  const section=p.locator('#decision-price-summary');
+  assert.ok(await section.isVisible(),route);
+  assert.ok(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),route+' overflow at 320px');
+  for(const price of await section.locator('bdi').all()){
+   const b=await price.boundingBox();assert.ok(b&&b.x>=-1&&b.x+b.width<=321,route+' price clipped');
+  }
+ }
  await narrow.close();
  console.log(JSON.stringify({engine,width:320,javaScript:false,pages,groups,prices}));
  // Test directory filtering on the regular mobile layout and actual calculator rows on both X3 pages.
@@ -91,6 +100,17 @@ try{
   assert.ok(await section.locator('li[id^="brand-model-"]').count()>=2,slug);
   assert.ok(await section.locator('time').count()>=2,slug);
   assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),slug+' brand page overflow at 390px');
+ }
+ for(const [key,cap,low] of BUDGETS.filter(b=>b.length===3)){
+  await q.goto(origin+'/buying-guides/'+key+'/',{waitUntil:'domcontentloaded'});
+  const table=q.locator('#market-content table');await table.waitFor({state:'visible'});
+  const rows=budgetBandRows(snapshot,low,cap,now);
+  assert.equal(await table.locator('tbody tr').count(),rows.length,key);
+  for(const r of rows)assert.equal(await table.locator('a[href="/car-price.html?ref='+encodeURIComponent(r.id)+'"]').count(),1,key);
+  await q.locator('#ownership-costs').fill('10000000');await q.locator('#ownership-form button').click();
+  await q.locator('#ownership-result').waitFor({state:'visible'});
+  assert.ok(await q.locator('#ownership-result').textContent(),key);
+  assert.ok(await q.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),key+' overflow at 390px');
  }
  await mobile.close();
  console.log(JSON.stringify({engine,width:390,models:MODELS.length,directories:2,liveTables:6,brandPages:10}));

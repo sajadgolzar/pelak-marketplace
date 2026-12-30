@@ -16,6 +16,7 @@ import build_207_summary as summary207
 import build_dena_summary as dena_summary
 import build_model_year_summaries as model_year_summaries
 import build_brand_price_hubs as brand_hubs
+import build_decision_price_summaries as decision_prices
 
 TEHRAN = ZoneInfo("Asia/Tehran")
 SOURCE = "https://www.hamrah-mechanic.com/carprice/"
@@ -201,7 +202,17 @@ def main():
         report["brand_price_summaries"] = {"status": "updated", "pages": len(brand_pages)}
     except Exception as exc:
         report["brand_price_summaries"] = {"status": "held-for-review", "reason": str(exc)[:180]}
+    decision_pages = {}
+    try:
+        candidate_decisions = decision_prices.prepare(base, data, args.date)
+        candidate_sitemap = decision_prices.update_sitemap(checked_sitemap, args.date, candidate_decisions)
+        checked_sitemap, decision_pages = candidate_sitemap, candidate_decisions
+        report["decision_price_summaries"] = {"status": "updated", "pages": len(decision_pages)}
+    except Exception as exc:
+        report["decision_price_summaries"] = {"status": "held-for-review", "reason": str(exc)[:180]}
     if args.write:
+        for path, page in decision_pages.items():
+            (base/path.strip("/")/"index.html").write_text(page,encoding="utf-8")
         for slug, page in brand_pages.items():
             (base/"prices"/"brands"/slug/"index.html").write_text(page,encoding="utf-8")
         summary_page.write_text(year_pages.pop("peugeot-207", updated_page),encoding="utf-8")
