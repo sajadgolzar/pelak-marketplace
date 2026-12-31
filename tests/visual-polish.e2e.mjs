@@ -49,12 +49,20 @@ async function testViewport(width, height, label) {
     assert.ok(await page.locator('#pelakQuickQuery').isVisible(),label+': original marketplace remains available');
   }
   await page.locator('#pelakLocationBar .pelak-location-trigger').waitFor({state:'attached',timeout:15000});
-  await page.locator('#pelakStage9MapOpen').click();
-  await page.locator('#pelakLocationDialog').waitFor({state:'visible',timeout:15000});
-  assert.ok(await page.locator('#pelakLocationDialog .pelak-map-launch').isVisible(),label+': existing geographic picker is used');
-  assert.ok(await page.locator('#pelakLocationDialog section').isVisible(),label+': map expands');
-  await page.locator('#pelakLocationDialog .pelak-location-dialog-head button').click();
+  const mapLink=page.locator('#pelakStage9MapOpen');
+  assert.equal(await mapLink.evaluate(e=>e.tagName),'A',label+': use an accessible native link');
+  assert.equal(await mapLink.getAttribute('href'),'/pelak-map/',label+': independent routing destination');
+  assert.equal(await page.locator('#pelakLocationDialog').count(),0,label+': MAP tab does not open ad geography');
+  // The actual independent MAP engine is separately hosted on Tehran. For this
+  // static source browser test, record the real navigation with a local fixture.
+  await page.route('**/pelak-map/',r=>r.fulfill({contentType:'text/html',body:'<!doctype html><html lang="fa"><main id="map-route-fixture">PELAK MAP navigation fixture</main></html>'}));
+  await mapLink.click();await page.waitForURL(u=>u.pathname==='/pelak-map/');await page.locator('#map-route-fixture').waitFor();
+  await page.goBack({waitUntil:'domcontentloaded'});await page.locator('html.pelak-approved-ui').waitFor({state:'attached',timeout:15000});
   await stage9.nth(0).click();
+  // Verify separate ad-geography entry remains usable from its own toolbar.
+  await page.locator('#pelakLocationBar .pelak-location-trigger').click();
+  await page.locator('#pelakLocationDialog').waitFor({state:'visible',timeout:15000});
+  await page.locator('#pelakLocationDialog .pelak-location-dialog-head button').click();
   assert.equal(await stage9.nth(0).getAttribute('aria-current'),'page',label+': return to marketplace');
 
   const tools = page.locator('#pelakApprovedTools .pelak-tool-grid');

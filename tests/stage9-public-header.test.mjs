@@ -14,29 +14,30 @@ test('approved compact shell preserves existing header controls and four service
  assert.doesNotMatch(header,/private-stage9|href="\/(taxi|food|map)\/?"/);
  assert.match(header,/در حال حاضر درخواست سفر و پرداخت در دسترس نیست/);
  assert.match(header,/در حال حاضر ثبت سفارش و پرداخت در دسترس نیست/);
- assert.match(header,/مسیریابی خیابانی و راهنمای سفر هنوز فعال نشده‌اند/);
+ assert.match(header,/مسیر خیابانی و زمان تقریبی سفر/);
+ assert.match(header,/<a id="pelakStage9MapOpen"[^>]*href="\/pelak-map\/"[^>]*>ورود به پلاک‌مپ<\/a>/);
+ assert.doesNotMatch(code,/pelakLocationDialog|pelak-location-trigger|pelak-map-launch|mapUnavailable/);
+ assert.doesNotMatch(header,/live traffic|real.time traffic|legal speed|ترافیک زنده|سرعت مجاز/);
+ assert.doesNotMatch(index,/<link[^>]*rel="(?:preload|prefetch|modulepreload)"[^>]*href="\/pelak-map\//);
  assert.doesNotMatch(code,/fetch\(|XMLHttpRequest|sendBeacon|location\.assign|\.submit\(|localStorage|sessionStorage/);
 });
-function fixture({locationReady=true,alreadyOpen=false}={}){
+function fixture(){
  const make=(key)=>({dataset:{service:key,stage9Copy:key},attributes:{},hidden:true,textContent:'',disabled:false,events:{},setAttribute(k,v){this.attributes[k]=v},removeAttribute(k){delete this.attributes[k]},addEventListener(k,f){this.events[k]=f}});
- const tabs=['market','taxi','food','map'].map(make),panels=['taxi','food','map'].map(make),status=make('status'),mapButton=make('mapOpen');
- const copies=[...tabs,mapButton];const nav=make('nav');nav.querySelectorAll=()=>tabs;nav.contains=n=>tabs.includes(n);const shell=make('shell');shell.querySelectorAll=()=>copies;
- let opened=alreadyOpen,openedMap=0,navigations=0,openedDialog=0;
- const map={hidden:!alreadyOpen},launch={click(){openedMap++;map.hidden=false}};
- const dialog={querySelector:s=>s==='.pelak-map-launch'?launch:map};
- const trigger={click(){opened=true;openedDialog++}};
- const elements={pelakStage9Shell:shell,pelakStage9Tabs:nav,pelakServicePanel_taxi:panels[0],pelakServicePanel_food:panels[1],pelakServicePanel_map:panels[2],pelakStage9MapStatus:status,pelakStage9MapOpen:mapButton};
- const doc={documentElement:{lang:'fa'},getElementById(id){if(id==='pelakLocationDialog')return opened?dialog:null;return elements[id.replaceAll('-','_')]||null},querySelector(){return locationReady?trigger:null}};
+ const tabs=['market','taxi','food','map'].map(make),panels=['taxi','food','map'].map(make),mapLink=make('mapOpen'),mapInfo=make('mapInfo');
+ const copies=[...tabs,mapLink,mapInfo];const nav=make('nav');nav.querySelectorAll=()=>tabs;nav.contains=n=>tabs.includes(n);const shell=make('shell');shell.querySelectorAll=()=>copies;
+ let navigations=0;
+ const elements={pelakStage9Shell:shell,pelakStage9Tabs:nav,pelakServicePanel_taxi:panels[0],pelakServicePanel_food:panels[1],pelakServicePanel_map:panels[2],pelakStage9MapOpen:mapLink};
+ const doc={documentElement:{lang:'fa'},getElementById(id){assert.notEqual(id,'pelakLocationDialog');return elements[id.replaceAll('-','_')]||null},querySelector(){throw new Error('MAP header must not touch the listing location picker')}};
  const events={},window={pelakNavigate(v){assert.equal(v,'listings');navigations++},addEventListener(k,f){events[k]=f}};
  vm.runInNewContext(code,{document:doc,window});
- return {tabs,panels,doc,events,status,mapButton,click(i){nav.events.click({target:{closest:()=>tabs[i]}})},counts:()=>({openedMap,openedDialog,navigations})};
+ return {tabs,panels,doc,events,mapLink,mapInfo,click(i){nav.events.click({target:{closest:()=>tabs[i]}})},counts:()=>({navigations})};
 }
 test('select only requested service without API traffic or mutating current listing feed',()=>{
- const f=fixture();f.click(1);assert.equal(f.tabs[1].attributes['aria-current'],'page');assert.deepEqual(f.panels.map(p=>p.hidden),[false,true,true]);f.click(2);assert.deepEqual(f.panels.map(p=>p.hidden),[true,false,true]);f.click(3);assert.deepEqual(f.panels.map(p=>p.hidden),[true,true,false]);assert.deepEqual(f.counts(),{openedMap:0,openedDialog:0,navigations:0});f.click(0);assert.deepEqual(f.panels.map(p=>p.hidden),[true,true,true]);assert.equal(f.counts().navigations,1);
+ const f=fixture();f.click(1);assert.equal(f.tabs[1].attributes['aria-current'],'page');assert.deepEqual(f.panels.map(p=>p.hidden),[false,true,true]);f.click(2);assert.deepEqual(f.panels.map(p=>p.hidden),[true,false,true]);f.click(3);assert.deepEqual(f.panels.map(p=>p.hidden),[true,true,false]);assert.deepEqual(f.counts(),{navigations:0});f.click(0);assert.deepEqual(f.panels.map(p=>p.hidden),[true,true,true]);assert.equal(f.counts().navigations,1);
 });
-test('existing map opens only on explicit click and never toggles an already open map closed',()=>{
- const f=fixture();f.click(3);f.mapButton.events.click();assert.deepEqual(f.counts(),{openedMap:1,openedDialog:1,navigations:0});f.mapButton.events.click();assert.equal(f.counts().openedMap,1);
- const existing=fixture({alreadyOpen:true});existing.click(3);existing.mapButton.events.click();assert.deepEqual(existing.counts(),{openedMap:0,openedDialog:0,navigations:0});
- const missing=fixture({locationReady:false});missing.click(3);missing.mapButton.events.click();assert.match(missing.status.textContent,/فعلاً آماده نیست/);assert.equal(missing.counts().openedMap,0);
+test('MAP panel exposes a native independent route only; listing location remains separate',()=>{
+ const f=fixture();f.click(3);assert.equal(f.panels[2].hidden,false);assert.equal(f.mapLink.events.click,undefined);assert.equal(f.mapLink.textContent,'ورود به پلاک‌مپ');
+ assert.match(header,/<a id="pelakStage9MapOpen"[^>]*href="\/pelak-map\/"/);
+ assert.equal(f.counts().navigations,0);assert.doesNotMatch(code,/pelakLocationDialog|pelak-location-trigger|pelak-map-launch/);
 });
-test('navigation and localization do not strand a service panel',()=>{const f=fixture();f.click(2);f.events['pelak:browse-leaving']();assert.deepEqual(f.panels.map(p=>p.hidden),[true,true,true]);f.click(1);f.events['pelak:pwa-route']();assert.equal(f.tabs[0].attributes['aria-current'],'page');for(const lang of ['en','ar','ka','fa']){f.doc.documentElement.lang=lang;f.events['pelak:language-changed']();assert.ok(f.tabs.every(t=>t.textContent));assert.ok(f.mapButton.textContent);}});
+test('navigation and localization do not strand a service panel',()=>{const f=fixture();f.click(2);f.events['pelak:browse-leaving']();assert.deepEqual(f.panels.map(p=>p.hidden),[true,true,true]);f.click(1);f.events['pelak:pwa-route']();assert.equal(f.tabs[0].attributes['aria-current'],'page');for(const lang of ['en','ar','ka','fa']){f.doc.documentElement.lang=lang;f.events['pelak:language-changed']();assert.ok(f.tabs.every(t=>t.textContent));assert.ok(f.mapLink.textContent);assert.ok(f.mapInfo.textContent);assert.equal(f.mapLink.events.click,undefined);}});
