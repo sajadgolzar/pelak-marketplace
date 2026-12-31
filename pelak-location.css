@@ -57,7 +57,15 @@
 .pelak-compact-toolbar .pelak-location-trigger{gap:1px}.pelak-vehicle-filter-sheet .pelak-sort-row button{min-width:0!important;white-space:normal!important}
 .pelak-compact-toolbar .pelak-compact-filter-toggle{cursor:pointer}
 .pelak-compact-category-root .pelak-compact-panel-head,.pelak-compact-category-root .pelak-compact-panel-foot{box-sizing:border-box}
-.pelak-compact-category-root.pelak-compact-expanded .pelak-compact-panel-foot{position:sticky;bottom:calc(68px + env(safe-area-inset-bottom));z-index:4;box-shadow:0 -4px 12px #11243d12}
+/* Keep the action beside filters, not at the tail of the growing feed. */
+.pelak-compact-category-root.pelak-compact-expanded .pelak-compact-panel-foot{position:static}
+.pelak-all-filter-sheet{width:min(94vw,480px)}
+.pelak-all-filter-fields{display:grid;gap:7px;margin:6px 0 10px;text-align:start}
+.pelak-all-filter-fields :is(label,span){font-weight:700;font-size:13px;color:#29495d}
+.pelak-all-filter-fields :is(select,button){box-sizing:border-box;width:100%;min-height:44px;padding:8px 10px;border:1px solid #d5e0eb;border-radius:10px;background:white;color:#11243d;font:inherit;font-size:16px;text-align:start}
+.pelak-all-filter-area::after{content:' ‹';float:left;color:#167345;font-weight:800}
+.pelak-all-filter-fields p{font-size:12px;line-height:1.75;color:#52666b;margin:0}
+.pelak-payments-active #pelakSharedSearchToolbar .pelak-compact-filter-toggle{visibility:hidden;pointer-events:none}
 
 .pelak-geo-point-confirm:not([hidden]){display:block;width:100%;margin-top:5px;background:#167345;color:#fff;font-weight:800}
 .pelak-geo-map:focus-visible{outline:2px solid #167345;outline-offset:2px}

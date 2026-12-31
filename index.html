@@ -1131,7 +1131,7 @@ html body main#home .pelak-new-intro .pelak-home-search-row>.pelak-quick-search{
 }
 html.pelak-pwa-mode main#home .pelak-home-search-row{margin:3px 0 0}
 </style>
-<link rel="stylesheet" href="/pelak-location.css?v=9">
+<link rel="stylesheet" href="/pelak-location.css?v=10">
 <style id="pelak-category-first-paint">
 #pelakInitialCategoryTabs,.pelak-real-category-tabs{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:5px;margin:6px auto;padding:0 10px;max-width:1120px}
 #pelakInitialCategoryTabs a,.pelak-real-category-tabs button{box-sizing:border-box;min-height:44px;background:#eef0f3;border:1px solid #d5dbe3;color:#42546a;border-radius:10px;font:inherit;font-weight:700;font-size:12px;padding:4px 2px;display:grid;justify-items:center;gap:2px;text-decoration:none}
@@ -4662,6 +4662,16 @@ function bootstrap(){
  window.pelakPaintCompactVehicleCount=paint;
  function open(){
   if(active?.open)return true;
+  if(doc.documentElement.classList.contains('pelak-home-all-pending')){
+   if(!window.pelakResumePendingFilter){
+    const text=toggle.querySelector('span'),original=text?.textContent;let wait;
+    function done(){clearTimeout(wait);delete window.pelakResumePendingFilter;toggle.removeAttribute('aria-busy');if(text)text.textContent=original;}
+    window.pelakResumePendingFilter=()=>{done();if(!doc.documentElement.classList.contains('pelak-home-all-pending')&&toggle.getClientRects().length)toggle.click();};
+    toggle.setAttribute('aria-busy','true');if(text)text.textContent='آماده‌سازی…';wait=setTimeout(done,8000);
+   }
+   return true;
+  }
+  if(doc.documentElement.classList.contains('pelak-real-category-active'))return false;
   if($('cars')?.classList.contains('hidden'))window.pelakNavigate?.('listings',{scroll:false});
   const dialog=doc.createElement('dialog');dialog.id='pelakVehicleFilterDialog';dialog.className='pelak-vehicle-filter-sheet';dialog.setAttribute('aria-labelledby','pelakVehicleFilterTitle');
   const head=doc.createElement('div'),title=doc.createElement('h2'),close=doc.createElement('button'),actions=doc.createElement('div'),clear=doc.createElement('button'),apply=doc.createElement('button');
@@ -4684,7 +4694,8 @@ function bootstrap(){
  box.addEventListener('input',paint);box.addEventListener('change',paint);doc.addEventListener('click',e=>{if(e.target.closest?.('[data-sort]'))queueMicrotask(paint);});
  window.addEventListener('pelak:location-change',paint);window.addEventListener('pelak:public-loaded',paint);window.addEventListener('pelak:startup-settled',paint);paint();
 }
-if(doc.readyState==='loading')doc.addEventListener('DOMContentLoaded',bootstrap,{once:true});else bootstrap();
+// Toolbar and legacy search fields already exist at this inline entry point.
+bootstrap();
 })();
 </script>
 <script id="pelak-v54-close-behavior">(function(){'use strict';
@@ -8285,7 +8296,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=12" defer></script>
-<script src="/pelak-category-live.js?v=73" defer></script>
+<script src="/pelak-category-live.js?v=74" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>
