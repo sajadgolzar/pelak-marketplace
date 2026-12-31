@@ -285,7 +285,7 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
    heading.textContent='ثبت کسب‌وکار مجازی';
    const states={draft:'پیش‌نویس ذخیره‌شده',returned:'در انتظار اصلاح',pending:'در انتظار تأیید مدیریت',approved:'فعال و تأییدشده',archived:'بایگانی‌شده'};
    status.textContent='برای این حساب یک کسب‌وکار با نام «'+row.name+'» ('+(states[row.status]||'ثبت‌شده')+') وجود دارد. اطلاعات قبلی خودکار وارد فرم ثبت جدید نمی‌شود. برای ادامه از دکمه زیر استفاده کن.';
-   const resume=btn(['draft','returned'].includes(row.status)?'ادامه پیش‌نویس یا اصلاح':'مدیریت کسب‌وکار من',()=>{manageExisting=true;void refresh().catch(error=>{if(active){status.dataset.state='error';status.textContent=error.message;}});});resume.className='pelak-ad-editor__primary';controls.append(resume,btn('ثبت نمایشگاه خودرو',locationAssignShowroom));return;
+   const resume=btn(['draft','returned'].includes(row.status)?'ادامه پیش‌نویس یا اصلاح':'مدیریت کسب‌وکار من',()=>{manageExisting=true;void refresh().catch(error=>{if(active){status.dataset.state='error';status.textContent=error.message;}});});resume.className='pelak-ad-editor__primary';controls.append(resume);return;
   }
   if(registrationOnly&&!row)registrationStarted=true;
   photoReady=await storefrontAvatarReady(db);let revisionReady=false,published=null;

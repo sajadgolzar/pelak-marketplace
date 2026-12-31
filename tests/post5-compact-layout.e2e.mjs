@@ -92,7 +92,7 @@ try{
   const tabs=p.locator('#pelakRealCategoryTabs');assert.equal(await tabs.locator('button').count(),6);
   const tabLayout=await tabs.evaluate(e=>({display:getComputedStyle(e).display,scroll:e.scrollWidth,client:e.clientWidth,items:[...e.querySelectorAll('button')].map(b=>{const r=b.getBoundingClientRect();return [r.left,r.right,r.width,r.height];})}));
   assert.equal(tabLayout.display,'grid');assert.ok(tabLayout.scroll<=tabLayout.client+1);assert.ok(tabLayout.items.every(x=>x[0]>=0&&x[1]<=width+1&&x[2]>0));
-  assert.equal(await p.locator('#pelakIntroLink').getAttribute('href'),'/about/');
+  assert.equal(await p.locator('#pelakIntroLink').count(),0);assert.equal(await p.locator('#pelakMenuItems a[data-target=about]').getAttribute('href'),'/about/');
   assert.equal(await p.locator('#pelakApprovedTools [data-pelak-view=search]').isVisible(),false);
   assert.equal(await p.locator('body>#pelakVehicleSubtabs').isVisible(),false);
   const referencePill=p.locator('#pelakShowroomTrack a').first();await referencePill.waitFor({state:'visible'});const reference=await referencePill.evaluate(a=>{const r=a.getBoundingClientRect(),avatar=a.querySelector('.pelak-showroom-avatar'),c=getComputedStyle(a);return {w:r.width,h:r.height,avatar:avatar.getBoundingClientRect().width,round:getComputedStyle(avatar).borderRadius,radius:c.borderRadius,font:c.fontSize};});

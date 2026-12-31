@@ -7,13 +7,12 @@ const {chromium}=createRequire(import.meta.url)('playwright');
 const source=await readFile('index.html','utf8');
 const css=source.match(/<style id="pelak-category-first-paint">([\s\S]*?)<\/style>/)[1];
 const initial=source.match(/<nav id="pelakInitialCategoryTabs"[\s\S]*?<\/nav>/)[0]+source.match(/<nav id="pelakVehicleSubtabs"[\s\S]*?<\/nav>/)[0];
-const intro=source.match(/<a id="pelakIntroLink"[\s\S]*?<\/a>/)[0];
 const location=source.match(/<div id="pelakInitialLocationBar"[\s\S]*?<\/div>/)[0];
 const compactCSS=source.match(/<style id="pelak-post5-compact-critical">([\s\S]*?)<\/style>/)[1];
 const pairCSS=source.match(/<style id="pelak-vehicle-switch-style">([\s\S]*?)<\/style>/)[1];
 const server=createServer(async(req,res)=>{
   const u=new URL(req.url,'http://localhost');if(u.pathname==='/fixture'){
-    res.setHeader('content-type','text/html; charset=utf-8');res.end('<!doctype html><html dir="rtl" lang="fa" class="pelak-site-fallback"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/pelak-location.css"><style>body{margin:0;font:14px/1.5 Tahoma,Arial}header{height:52px}'+css+pairCSS+compactCSS+'</style><body><header class="nav pelak-premium-header"></header>'+intro+initial+'<main id="home"><div class="pelak-new-intro"><div id="pelakSharedSearchToolbar">'+location+'</div></div><section id="cars"><b>آگهی‌ها</b></section></main></body></html>');return;
+    res.setHeader('content-type','text/html; charset=utf-8');res.end('<!doctype html><html dir="rtl" lang="fa" class="pelak-site-fallback"><meta name="viewport" content="width=device-width,initial-scale=1"><link rel="stylesheet" href="/pelak-location.css"><style>body{margin:0;font:14px/1.5 Tahoma,Arial}header{height:52px}'+css+pairCSS+compactCSS+'</style><body><header class="nav pelak-premium-header"></header>'+initial+'<main id="home"><div class="pelak-new-intro"><div id="pelakSharedSearchToolbar">'+location+'</div></div><section id="cars"><b>آگهی‌ها</b></section></main></body></html>');return;
   }
   try{const p=path.join(process.cwd(),u.pathname);res.setHeader('content-type',u.pathname.endsWith('.mjs')||u.pathname.endsWith('.js')?'text/javascript':'text/css');res.end(await readFile(p));}catch{res.statusCode=404;res.end();}
 });
