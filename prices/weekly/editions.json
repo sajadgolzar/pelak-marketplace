@@ -100,5 +100,56 @@
         "after": 9650000000
       }
     ]
+  },
+  {
+    "start": "2026-12-23",
+    "end": "2026-12-30",
+    "published": "2026-12-31",
+    "start_label": "۲ دی ۱۴۰۵",
+    "end_label": "۹ دی ۱۴۰۵",
+    "start_commit": "9ee941ae397b1bda9636106bd1364c4995f8d1b7",
+    "end_commit": "30c38e4b34a2706b77edcebd6069f67c534bc866",
+    "rows": [
+      {
+        "slug": "peugeot-207",
+        "before": 4050000000,
+        "after": 4150000000
+      },
+      {
+        "slug": "dena-plus",
+        "before": 3400000000,
+        "after": 3450000000
+      },
+      {
+        "slug": "tara",
+        "before": 4000000000,
+        "after": 4200000000
+      },
+      {
+        "slug": "quick",
+        "before": 1950000000,
+        "after": 1960000000
+      },
+      {
+        "slug": "runna-plus",
+        "before": 2680000000,
+        "after": 2730000000
+      },
+      {
+        "slug": "lamari-eama",
+        "before": 8450000000,
+        "after": 8350000000
+      },
+      {
+        "slug": "haima-s7",
+        "before": 7400000000,
+        "after": 7400000000
+      },
+      {
+        "slug": "toyota-corolla",
+        "before": 9650000000,
+        "after": 9600000000
+      }
+    ]
   }
 ]
