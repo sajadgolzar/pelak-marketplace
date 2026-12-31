@@ -9,6 +9,7 @@ import build_207_summary as summary207
 import build_dena_summary as dena_summary
 import build_model_year_summaries as model_year_summaries
 import build_brand_price_hubs as brand_hubs
+import seo_brand_model_links as brand_model_links
 import build_decision_price_summaries as decision_prices
 from datetime import datetime
 ROOT=pathlib.Path(__file__).resolve().parents[1]
@@ -210,6 +211,7 @@ for slug, page in model_year_summaries.prepare(ROOT,snapshot,summary_day).items(
  (ROOT/'prices'/slug/'index.html').write_text(page,encoding='utf-8')
  model_lastmods['/prices/'+slug+'/']=summary_day.isoformat()
 brand_hubs.write_pages(ROOT,snapshot,summary_day,write)
+brand_model_links.install(ROOT)
 for slug,_,_,_ in brand_hubs.BRANDS: model_lastmods[brand_hubs.path(slug)]=summary_day.isoformat()
 news_date=build_news(ROOT)
 build_registration(ROOT)
