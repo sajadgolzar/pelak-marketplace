@@ -152,6 +152,26 @@ def replace_one(doc, pattern, replacement):
     return doc
 
 
+def refresh_207_year_jumps(doc, groups):
+    """Keep the two reviewed quick links tied to year rows that actually exist."""
+    marker = '<!--207_SUMMARY_END-->'
+    if doc.count(marker) != 1:
+        return doc
+    before, _, after = doc.partition(marker)
+
+    def hint(years):
+        items = [f'<a href="#price-year-{year}">قیمت تیپ‌های مدل {fa(year)}</a>' for year in years]
+        return '<p class="hint">' + ' · '.join(items) + '</p>' if items else ''
+
+    for years in ((1404, 1405), (1404,), (1405,)):
+        previous = hint(years)
+        if after.startswith(previous):
+            after = after[len(previous):]
+            break
+    years = [year for year in (1404, 1405) if groups.get(year)]
+    return before + marker + hint(years) + after
+
+
 def refresh(doc, model, groups, day, label, captured_note=None):
     slug, name, _, _ = model
     canonical = f'https://pelakauto.ir/prices/{slug}/'
@@ -168,6 +188,8 @@ def refresh(doc, model, groups, day, label, captured_note=None):
             raise ValueError('Missing or repeated existing refresh control')
         pos = matches[0].end()
         doc = doc[:pos] + block + doc[pos:]
+    if slug == 'peugeot-207':
+        doc = refresh_207_year_jumps(doc, groups)
     if slug not in KEEP_META:
         title, desc = metadata(name, groups)
         title, desc = escape(title + ' | پلاک', quote=True), escape(desc, quote=True)
