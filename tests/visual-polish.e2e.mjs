@@ -30,14 +30,14 @@ async function testViewport(width, height, label) {
   });
   await page.locator('html.pelak-approved-ui').waitFor({ state: 'attached', timeout: 15000 });
   await page.locator('#pelakApprovedTools').waitFor({ state: 'visible', timeout: 15000 });
-  const stage9=page.locator('#pelakStage9Tabs button[data-service]');
+  const stage9=page.locator('#pelakStage9Tabs .pelak-stage9-tab[data-service]');
   assert.equal(await stage9.count(),4,label+': four service entry points');
   assert.equal(await stage9.nth(0).getAttribute('aria-current'),'page',label+': marketplace default');
   assert.deepEqual(await stage9.locator('.pelak-stage9-experimental').allTextContents(),['آزمایشی','آزمایشی']);
   const stage9Geometry=await page.locator('#pelakStage9Shell').evaluate(h=>({
     color:getComputedStyle(h).backgroundColor,
     top:h.querySelector('.navin').getBoundingClientRect().height,
-    overflow:[...h.querySelectorAll('button[data-service]')].some(b=>b.scrollWidth>b.clientWidth+1)
+    overflow:[...h.querySelectorAll('.pelak-stage9-tab[data-service]')].some(b=>b.scrollWidth>b.clientWidth+1)
   }));
   assert.equal(stage9Geometry.color,'rgb(255, 255, 255)',label+': compact white header');
   const logo=page.locator('#pelakStage9Shell .pelak-big-wordmark img');
@@ -47,7 +47,7 @@ async function testViewport(width, height, label) {
   assert.equal(await stage9.nth(0).evaluate(b=>getComputedStyle(b).backgroundColor),'rgb(234, 248, 250)',label+': selected service in turquoise');
   assert.equal(await stage9.nth(0).evaluate(b=>getComputedStyle(b).color),'rgb(9, 108, 128)',label+': readable active service label');
   assert.ok(stage9Geometry.top>=42&&stage9Geometry.top<=48&&!stage9Geometry.overflow,label+': compact header geometry');
-  for(const [i,key] of [[1,'taxi'],[2,'food'],[3,'map']]){
+  for(const [i,key] of [[1,'taxi'],[2,'food']]){
     await stage9.nth(i).click();
     assert.equal(await stage9.nth(i).getAttribute('aria-pressed'),'true');
     assert.equal(await stage9.nth(0).getAttribute('aria-pressed'),'false');
@@ -55,7 +55,9 @@ async function testViewport(width, height, label) {
     assert.ok(await page.locator('#pelakQuickQuery').isVisible(),label+': original marketplace remains available');
   }
   await page.locator('#pelakLocationBar .pelak-location-trigger').waitFor({state:'attached',timeout:15000});
-  const mapLink=page.locator('#pelakStage9MapOpen');
+  const mapLink=stage9.nth(3);
+  assert.equal(await mapLink.getAttribute('id'),'pelakStage9MapOpen');
+  assert.equal(await page.locator('#pelakServicePanel-map').count(),0,label+': no intermediary panel');
   assert.equal(await mapLink.evaluate(e=>e.tagName),'A',label+': use an accessible native link');
   assert.equal(await mapLink.getAttribute('href'),'/pelak-map/',label+': independent routing destination');
   assert.equal(await page.locator('#pelakLocationDialog').count(),0,label+': MAP tab does not open ad geography');
