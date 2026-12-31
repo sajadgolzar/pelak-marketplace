@@ -110,6 +110,15 @@ async function testViewport(width, height, label) {
   await page.locator('#pelakCloseMenu').click();
 
   await page.locator('#pelakCompactFilterToggle').click();
+  const allFilter=page.locator('#pelakAllFilterDialog');await allFilter.waitFor({state:'visible'});
+  assert.deepEqual(await allFilter.locator('option').evaluateAll(nodes=>nodes.map(n=>n.value)),['all','auto','property','services','newspaper'],label+': usable All filters without backend');
+  assert.equal(await page.locator('#pelakVehicleFilterDialog').count(),0,label+': no wrong vehicle filter on default All');
+  assert.ok(await allFilter.locator('.pelak-all-filter-area').isVisible(),label+': location control is available');
+  await allFilter.getByRole('button',{name:'بستن',exact:true}).click();await allFilter.waitFor({state:'detached'});
+  // The specialist controls are specific to vehicle listings, not All.
+  await page.goto('http://127.0.0.1:8765/?pelakCategory=auto',{waitUntil:'domcontentloaded',timeout:60000});
+  await page.locator('html.pelak-approved-ui').waitFor({state:'attached',timeout:15000});
+  await page.locator('#pelakCompactFilterToggle').click();
   const filterDialog=page.locator('#pelakVehicleFilterDialog');await filterDialog.waitFor({state:'visible'});
   assert.ok(await filterDialog.locator('.pelak-sort-row [data-sort="newest"]').isVisible(),label+': real sort control remains accessible');
   const showMore = page.locator('.pv-search-expand-button');

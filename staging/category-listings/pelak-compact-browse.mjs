@@ -50,7 +50,7 @@ export function mountCompactCategory(root,{home=false,onChooseAllCategory}={}){
   // A non-default public subgroup and intent are meaningful filter choices.
   for(const a of root.querySelectorAll('.pelak-market-subgroups [aria-pressed=true],.pelak-category-switch [aria-pressed=true],.pelak-category-subtabs [data-intent][aria-pressed=true],.pelak-paper-subtabs [aria-pressed=true]'))if(a!==a.parentElement?.querySelector('button'))n++;
   if(win.PelakLocation?.get()?.province)n++;return n;};
- function paint(){if(dead)return;const b=toggle.querySelector('[data-pelak-filter-count]'),n=count();if(b){b.hidden=!n;b.textContent=n.toLocaleString('fa-IR');}toggle.setAttribute('aria-label',n?'فیلترها، '+n+' فیلتر فعال':'فیلترها');toggle.setAttribute('aria-expanded',String(expanded));}
+ function paint(){if(dead)return;const b=toggle.querySelector('[data-pelak-filter-count]'),n=count();if(b){b.hidden=!n;b.textContent=n.toLocaleString('fa-IR');}toggle.setAttribute('aria-label',n?'فیلترها، '+n+' فیلتر فعال':'فیلترها');toggle.setAttribute('aria-expanded',String(expanded||!!doc.querySelector('#pelakAllFilterDialog[data-pelak-initial-all-filter][open]')));}
  function refresh(){
   if(dead)return;queued=false;
   if(!unifiedAll){
@@ -91,6 +91,6 @@ export function mountCompactCategory(root,{home=false,onChooseAllCategory}={}){
  toggle.addEventListener('click',onToggle,true);proxy.addEventListener('input',input,true);proxy.addEventListener('keydown',key,true);submit?.addEventListener('click',click,true);
  root.addEventListener('input',paint);root.addEventListener('change',paint);root.addEventListener('click',queue);
  observer=new MutationObserver(records=>{if(records.some(r=>r.type==='childList'&&[...r.addedNodes].some(n=>n.nodeType===1&&n!==head&&n!==foot&&(n.matches?.(filterPaths+', '+searchPaths)||n.querySelector?.(filterPaths+', '+searchPaths)))))queue();});
- observer.observe(root,{childList:true,subtree:true});locationSub=win.PelakLocation?.subscribe?.(paint);refresh();if(home&&typeof win.pelakResumePendingFilter==='function')queueMicrotask(()=>{if(!dead)win.pelakResumePendingFilter?.();});
+ observer.observe(root,{childList:true,subtree:true});locationSub=win.PelakLocation?.subscribe?.(paint);refresh();
  return ()=>{closeAll();dead=true;observer?.disconnect();locationSub?.();toggle.removeEventListener('click',onToggle,true);proxy.removeEventListener('input',input,true);proxy.removeEventListener('keydown',key,true);submit?.removeEventListener('click',click,true);root.removeEventListener('input',paint);root.removeEventListener('change',paint);root.removeEventListener('click',queue);root.classList.remove('pelak-compact-category-root','pelak-compact-expanded');root.removeAttribute('data-pelak-compact-home');head.remove();foot.remove();if(prior.haspopup===null)toggle.removeAttribute('aria-haspopup');else toggle.setAttribute('aria-haspopup',prior.haspopup);if(toolbar){toolbar.hidden=true;}else{proxy.placeholder=prior.placeholder;if(prior.label)proxy.setAttribute('aria-label',prior.label);proxy.value=prior.value;proxy.disabled=false;const b=toggle.querySelector('[data-pelak-filter-count]');if(b)b.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','فیلترها');queueMicrotask(()=>win.pelakPaintCompactVehicleCount?.());}};
 }
