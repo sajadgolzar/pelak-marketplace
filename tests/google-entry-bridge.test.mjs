@@ -47,7 +47,7 @@ test('brand discovery prioritizes the main site and the reachable iOS guide',()=
  assert.ok(home.includes('"name":"پلاک","alternateName":["PELAK","Pelak Auto"]'));
  assert.ok(android.includes('<meta name="robots" content="noindex, follow">'));
  assert.ok(android.includes('href="/ios.html"') && android.includes('id="pelakAndroidDownload"'));
- assert.ok(ios.includes('rel="canonical" href="https://pelakauto.ir/ios.html"') && !ios.includes('noindex'));
+ assert.ok(ios.includes('rel="canonical" href="https://pelakauto.ir/ios.html"') && !ios.includes('noindex') && ios.includes('href="/android.html"'));
  assert.ok(sitemap.includes('<loc>https://pelakauto.ir/ios.html</loc>') && !sitemap.includes('<loc>https://pelakauto.ir/android</loc>'));
  assert.ok(generator.includes("'/ios.html'") && !generator.includes("'/android'"));
 });
