@@ -1,0 +1,60 @@
+name: PELAK one-time Telegram news 10 Dey buyer safety
+on:
+  push:
+    branches: [ops/news-telegram-20261231-buyer-safety-verified]
+    paths: ['.github/workflows/pelak-news-telegram-20261231-buyer-safety-verified.yml']
+permissions: {}
+concurrency:
+  group: pelak-news-telegram-10-dey-buyer-safety
+  cancel-in-progress: false
+jobs:
+  publish:
+    if: github.repository == 'sajadgolzar/pelak-marketplace' && github.run_attempt == 1
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Confirm channel and submit one silent news post
+        env:
+          BOT_TOKEN: ${{ secrets.PELAK_TELEGRAM_BOT_TOKEN }}
+        run: |
+          set -euo pipefail
+          python3 - <<'PY'
+          import os,json,urllib.request,urllib.error,datetime
+          text="📰 ایمنی خرید خودرو | ۱۰ دی ۱۴۰۵\n\nدادگستری البرز جزئیات حکم قطعی پرونده پیش‌فروش خودرو با ۴۳۳ شاکی را منتشر کرد. طبق گزارش فرارو، اجرای احکام در کرج ادامه دارد.\n\nپیش از هر پیش‌پرداخت، اصالت شرکت، مجوز فروش، قرارداد و حساب مقصد را از مسیر رسمی بررسی کنید.\n\n🔗 خبر کامل پلاک: https://pelakauto.ir/news/#alborz-arnes-car-fraud-judgment-1405-10-10\nمنبع: https://fararu.com/fa/news/1028094/%D8%A7%D8%B9%D9%84%D8%A7%D9%85-%D8%A7%D8%B3%D8%A7%D9%85%DB%8C-%D9%85%D8%AD%DA%A9%D9%88%D9%85%D8%A7%D9%86-%D9%BE%D8%B1%D9%88%D9%86%D8%AF%D9%87-%DA%A9%D9%84%D8%A7%D9%87%D8%A8%D8%B1%D8%AF%D8%A7%D8%B1%DB%8C-%D8%A2%D8%B1%D9%86%D8%B3-%D8%AE%D9%88%D8%AF%D8%B1%D9%88"
+          now=datetime.datetime.now(datetime.timezone(datetime.timedelta(hours=3,minutes=30)))
+          if now.date()!=datetime.date(2026,12,31) or now.hour>=21:raise SystemExit('Outside approved same-day posting window')
+          slugs=('alborz-arnes-car-fraud-judgment-1405-10-10',)
+          for host in ('pelakauto.ir','pelakauto.com'):
+            try:
+              with urllib.request.urlopen(urllib.request.Request('https://'+host+'/news/?verified=10-dey-buyer-safety',headers={'User-Agent':'Pelak publication check','Cache-Control':'no-cache'}),timeout=15) as r:page=r.read().decode()
+              assert all('id="'+slug+'"' in page for slug in slugs) and 'https://pelakauto.ir/news/' in page and '1028094' in page
+            except Exception:raise SystemExit('Live article not verified; no post attempted') from None
+          # Public-channel preflight; never post if recent messages cannot be checked.
+          import re,html
+          try:
+            with urllib.request.urlopen(urllib.request.Request('https://t.me/s/pelakauto',headers={'User-Agent':'Pelak publication check'}),timeout=15) as r: preview=html.unescape(r.read(2_000_000).decode())
+            assert re.search(r'data-post="pelakauto/\d+"',preview,re.I)
+            if any(slug in preview for slug in slugs) or '1028094' in preview or ('آرنس' in preview and '۴۳۳' in preview):raise SystemExit('Existing topic found; do not duplicate')
+          except SystemExit:raise
+          except Exception:raise SystemExit('Public channel duplicate check unavailable; no post attempted') from None
+          token=os.environ.get('BOT_TOKEN')
+          if not token:raise SystemExit('Telegram connection token unavailable')
+          endpoint='https://api.telegram.org/bot'+token+'/'
+          def call(method,data=None):
+            try:
+              req=urllib.request.Request(endpoint+method,data=json.dumps(data).encode() if data is not None else None,headers={'Content-Type':'application/json'})
+              with urllib.request.urlopen(req,timeout=20) as r: j=json.load(r)
+              if not j.get('ok'):raise RuntimeError('API returned failure')
+              return j['result']
+            except urllib.error.HTTPError as e:raise SystemExit('Telegram '+method+' HTTP '+str(e.code)) from None
+            except Exception:raise SystemExit('Telegram '+method+' inconclusive; do not retry an uncertain send') from None
+          me=call('getMe')
+          if me.get('username','').lower()!='pelakautonewsbot' or me.get('is_bot') is not True:raise SystemExit('Bot identity mismatch; no post')
+          chat=call('getChat',{'chat_id':'@pelakauto'})
+          member=call('getChatMember',{'chat_id':'@pelakauto','user_id':me['id']})
+          if chat.get('username','').lower()!='pelakauto' or chat.get('type')!='channel' or member.get('status')!='administrator' or member.get('can_post_messages') is not True:raise SystemExit('Exact channel username, type or prior bot posting rights mismatch; no post')
+          print('Destination verified: exact @pelakauto public channel and approved bot administrator')
+          result=call('sendMessage',{'chat_id':'@pelakauto','text':text,'disable_notification':True,'link_preview_options':{'is_disabled':True}})
+          if result.get('chat',{}).get('username','').lower()!='pelakauto' or not isinstance(result.get('message_id'),int) or not all(slug in result.get('text','') for slug in slugs) or '1028094' not in result.get('text',''):raise SystemExit('Receipt inconclusive; do not retry')
+          print('VERIFIED_TELEGRAM_POST https://t.me/pelakauto/'+str(result['message_id']))
+          PY
