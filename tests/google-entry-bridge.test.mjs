@@ -51,3 +51,19 @@ test('brand discovery prioritizes the main site and the reachable iOS guide',()=
  assert.ok(sitemap.includes('<loc>https://pelakauto.ir/ios.html</loc>') && !sitemap.includes('<loc>https://pelakauto.ir/android</loc>'));
  assert.ok(generator.includes("'/ios.html'") && !generator.includes("'/android'"));
 });
+
+test('Persian and English brand identity connects homepage and About without conflicting entities',()=>{
+ const home=read('index.html'),about=read('about/index.html');
+ const graph=html=>JSON.parse(html.match(/<script[^>]+application\/ld\+json[^>]*>([\s\S]*?)<\/script>/i)[1])['@graph'];
+ const website=graph(home).find(x=>x['@type']==='WebSite');
+ const organization=graph(home).find(x=>x['@type']==='Organization');
+ const page=graph(about).find(x=>x['@type']==='AboutPage');
+ assert.equal(website.name,'پلاک');
+ assert.deepEqual(website.alternateName,['PELAK','Pelak Auto']);
+ assert.equal(organization['@id'],website.publisher['@id']);
+ assert.equal(page.isPartOf['@id'],website['@id']);
+ assert.equal(page.mainEntity['@id'],organization['@id']);
+ assert.deepEqual(page.mainEntity.alternateName,organization.alternateName);
+ assert.match(home,/<h1[^>]*>پلاک \(PELAK\)؛ ثبت رایگان آگهی و خدمات آنلاین<\/h1>/);
+ assert.match(home,/<img src="\/pelak-wordmark-original-turquoise-20261231\.png" alt="پلاک \(PELAK\)"/);
+});
