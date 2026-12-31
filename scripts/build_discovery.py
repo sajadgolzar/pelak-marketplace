@@ -86,11 +86,16 @@ for m in DATA['models']:
  config=m.get('pricePage')
  title=config['title'] if config else 'قیمت روز '+m['name']+'؛ صفر و راهنمای قیمت کارکرده'
  model_lastmods['/prices/'+m['slug']+'/']='2026-12-25'
- overview=(summary_markup+compare_207()) if m['slug']=='peugeot-207' else ''
+ cta=actions(m['query'])+seller_link(m['slug'])
+ overview=''
+ if m['slug']=='peugeot-207':
+  overview=summary_markup+cta+compare_207()
+  cta=''
  if m['slug']=='dena-plus':
-  overview=dena_summary.span(snapshot,summary_day)
+  overview=dena_summary.span(snapshot,summary_day)+cta
+  cta=''
   if dena_summary.observations(snapshot,summary_day): model_lastmods['/prices/dena-plus/']=summary_day.isoformat()
- body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1>'+overview+f'<p class="lead">{E(m["intro"])}</p>'+actions(m['query'])+seller_link(m['slug'])+market('price',m['slug'],True)+price_model_notes(config)
+ body=f'<p class="kicker">قیمت خودرو</p><h1>{E(title)}</h1>'+overview+f'<p class="lead">{E(m["intro"])}</p>'+cta+market('price',m['slug'],True)+price_model_notes(config)
  body+='<section class="panel" aria-label="تاریخچه قیمت خودرو"><h2>نمودار تاریخچه قیمت '+E(m['name'])+'</h2><p>روند قیمت پیشنهادی خودروهای صفر را به تفکیک تیپ و سال ساخت دقیق، با تاریخ منبع و بازه‌های دارای داده کافی مشاهده کن. نمودار، قیمت معامله قطعی نیست.</p>'+link('/prices/history/?q='+urllib.parse.quote(m['query']),'مشاهده نمودار همین مدل','button secondary')+'</section>'
  body+=sections([('قبل از مقایسه قیمت، تیپ را مشخص کن',m['trim']),('در بازدید چه چیزهایی را بررسی کنیم؟',m['inspect']),('چطور از قیمت روز به تصمیم خرید برسیم؟',m['decision'])])
  body+='<section class="panel"><h2>قیمت '+E(m['name'])+' کارکرده چگونه برآورد می‌شود؟</h2><p>در جدول، «تخمین همین تیپ» را انتخاب کن. مدل و تیپ به محاسبه‌گر منتقل می‌شود؛ سپس سال ساخت، کارکرد و وضعیت بدنه را تکمیل کن. قیمت صفرِ جدول، قیمت یک خودروی کارکرده با شرایط نامعلوم نیست. برای آسیب شاسی، سقف، ستون یا ایراد فنی جدی، ارزیابی حضوری لازم است.</p><p>اگر تیپ یا نسل خودروی تو در داده‌های موجود نیست، از نام نزدیک به جای آن استفاده نکن. در این حالت آگهی‌های واقعاً مشابه و گزارش کارشناسی، مبنای بهتری برای مذاکره‌اند.</p></section>'
