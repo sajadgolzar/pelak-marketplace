@@ -15,7 +15,7 @@ test('bridge is real visible same-origin navigation, no redirect, tracking or in
 test('all generated and separately curated discovery content includes exactly one shared bridge before main',()=>{
  const sitemap=read('sitemap.xml');
  const entries=[...sitemap.matchAll(/<loc>https:\/\/pelakauto\.ir([^<]+)<\/loc>/g)].map(m=>m[1]);
- const staticPages=entries.map(p=>p==='/'?'index.html':p.endsWith('/')?p.slice(1)+'index.html':p.slice(1)+'.html');
+ const staticPages=entries.map(p=>p==='/'?'index.html':p.endsWith('/')?p.slice(1)+'index.html':p.endsWith('.html')?p.slice(1):p.slice(1)+'.html');
  const extra=new Set(['news/index.html','registration/index.html','prices/history/index.html','brands/index.html','car-price.html','legal/index.html']);
  let examined=0;
  for(const file of staticPages){
@@ -39,4 +39,15 @@ test('daily regeneration and dynamic public listing shells keep the identical en
   assert.ok(s.includes('ENTRY_BRIDGE')&&s.includes('ENTRY_STYLE'),p);
  }
  assert.ok(read('scripts/price-history-template.html').includes(ENTRY_BRIDGE));
+});
+
+test('brand discovery prioritizes the main site and the reachable iOS guide',()=>{
+ const home=read('index.html'),android=read('android.html'),ios=read('ios.html'),sitemap=read('sitemap.xml'),generator=read('scripts/build_discovery.py');
+ assert.ok(home.includes('<title>پلاک (PELAK) | پلتفرم ثبت رایگان آگهی و خدمات آنلاین</title>'));
+ assert.ok(home.includes('"name":"پلاک","alternateName":["PELAK","Pelak Auto"]'));
+ assert.ok(android.includes('<meta name="robots" content="noindex, follow">'));
+ assert.ok(android.includes('href="/ios.html"') && android.includes('id="pelakAndroidDownload"'));
+ assert.ok(ios.includes('rel="canonical" href="https://pelakauto.ir/ios.html"') && !ios.includes('noindex'));
+ assert.ok(sitemap.includes('<loc>https://pelakauto.ir/ios.html</loc>') && !sitemap.includes('<loc>https://pelakauto.ir/android</loc>'));
+ assert.ok(generator.includes("'/ios.html'") && !generator.includes("'/android'"));
 });
