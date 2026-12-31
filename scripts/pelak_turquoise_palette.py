@@ -68,6 +68,8 @@ def recolor_text(text, path):
         text=text.replace('/pelak-wordmark-original-20261208.png','/pelak-wordmark-original-turquoise-20261231.png')
     return text
 def eligible(path):
+    if path.parts[:2] == ('staging','category-listings'):
+        return path.suffix=='.mjs' and path.name.startswith('pelak-')
     if set(path.parts) & EXCLUDE or path.name in EXCLUDE_FILES: return False
     if path.parts[0]=='scripts':
         return path.name.startswith('build_') or path.name in ('build-tools.mjs','price-history-template.html')

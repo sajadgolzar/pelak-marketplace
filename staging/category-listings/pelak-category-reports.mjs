@@ -32,7 +32,7 @@ export function mountCategoryReports(root,db,{canReview}={}){
   };
   const show=async()=>{
    if(!active()||!idPattern.test(String(row.listing_id)))return;
-   const box=el(d,'dialog');box.className='pelak-real-category-dialog';box.style.cssText='max-width:min(550px,94vw);max-height:88dvh;overflow:auto;direction:rtl;border:1px solid #dae2eb;border-radius:16px;padding:16px;color:#11243d';
+   const box=el(d,'dialog');box.className='pelak-real-category-dialog';box.style.cssText='max-width:min(550px,94vw);max-height:88dvh;overflow:auto;direction:rtl;border:1px solid #dae2eb;border-radius:16px;padding:16px;color:#0b6174';
    const head=el(d,'div');head.className='row';head.style.cssText='justify-content:space-between;align-items:center';const heading=el(d,'h3','بررسی کامل آگهی'),close=button('بستن',()=>box.close());head.append(heading,close);
    const detail=el(d,'section'),message=el(d,'p','در حال دریافت آگهی…');message.setAttribute('role','status');
    box.append(head,message,detail);d.body.append(box);dialogs.add(box);box.addEventListener('close',()=>{dialogs.delete(box);box.remove()},{once:true});box.showModal();
