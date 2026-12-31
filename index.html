@@ -6435,29 +6435,47 @@ body.pelak-quick-edit-open{overflow:hidden}
  <label>🖼️ انتخاب و ارسال اسکرین‌شات (اختیاری)<input id="pelakBugScreenshot" type="file" accept="image/*"></label>
  <span class="pelak-bug-note">برای ارسال گزارش باید وارد حسابت شوی. حداکثر تصویر انتخابی: ۱۵ مگابایت؛ قبل از ارسال بهینه می‌شود.</span>
  <button type="submit" class="btn primary" id="pelakBugSubmit">📨 ارسال گزارش به پشتیبانی</button><div role="status" id="pelakBugNotice"></div></form>`;
- $('pelakBugForm')?.addEventListener('submit',async e=>{e.preventDefault();const n=$('pelakBugNotice'),b=$('pelakBugSubmit');if(!user){n.textContent='برای ثبت گزارش وارد حساب شو و دوباره همین بخش را باز کن.';return;}
-  const desc=$('pelakBugDescription').value.trim();if(desc.length<8){n.textContent='لطفاً مشکل را کمی دقیق‌تر شرح بده.';return;}
+ const bugIdentity=()=>typeof user==='undefined'?null:user?.id??null;
+ let bugActor=bugIdentity(),bugEpoch=0,bugReviewActor=null,bugReviewRole=null,bugReviewEpoch=0,bugReviewRequest=0;
+ function syncBugAccount(){
+  const identity=bugIdentity();if(identity===bugActor)return;bugActor=identity;++bugEpoch;
+  $('pelakBugForm')?.reset();const note=$('pelakBugNotice'),submit=$('pelakBugSubmit');if(note)note.textContent='';if(submit)submit.disabled=false;
+ }
+ $('pelakBugForm')?.addEventListener('submit',async e=>{e.preventDefault();syncBugAccount();const n=$('pelakBugNotice'),b=$('pelakBugSubmit'),actor=bugIdentity(),epoch=bugEpoch;
+  if(!actor){n.textContent='برای ثبت گزارش وارد حساب شو و دوباره همین بخش را باز کن.';return;}
+  if(b.disabled)return;
+  const current=()=>bugIdentity()===actor&&epoch===bugEpoch;
+  const desc=$('pelakBugDescription').value.trim(),file=$('pelakBugScreenshot').files[0];if(desc.length<8){n.textContent='لطفاً مشکل را کمی دقیق‌تر شرح بده.';return;}
   b.disabled=true;n.textContent='در حال ثبت گزارش…';
-  try{let image=null;const file=$('pelakBugScreenshot').files[0];if(file){const blob=await jpegOf(file,1500);image=user.id+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.jpg';
-   const {error}=await db.storage.from('pelak-bug-screenshots').upload(image,blob,{contentType:'image/jpeg',upsert:false});if(error)throw error;}
-   const {error}=await db.from('pelak_bug_reports').insert({user_id:user.id,description:desc,screenshot_path:image,page_url:location.origin+location.pathname});if(error)throw error;
+  try{let image=null;if(file){const blob=await jpegOf(file,1500);if(!current())return;image=actor+'/'+Date.now()+'-'+Math.random().toString(36).slice(2)+'.jpg';
+   const {error}=await db.storage.from('pelak-bug-screenshots').upload(image,blob,{contentType:'image/jpeg',upsert:false});if(!current())return;if(error)throw error;}
+   if(!current())return;const {error}=await db.from('pelak_bug_reports').insert({user_id:actor,description:desc,screenshot_path:image,page_url:location.origin+location.pathname});if(!current())return;if(error)throw error;
    n.textContent='✅ گزارش شما ثبت شد؛ از همکاری‌تان ممنونیم.';$('pelakBugForm').reset();
-  }catch(e){n.textContent='گزارش ارسال نشد: '+(e?.message||e)+' — SQL نسخه ۵.۳۸ را بررسی کن.';}
-  finally{b.disabled=false;}
+  }catch(e){if(current())n.textContent='گزارش ارسال نشد: '+(e?.message||e)+' — SQL نسخه ۵.۳۸ را بررسی کن.';}
+  finally{if(current())b.disabled=false;}
  });
  const reports=document.createElement('section');reports.id='pelakAdminBugReports';reports.className='pelak-admin-reports';reports.innerHTML='<h3>🛠 گزارش‌های خطای کاربران</h3><button type="button" class="btn outline mini" id="pelakRefreshBugReports">بارگذاری گزارش‌ها</button><div id="pelakBugReportRows"></div>';
  $('adminPanel')?.querySelector('.wrap')?.append(reports);reports.hidden=true;
- window.addEventListener('pelak:admin-role',e=>{reports.hidden=!['super_admin','owner','admin','moderator','editor'].includes(e.detail?.role);});
- async function refreshReports(){const target=$('pelakBugReportRows');if(!target||!user)return;target.textContent='در حال دریافت گزارش‌ها…';
-  try{const {data,error}=await db.from('pelak_bug_reports').select('id,user_id,description,screenshot_path,created_at,status').order('created_at',{ascending:false}).limit(80);if(error)throw error;
+ const bugReviewRoles=new Set(['super_admin','owner','admin','moderator','editor']);
+ const canReviewBugs=()=>!!bugReviewActor&&bugIdentity()===bugReviewActor&&bugReviewRoles.has(bugReviewRole);
+ window.addEventListener('pelak:admin-role',e=>{
+  syncBugAccount();const next=bugIdentity()&&bugReviewRoles.has(e.detail?.role)?e.detail.role:null,actor=next?bugIdentity():null;
+  if(actor!==bugReviewActor||next!==bugReviewRole){bugReviewActor=actor;bugReviewRole=next;++bugReviewEpoch;++bugReviewRequest;$('pelakBugReportRows')?.replaceChildren();}
+  reports.hidden=!canReviewBugs();
+ });
+ async function refreshReports(){const target=$('pelakBugReportRows');if(!target||!canReviewBugs())return;
+  const actor=bugReviewActor,epoch=bugReviewEpoch,request=++bugReviewRequest;
+  const current=()=>canReviewBugs()&&bugReviewActor===actor&&epoch===bugReviewEpoch&&request===bugReviewRequest;
+  target.textContent='در حال دریافت گزارش‌ها…';
+  try{const {data,error}=await db.from('pelak_bug_reports').select('id,user_id,description,screenshot_path,created_at,status').order('created_at',{ascending:false}).limit(80);if(!current())return;if(error)throw error;
    target.replaceChildren();if(!data?.length){target.textContent='گزارشی ثبت نشده است.';return;}
-   for(const r of data){const box=document.createElement('div');box.className='pelak-admin-report';
+   for(const r of data){const box=document.createElement('div');box.className='pelak-admin-report';const live=()=>current()&&target.contains(box);
     const header=document.createElement('strong');header.textContent='گزارش '+new Date(r.created_at).toLocaleString('fa-IR')+' · '+r.status;const text=document.createElement('p');text.textContent=r.description;box.append(header,text);
-    if(r.screenshot_path){const link=document.createElement('a');link.href='#';link.textContent='🖼 مشاهده اسکرین‌شات';link.onclick=async e=>{e.preventDefault();const {data:img,error:ie}=await db.storage.from('pelak-bug-screenshots').createSignedUrl(r.screenshot_path,120);if(ie||!img?.signedUrl){alert('نمایش تصویر ممکن نیست: '+(ie?.message||''));return;}window.open(img.signedUrl,'_blank','noopener');};box.append(link);}
-    if(r.status!=='resolved'){const done=document.createElement('button');done.className='btn outline mini';done.textContent='✓ رسیدگی شد';done.style.marginRight='10px';done.onclick=async()=>{const {error:e}=await db.from('pelak_bug_reports').update({status:'resolved'}).eq('id',r.id);if(e)alert('ذخیره نشد: '+e.message);else refreshReports();};box.append(done);}
+    if(r.screenshot_path){const link=document.createElement('a');link.href='#';link.textContent='🖼 مشاهده اسکرین‌شات';link.onclick=async e=>{e.preventDefault();if(!live())return;try{const {data:img,error:ie}=await db.storage.from('pelak-bug-screenshots').createSignedUrl(r.screenshot_path,120);if(!live())return;if(ie||!img?.signedUrl){alert('نمایش تصویر ممکن نیست: '+(ie?.message||''));return;}window.open(img.signedUrl,'_blank','noopener');}catch(e){if(live())alert('نمایش تصویر ممکن نیست: '+(e?.message||''));}};box.append(link);}
+    if(r.status!=='resolved'){const done=document.createElement('button');done.className='btn outline mini';done.textContent='✓ رسیدگی شد';done.style.marginRight='10px';done.onclick=async()=>{if(!live()||done.disabled)return;done.disabled=true;try{const {error:e}=await db.from('pelak_bug_reports').update({status:'resolved'}).eq('id',r.id);if(!live())return;if(e)alert('ذخیره نشد: '+e.message);else void refreshReports();}catch(e){if(live())alert('ذخیره نشد: '+(e?.message||''));}finally{if(live())done.disabled=false;}};box.append(done);}
     target.append(box);
    }
-  }catch(e){target.textContent='دریافت گزارش‌ها ناموفق: '+(e?.message||e)+'؛ ابتدا SQL نسخه ۵.۳۸ را اجرا کن.';}
+  }catch(e){if(current())target.textContent='دریافت گزارش‌ها ناموفق: '+(e?.message||e)+'؛ ابتدا SQL نسخه ۵.۳۸ را اجرا کن.';}
  }
  $('pelakRefreshBugReports')?.addEventListener('click',refreshReports);
  // Convenient support button beneath the listings, without changing existing menu wiring.
@@ -6909,7 +6927,7 @@ function init(){
   if(ready){clear();return;}
   if(pending||(!retry&&failed)){notes(failed);return;}
   failed=false;notes(false);
-  pending=Promise.resolve().then(()=>window.pelakLoadScreenScript('/pelak-support-chat.js?v=1')).then(()=>{
+  pending=Promise.resolve().then(()=>window.pelakLoadScreenScript('/pelak-support-chat.js?v=2')).then(()=>{
    if(!document.getElementById('pelakSupportApp'))throw Error('Support did not initialize');
    ready=true;clear();
   }).catch(()=>{failed=true;notes(true);}).finally(()=>pending=null);
