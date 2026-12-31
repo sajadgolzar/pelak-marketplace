@@ -35,10 +35,23 @@ export function createLocalDraftRecovery({owner,kind,indexedDB=globalThis.indexe
  let dbp;function db(){if(!indexedDB)throw fail();if(!dbp)dbp=new Promise((resolve,reject)=>{let r;try{r=indexedDB.open('pelak-private-draft-recovery-v1',1);}catch{reject(fail());return;}r.onupgradeneeded=()=>{if(!r.result.objectStoreNames.contains('drafts'))r.result.createObjectStore('drafts');};r.onsuccess=()=>{r.result.onversionchange=()=>r.result.close();resolve(r.result);};r.onerror=r.onblocked=()=>reject(fail());});return dbp;}
  function transaction(mode,op){return Promise.resolve().then(db).then(d=>new Promise((resolve,reject)=>{let tx,r;try{tx=d.transaction('drafts',mode);r=op(tx.objectStore('drafts'));}catch(e){reject(fail(e?.name));return;}tx.oncomplete=()=>resolve(r.result);tx.onerror=tx.onabort=()=>reject(fail(tx.error?.name||r?.error?.name));}));}
  function run(fn){const p=tail.catch(()=>{}).then(fn);tail=p;return p;}
+ // Move only within the same owner namespace, and never overwrite another draft.
+ // Source removal and target creation share one IndexedDB transaction. Encoding
+ // before opening the transaction also supports WebKit's Blob commit limitations.
+ async function move(targetKind,data,guard=()=>true){
+  if(typeof targetKind!=='string'||!targetKind||targetKind===kind||targetKind.length>100)throw Error('مقصد پیش‌نویس معتبر نیست.');
+  const target=JSON.stringify([owner,targetKind]);const encoded=await encodeRecovery(preserveFileMetadata(data,structuredClone(data)));
+  return run(async()=>{if(!guard())throw Error('حساب کاربری تغییر کرد.');const d=await db();if(!guard())throw Error('حساب کاربری تغییر کرد.');return new Promise((resolve,reject)=>{
+   let tx,reason;try{tx=d.transaction('drafts','readwrite');const store=tx.objectStore('drafts'),read=store.get(target);
+    read.onsuccess=()=>{try{if(!guard())throw Error('حساب کاربری تغییر کرد.');if(read.result)throw Error('در این دسته پیش‌نویس دیگری داری؛ آن را ابتدا تکمیل کن. پیش‌نویس فعلی محفوظ است.');store.add({owner,kind:targetKind,format:'bytes-v1',data:encoded,updated:Date.now()},target);store.delete(key);}catch(e){reason=e;tx.abort();}};
+   }catch(e){reject(e);return;}tx.oncomplete=()=>resolve(true);tx.onabort=tx.onerror=()=>reject(reason||fail(tx.error?.name));
+  });});
+ }
  return Object.freeze({
   load:()=>run(async()=>{const v=await transaction('readonly',s=>s.get(key));return v?.owner===owner&&v?.kind===kind?(v.format==='bytes-v1'?decodeRecovery(v.data):v.data):null;}),
   save:data=>{const snapshot=preserveFileMetadata(data,structuredClone(data));return run(async()=>{try{return await transaction('readwrite',s=>s.put({owner,kind,data:snapshot,updated:Date.now()},key));}
    catch(e){if(!['UnknownError','DataCloneError'].includes(e?.storageCode)||!containsMedia(snapshot))throw e;const encoded=await encodeRecovery(snapshot);return transaction('readwrite',s=>s.put({owner,kind,format:'bytes-v1',data:encoded,updated:Date.now()},key));}});},
+  move,
   clear:()=>run(()=>transaction('readwrite',s=>s.delete(key)))
  });
 }

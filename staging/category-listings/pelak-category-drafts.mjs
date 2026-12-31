@@ -1,3 +1,4 @@
+import {mountSearchableSelect} from './pelak-searchable-select.mjs';
 import {draftPublicPointFields,publicPointReady,publicPointFields,hasPublicPoint,mountPublicPointPicker} from '../../pelak-public-point.mjs';
 import {installCategoryFormStyle} from './pelak-category-form-style.mjs';
 import {marketGroupForRow} from './pelak-market-groups.mjs';
@@ -69,7 +70,7 @@ export function createCategoryDraftAPI(db,{mediaEnabled=false}={}){
 }
 const node=(tag,text)=>{const a=document.createElement(tag);if(text!==undefined)a.textContent=text;return a;};
 const button=(text,action)=>{const a=node('button',text);a.type='button';a.addEventListener('click',action);return a;};
-export function mountCategorySeller(root,db,{category,mediaEnabled=false,initialIntent='offer',registrationOnly=false,marketGroup='',initialIntake=null,onIntakeApplied,onIntakeBlocked,focusListingId=null}){
+export function mountCategorySeller(root,db,{category,mediaEnabled=false,initialIntent='offer',registrationOnly=false,marketGroup='',initialIntake=null,onIntakeApplied,onIntakeBlocked,focusListingId=null,switchOptions=[],onCategoryChanged}){
  const k=exactCategory(category),api=createCategoryDraftAPI(db,{mediaEnabled}),media=mediaEnabled?createCategoryMediaAPI(db):null;
  installCategoryFormStyle(root.ownerDocument);
  const editor=node('div');editor.className='pelak-ad-editor';
@@ -150,14 +151,17 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  function parseAmount(v){const digits=String(v).replace(/[۰-۹٠-٩]/g,d=>String('۰۱۲۳۴۵۶۷۸۹'.includes(d)?'۰۱۲۳۴۵۶۷۸۹'.indexOf(d):'٠١٢٣٤٥٦٧٨٩'.indexOf(d))).replace(/[٬,\s]/g,'');if(!digits)return null;if(!/^\d{1,16}$/.test(digits)||!Number.isSafeInteger(Number(digits)))throw Error('مبلغ را به تومان و فقط با عدد وارد کن.');return Number(digits);}
  
  let edit=null,busy=false,epoch=0,photos=[],queued=[],closed=false,previouslyShared=false;
+ let switching=false,categoryLocked=false,switchHistory={},intakeTransferReady=!initialIntake;
+ const canSwitch=registrationOnly&&switchOptions.includes(k)&&typeof onCategoryChanged==='function';
+ const deferUpload=()=>canSwitch&&!categoryLocked&&!edit&&!reservation&&!pendingInsert&&!pendingSubmit;
  let recovery,actor,restoring=true,localLoaded=false,reservationReady=false,reservation=null,reserveTask=null,pendingInsert=null,pendingSubmit=null,localWarning='',uploadTask=null,prepareTask=Promise.resolve();
  const photoJobs=new Map();
- function snapshot(){return {publicPoint:pointState,publicPointKnown:pointKnown,publicPointDirty:pointDirty,edit,reservation,photos,previouslyShared,pendingInsert,pendingSubmit,step:currentStep,title:title.value,province:province.value,city:city.value,intent:intent.value,amount:amount.value,details:Object.fromEntries(Object.entries(details).map(([k,a])=>[k,a.value])),queued:queued.map(file=>({file,...photoJobs.get(file)}))};}
+ function snapshot(){return {switchHistory,categoryLocked,publicPoint:pointState,publicPointKnown:pointKnown,publicPointDirty:pointDirty,edit,reservation,photos,previouslyShared,pendingInsert,pendingSubmit,step:currentStep,title:title.value,province:province.value,city:city.value,intent:intent.value,amount:amount.value,details:Object.fromEntries(Object.entries(details).map(([k,a])=>[k,a.value])),queued:queued.map(file=>({file,...photoJobs.get(file)}))};}
  function meaningfulDraft(v){return !!(v&&(v.edit||v.pendingInsert||v.pendingSubmit||v.reservation||v.queued?.length||v.photos?.length||v.title?.trim()||v.city||v.province||v.amount?.trim()||Object.values(v.details??{}).some(x=>typeof x==='string'&&x.trim())));}
- async function persist(){if(restoring||closed||!recovery||!localLoaded)return;try{const v=snapshot();if(meaningfulDraft(v))await recovery.save(v);else await recovery.clear();localWarning='';}catch(e){localWarning=e.message;if(success.hidden)showMessage(localWarning,'error',nav,{focus:false});}}
+ async function persist(){if(restoring||switching||closed||!recovery||!localLoaded)return;try{const v=snapshot();if(meaningfulDraft(v))await recovery.save(v);else await recovery.clear();localWarning='';}catch(e){localWarning=e.message;if(success.hidden)showMessage(localWarning,'error',nav,{focus:false});}}
  function beginPrepare(file){const job=photoJobs.get(file);if(!job||job.jpeg)return;job.state='preparing';prepareTask=prepareTask.catch(()=>{}).then(async()=>{if(closed||photoJobs.get(file)!==job)return;try{const jpeg=await makeListingJpeg(file);if(closed||photoJobs.get(file)!==job)return;job.jpeg=jpeg;job.state='ready';job.error='';}catch(e){if(closed||photoJobs.get(file)!==job)return;job.state='failed';job.error=e.message;}paintPhotos();await persist();void pump();});}
  async function ensureReservation(){
-  if(edit||!reservationReady||closed||!actor||!media)return null;
+  if(edit||deferUpload()||switching||!reservationReady||closed||!actor||!media)return null;
   if(reservation?.id&&reservation.expiresAt&&Date.parse(reservation.expiresAt)>Date.now())return reservation;
   if(reserveTask)return reserveTask;
   reserveTask=(async()=>{if(!reservation)reservation={attempt:crypto.randomUUID(),id:null};await persist();
@@ -172,7 +176,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
   })();try{return await reserveTask;}finally{reserveTask=null;}
  }
  async function pump(){
-  if(uploadTask)return uploadTask;if((!edit&&!reservationReady)||closed||!actor||navigator.onLine===false)return;
+  if(uploadTask)return uploadTask;if(deferUpload()||switching||(!edit&&!reservationReady)||closed||!actor||navigator.onLine===false)return;
   uploadTask=(async()=>{
    if(!edit&&queued.some(file=>photoJobs.get(file)?.state==='ready')){
     try{await ensureReservation();}catch(e){for(const f of queued){const job=photoJobs.get(f);if(job?.state==='ready'){job.state='failed';job.error=e.message;}}await persist();paintPhotos();return;}
@@ -300,7 +304,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  }
  function closePreview(){if(preview.contains(status)||success.contains(status))nav.before(status);preview.hidden=true;preview.replaceChildren();previewGallery=null;previewCount=null;previewRetry=null;activePreviewActions=null;previewTiles.clear();releasePreviewUrls();form.hidden=false;}
  function resetForm(){pointState=publicPointFields();pointKnown=false;pointDirty=false;pointPicker?.set(pointState);
-  pendingInsert=null;pendingSubmit=null;reservation=null;edit=null;photos=[];previouslyShared=false;flushQueue();form.reset();location?.reset();intent.value=k==='car_wanted'||initialIntent==='wanted'?'wanted':'offer';
+  pendingInsert=null;pendingSubmit=null;reservation=null;edit=null;photos=[];previouslyShared=false;categoryLocked=false;switchHistory={};flushQueue();form.reset();location?.reset();intent.value=k==='car_wanted'||initialIntent==='wanted'?'wanted':'offer';
   closePreview();success.hidden=true;list.hidden=false;draftOptions.open=false;paintFields();paintPhotos();showStep(0);void persist();
  }
  const reset=button('فرم جدید',async()=>{if(!busy&&!uploadTask&&!reserveTask){if(pendingInsert||pendingSubmit||reservation?.materialized){showMessage('ابتدا وضعیت ثبت قبلی را با ارسال یا ذخیره دوباره بررسی کن.');return;}if(meaningfulDraft(snapshot())&&!window.confirm('فرم فعلی پاک شود؟ آگهی ذخیره‌شده در حساب حذف نمی‌شود.'))return;if(reservation?.id){try{const canceled=await api.cancelReservation(reservation.id,actor);if(canceled!==true){showMessage('وضعیت ثبت قبلی را با ذخیره دوباره بررسی کن.');return;}for(const f of queued){const job=photoJobs.get(f);if(job?.photoId)await media.removeReserved(reservation.id,job.photoId,actor).catch(()=>{});}}catch(e){showMessage(e.message);return;}}resetForm();}});
@@ -315,7 +319,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  async function recoverInsert(){const rows=await api.mine(k,actor);const found=rows.filter(r=>!pendingInsert.before.includes(r.id)&&sameRow(r,pendingInsert.fields));if(found.length!==1)throw Error('وضعیت ثبت قبلی نامشخص است. برای جلوگیری از ثبت تکراری، ثبت جدید انجام نشد. بعد از اتصال دوباره تلاش کن.');return found[0];}
  async function saveCurrent(fields){
   if(!actor)throw Error('ابتدا وارد حساب پلاک شو.');if(navigator.onLine===false)throw Error('اتصال اینترنت قطع است؛ اطلاعات و عکس‌ها در همین فرم هستند. دوباره تلاش کن.');
-  await uploadTask;let row;
+  categoryLocked=true;await persist();await uploadTask;let row;
   if(pendingSubmit){row=await api.get(pendingSubmit,k,actor);if(row&&['pending','approved','sold'].includes(row.status))return row;pendingSubmit=null;}
   if(pendingInsert){row=await recoverInsert();}
   else if(!edit&&reservationReady){
@@ -460,7 +464,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
    queueMicrotask(()=>{if(!closed&&grid.isConnected&&queued.includes(file)&&photoJobs.get(file)?.jpeg)show(fileUrl(file));});
   }
   picture.disabled=busy||total>=8;photoPanel.replaceChildren(help,choose,grid,abandonedBox);
-  if(queued.length){photoPanel.append(hint((edit||reservationReady)?'عکس‌های آماده در پس‌زمینه بارگذاری می‌شوند.':'آماده‌سازی عکس‌ها آغاز شد؛ بارگذاری پس از ایجاد پیش‌نویس معتبر انجام می‌شود.'));queued.forEach((file,index)=>{const job=photoJobs.get(file),line=node('p');line.className='pelak-ad-editor__photo-status';line.dataset.state=job?.state??'preparing';line.append(node('span','عکس '+(photos.length+index+1).toLocaleString('fa-IR')+' · '),node('span',photoState(job)));if(job?.state==='failed'&&job.error)line.append(node('small',' — '+job.error));photoPanel.append(line);});if(queued.some(f=>photoJobs.get(f)?.state==='failed'))photoPanel.append(button('تلاش دوباره برای عکس‌ها',retryPhotos));}
+  if(queued.length){photoPanel.append(hint(!deferUpload()&&(edit||reservationReady)?'عکس‌های آماده در پس‌زمینه بارگذاری می‌شوند.':'آماده‌سازی عکس‌ها آغاز شد؛ بارگذاری پس از ایجاد پیش‌نویس معتبر انجام می‌شود.'));queued.forEach((file,index)=>{const job=photoJobs.get(file),line=node('p');line.className='pelak-ad-editor__photo-status';line.dataset.state=job?.state??'preparing';line.append(node('span','عکس '+(photos.length+index+1).toLocaleString('fa-IR')+' · '),node('span',photoState(job)));if(job?.state==='failed'&&job.error)line.append(node('small',' — '+job.error));photoPanel.append(line);});if(queued.some(f=>photoJobs.get(f)?.state==='failed'))photoPanel.append(button('تلاش دوباره برای عکس‌ها',retryPhotos));}
  }
  function queueIntakePhotos(incoming){
   if(!mediaFields||busy||closed||!incoming?.length)return;
@@ -470,7 +474,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
    if(photos.length+queued.length>=8){overflow++;continue;}
    if(queued.some(f=>f.name===file.name&&f.size===file.size&&f.lastModified===file.lastModified))continue;queued.push(file);photoJobs.set(file,{photoId:crypto.randomUUID(),state:'preparing'});beginPrepare(file);
   }
-  clearMessage();picture.value='';paintPhotos();void persist();if(!edit&&reservationReady&&queued.length)void ensureReservation().catch(e=>showMessage(e.message,'error',nav,{focus:false}));
+  clearMessage();picture.value='';paintPhotos();void persist();if(!deferUpload()&&!edit&&reservationReady&&queued.length)void ensureReservation().catch(e=>showMessage(e.message,'error',nav,{focus:false}));
   if(invalid)showMessage('فقط عکس JPEG، PNG، WebP یا HEIC تا ۱۲ مگابایت انتخاب کن.','error',nav,{focus:false});
   else if(overflow)showMessage('برای هر آگهی حداکثر ۸ عکس می‌شود انتخاب کرد.','error',nav,{focus:false});
  }
@@ -495,13 +499,43 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
   catch(e){if(!closed)showMessage(e.message||'ذخیره انجام نشد. دوباره تلاش کن.','error',nav,{focus:false});}finally{setBusy(false);save.disabled=false;if(!closed&&status.textContent){status.focus({preventScroll:true});status.scrollIntoView({block:'nearest'});}}
  });
  const titleHeading=node('h2',registrationOnly?('ثبت '+(/^(آگهی|درخواست)/.test(categoryLabels[k])?'':'آگهی ')+categoryLabels[k]):categoryLabels[k]),listHeading=node('h3','آگهی‌های همین دسته');listHeading.className='pelak-ad-editor__list-title';
+ let switchControl=null;
+ if(canSwitch){
+  const select=node('select');select.setAttribute('aria-label','دستهٔ آگهی');for(const opt of switchOptions){const item=node('option',categoryLabels[opt]);item.value=opt;select.append(item);}select.value=k;
+  const label=field('دستهٔ آگهی',select);label.classList.add('pelak-category-change-field');form.prepend(label);
+  const descriptions={property:'توضیحات ملک',services:'شرح خدمات',newspaper:'متن آگهی',other:'متن آگهی'},maxDescription={property:700,services:1100,newspaper:1300,other:1300};
+  const change=async(next)=>{
+   if(next===k||!switchOptions.includes(next))return;
+   select.value=k;switchControl?.sync();
+   if(!localLoaded||restoring||busy||switching||closed||!actor||!recovery)return;
+   if(!intakeTransferReady){showMessage('ابتدا پیش‌نویس بازشده را تکمیل کن؛ اطلاعات اولیهٔ ثبت جدید هنوز جداگانه محفوظ است.');return;}
+   if(edit||reservation||pendingInsert||pendingSubmit||categoryLocked||photos.length||uploadTask||reserveTask){showMessage('این آگهی قبلاً در سرور ذخیره شده است؛ دستهٔ آن را نمی‌توان تغییر داد. اطلاعات فعلی محفوظ است.');return;}
+   const source=snapshot(),description=source.details[descriptions[k]]??'';
+   if(description.length>maxDescription[next]){showMessage('متن فعلی برای دستهٔ جدید طولانی است؛ نخست متن را کوتاه کن. اطلاعات فعلی محفوظ است.');return;}
+   switching=true;setBusy(true);
+   try{
+    const sourceActor=actor,guard=()=>!closed&&actor===sourceActor&&switching;
+    await prepareTask;const auth=await db.auth.getUser();if(!guard()||auth.error||auth.data?.user?.id!==sourceActor||auth.data.user.is_anonymous)throw Error('حساب کاربری تغییر کرد.');
+    const snapshotNow=snapshot(),history={...switchHistory,[k]:{details:snapshotNow.details,amount:snapshotNow.amount,intent:snapshotNow.intent}};
+    const previous=history[next]??{},details={...(previous.details??{}),[descriptions[next]]:description};delete history[next];
+    const moved={...snapshotNow,details,switchHistory:history,amount:previous.amount??snapshotNow.amount,intent:['property','services'].includes(next)?(previous.intent??snapshotNow.intent):'offer',step:1,categoryLocked:false};
+    // Working copy retained on target conflict or local failure; success changes
+    // both recovery keys atomically before remounting the selected editor.
+    await recovery.save(snapshotNow);if(!guard())throw Error('حساب کاربری تغییر کرد.');
+    await recovery.move('category:'+next,moved,guard);if(!guard())return;
+    onCategoryChanged(next,sourceActor);
+   }catch(e){if(!closed)showMessage(e.message||'تغییر دسته انجام نشد. اطلاعات فعلی محفوظ است.');}
+   finally{if(!closed){switching=false;setBusy(false);select.value=k;switchControl?.sync();}}
+  };
+  select.addEventListener('change',()=>void change(select.value));switchControl=mountSearchableSelect(select,{label:'دستهٔ آگهی'});
+ }
  nav.before(status);editor.append(titleHeading,form,preview,success);if(!registrationOnly)editor.append(list);root.replaceChildren(editor);form.inert=true;
  const online=()=>{if(!closed)retryPhotos();};window.addEventListener('online',online);
  const listener=db.auth.onAuthStateChange?.((_event,session)=>{if(actor&&session?.user?.id!==actor){closed=true;pointPicker?.dispose();flushQueue();releasePreviewUrls();root.replaceChildren();}});
  (async()=>{try{actor=await api.owner();if(closed)return;pointEnabled=!community&&k!=='stay'&&await publicPointReady(db,table);if(closed)return;
  if(pointEnabled){pointRoot.hidden=false;pointPicker=mountPublicPointPicker(pointRoot,{read:()=>({province:province.value,city:city.value}),onChange:next=>{pointState=next;pointKnown=true;pointDirty=true;closePreview();void persist();}});}
  reservationReady=!!media&&k!=='stay'&&await api.reservationReady().catch(()=>false);if(closed)return;recovery=createLocalDraftRecovery({owner:actor,kind:'category:'+k});const saved=await recovery.load();localLoaded=true;if(closed)return;
-  if(meaningfulDraft(saved)){edit=saved.edit;reservation=saved.reservation??null;if(reservation&&!edit&&!reservationReady){showMessage('پیش‌نویس خصوصی قبلی هنوز در دسترس نیست؛ بعد از اتصال دوباره تلاش کن.');reservationReady=true;}photos=saved.photos??[];previouslyShared=saved.previouslyShared===true;pendingInsert=saved.pendingInsert;pendingSubmit=saved.pendingSubmit;
+  if(meaningfulDraft(saved)){switchHistory=saved.switchHistory??{};categoryLocked=saved.categoryLocked===true;edit=saved.edit;reservation=saved.reservation??null;if(reservation&&!edit&&!reservationReady){showMessage('پیش‌نویس خصوصی قبلی هنوز در دسترس نیست؛ بعد از اتصال دوباره تلاش کن.');reservationReady=true;}photos=saved.photos??[];previouslyShared=saved.previouslyShared===true;pendingInsert=saved.pendingInsert;pendingSubmit=saved.pendingSubmit;
    pointState=publicPointFields(saved.publicPoint);pointKnown=saved.publicPointKnown===true||hasPublicPoint(saved.publicPoint);pointDirty=saved.publicPointDirty===true;title.value=saved.title??'';province.value=saved.province??'';province.dispatchEvent(new Event('change'));city.value=saved.city??'';pointPicker?.set(pointState);intent.value=saved.intent;amount.value=saved.amount??'';paintFields(saved.details);
    for(const q of saved.queued??[]){const {file,...job}=q;if(!file)continue;queued.push(file);photoJobs.set(file,{...job,state:job.path&&job.state==='uploaded'?'uploaded':job.jpeg?'ready':'preparing'});if(!job.jpeg)beginPrepare(file);}
    let recoveredSuccess=false;if(edit&&navigator.onLine!==false){const row=await api.get(edit,k,actor).catch(()=>null);if(row){if(row.status==='rejected'){resetForm();showMessage('این آگهی توسط مدیریت حذف شده و قابل ارسال مجدد نیست.','error',nav);recoveredSuccess=true;}else if(['pending','approved','sold'].includes(row.status)){resetForm();showSuccess(row.title??saved.title??'',true);recoveredSuccess=true;}else{if(!pointDirty&&Object.hasOwn(row,'public_latitude')){pointState=row.city===city.value?publicPointFields(row):publicPointFields();pointKnown=true;pointPicker?.set(pointState);}photos=row.photo_paths??[];for(const f of [...queued])if(photos.includes(edit+'/'+photoJobs.get(f).photoId+'.jpg'))unqueue(f);}}}
@@ -520,11 +554,11 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
     restoring=false;form.inert=false;
     queueIntakePhotos(incoming);showStep(mediaFields?1:0);
     // Transfer is acknowledged only after the account-scoped category recovery is durable.
-    try{await recovery.save(snapshot());if(!closed)onIntakeApplied?.();}catch(e){showMessage(e.message,'error',nav,{focus:false});onIntakeBlocked?.(e.message);}
+    try{await recovery.save(snapshot());if(!closed){intakeTransferReady=true;onIntakeApplied?.();}}catch(e){showMessage(e.message,'error',nav,{focus:false});onIntakeBlocked?.(e.message);}
    }
   }
  }catch(e){showMessage(e.message,'error',nav,{focus:false});if(initialIntake)onIntakeBlocked?.(e.message);}finally{restoring=false;if(!closed){form.inert=false;void persist();void sync();void pump();void refreshAbandoned();}}})();
- return ()=>{closed=true;++epoch;pointPicker?.dispose();window.removeEventListener('online',online);listener?.data?.subscription?.unsubscribe?.();flushQueue();releasePreviewUrls();root.replaceChildren();};
+ return ()=>{closed=true;++epoch;switchControl?.dispose();pointPicker?.dispose();window.removeEventListener('online',online);listener?.data?.subscription?.unsubscribe?.();flushQueue();releasePreviewUrls();root.replaceChildren();};
 }
 export function mountCategoryReview(root,db,{mediaEnabled=false}={}){
  const api=createCategoryDraftAPI(db,{mediaEnabled}),media=mediaEnabled?createCategoryMediaAPI(db):null,tabs=node('nav'),list=node('div'),status=node('p');status.setAttribute('role','status');
