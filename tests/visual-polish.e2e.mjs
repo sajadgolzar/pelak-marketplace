@@ -40,6 +40,12 @@ async function testViewport(width, height, label) {
     overflow:[...h.querySelectorAll('button[data-service]')].some(b=>b.scrollWidth>b.clientWidth+1)
   }));
   assert.equal(stage9Geometry.color,'rgb(255, 255, 255)',label+': compact white header');
+  const logo=page.locator('#pelakStage9Shell .pelak-big-wordmark img');
+  await logo.evaluate(img=>img.decode());
+  assert.match(await logo.getAttribute('src'),/pelak-wordmark-original-turquoise-20261231\.png$/);
+  assert.equal(await logo.evaluate(img=>getComputedStyle(img).backgroundColor),'rgb(232, 247, 250)',label+': turquoise wordmark on light frame');
+  assert.equal(await stage9.nth(0).evaluate(b=>getComputedStyle(b).backgroundColor),'rgb(234, 248, 250)',label+': selected service in turquoise');
+  assert.equal(await stage9.nth(0).evaluate(b=>getComputedStyle(b).color),'rgb(9, 108, 128)',label+': readable active service label');
   assert.ok(stage9Geometry.top>=42&&stage9Geometry.top<=48&&!stage9Geometry.overflow,label+': compact header geometry');
   for(const [i,key] of [[1,'taxi'],[2,'food'],[3,'map']]){
     await stage9.nth(i).click();

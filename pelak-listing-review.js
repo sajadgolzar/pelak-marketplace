@@ -19,7 +19,7 @@
   };
   const css = document.createElement('style');
   css.id = 'pelak-review-ui-css';
-  css.textContent = '.pelak-review-panel{border:1px solid #dbe4ee;border-radius:12px;padding:13px;margin:13px 0;background:#f8fafc;line-height:1.9;overflow-wrap:anywhere}.pelak-review-panel h3{font-size:15px;margin:0 0 5px;color:#10233f}.pelak-review-panel p{margin:4px 0;white-space:pre-wrap}.pelak-review-warn{border-color:#e3b57b;background:#fff8ed}.pelak-review-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pelak-review-actions .btn{font-size:12px}.pelak-review-error{color:#9b2929}';
+  css.textContent = '.pelak-review-panel{border:1px solid #dbe4ee;border-radius:12px;padding:13px;margin:13px 0;background:#f8fafc;line-height:1.9;overflow-wrap:anywhere}.pelak-review-panel h3{font-size:15px;margin:0 0 5px;color:#087b91}.pelak-review-panel p{margin:4px 0;white-space:pre-wrap}.pelak-review-warn{border-color:#e3b57b;background:#fff8ed}.pelak-review-actions{display:flex;gap:8px;flex-wrap:wrap;margin-top:10px}.pelak-review-actions .btn{font-size:12px}.pelak-review-error{color:#9b2929}';
   document.head.append(css);
   async function rpc(name, args) {
     const { data, error } = await db.rpc(name, args);

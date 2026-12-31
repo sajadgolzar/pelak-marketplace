@@ -139,7 +139,7 @@ async function mountSchematicMap(root,{read,onChoose,registry,registration=false
   points=points.map(p=>({...p,xy:pos(...p.pt)})).filter(p=>p.xy[0]>=18&&p.xy[0]<=402&&p.xy[1]>=18&&p.xy[1]<=302).sort((a,b)=>Number(b.selected)-Number(a.selected)||Number(b.area)-Number(a.area)||kmBetween(center,a.pt)-kmBetween(center,b.pt)).slice(0,200);
   const occupied=[];
   for(const p of points){const [x,y]=p.xy,group=svg(doc,'g',{role:'button',tabindex:'0','aria-label':p.provinceOnly?'استان '+p.name:(p.area?'محله ':'شهر ')+p.name,'data-map-name':p.name});group.style.cursor='pointer';
-   group.append(svg(doc,'circle',{cx:x,cy:y,r:22,fill:'transparent'}),svg(doc,'circle',{cx:x,cy:y,r:p.selected?8:p.area?5:6,fill:p.selected?'#126442':p.area?'#339475':'#4878aa',stroke:'white','stroke-width':1.6}));
+   group.append(svg(doc,'circle',{cx:x,cy:y,r:22,fill:'transparent'}),svg(doc,'circle',{cx:x,cy:y,r:p.selected?8:p.area?5:6,fill:p.selected?'#126442':p.area?'#339475':'#3c808d',stroke:'white','stroke-width':1.6}));
    if(p.selected||!occupied.some(o=>Math.abs(o[0]-x)<91&&Math.abs(o[1]-y)<26)){const t=svg(doc,'text',{x,y:y-12,'text-anchor':'middle','font-size':14,fill:'#193e38',stroke:'#fff','stroke-width':3,'paint-order':'stroke',direction:'rtl'});t.textContent=p.name;group.append(t);occupied.push([x,y]);}
    const action=()=>{if(pointOnly||displayPoint)return;if(p.provinceOnly){onChoose({province:p.i[0],city:''});sync(true);}else choose(p.i[0],p.i[1],p.area?p.name:'',v.radiusKm||0);};group.addEventListener('click',action);group.addEventListener('keydown',e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();action();}});map.append(group);
   }

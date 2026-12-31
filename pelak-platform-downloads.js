@@ -10,7 +10,7 @@
     if (!apps || !actions || !footer || !menuButton || document.getElementById('pelakPlatformFooter')) return;
     const apk = './android.html';
     const logo = {
-      android: '<svg viewBox="0 0 24 24" role="img" focusable="false"><path d="M6.6 7.7 4.9 4.8M17.4 7.7l1.7-2.9" stroke="#3DDC84" stroke-width="1.3" stroke-linecap="round"/><path d="M5 11a7 7 0 0 1 14 0Z" fill="#3DDC84"/><rect x="5" y="11.7" width="14" height="7.2" rx="1.2" fill="#3DDC84"/><rect x="2.3" y="11.7" width="2" height="7" rx="1" fill="#3DDC84"/><rect x="19.7" y="11.7" width="2" height="7" rx="1" fill="#3DDC84"/><path d="M8 18v3M16 18v3" stroke="#3DDC84" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="9" r=".7" fill="#0D3247"/><circle cx="15" cy="9" r=".7" fill="#0D3247"/></svg>',
+      android: '<svg viewBox="0 0 24 24" role="img" focusable="false"><path d="M6.6 7.7 4.9 4.8M17.4 7.7l1.7-2.9" stroke="#3DDC84" stroke-width="1.3" stroke-linecap="round"/><path d="M5 11a7 7 0 0 1 14 0Z" fill="#3DDC84"/><rect x="5" y="11.7" width="14" height="7.2" rx="1.2" fill="#3DDC84"/><rect x="2.3" y="11.7" width="2" height="7" rx="1" fill="#3DDC84"/><rect x="19.7" y="11.7" width="2" height="7" rx="1" fill="#3DDC84"/><path d="M8 18v3M16 18v3" stroke="#3DDC84" stroke-width="2" stroke-linecap="round"/><circle cx="9" cy="9" r=".7" fill="#104b57"/><circle cx="15" cy="9" r=".7" fill="#104b57"/></svg>',
       ios: '<svg viewBox="0 0 24 24" role="img" focusable="false"><path fill="currentColor" d="M16.8 12.4c0-2 1.7-3 1.8-3.1-.9-1.4-2.2-1.6-2.7-1.7-1.2-.1-2.4.8-3 .8-.7 0-1.7-.8-2.8-.8-1.5.1-2.9.9-3.6 2.2-1.6 2.7-.4 6.6 1.1 8.8.7 1.1 1.6 2.3 2.8 2.2 1.1 0 1.5-.7 2.9-.7 1.3 0 1.6.7 2.8.7 1.3 0 2.1-1.1 2.8-2.2.9-1.3 1.3-2.5 1.3-2.6-.1 0-2.4-.9-2.4-3.8zM14.7 5.6c.6-.8 1-1.9.9-2.9-1 0-2.1.6-2.7 1.4-.6.7-1.1 1.8-1 2.8 1.1.1 2.1-.5 2.8-1.3z"/></svg>'
     };
     const i18n = {
@@ -24,10 +24,10 @@
     style.id = 'pelak-platform-chooser-style';
     style.textContent = [
       '.pelak-platform-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:11px;margin:15px 0 7px;direction:rtl}',
-      '.pelak-platform-choice{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:114px;padding:13px 8px;border:1px solid #d5dee8;border-radius:15px;background:#fff;color:#10233f;text-align:center;text-decoration:none!important;font:inherit;cursor:pointer;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}',
-      '.pelak-platform-choice:hover,.pelak-platform-choice:focus-visible{border-color:#b69153;box-shadow:0 3px 14px #10233f17;outline-offset:2px}',
+      '.pelak-platform-choice{min-width:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;min-height:114px;padding:13px 8px;border:1px solid #d5dee8;border-radius:15px;background:#fff;color:#087b91;text-align:center;text-decoration:none!important;font:inherit;cursor:pointer;box-sizing:border-box;transition:border-color .15s,box-shadow .15s}',
+      '.pelak-platform-choice:hover,.pelak-platform-choice:focus-visible{border-color:#b69153;box-shadow:0 3px 14px #087b9117;outline-offset:2px}',
       '.pelak-platform-choice strong{font-size:14px;line-height:1.5}.pelak-platform-choice small{font-size:11px;line-height:1.6;color:#52687d}',
-      '.pelak-platform-icon{width:31px;height:31px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#122f4d}',
+      '.pelak-platform-icon{width:31px;height:31px;display:inline-flex;align-items:center;justify-content:center;flex:none;color:#16525e}',
       '.pelak-platform-icon svg{display:block;width:100%;height:100%}',
       '#apps .app-actions{display:block!important;max-width:610px}',
       '#pelakPlatformFooter{margin:19px 0 16px;padding-top:14px;border-top:1px solid #dae2ed}',
@@ -35,13 +35,13 @@
       '#pelakPlatformFooter .pelak-platform-choice{background:#f8fafc;min-height:91px}',
       '#pelakMenuItems .pelak-platform-submenu{display:grid;gap:5px;padding:7px 10px 13px;margin:0 6px 9px;border-radius:12px;background:#eef3f8;border:1px solid #dae4ef}',
       '#pelakMenuItems .pelak-platform-submenu[hidden]{display:none!important}',
-      '#pelakMenuItems .pelak-platform-submenu .pelak-platform-mini{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid #dde6ee;border-radius:10px;background:#fff;color:#0f2948;text-decoration:none!important;font:inherit;font-weight:700;font-size:13px;text-align:start;cursor:pointer;box-sizing:border-box}',
+      '#pelakMenuItems .pelak-platform-submenu .pelak-platform-mini{display:flex;align-items:center;gap:10px;width:100%;padding:10px 12px;border:1px solid #dde6ee;border-radius:10px;background:#fff;color:#124c58;text-decoration:none!important;font:inherit;font-weight:700;font-size:13px;text-align:start;cursor:pointer;box-sizing:border-box}',
       '#pelakMenuItems .pelak-platform-submenu .pelak-platform-icon{width:22px;height:22px}',
       '#pelakMenuItems button[data-target="apps"][aria-expanded="true"]{background:#e6edf5}',
-      '.pelak-ios-dialog{border:0;border-radius:16px;max-width:440px;width:calc(100% - 35px);box-sizing:border-box;padding:23px;color:#10233f;direction:rtl;box-shadow:0 20px 70px #061a3640}',
-      '.pelak-ios-dialog::backdrop{background:#09182a9c}',
+      '.pelak-ios-dialog{border:0;border-radius:16px;max-width:440px;width:calc(100% - 35px);box-sizing:border-box;padding:23px;color:#087b91;direction:rtl;box-shadow:0 20px 70px #07384240}',
+      '.pelak-ios-dialog::backdrop{background:#0b2d339c}',
       '.pelak-ios-dialog h3{font-size:18px;margin:0 0 12px}.pelak-ios-dialog p{font-size:14px;line-height:2;margin:0 0 15px}',
-      '.pelak-ios-dialog button{border:1px solid #10233f;border-radius:10px;background:#10233f;color:white;padding:10px 20px;font:inherit;cursor:pointer}',
+      '.pelak-ios-dialog button{border:1px solid #087b91;border-radius:10px;background:#087b91;color:white;padding:10px 20px;font:inherit;cursor:pointer}',
       '@media(max-width:600px){.pelak-platform-grid{gap:6px}.pelak-platform-choice{padding:10px 4px;min-height:105px;border-radius:11px}.pelak-platform-choice strong{font-size:12px}.pelak-platform-choice small{font-size:10px}.pelak-platform-icon{width:27px;height:27px}}'
     ].join('\n');
     document.head.appendChild(style);
@@ -94,8 +94,8 @@
     const mobileShell=()=>document.documentElement.classList.contains('pelak-pwa-mode');
     const updateBar=document.createElement('div');updateBar.id='pelakWebUpdateBar';updateBar.setAttribute('role','status');
     updateBar.dataset.pelakUserText='1';
-    updateBar.style.cssText='display:none;position:relative;width:100%;box-sizing:border-box;max-width:520px;margin:12px auto;background:#10233f;color:#fff;border-radius:13px;padding:10px;text-align:center;line-height:1.6';
-    updateBar.innerHTML='<strong id="pelakWebUpdateText" style="display:block"></strong><small id="pelakWebUpdatePath" style="display:block;margin:4px 0 8px"></small><button type="button" id="pelakWebReload" style="background:#c9a158;color:#10233f;border:0;border-radius:8px;padding:7px 12px;min-height:44px;font:inherit;font-weight:bold;cursor:pointer"></button> <button type="button" id="pelakWebDismiss" style="background:none;color:#fff;border:1px solid #ffffff80;border-radius:8px;min-height:44px;padding:6px 12px;font:inherit;cursor:pointer"></button>';
+    updateBar.style.cssText='display:none;position:relative;width:100%;box-sizing:border-box;max-width:520px;margin:12px auto;background:#087b91;color:#fff;border-radius:13px;padding:10px;text-align:center;line-height:1.6';
+    updateBar.innerHTML='<strong id="pelakWebUpdateText" style="display:block"></strong><small id="pelakWebUpdatePath" style="display:block;margin:4px 0 8px"></small><button type="button" id="pelakWebReload" style="background:#c9a158;color:#087b91;border:0;border-radius:8px;padding:7px 12px;min-height:44px;font:inherit;font-weight:bold;cursor:pointer"></button> <button type="button" id="pelakWebDismiss" style="background:none;color:#fff;border:1px solid #ffffff80;border-radius:8px;min-height:44px;padding:6px 12px;font:inherit;cursor:pointer"></button>';
     footerBox.append(updateBar);
     const updateButton=document.createElement('button');updateButton.type='button';
     updateButton.style.cssText='margin:12px auto;display:block;border:1px solid #b69153;border-radius:10px;padding:9px 14px;background:transparent;color:inherit;font:inherit;cursor:pointer';

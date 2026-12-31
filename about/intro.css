@@ -1,7 +1,7 @@
 :root {
   color-scheme: light;
   --pelak-paper: #FFFFFF;
-  --pelak-navy: #11243D;
+  --pelak-navy: #0b6174;
   --pelak-muted: #52657a;
   --pelak-border: #e4e9ef;
   --pelak-green: #1b6e3d;
@@ -14,10 +14,10 @@ a:focus-visible { outline:3px solid #177b48; outline-offset:3px; }
 .icon-library { position:absolute; width:0; height:0; overflow:hidden; }
 .skip { position:absolute; z-index:20; inset-block-start:-100px; inset-inline-start:1rem; background:#fff; padding:10px; }
 .skip:focus { inset-block-start:5px; }
-.intro-header { background:#fff; color:#26384a; border-bottom:1px solid #e6eaed; border-radius:0 0 13px 13px; padding-top:env(safe-area-inset-top,0px); }
+.intro-header { background:#fff; color:#2e535a; border-bottom:1px solid #e6eaed; border-radius:0 0 13px 13px; padding-top:env(safe-area-inset-top,0px); }
 .header-inner { max-width:760px; margin:auto; min-height:44px; display:grid; grid-template-columns:1fr 132px 1fr; align-items:center; gap:8px; padding:2px 7px; }
 .brand { grid-column:2; grid-row:1; display:inline-flex; min-height:44px; align-items:center; justify-content:center; }
-.brand img { display:block; width:128px; height:auto; max-width:100%; max-height:30px; object-fit:contain; background:#111719; border-radius:5px; padding:3px 6px; }
+.brand img { display:block; width:128px; height:auto; max-width:100%; max-height:30px; object-fit:contain; background:#087b91; border-radius:5px; padding:3px 6px; }
 .header-back { grid-column:3; grid-row:1; justify-self:end; text-decoration:none; display:inline-flex; align-items:center; justify-content:center; gap:2px; min-height:44px; padding:4px 0; font-size:12px; font-weight:700; white-space:nowrap; }
 .header-back:focus-visible { outline-color:#177b48; }
 main { max-width:1100px; margin:auto; padding:18px 28px 34px; }
@@ -32,18 +32,18 @@ h1 { margin:5px 0 10px; line-height:1.55; font-size:clamp(25px,4vw,36px); letter
 .section-title p { font-size:13px; margin:3px 0 0; color:var(--pelak-muted); }
 .tile-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; }
 .category-grid { grid-template-columns:repeat(3,minmax(0,1fr)); }
-.feature-tile { --tone:#F0F1F4; --accent:#40536a; position:relative; min-width:0; border-radius:12px; border:1px solid #dfe6ea; border:1px solid color-mix(in srgb,var(--accent) 17%,transparent); background:var(--tone); color:var(--pelak-navy); padding:14px; text-decoration:none; display:flex; flex-direction:column; align-items:flex-start; gap:5px; }
+.feature-tile { --tone:#F0F1F4; --accent:#3f646b; position:relative; min-width:0; border-radius:12px; border:1px solid #dfe6ea; border:1px solid color-mix(in srgb,var(--accent) 17%,transparent); background:var(--tone); color:var(--pelak-navy); padding:14px; text-decoration:none; display:flex; flex-direction:column; align-items:flex-start; gap:5px; }
 .feature-tile.tone-green { --tone:#E8F5E9; --accent:#207748; }
-.feature-tile.tone-blue { --tone:#E8F0FE; --accent:#315ea2; }
+.feature-tile.tone-blue { --tone:#E8F0FE; --accent:#2c8192; }
 .feature-tile.tone-orange { --tone:#FFF3E0; --accent:#9a5004; }
 .feature-tile.tone-purple { --tone:#F3E8FF; --accent:#7252ab; }
 .feature-tile.tone-red { --tone:#FCE8E8; --accent:#a23643; }
 .feature-tile.tone-teal { --tone:#E0F5F5; --accent:#106f70; }
-.feature-tile.tone-gray { --tone:#F0F1F4; --accent:#40536a; }
+.feature-tile.tone-gray { --tone:#F0F1F4; --accent:#3f646b; }
 .icon-bubble { width:52px; height:52px; display:grid; place-items:center; border-radius:12px; background:#ffffffaf; color:var(--accent); margin-bottom:2px; }
 .tile-icon { width:32px; height:32px; stroke:currentColor; stroke-width:1.65; stroke-linecap:round; stroke-linejoin:round; fill:none; }
 .feature-tile h3 { font-size:15px; font-weight:800; line-height:1.55; margin:0; }
-.feature-tile p { font-size:13px; line-height:1.8; margin:2px 0 4px; color:#42566e; }
+.feature-tile p { font-size:13px; line-height:1.8; margin:2px 0 4px; color:#41676f; }
 .tile-cta,.tile-links { margin-block-start:auto; }
 .tile-cta,.tile-links a { color:var(--accent); font-size:12px; font-weight:750; display:flex; align-items:center; justify-content:space-between; gap:4px; min-height:30px; text-decoration:none; }
 .tile-cta { width:100%; }
