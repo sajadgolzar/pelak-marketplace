@@ -155,7 +155,9 @@
     "status": "sent"
   },
   "2026-12-31:imports": {
-    "status": "attempting"
+    "message_id": 54,
+    "rows": 305,
+    "status": "sent"
   },
   "2026-12-31:local": {
     "message_id": 53,
