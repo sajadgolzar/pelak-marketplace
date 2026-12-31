@@ -7,11 +7,11 @@ const categories={fraud:'کلاهبرداری یا درخواست پول مشک�
 const labels={open:'در انتظار بررسی',reviewed:'بررسی‌شده',dismissed:'بسته‌شده'};
 const css=node('style');css.textContent=[
 '.pelak-report-overlay[hidden],#pelakOwnerReportsPanel[hidden],#pelakOwnerReportsToggle[hidden]{display:none!important}',
-'.pelak-report-overlay{position:fixed;inset:0;z-index:150500;background:#0a1735c7;display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto}',
-'.pelak-report-dialog{width:min(550px,100%);max-height:90dvh;overflow:auto;background:#fff;border-radius:17px;padding:17px;direction:rtl;color:#122945;line-height:1.8}',
+'.pelak-report-overlay{position:fixed;inset:0;z-index:150500;background:#0c3841c7;display:flex;align-items:center;justify-content:center;padding:12px;overflow:auto}',
+'.pelak-report-dialog{width:min(550px,100%);max-height:90dvh;overflow:auto;background:#fff;border-radius:17px;padding:17px;direction:rtl;color:#164a54;line-height:1.8}',
 '.pelak-report-dialog .head{display:flex;align-items:center;justify-content:space-between;gap:10px}',
 '.pelak-report-dialog h3{margin:0}.pelak-report-dialog label{display:block;font-size:13px;font-weight:600;margin-top:10px}',
-'.pelak-report-dialog select,.pelak-report-dialog textarea{display:block;width:100%;font:inherit;padding:9px;border:1px solid #bac9d9;border-radius:9px;margin:5px 0;background:white;color:#122945}',
+'.pelak-report-dialog select,.pelak-report-dialog textarea{display:block;width:100%;font:inherit;padding:9px;border:1px solid #bac9d9;border-radius:9px;margin:5px 0;background:white;color:#164a54}',
 '.pelak-report-dialog textarea{min-height:110px;resize:vertical}.pelak-report-hint{font-size:12px;color:#68798d;line-height:1.8}',
 '.pelak-report-buttons{display:flex;gap:10px;flex-wrap:wrap;justify-content:space-between;margin-top:12px}',
 '.pelak-listing-report-action{display:flex;gap:8px;padding:0 13px 12px}.pelak-listing-report-action button{font-size:12px;min-height:38px}',

@@ -35,7 +35,7 @@ export async function mountStreetPointMap(root,{center,initialPoint,read,pointSe
  controls.append(alt);
  panel.append(controls,mapEl,...(interactive?[done]:[]),status,credit);root.replaceChildren(panel);map.invalidateSize();
  const pinSvg='<svg xmlns="http://www.w3.org/2000/svg" width="34" height="42" viewBox="0 0 34 42" aria-hidden="true"><path fill="#147348" stroke="#fff" stroke-width="2.5" stroke-linejoin="round" d="M17 40C13 34 3 23 3 17a14 14 0 1 1 28 0c0 6-10 17-14 23Z"/><circle cx="17" cy="16" r="5" fill="#fff"/></svg>';
- const pin=make('div');pin.className='pelak-street-center-pin';pin.setAttribute('aria-hidden','true');pin.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);width:34px;height:42px;z-index:650;pointer-events:none;filter:drop-shadow(0 2px 3px #10233f55)';pin.innerHTML=pinSvg;if(!displayPoint)mapEl.append(pin);
+ const pin=make('div');pin.className='pelak-street-center-pin';pin.setAttribute('aria-hidden','true');pin.style.cssText='position:absolute;left:50%;top:50%;transform:translate(-50%,-100%);width:34px;height:42px;z-index:650;pointer-events:none;filter:drop-shadow(0 2px 3px #087b9155)';pin.innerHTML=pinSvg;if(!displayPoint)mapEl.append(pin);
  if(displayPoint&&picked)marker=leafletMarker([picked.latitude,picked.longitude],{icon:divIcon({className:'pelak-street-published-pin',html:pinSvg,iconSize:[34,42],iconAnchor:[17,42]}),interactive:false,keyboard:false}).addTo(map);
  function cancelGPS(){gpsEpoch++;gpsPending=null;clearTimeout(gpsTimer);locate.disabled=false;}
  function locateDevice(){

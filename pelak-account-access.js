@@ -29,7 +29,7 @@
     search.placeholder = 'جست‌وجوی ایمیل یا شماره';
     search.setAttribute('aria-label','جست‌وجوی ایمیل یا شماره');
     search.setAttribute('enterkeyhint','search'); search.autocomplete = 'off';
-    search.style.cssText = 'box-sizing:border-box;width:100%;margin:4px 0 8px;padding:10px 12px;min-height:44px;border:1px solid #cbd6e3;border-radius:10px;font:inherit;color:#10233f;background:#fff';
+    search.style.cssText = 'box-sizing:border-box;width:100%;margin:4px 0 8px;padding:10px 12px;min-height:44px;border:1px solid #cbd6e3;border-radius:10px;font:inherit;color:#087b91;background:#fff';
     const select = node('select');
     select.setAttribute('aria-label', 'مسیر ورود');
     for (const [value, label] of [['', 'همهٔ مسیرها'], ...Object.entries(labels)]) {

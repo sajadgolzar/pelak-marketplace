@@ -26,7 +26,7 @@ SERIES = (
     ('toyota-corolla', 'تویوتا', 'کرولا', 'هیبرید موتور 1800 الیت', 2026, 'تویوتا کرولا هیبرید ۱۸۰۰ الیت'),
 )
 FA = str.maketrans('0123456789,.', '۰۱۲۳۴۵۶۷۸۹٬٫')
-CSS = '.weekly-kicker{color:#486486;font-weight:700}.weekly-title{margin-bottom:8px}.weekly-meta{color:#46596c}.weekly-summary{background:#edf4fb;border:1px solid #d5e4f2;border-radius:14px;padding:12px 16px}.weekly-table table{min-width:0;width:100%}.weekly-table td,.weekly-table th{vertical-align:top}.weekly-table th a{color:inherit}.weekly-money{white-space:nowrap;direction:ltr;unicode-bidi:isolate}.weekly-up{color:#9e2525}.weekly-down{color:#1c603e}@media(max-width:600px){.weekly-table table{font-size:12px}.weekly-table th,.weekly-table td{padding:7px 4px;overflow-wrap:anywhere}.weekly-money{white-space:normal}}'
+CSS = '.weekly-kicker{color:#487c86;font-weight:700}.weekly-title{margin-bottom:8px}.weekly-meta{color:#46596c}.weekly-summary{background:#edf4fb;border:1px solid #d5e4f2;border-radius:14px;padding:12px 16px}.weekly-table table{min-width:0;width:100%}.weekly-table td,.weekly-table th{vertical-align:top}.weekly-table th a{color:inherit}.weekly-money{white-space:nowrap;direction:ltr;unicode-bidi:isolate}.weekly-up{color:#9e2525}.weekly-down{color:#1c603e}@media(max-width:600px){.weekly-table table{font-size:12px}.weekly-table th,.weekly-table td{padding:7px 4px;overflow-wrap:anywhere}.weekly-money{white-space:normal}}'
 
 def local_date(value):
     dt = datetime.fromisoformat(value)

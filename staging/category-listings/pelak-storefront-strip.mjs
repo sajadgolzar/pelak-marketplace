@@ -5,18 +5,18 @@ const fallbackGlyph='M4 11v9h16v-9M3 7l2-3h14l2 3v4h-2a2 2 0 0 1-3-1 2 2 0 0 1-4
    One style also applies to standalone public category pages; no changes to the vehicle strip. */
 const css=`
 .pelak-real-category-banner:empty{display:none!important}
-.pelak-real-category-banner{direction:rtl;box-sizing:border-box;min-width:0;min-height:49px;margin:4px auto;background:#f4f7fb;color:#142942;border-bottom:1px solid #dfe7f1}
+.pelak-real-category-banner{direction:rtl;box-sizing:border-box;min-width:0;min-height:49px;margin:4px auto;background:#f4f7fb;color:#184751;border-bottom:1px solid #dfe7f1}
 #pelakRealCategoryHost>.pelak-real-category-banner{margin-inline:-8px}.pelak-standalone-shell main>.pelak-real-category-banner{margin-inline:-10px}
 .pelak-real-store-inner{box-sizing:border-box;min-width:0;width:calc(100% - 24px);max-width:1120px;margin:auto;padding-block:0;padding-inline:0}
 .pelak-real-store-track{min-width:0;display:flex;gap:6px;overflow-x:auto;overscroll-behavior-inline:contain;scrollbar-width:thin;padding:2px;box-sizing:border-box}
-.pelak-real-store-track>button.pelak-real-store-pill{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;min-height:44px;min-width:0;max-width:100%;width:auto;flex:0 0 clamp(152px,23%,210px);padding:2px 8px;margin:0;border:1px solid var(--p3-line,#d5dfe9);border-radius:10px;background:#fff;color:#142942;text-decoration:none;font-family:inherit;font-size:12px;font-weight:600;line-height:normal;cursor:pointer;gap:0}
+.pelak-real-store-track>button.pelak-real-store-pill{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;min-height:44px;min-width:0;max-width:100%;width:auto;flex:0 0 clamp(152px,23%,210px);padding:2px 8px;margin:0;border:1px solid var(--p3-line,#d5dfe9);border-radius:10px;background:#fff;color:#184751;text-decoration:none;font-family:inherit;font-size:12px;font-weight:600;line-height:normal;cursor:pointer;gap:0}
 .pelak-real-store-track .pelak-real-store-avatar{flex:0 0 28px;inline-size:28px;block-size:28px;margin-inline-end:6px;display:grid;place-items:center;border-radius:50%;overflow:hidden;background:#e5edf8}
-.pelak-real-store-track .pelak-real-store-avatar svg{inline-size:16px;block-size:16px;fill:none;stroke:#425e84;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.pelak-real-store-track .pelak-real-store-avatar svg{inline-size:16px;block-size:16px;fill:none;stroke:#427984;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pelak-real-store-track .pelak-real-store-avatar img:not([hidden]){display:block;inline-size:28px;block-size:28px;object-fit:cover}
 .pelak-real-store-track .pelak-real-store-avatar img[hidden]{display:none!important}
-.pelak-real-store-track small{flex-shrink:0;max-width:37%;border-inline-start:1px solid #dfe7f1;padding-inline-start:5px;margin-inline-start:5px;color:#4b617b;font-size:11px}
+.pelak-real-store-track small{flex-shrink:0;max-width:37%;border-inline-start:1px solid #dfe7f1;padding-inline-start:5px;margin-inline-start:5px;color:#49747d;font-size:11px}
 .pelak-real-store-track bdi,.pelak-real-store-track small{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;min-width:0}
-.pelak-real-store-track :focus-visible{outline:2px solid #1d5baa;outline-offset:-2px}
+.pelak-real-store-track :focus-visible{outline:2px solid #198094;outline-offset:-2px}
 @media(max-width:760px){.pelak-real-store-track>button.pelak-real-store-pill{flex-basis:clamp(155px,48%,185px)}}
 `;
 const eligibleKinds=new Set(['property','business','motor','parts']);

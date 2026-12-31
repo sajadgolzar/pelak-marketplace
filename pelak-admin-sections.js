@@ -60,14 +60,14 @@
    statusButtons.push(button);listingTabs.append(button);
   }
   const listingStyle=document.createElement('style');
-  listingStyle.textContent='#pelakListingStatusTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#pelakListingStatusTabs button[aria-pressed="true"]{background:#10233f;color:#fff;border-color:#10233f}';
+  listingStyle.textContent='#pelakListingStatusTabs{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}#pelakListingStatusTabs button[aria-pressed="true"]{background:#087b91;color:#fff;border-color:#087b91}';
   document.head.append(listingStyle);
   const pendingEdits=document.createElement('div');pendingEdits.id='pelakAdminPendingRevisions';pendingEdits.hidden=true;
   const draftArea=document.createElement('section');draftArea.id='pelakUnifiedDrafts';draftArea.hidden=true;
   const propertyDetails=document.createElement('details');propertyDetails.id='pelakDraftProperty';
   const propertySummary=document.createElement('summary');propertySummary.textContent='🏠 املاک · پیش‌نویس خصوصی';propertyDetails.append(propertySummary);
   draftArea.append(propertyDetails);
-  const draftStyle=document.createElement('style');draftStyle.textContent='#pelakUnifiedDrafts[hidden],#pelakDraftProperty[hidden]{display:none!important}#pelakDraftProperty{border:1px solid #d6e0eb;border-radius:12px;padding:10px;margin:12px 0;background:#f7f9fc}#pelakDraftProperty summary{cursor:pointer;font-weight:750;color:#16304d}';
+  const draftStyle=document.createElement('style');draftStyle.textContent='#pelakUnifiedDrafts[hidden],#pelakDraftProperty[hidden]{display:none!important}#pelakDraftProperty{border:1px solid #d6e0eb;border-radius:12px;padding:10px;margin:12px 0;background:#f7f9fc}#pelakDraftProperty summary{cursor:pointer;font-weight:750;color:#1b535e}';
   document.head.append(draftStyle);
   panes.listings.append(listingTabs,draftArea,stats,pendingEdits,filter,listing);
   panes.access.append(owner);
@@ -204,7 +204,7 @@
    '.pelak-admin-pending-count[data-state="clear"]{background:#e5f3ed;color:#225a44}'+
    '#pelakAdminPendingCategoryTabs:not([hidden]){display:flex;gap:6px;overflow-x:auto;padding:3px 1px 9px;margin:6px 0;max-width:100%}'+
    '#pelakAdminPendingCategoryTabs[hidden],.pelak-counted-category-select{display:none!important}'+
-   '#pelakAdminPendingCategoryTabs button{flex:none;white-space:nowrap;min-height:44px}#pelakAdminPendingCategoryTabs button[aria-pressed="true"]{background:#10233f;color:#fff;border-color:#10233f}';
+   '#pelakAdminPendingCategoryTabs button{flex:none;white-space:nowrap;min-height:44px}#pelakAdminPendingCategoryTabs button[aria-pressed="true"]{background:#087b91;color:#fff;border-color:#087b91}';
   document.head.append(countStyle);
 
   const reviewNames={
@@ -269,8 +269,8 @@
   prevStore.type=nextStore.type='button';prevStore.disabled=nextStore.disabled=true;pageBar.append(prevStore,nextStore);
   storefrontArea.append(storeHeading,storeControls,storeNotice,storeRows,pageBar);
   const businessStyle=storeEl('style');
-  businessStyle.textContent='#pelakBusinessReviewTabs{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 16px}#pelakBusinessReviewTabs button{flex:1 1 124px;min-height:44px;font:inherit;font-weight:700}#pelakBusinessReviewTabs button[aria-pressed=true]{background:#10233f;color:#fff;border-color:#10233f}#pelakAdminStorefrontReview[hidden],[data-pelak-showroom-area][hidden]{display:none!important}.pelak-storefront-page{display:flex;gap:8px;justify-content:space-between;margin-top:12px}#pelakAdminStorefrontReview article{overflow-wrap:anywhere}#pelakAdminStorefrontReview select{max-width:100%;min-height:44px}';
-  businessStyle.textContent+='#pelakBusinessReviewTabs button[hidden]{display:none!important}#pelakBusinessRecords{border:1px solid #d6e0eb;border-radius:12px;padding:12px;margin:12px 0;background:#f7f9fc}#pelakBusinessRecords>summary{cursor:pointer;font-weight:750;color:#16304d}';
+  businessStyle.textContent='#pelakBusinessReviewTabs{display:flex;flex-wrap:wrap;gap:7px;margin:10px 0 16px}#pelakBusinessReviewTabs button{flex:1 1 124px;min-height:44px;font:inherit;font-weight:700}#pelakBusinessReviewTabs button[aria-pressed=true]{background:#087b91;color:#fff;border-color:#087b91}#pelakAdminStorefrontReview[hidden],[data-pelak-showroom-area][hidden]{display:none!important}.pelak-storefront-page{display:flex;gap:8px;justify-content:space-between;margin-top:12px}#pelakAdminStorefrontReview article{overflow-wrap:anywhere}#pelakAdminStorefrontReview select{max-width:100%;min-height:44px}';
+  businessStyle.textContent+='#pelakBusinessReviewTabs button[hidden]{display:none!important}#pelakBusinessRecords{border:1px solid #d6e0eb;border-radius:12px;padding:12px;margin:12px 0;background:#f7f9fc}#pelakBusinessRecords>summary{cursor:pointer;font-weight:750;color:#1b535e}';
   showroomArea.dataset.pelakShowroomArea='1';
   document.head.append(businessStyle);
   function paintBusinessTabs(){
@@ -647,7 +647,7 @@
   function requestShowroomDelete(name){
    return new Promise(resolve=>{
     const dlg=el('dialog','pelak-admin-showroom-delete-dialog');dlg.dir='rtl';
-    dlg.style.cssText='max-width:min(90vw,540px);padding:16px;border:1px solid #dfe4ec;border-radius:12px;color:#10233f;background:#fff';
+    dlg.style.cssText='max-width:min(90vw,540px);padding:16px;border:1px solid #dfe4ec;border-radius:12px;color:#087b91;background:#fff';
     dlg.setAttribute('aria-labelledby','pelakShowroomDeleteHeading');
     const heading=el('h3','','حذف دائمی «'+name+'»');heading.id='pelakShowroomDeleteHeading';
     const detail=el('p','','فقط پروفایل نمایشگاه حذف می‌شود؛ آگهی‌های حساب حذف نمی‌شوند. حساب کاربر هم محفوظ است. عکس‌های آپلودشده یا سوابق وابسته ممکن است مانع حذف شوند.');
@@ -713,7 +713,7 @@
   const removalHint=document.createElement('p');removalHint.className='hint';removalHint.textContent='درخواست‌های حذف آگهی‌ها، فروشگاه‌ها و نمایشگاه‌ها؛ موارد منتشرشده پس از درخواست از نمایش عمومی خارج می‌شوند. سوابق غیرخودرو و فروشگاه‌ها از زمان فعال‌سازی ثبت می‌شوند.';
   const removalRefresh=document.createElement('button');removalRefresh.type='button';removalRefresh.className='btn outline mini';removalRefresh.textContent='به‌روزرسانی';removalRefresh.onclick=()=>void loadRemovals(true);
   removalBody.append(removalHint,removalRefresh,removalNotice,removalGrid,removalPaging);panes.removals.append(removalBody);
-  const removalStyle=document.createElement('style');removalStyle.textContent='.pelak-removal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}.pelak-removal-grid article{border:1px solid #d6e0eb;background:#fff;border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}.pelak-removal-grid article p{margin:5px 0;color:#526174;font-size:.88rem}.pelak-removal-history button{min-height:44px}.pelak-removal-grid strong{display:block;color:#10233f}';document.head.append(removalStyle);
+  const removalStyle=document.createElement('style');removalStyle.textContent='.pelak-removal-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:8px}.pelak-removal-grid article{border:1px solid #d6e0eb;background:#fff;border-radius:12px;padding:12px;min-width:0;overflow-wrap:anywhere}.pelak-removal-grid article p{margin:5px 0;color:#526174;font-size:.88rem}.pelak-removal-history button{min-height:44px}.pelak-removal-grid strong{display:block;color:#087b91}';document.head.append(removalStyle);
   const removalLabels={services:'خدمات / کالا',car_wanted:'درخواست خرید خودرو',motor:'موتورسیکلت',parts:'لوازم یدکی',property:'املاک',stay:'اقامت',newspaper:'روزنامه',jobs:'فرصت‌های شغلی',lost_items:'گمشده و پیداشده',lost_documents:'مدارک مفقودی',roommates:'هم‌خانه',other:'سایر'};
   const removalStatus={hidden:'از نمایش عمومی خارج',published:'دوباره منتشر شده',approved:'دوباره تأییدشده',returned:'از نمایش خارج / قابل ویرایش',archived:'بایگانی‌شده',draft:'پیش‌نویس',pending:'در انتظار بررسی مجدد',sold:'فروخته‌شده / تکمیل‌شده'};
   let removalEpoch=0,removalBefore=null,removalBusy=false;

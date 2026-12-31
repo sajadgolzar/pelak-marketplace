@@ -70,7 +70,7 @@ function render(row,owner,live,list,refresh){
     canvas.width=Math.round(im.width*scale);canvas.height=Math.round(im.height*scale);canvas.style.cssText='max-width:100%;touch-action:none';
     const ctx=canvas.getContext('2d');let start=null,mask=null;
     const pos=e=>{const r=canvas.getBoundingClientRect();return [Math.max(0,Math.min(canvas.width,(e.clientX-r.left)*canvas.width/r.width)),Math.max(0,Math.min(canvas.height,(e.clientY-r.top)*canvas.height/r.height))];};
-    function paint(){ctx.drawImage(im,0,0,canvas.width,canvas.height);if(mask){ctx.fillStyle='#172638';ctx.fillRect(...mask);}}
+    function paint(){ctx.drawImage(im,0,0,canvas.width,canvas.height);if(mask){ctx.fillStyle='#1c3e44';ctx.fillRect(...mask);}}
     canvas.onpointerdown=e=>{start=pos(e);canvas.setPointerCapture(e.pointerId);};
     canvas.onpointerup=e=>{if(!start)return;const end=pos(e);mask=[Math.min(start[0],end[0]),Math.min(start[1],end[1]),Math.abs(end[0]-start[0]),Math.abs(end[1]-start[1])];start=null;paint();};
     const saveCopy=btn('ذخیرهٔ نسخهٔ بررسی‌شده',async()=>{

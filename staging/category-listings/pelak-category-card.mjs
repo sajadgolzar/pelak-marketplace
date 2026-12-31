@@ -58,36 +58,36 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
  const goods=category==='services'&&!store&&marketGroupForRow(row)==='goods',categoryName=goods?'کالا و محصولات':names[category],wantedName=category==='services'?(goods?'درخواست خرید کالا':'درخواست خدمات'):'درخواست خرید';
  if(!document.getElementById('pelak-category-card-style')){
  const style=el('style');style.id='pelak-category-card-style';style.textContent=`
-.pelak-category-card{direction:rtl;min-width:0;display:flex;flex-direction:column;background:#fff;border:1px solid #dfe6ee;border-radius:17px;overflow:hidden;padding:0!important;color:#10233f;font:inherit;box-shadow:0 6px 18px #10233f0a;text-align:right}
+.pelak-category-card{direction:rtl;min-width:0;display:flex;flex-direction:column;background:#fff;border:1px solid #dfe6ee;border-radius:17px;overflow:hidden;padding:0!important;color:#087b91;font:inherit;box-shadow:0 6px 18px #087b910a;text-align:right}
 .pelak-category-card [hidden]{display:none!important}
 .pelak-category-card-media{position:relative;display:grid;place-items:center;aspect-ratio:16/10;max-height:270px;overflow:hidden;background:#eaf0f6;touch-action:pan-y;isolation:isolate}
 .pelak-category-card-media.pelak-gallery-gesture{touch-action:pan-y pinch-zoom;cursor:grab;user-select:none;-webkit-user-select:none}.pelak-category-card-media.pelak-gallery-gesture:focus-visible{outline:2px solid #16836b;outline-offset:-3px}
 .pelak-category-card-media img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
 .pelak-category-card--art .pelak-category-card-media img,.pelak-category-card--store .pelak-category-card-media img{object-fit:contain}
-.pelak-category-card-fallback{height:100%;display:grid;place-content:center;justify-items:center;gap:7px;color:#49627f;font-weight:700;font-size:13px}
+.pelak-category-card-fallback{height:100%;display:grid;place-content:center;justify-items:center;gap:7px;color:#49767f;font-weight:700;font-size:13px}
 .pelak-category-card-fallback svg{width:44px;height:44px;fill:none;stroke:currentColor;stroke-width:1.55;stroke-linecap:round;stroke-linejoin:round}
 .pelak-category-card-copy{padding:12px 14px}
 .pelak-category-card-copy h3{margin:0 0 4px;font-size:17px;line-height:1.55;font-weight:850;overflow-wrap:anywhere}
 .pelak-category-card-copy p{margin:3px 0;color:#51657e;font-size:13px;overflow-wrap:anywhere}
-.pelak-category-card-copy strong{display:block;color:#10233f;margin-top:8px;font-size:clamp(16px,4vw,20px)}
+.pelak-category-card-copy strong{display:block;color:#087b91;margin-top:8px;font-size:clamp(16px,4vw,20px)}
 .pelak-category-card-copy time{display:block;color:#68778a;font-size:12px;margin-top:5px}
 .pelak-category-car-chips{display:flex;flex-wrap:wrap;gap:4px;margin:6px 0}
 .pelak-category-car-chips span{background:#edf2f7;border-radius:8px;padding:3px 6px;font-size:12px;color:#51657e}
 .pelak-category-card-actions{display:flex;gap:8px;flex-wrap:wrap;border-top:1px solid #e6edf2;padding:10px 12px;margin-top:auto;grid-column:1/-1;background:#f8fafc}
 .pelak-category-card-actions:empty{display:none}
-.pelak-category-card-actions>:is(a,button){min-height:44px;min-width:0;background:#edf2f7;color:#193450;text-decoration:none;border:0;border-radius:10px;font:inherit;font-weight:800;font-size:13px;padding:8px;display:grid;place-items:center;flex:1}
+.pelak-category-card-actions>:is(a,button){min-height:44px;min-width:0;background:#edf2f7;color:#175466;text-decoration:none;border:0;border-radius:10px;font:inherit;font-weight:800;font-size:13px;padding:8px;display:grid;place-items:center;flex:1}
 .pelak-category-card-actions>input,.pelak-category-detail-menu>input{width:100%;box-sizing:border-box;min-width:0}
-.pelak-category-card .pelak-card-count{position:absolute;bottom:9px;left:9px;background:#10233fe6;color:#fff;padding:4px 9px;border-radius:12px;z-index:2;font-size:12px;line-height:1.4}
-.pelak-category-photo-status{position:absolute;bottom:9px;right:9px;max-width:70%;border:0;border-radius:10px;padding:5px 9px;background:#10233fee;color:#fff;font:inherit;font-size:12px;z-index:2}
-.pelak-category-dialog{direction:rtl;box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(760px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;border:1px solid #dfe6ee;border-radius:17px;background:#fff;color:#10233f;padding:12px;box-shadow:0 20px 70px #10233f55;font:inherit;text-align:right}
-.pelak-category-dialog::backdrop{background:#10233f99}
+.pelak-category-card .pelak-card-count{position:absolute;bottom:9px;left:9px;background:#087b91e6;color:#fff;padding:4px 9px;border-radius:12px;z-index:2;font-size:12px;line-height:1.4}
+.pelak-category-photo-status{position:absolute;bottom:9px;right:9px;max-width:70%;border:0;border-radius:10px;padding:5px 9px;background:#087b91ee;color:#fff;font:inherit;font-size:12px;z-index:2}
+.pelak-category-dialog{direction:rtl;box-sizing:border-box;position:fixed;inset:0;margin:auto;width:min(760px,calc(100% - 24px));max-width:calc(100% - 24px);max-height:calc(100vh - 24px);max-height:calc(100dvh - 24px);overflow:auto;overscroll-behavior:contain;border:1px solid #dfe6ee;border-radius:17px;background:#fff;color:#087b91;padding:12px;box-shadow:0 20px 70px #087b9155;font:inherit;text-align:right}
+.pelak-category-dialog::backdrop{background:#087b9199}
 .pelak-category-detail-bar{position:sticky;top:0;display:flex;gap:8px;align-items:center;background:white;padding:2px 0 12px;z-index:5}
 .pelak-category-detail-bar h2{flex:1;min-width:0;margin:0;font-size:clamp(17px,4.6vw,22px);font-weight:850;line-height:1.5;overflow-wrap:anywhere}
-.pelak-category-detail-bar .pelak-category-detail-close,.pelak-category-detail-more>summary{box-sizing:border-box;display:grid;place-items:center;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;border:1px solid #dfe6ee;border-radius:11px;background:#f8fafc;color:#173451;font:inherit;font-size:25px;padding:0;cursor:pointer;line-height:1;list-style:none}
+.pelak-category-detail-bar .pelak-category-detail-close,.pelak-category-detail-more>summary{box-sizing:border-box;display:grid;place-items:center;flex:0 0 44px;width:44px;min-width:44px;height:44px;min-height:44px;border:1px solid #dfe6ee;border-radius:11px;background:#f8fafc;color:#145365;font:inherit;font-size:25px;padding:0;cursor:pointer;line-height:1;list-style:none}
 .pelak-category-detail-more{position:relative;flex:0 0 44px}
 .pelak-category-detail-more summary::-webkit-details-marker,.pelak-category-contact summary::-webkit-details-marker{display:none}
-.pelak-category-detail-menu{display:grid;gap:4px;position:absolute;top:calc(100% + 6px);left:0;min-width:164px;max-width:calc(100vw - 48px);padding:6px;border:1px solid #dfe6ee;border-radius:12px;background:white;box-shadow:0 8px 26px #10233f24}
-.pelak-category-detail-menu>button{display:block;width:100%;height:auto;min-height:44px;border:0;border-radius:8px;padding:9px 12px;background:#f4f7fa;color:#10233f;font:inherit;font-size:14px;text-align:right;cursor:pointer}
+.pelak-category-detail-menu{display:grid;gap:4px;position:absolute;top:calc(100% + 6px);left:0;min-width:164px;max-width:calc(100vw - 48px);padding:6px;border:1px solid #dfe6ee;border-radius:12px;background:white;box-shadow:0 8px 26px #087b9124}
+.pelak-category-detail-menu>button{display:block;width:100%;height:auto;min-height:44px;border:0;border-radius:8px;padding:9px 12px;background:#f4f7fa;color:#087b91;font:inherit;font-size:14px;text-align:right;cursor:pointer}
 .pelak-category-card--full{display:block!important;border:0;box-shadow:none;background:white;border-radius:0;overflow:visible}
 .pelak-category-card--full .pelak-category-card-media{aspect-ratio:16/10;min-height:205px;max-height:440px;border-radius:15px}
 .pelak-category-card--full .pelak-category-card-media img{object-fit:contain}
@@ -104,7 +104,7 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
 .pelak-category-contact>summary{box-sizing:border-box;display:flex;justify-content:center;gap:9px;align-items:center;list-style:none;background:#16836b;color:white;padding:11px 12px;border-radius:11px;min-height:46px;font-weight:800;cursor:pointer}
 .pelak-category-contact>summary::after{content:'⌄';font-size:18px;line-height:1}.pelak-category-contact[open]>summary::after{transform:rotate(180deg)}
 .pelak-category-contact-choices{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;margin-top:8px}
-.pelak-category-contact-choices>a{display:flex;justify-content:center;align-items:center;gap:6px;min-height:46px;box-sizing:border-box;padding:9px 6px;border:1px solid #dce5ed;border-radius:10px;background:#f1f5f9;color:#173451;font-weight:800;font-size:14px;text-decoration:none!important}
+.pelak-category-contact-choices>a{display:flex;justify-content:center;align-items:center;gap:6px;min-height:46px;box-sizing:border-box;padding:9px 6px;border:1px solid #dce5ed;border-radius:10px;background:#f1f5f9;color:#145365;font-weight:800;font-size:14px;text-decoration:none!important}
 .pelak-category-contact-choices svg{width:19px;height:19px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
 .pelak-category-card:not(.pelak-category-card--full).pelak-category-card--no-media:not(.pelak-category-card--store){display:grid;grid-template-columns:100px minmax(0,1fr);align-items:start;padding:9px!important}
 .pelak-category-card:not(.pelak-category-card--full).pelak-category-card--no-media:not(.pelak-category-card--store) .pelak-category-card-media{width:100px;height:100px;border-radius:10px;aspect-ratio:1}
@@ -112,8 +112,8 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
 .pelak-category-card--store .pelak-store-share svg,.pelak-category-card--store .pelak-store-location svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8}
 .pelak-category-card--store .pelak-store-location svg{width:15px;height:15px;flex:none}
 .pelak-category-card--store .pelak-store-location{display:flex;align-items:center;gap:4px;color:#51657e;font-size:12px}
-.pelak-category-card--store .pelak-store-trade{font-size:13px;font-weight:650;color:#36516d}
-.pelak-category-card--store .pelak-store-count{color:#10496b;font-weight:750;font-size:13px}.pelak-category-card--store .pelak-store-count:empty{display:none}
+.pelak-category-card--store .pelak-store-trade{font-size:13px;font-weight:650;color:#36646d}
+.pelak-category-card--store .pelak-store-count{color:#147083;font-weight:750;font-size:13px}.pelak-category-card--store .pelak-store-count:empty{display:none}
 .pelak-category-card--store .pelak-category-share-note:not(:empty){flex-basis:100%}
 .pelak-paper-grid .pelak-category-card{width:100%}
 @media(max-width:720px){.pelak-category-catalog-grid,.pelak-paper-grid{grid-template-columns:minmax(0,1fr)!important}.pelak-category-card:not(.pelak-category-card--full){box-shadow:none}.pelak-category-card-copy h3{font-size:16px}.pelak-category-dialog{width:calc(100% - 16px);max-width:calc(100% - 16px);max-height:calc(100vh - 16px);max-height:calc(100dvh - 16px);padding:10px}.pelak-category-card--full .pelak-category-card-media{min-height:170px}.pelak-category-card--full.pelak-category-card--no-media .pelak-category-card-media{min-height:88px}}
@@ -121,15 +121,15 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
    Details retain the entire photo; the list uses the shared compact proportions. */
 .pelak-category-card--listing{border:1px solid #e1e7ee;border-radius:16px;box-shadow:none;box-sizing:border-box}
 .pelak-category-card--listing .pelak-category-card-copy{padding:10px 13px 8px}
-.pelak-category-card--listing .pelak-category-card-copy h3{font-weight:850;color:#10233f}
-.pelak-category-card--listing .pelak-category-card-copy strong{color:#0d3458;font-size:19px;font-variant-numeric:tabular-nums}
+.pelak-category-card--listing .pelak-category-card-copy h3{font-weight:850;color:#087b91}
+.pelak-category-card--listing .pelak-category-card-copy strong{color:#105c6b;font-size:19px;font-variant-numeric:tabular-nums}
 .pelak-category-card--listing .pelak-category-card-media{max-height:280px}
 .pelak-category-card .pelak-card-count{left:50%;bottom:8px;transform:translateX(-50%);font-size:11px;padding:3px 7px;white-space:nowrap}
 .pelak-category-card--listing .pelak-category-card-actions{padding:5px 10px 8px;background:#f8fafc;gap:6px;border-color:#e1e7ee}
 .pelak-category-card--listing .pelak-category-card-actions>.pelak-category-open{flex:1 0 100%;min-height:44px;background:#edf2f7;border-radius:10px;font-size:13px;font-weight:800}
 .pelak-category-card--listing .pelak-category-share-bar{display:flex;justify-content:flex-end;align-items:center;min-height:48px;grid-column:1/-1;border-top:1px solid #e8edf3;padding:2px 6px;background:#fff;margin-top:auto}
 .pelak-category-social-host:not([hidden]){min-width:0;flex:1;grid-column:1/-1}
-.pelak-category-share-bar>.pelak-category-share{display:grid;place-items:center;min-height:44px;min-width:44px;padding:8px;background:transparent;border:0;color:#10233f;cursor:pointer}
+.pelak-category-share-bar>.pelak-category-share{display:grid;place-items:center;min-height:44px;min-width:44px;padding:8px;background:transparent;border:0;color:#087b91;cursor:pointer}
 .pelak-category-share svg{width:23px;height:23px;stroke:currentColor;fill:none;stroke-width:1.75;stroke-linecap:round;stroke-linejoin:round}
 .pelak-category-share-bar input{flex:1;min-width:0;width:100%}.pelak-category-share-note{font-size:11px;color:#51657e;text-align:start}.pelak-category-share-note:empty{display:none}.pelak-category-chips span{max-width:100%;overflow-wrap:anywhere}
 .pelak-category-card--listing .pelak-category-chips{display:flex;flex-wrap:wrap;gap:3px;margin:5px 0}

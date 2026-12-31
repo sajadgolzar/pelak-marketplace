@@ -1,7 +1,7 @@
 /* Newspaper subcategories use the same compact, accessible design as PELAK's main tabs. */
 .pelak-paper-section {
   direction: rtl; min-width: 0; width: 100%; max-width: 1100px;
-  margin: 0 auto; color: #10233f; box-sizing: border-box;
+  margin: 0 auto; color: #087b91; box-sizing: border-box;
 }
 .pelak-paper-section > h1 {
   font: inherit !important; font-size: clamp(18px, 4.7vw, 22px) !important;
@@ -24,7 +24,7 @@
   box-sizing: border-box !important; width: 100% !important; min-width: 0 !important;
   height: 72px !important; min-height: 72px !important; margin: 0 !important;
   padding: 5px 3px !important; border: 1px solid #d5dbe3 !important;
-  border-radius: 12px !important; background: #fff !important; color: #42546a !important;
+  border-radius: 12px !important; background: #fff !important; color: #40656c !important;
   box-shadow: none !important; font: inherit !important; font-size: 12px !important;
   font-weight: 700 !important; line-height: 1.35 !important; text-align: center !important;
   white-space: normal !important; overflow-wrap: anywhere !important;
@@ -53,7 +53,7 @@
 .pelak-paper-section .pelak-paper-job-filters > :is(input,select) {
   min-width: 0; width: 100%; min-height: 44px; margin: 0; border: 1px solid #d5dbe3;
   border-radius: 10px; padding: 6px; background: white; font: inherit; font-size: 16px;
-  color: #10233f;
+  color: #087b91;
 }
 .pelak-paper-section > .pelak-paper-job-filters + div {margin: 0 0 10px}
 .pelak-paper-section > .pelak-paper-job-filters + div:empty {display: none}
