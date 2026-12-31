@@ -108,24 +108,29 @@ async function mount({db,listing,host,onLogin,compact=false}){
  return {dispose(){disposed=true;window.removeEventListener('pelak:social-updated',sync);dialog?.close();bar.remove()}};
 }
 let activeProfile=null;
-async function openProfile({db,onLogin}){
+async function openProfile({db,onLogin,initial}){
  if(activeProfile?.open)return;
  const t=text[document.documentElement.lang]||text.en;
  const {data,error}=await db.auth.getSession();if(error||!data?.session?.user||data.session.user.is_anonymous){onLogin?.();return;}
  if(activeProfile?.open)return;
- const rpc=async(action,data={})=>{const {data:out,error}=await db.rpc('pelak_social_api_v1',{p_action:action,p_data:data});if(error)throw error;return out};
- const profileRpc=async(action,data={})=>{const {data:out,error}=await db.rpc('pelak_social_profile_v1',{p_action:action,p_data:data});if(error)throw error;return out};
+ const actor=data.session.user.id;let subscription,invalidated=false;
+ const current=()=>!invalidated&&dialog.open&&dialog.isConnected;
+ async function requireCurrent(){if(!current())throw Error('profile_closed');const session=(await db.auth.getSession()).data?.session;if(!current()||session?.user?.id!==actor||session.user.is_anonymous){invalidated=true;if(dialog.open)dialog.close();throw Error('profile_owner_changed');}}
+ const rpc=async(action,data={})=>{await requireCurrent();const {data:out,error}=await db.rpc('pelak_social_api_v1',{p_action:action,p_data:data});if(error)throw error;await requireCurrent();return out};
+ const profileRpc=async(action,data={})=>{await requireCurrent();const {data:out,error}=await db.rpc('pelak_social_profile_v1',{p_action:action,p_data:data});if(error)throw error;await requireCurrent();return out};
  const avatarBucket=()=>db.storage.from('pelak-social-avatars');
  function photoUrl(path,version){if(typeof path!=='string'||!(/^[0-9a-f-]{36}\/avatar\.jpg$/i.test(path)))return '';return avatarBucket().getPublicUrl(path).data.publicUrl+'?v='+encodeURIComponent(version||'1')}
  style();const dialog=el('dialog','ps-sheet ps-profile-sheet');activeProfile=dialog;dialog.dir=document.documentElement.dir||'rtl';dialog.setAttribute('aria-label',t.profileEdit);
  const layout=el('div','ps-layout'),head=el('header','ps-head'),close=btn(t.close,()=>dialog.close(),'ps-close');close.setAttribute('aria-label',t.close);head.append(el('strong','',t.profileEdit),close);
  const profilePanel=el('section','ps-profile-panel ps-account-profile-panel');layout.append(head,profilePanel);dialog.append(layout);document.body.append(dialog);const previous=document.activeElement;
  const vv=window.visualViewport;const fit=()=>{if(!vv||!dialog.open)return;dialog.style.setProperty('max-height',Math.max(160,Math.floor(vv.height))+'px','important');dialog.style.setProperty('max-width',Math.floor(vv.width)+'px','important');dialog.style.setProperty('bottom',Math.max(0,window.innerHeight-vv.height-vv.offsetTop)+'px','important')};
- dialog.addEventListener('close',()=>{vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);dialog.remove();if(activeProfile===dialog)activeProfile=null;previous?.focus?.({preventScroll:true})},{once:true});dialog.showModal();fit();vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);
- try{
+ dialog.addEventListener('close',()=>{invalidated=true;subscription?.unsubscribe?.();vv?.removeEventListener('resize',fit);vv?.removeEventListener('scroll',fit);dialog.remove();if(activeProfile===dialog)activeProfile=null;previous?.focus?.({preventScroll:true})},{once:true});dialog.showModal();fit();vv?.addEventListener('resize',fit);vv?.addEventListener('scroll',fit);
+ subscription=db.auth.onAuthStateChange?.((_event,session)=>{if(session?.user?.id!==actor||session.user.is_anonymous){invalidated=true;if(dialog.open)dialog.close();}})?.data?.subscription;
+ const retryLabel=({fa:'تلاش مجدد',en:'Try again',ar:'حاول مجدداً',ka:'ხელახლა ცდა'})[document.documentElement.lang]||'Try again';
+ async function loadProfile(){try{
     profilePanel.hidden=false;profilePanel.replaceChildren(el('p','ps-note',t.loading));
     const [profile,blocks]=await Promise.all([rpc('my_profile'),rpc('my_blocks')]);
-    if(!dialog?.open||!profilePanel.isConnected)return;
+    if(!current())return;
     profilePanel.replaceChildren();const info=el('p','ps-note',t.visibility),label=el('label','',t.name),name=el('input');name.maxLength=60;name.value=profile?.display_name||'';name.dir='auto';name.autocomplete='nickname';name.style.cssText='width:100%;padding:10px;border:1px solid #dfe4ec;border-radius:10px;font:inherit';label.append(name);
     const msg=el('p','ps-note');msg.setAttribute('role','status');
     const save=btn(t.save,async()=>{if(save.disabled||!name.value.trim())return;save.disabled=true;msg.textContent='';try{await rpc('save_profile',{display_name:name.value.trim()});if(profilePanel.isConnected){msg.textContent=t.saved;window.dispatchEvent(new CustomEvent('pelak:social-profile-updated'))}}catch(_){msg.textContent=t.failed}finally{save.disabled=false}});
@@ -135,21 +140,22 @@ async function openProfile({db,onLogin}){
     for(const entry of rows){const row=el('div','ps-actions');row.append(el('span','',entry.display_name||t.profile));const un=btn(t.unblock,async()=>{if(un.disabled||!window.confirm(t.confirm))return;un.disabled=true;try{await rpc('unblock',{block_key:entry.block_key});row.remove();msg.textContent=t.unblocked;if(!blockList.querySelector('button'))blockList.append(el('p','ps-note',t.none))}catch(_){msg.textContent=t.failed}finally{un.disabled=false}});row.append(un);blockList.append(row)}
     const photo=el('div','ps-actions'),photoImage=el('img');photoImage.alt=t.avatar;photoImage.style.cssText='width:48px;height:48px;object-fit:cover;border-radius:50%';photoImage.hidden=true;
     const picker=el('input');picker.type='file';picker.accept='image/jpeg,image/png,image/webp';picker.hidden=true;
-    const choose=btn(t.upload,()=>picker.click()),remove=btn(t.removePhoto,async()=>{if(remove.disabled||!window.confirm(t.confirm))return;remove.disabled=true;choose.disabled=true;try{const p=await profileRpc('avatar');if(p.avatar_path){const {error}=await avatarBucket().remove([p.avatar_path]);if(error)throw error}await paintPhoto();window.dispatchEvent(new CustomEvent('pelak:social-profile-updated'))}catch(_){msg.textContent=t.failed}finally{remove.disabled=false;choose.disabled=false}});
+    const choose=btn(t.upload,()=>picker.click()),remove=btn(t.removePhoto,async()=>{if(remove.disabled||!window.confirm(t.confirm))return;remove.disabled=true;choose.disabled=true;try{const p=await profileRpc('avatar');if(p.avatar_path){await requireCurrent();const {error}=await avatarBucket().remove([p.avatar_path]);if(error)throw error;await requireCurrent()}await paintPhoto();window.dispatchEvent(new CustomEvent('pelak:social-profile-updated'))}catch(_){msg.textContent=t.failed}finally{remove.disabled=false;choose.disabled=false}});
     async function paintPhoto(){const p=await profileRpc('avatar');const url=photoUrl(p.avatar_path,p.version);photoImage.hidden=!url;remove.hidden=!url;if(url)photoImage.src=url;else photoImage.removeAttribute('src')}
-    picker.addEventListener('change',async()=>{const file=picker.files?.[0];picker.value='';if(!file||choose.disabled)return;choose.disabled=true;remove.disabled=true;try{const p=await profileRpc('avatar');if(!p.upload_path){msg.textContent=t.nameFirst;return}const blob=await avatarBlob(file);const {error}=await avatarBucket().upload(p.upload_path,blob,{upsert:true,contentType:'image/jpeg',cacheControl:'60'});if(error)throw error;await paintPhoto();msg.textContent=t.photoSaved;window.dispatchEvent(new CustomEvent('pelak:social-profile-updated'))}catch(_){msg.textContent=t.failed}finally{choose.disabled=false;remove.disabled=false}});
+    picker.addEventListener('change',async()=>{const file=picker.files?.[0];picker.value='';if(!file||choose.disabled)return;choose.disabled=true;remove.disabled=true;try{const p=await profileRpc('avatar');if(!p.upload_path){msg.textContent=t.nameFirst;return}const blob=await avatarBlob(file);await requireCurrent();const {error}=await avatarBucket().upload(p.upload_path,blob,{upsert:true,contentType:'image/jpeg',cacheControl:'60'});if(error)throw error;await paintPhoto();msg.textContent=t.photoSaved;window.dispatchEvent(new CustomEvent('pelak:social-profile-updated'))}catch(_){msg.textContent=t.failed}finally{choose.disabled=false;remove.disabled=false}});
     photo.append(photoImage,choose,remove,picker);
     const activity=el('section'),activityList=el('div'),activityButton=btn(t.inbox,async()=>{if(activityButton.disabled)return;activityButton.disabled=true;activityList.replaceChildren();try{await activityPage(null)}catch(_){activityList.textContent=t.failed}finally{activityButton.disabled=false}});
     async function activityPage(before){
      const rows=await profileRpc('inbox',{before});if(!Array.isArray(rows))throw Error('invalid');
      if(!rows.length&&!before)activityList.append(el('p','ps-note',t.noActivity));
-     for(const row of rows){const a=el('article','ps-profile-notification'),summary=el('p','ps-note',(row.actor_name||t.profile)+' '+({comment:t.activityComment,reply:t.activityReply,like:t.activityLike}[row.kind]||'')),link=btn(row.listing_title||t.comments,async()=>{if(link.disabled)return;link.disabled=true;try{const {data,error}=await db.from('listings').select('*').eq('id',row.listing_id).eq('listing_status','published').maybeSingle();if(error||!data)throw Error('unavailable');await profileRpc('mark_read',{notification_id:row.notification_id});if(dialog?.open){dialog.close();window.pelakOpenDetails?.(data)}}catch(_){msg.textContent=t.failed}finally{link.disabled=false}});if(!row.read_at)summary.style.fontWeight='700';a.append(summary,link);activityList.append(a)}
+     for(const row of rows){const a=el('article','ps-profile-notification'),summary=el('p','ps-note',(row.actor_name||t.profile)+' '+({comment:t.activityComment,reply:t.activityReply,like:t.activityLike}[row.kind]||'')),link=btn(row.listing_title||t.comments,async()=>{if(link.disabled)return;link.disabled=true;try{await requireCurrent();const {data,error}=await db.from('listings').select('*').eq('id',row.listing_id).eq('listing_status','published').maybeSingle();if(error||!data)throw Error('unavailable');const marked=await profileRpc('mark_read',{notification_id:row.notification_id});if(marked?.ok!==true)throw Error('unavailable');if(current()){dialog.close();window.pelakOpenDetails?.(data)}}catch(_){msg.textContent=t.failed}finally{link.disabled=false}});if(!row.read_at)summary.style.fontWeight='700';a.append(summary,link);activityList.append(a)}
      if(rows.length===20){const more=btn(t.moreActivity,async()=>{if(more.disabled)return;more.disabled=true;try{await activityPage(rows.at(-1).notification_id);more.remove()}catch(_){msg.textContent=t.failed;more.disabled=false}});activityList.append(more)}
     }
-    activity.append(activityButton,activityList);if(typeof window.pelakOpenGarage==='function'){const garageNotices=btn(({fa:'یادآوری‌های خودرو در پیام‌های پلاک',en:'Garage reminders',ar:'تذكيرات السيارة',ka:'ავტომობილის შეხსენებები'})[document.documentElement.lang]||'یادآوری‌های گاراژ',()=>{dialog.close();void window.pelakOpenGarage('inbox')});activity.append(garageNotices);}profilePanel.append(info,label,save,photo,msg,blockList,activity);void paintPhoto().catch(()=>{});
+    activity.append(activityButton,activityList);if(typeof window.pelakOpenGarage==='function'){const garageNotices=btn(({fa:'یادآوری‌های خودرو در پیام‌های پلاک',en:'Garage reminders',ar:'تذكيرات السيارة',ka:'ავტომობილის შეხსენებები'})[document.documentElement.lang]||'یادآوری‌های گاراژ',()=>{dialog.close();void window.pelakOpenGarage('inbox')});activity.append(garageNotices);}profilePanel.append(info,label,save,photo,msg,blockList,activity);void paintPhoto().catch(()=>{});if(initial==='inbox')activityButton.click();
 
 
- }catch(_){if(dialog.open)profilePanel.replaceChildren(el('p','ps-note',t.failed))}
+ }catch(_){if(current())profilePanel.replaceChildren(el('p','ps-note',t.failed),btn(retryLabel,loadProfile))}}
+ await loadProfile();
 }
-window.PelakListingSocial={mount,openProfile};
+window.PelakListingSocial={mount,openProfile,profileVersion:38};
 })();

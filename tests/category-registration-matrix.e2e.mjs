@@ -12,6 +12,7 @@ function fixture(){
  const A='00000000-0000-4000-8000-000000000101',B='00000000-0000-4000-8000-000000000102',M='00000000-0000-4000-8000-000000000103';
  let saved=JSON.parse(sessionStorage.getItem('mock_db')||'null');let actor=saved?.actor??null;let failure='',offline=false;let seq=saved?.seq??1;let calls=saved?.calls??[];let records=saved?.records??[];const objects=new Map(saved?.objects??[]);const subscribers=new Set(),reservations=saved?.reservations??[];const reservationMode=new URLSearchParams(location.search).has('reservation'),safetyMode=new URLSearchParams(location.search).has('safety');
  function saveMock(){sessionStorage.setItem('mock_db',JSON.stringify({actor,seq,calls,records,reservations,objects:[...objects]}));}
+ let delayNextAuth=false,staleAuthRelease=null;
  const clone=v=>JSON.parse(JSON.stringify(v));
  const err=(message='permission denied',code='42501')=>({data:null,error:{message,code}});
  const ok=data=>({data,error:null});
@@ -71,7 +72,7 @@ function fixture(){
   return q;
  }
  const db={
-  auth:{getUser:async()=>({data:{user:me()},error:null}),getSession:async()=>({data:{session:actor?{user:me(),access_token:'synthetic-not-a-token'}:null},error:null}),onAuthStateChange:f=>{subscribers.add(f);return{data:{subscription:{unsubscribe:()=>subscribers.delete(f)}}};}},
+  auth:{getUser:async()=>{const result={data:{user:me()},error:null};if(!delayNextAuth)return result;delayNextAuth=false;return new Promise(resolve=>{staleAuthRelease=()=>{staleAuthRelease=null;resolve(result);};});},getSession:async()=>({data:{session:actor?{user:me(),access_token:'synthetic-not-a-token'}:null},error:null}),onAuthStateChange:f=>{subscribers.add(f);return{data:{subscription:{unsubscribe:()=>subscribers.delete(f)}}};}},
   storage:{from:bucket=>({
    upload:async(p,blob)=>{const x=records.find(r=>r.id===p.split('/')[0]&&r.owner_id===actor&&['draft','returned'].includes(r.status))||reservations.find(r=>r.id===p.split('/')[0]&&r.owner_id===actor&&!r.materialized&&r.category!=='lost_documents'&&r.state==='reserved');if(offline)return err('تلاش مجدد: اینترنت قطع است','FETCH');if(bucket!=='pelak-category-photos'||!x||!blob.size||blob.type!=='image/jpeg'||objects.has(p))return err();objects.set(p,{size:blob.size,owner_id:actor});calls.push({kind:'upload',path:p,id:x.id});saveMock();return ok({path:p});},
    createSignedUrl:async p=>{const x=records.find(r=>r.id===p.split('/')[0])||reservations.find(r=>r.id===p.split('/')[0]);if(!x||!objects.has(p)||!(x.owner_id===actor||actor===M||x.status==='approved'))return err();return ok({signedUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR00AAAAASUVORK5CYII='});},
@@ -122,7 +123,7 @@ function fixture(){
    return ok([]);
   }
  };
- window.qa={db,A,B,M,auth,setFailure:v=>failure=v,setOffline:v=>offline=v,records:()=>clone(records),calls:()=>clone(calls),reset:()=>{records=[];calls=[];reservations.length=0;objects.clear();failure='';offline=false;saveMock();}};
+ window.qa={db,A,B,M,auth,delayNextAuth:()=>{delayNextAuth=true;},hasPausedAuth:()=>!!staleAuthRelease,releaseAuth:()=>staleAuthRelease?.(),setFailure:v=>failure=v,setOffline:v=>offline=v,records:()=>clone(records),calls:()=>clone(calls),reset:()=>{records=[];calls=[];reservations.length=0;objects.clear();failure='';offline=false;saveMock();}};
  window.pelakNavigate=(route)=>{window.qa.lastRoute=route;};window.pelakSetMenuOpen=()=>{};
  (async()=>{if(!await window.PelakCategories.activateHome(db))throw new Error('bundle not activated');window.ready=true;})().catch(e=>{window.qa.initError=e.message;});
 }
@@ -452,6 +453,22 @@ async function invalidDetailsCases(p,width){
  }
 }
 
+async function authRaceCase(p,width){
+ const intake=p.locator('dialog.pelak-intake-dialog[open]'),title=intake.getByLabel('عنوان آگهی',{exact:true});
+ await p.evaluate(async()=>{qa.reset();qa.auth(qa.A);const {createLocalDraftRecovery}=await import('/pelak-local-draft-recovery.mjs');
+  await createLocalDraftRecovery({owner:qa.A,kind:'listing-intake'}).save({step:1,title:'SYNTHETIC PRIVATE A',selected:'property',files:[]});
+  await createLocalDraftRecovery({owner:qa.B,kind:'listing-intake'}).save({step:1,title:'SYNTHETIC OWN B',selected:'services',files:[]});
+ });
+ await p.waitForTimeout(100);
+ await p.evaluate(()=>qa.delayNextAuth());await p.locator('#pelakHomeFreeListing').click();await p.waitForFunction(()=>qa.hasPausedAuth());
+ await p.evaluate(()=>{qa.auth(null);qa.auth(qa.B);qa.releaseAuth();});await p.waitForTimeout(250);
+ if(await title.count())assert.notEqual(await title.inputValue(),'SYNTHETIC PRIVATE A','shipped bundle must not reveal stale account A draft');
+ if(!await intake.count())await p.locator('#pelakHomeFreeListing').click();
+ await title.waitFor();assert.equal(await title.inputValue(),'SYNTHETIC OWN B');
+ assert.equal((await rowData(p)).length,0,'no production/mock writes during account switch');
+ await intake.getByRole('button',{name:'بستن',exact:true}).click();
+ console.log('PASS',width,'shipped bundle registration entry, stale account response blocked, own draft only');
+}
 async function intakeBusinessCase(p,width){
  const intake=p.locator('dialog.pelak-intake-dialog[open]'), owner=p.locator('dialog.pelak-real-category-dialog[open]');
  // Business registration is a separate menu/tool link, never a listing category.
@@ -544,10 +561,11 @@ try{
   await p.locator('#pelakRealCategoryTabs button[data-category=property]').click();await p.getByRole('button',{name:'＋ ثبت آگهی'}).click();
   await p.getByRole('button',{name:'ورود به پلاک'}).click();await p.waitForFunction(()=>window.qa.lastRoute==='auth');
   assert.equal((await rowData(p)).length,0);console.log('PASS',width,'anonymous gate');
-  if(process.env.QA_INTAKE_BUSINESS==='1')await intakeBusinessCase(p,width);
+  if(process.env.QA_AUTH_RACE==='1')await authRaceCase(p,width);
+  else if(process.env.QA_INTAKE_BUSINESS==='1')await intakeBusinessCase(p,width);
   else if(process.env.QA_OTHER==='1')await otherIntakeCase(p,width);
   else if(process.env.QA_INTAKE==='1')await intakePhotoCase(p,width);
-  if(process.env.QA_INTAKE!=='1'&&process.env.QA_INTAKE_BUSINESS!=='1'&&process.env.QA_OTHER!=='1')for(const c of chosen)await runCase(p,c,width);
+  if(process.env.QA_AUTH_RACE!=='1'&&process.env.QA_INTAKE!=='1'&&process.env.QA_INTAKE_BUSINESS!=='1'&&process.env.QA_OTHER!=='1')for(const c of chosen)await runCase(p,c,width);
   if(process.env.QA_NETWORK==='1')await networkCases(p,width);
   if(process.env.QA_EDGE==='1'){await edgeCases(p,width);await explicitDraftCase(p,width);await previewRaceCase(p,width);}
   if(process.env.QA_INVALID==='1')await invalidDetailsCases(p,width);
