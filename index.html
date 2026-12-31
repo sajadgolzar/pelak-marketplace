@@ -6927,7 +6927,7 @@ function init(){
   if(ready){clear();return;}
   if(pending||(!retry&&failed)){notes(failed);return;}
   failed=false;notes(false);
-  pending=Promise.resolve().then(()=>window.pelakLoadScreenScript('/pelak-support-chat.js?v=1')).then(()=>{
+  pending=Promise.resolve().then(()=>window.pelakLoadScreenScript('/pelak-support-chat.js?v=2')).then(()=>{
    if(!document.getElementById('pelakSupportApp'))throw Error('Support did not initialize');
    ready=true;clear();
   }).catch(()=>{failed=true;notes(true);}).finally(()=>pending=null);

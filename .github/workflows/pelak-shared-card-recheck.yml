@@ -1,7 +1,7 @@
 name: PELAK shared card and gallery acceptance QA
 on:
   pull_request:
-    paths: ['index.html','about/**','pelak-public-card-core.js','pelak-category-live.js','pelak-showroom-inventory.js','pelak-public-detail-gallery.js','pelak-public-ads.mjs','pelak-market-public.mjs','staging/category-listings/**','scripts/qa-shared*','scripts/qa-photo-speed-rescue.mjs','tests/shared-public-card.test.mjs','tests/compact-card-design.e2e.mjs','tests/seo-seller-entry.e2e.mjs','tests/admin-bug-report-session.e2e.mjs','.github/workflows/pelak-shared-card-recheck.yml']
+    paths: ['index.html','about/**','pelak-public-card-core.js','pelak-category-live.js','pelak-showroom-inventory.js','pelak-public-detail-gallery.js','pelak-support-chat.js','pelak-public-ads.mjs','pelak-market-public.mjs','staging/category-listings/**','scripts/qa-shared*','scripts/qa-photo-speed-rescue.mjs','tests/shared-public-card.test.mjs','tests/compact-card-design.e2e.mjs','tests/seo-seller-entry.e2e.mjs','tests/admin-bug-report-session.e2e.mjs','tests/support-session.e2e.mjs','.github/workflows/pelak-shared-card-recheck.yml']
 permissions:
   contents: read
 jobs:
@@ -43,7 +43,7 @@ jobs:
       - run: node tests/listing-intake-return.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
-      - run: node tests/admin-unified-listings.e2e.mjs && node tests/category-report-moderation.e2e.mjs && node tests/category-moderation-owner.e2e.mjs && node tests/admin-bug-report-session.e2e.mjs
+      - run: node tests/admin-unified-listings.e2e.mjs && node tests/category-report-moderation.e2e.mjs && node tests/category-moderation-owner.e2e.mjs && node tests/admin-bug-report-session.e2e.mjs && node tests/support-session.e2e.mjs
         env:
           PELAK_ENGINE: ${{matrix.engine}}
       - run: node tests/vehicle-engine-save.e2e.mjs

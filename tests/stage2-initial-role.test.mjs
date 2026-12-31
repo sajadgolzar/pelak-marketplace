@@ -22,6 +22,7 @@ for(const [kind,source,receiver] of specs){
  });
 }
 test('support initial role is guarded by current session and normal role listener remains',()=>{
- const html=read('pelak-support-chat.js');assert.match(html,/const uid=data\?\.session\?\.user\?\.id;if\(error\|\|!uid\)return;const reply=await c\.rpc\('pelak_my_admin_role'\);if\(reply\.error\|\|account\(\)\?\.id!==uid\)return/);
- assert.match(html,/window\.addEventListener\('pelak:admin-role',e=>\{isStaff=/);
+ const html=read('pelak-support-chat.js');
+ assert.match(html,/const uid=data\?\.session\?\.user\?\.id;if\(error\|\|!uid\|\|!personalCurrent\(uid,epoch\)\|\|staffEpoch!==scope\)return;const reply=await c\.rpc\('pelak_my_admin_role'\);if\(reply\.error\|\|!personalCurrent\(uid,epoch\)\|\|staffEpoch!==scope\)return;applyStaffRole\(reply\.data\)/);
+ assert.match(html,/window\.addEventListener\('pelak:admin-role',e=>applyStaffRole\(e\.detail\?\.role\)\)/);
 });

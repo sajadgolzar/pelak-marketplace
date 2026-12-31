@@ -14,7 +14,7 @@ test('the public and lightweight pages do not mount, load or send private listin
  assert.match(html,/sms:/);
  assert.match(html,/pelak-listing-social\.js/);
  assert.match(html,/pelak-v547-support-chat/);
- assert.match(html,/pelakLoadScreenScript\('\/pelak-support-chat\.js\?v=1'\)/);
+ assert.match(html,/pelakLoadScreenScript\('\/pelak-support-chat\.js\?v=2'\)/);
  assert.doesNotMatch(html,/pelak_support_messages/);
  assert.match(support,/pelak_support_messages/);
  assert.doesNotThrow(()=>new vm.Script(support));
