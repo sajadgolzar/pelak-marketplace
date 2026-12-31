@@ -15,12 +15,16 @@ export function readOwnerCategory(params) {
 }
 
 // Existing authenticated client only. Server RLS is authoritative.
-export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(location.search),mediaEnabled=false,initialIntent='offer',mountSeller=mountCategorySeller,mountStore=mountStorefrontOwner,onSignIn,initialIntake=null,onIntakeApplied,onIntakeBlocked,focusListingId=null}={}) {
+export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(location.search),mediaEnabled=false,initialIntent='offer',mountSeller=mountCategorySeller,mountStore=mountStorefrontOwner,onSignIn,initialIntake=null,onIntakeApplied,onIntakeBlocked,focusListingId=null,switchCapabilities=null}={}) {
  const node=(tag,text)=>{const a=root.ownerDocument.createElement(tag);if(text)a.textContent=text;return a;};
  installCategoryFormStyle(root.ownerDocument);
  const shell=node('div'),head=node('div');
  shell.className='pelak-owner-shell';head.className='pelak-owner-shell__head';
- const registrationOnly=params.get('mode')==='register',marketGroup=registrationOnly?params.get('marketGroup'):'';
+ const registrationOnly=params.get('mode')==='register';let marketGroup=registrationOnly?params.get('marketGroup'):'';
+ // Only the fresh photo-first flow is switchable; existing stored edits and
+ // category-bound reservation records retain their original category.
+ const switchEnabled=registrationOnly&&!!initialIntake&&params.get('panel')==='listing';
+ const switchOptions=['property','services','newspaper','other'].filter(k=>switchCapabilities?.public?.includes(k)||switchCapabilities?.privateDrafts?.includes(k));
  const storeRegistration=registrationOnly&&params.get('panel')==='store'&&params.get('category')==='business';
  const title=node('h1',storeRegistration?'ثبت کسب‌وکار مجازی':registrationOnly?'ثبت آگهی':'ثبت و مدیریت آگهی'),status=node('p','در حال بررسی ورود…'),menu=node('nav'),view=node('section');
  status.className='pelak-owner-shell__status';status.setAttribute('role','status');menu.setAttribute('aria-label','دسته‌های قابل مدیریت');menu.className='pelak-owner-shell__nav';
@@ -46,6 +50,9 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
   actor=res&&!res.error?res.data?.user?.id??null:null;
   if(!actor){status.textContent=storeRegistration?'برای ثبت کسب‌وکار مجازی وارد حساب پلاک شو.':registrationOnly?'برای ثبت آگهی وارد پلاک شو.':'برای مدیریت آگهی و فروشگاه وارد پلاک شو.';if(onSignIn){const b=node('button','ورود به پلاک');b.type='button';b.className='pelak-owner-shell__signin';b.onclick=onSignIn;view.append(b);}return;}
   const mount=selected.panel==='store'?mountStore:mountSeller;const intakeArgs=registrationOnly&&selected.panel==='listing'?{initialIntake,onIntakeApplied:()=>{initialIntake=null;intakeArgs.initialIntake=null;onIntakeApplied?.();},onIntakeBlocked}:{};
+  const switchArgs=switchEnabled&&switchOptions.includes(selected.category)?{switchOptions,onCategoryChanged:(next,owner)=>{
+   if(closed||seq!==epoch||owner!==actor||!switchOptions.includes(next))return;selected={panel:'listing',category:next};initialIntake=null;marketGroup='';void reload();
+  }}:{};
   const childRoot=node('div');view.replaceChildren(childRoot);status.textContent='';head.hidden=registrationOnly;if(!registrationOnly)build();
   if(selected.panel==='listing'&&['lost_items','lost_documents'].includes(selected.category)){
    const select=node('select'),label=node('label'),legend=node('span','نوع مورد'),panes=new Map();let type=registrationOnly&&selected.category==='lost_items'?'':selected.category;
@@ -56,7 +63,7 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
     if(!panes.has(type)){const pane=node('div');pane.className='pelak-lost-kind-pane';childRoot.append(pane);try{const cleanup=mountSeller(pane,db,{category:type,mediaEnabled,initialIntent,registrationOnly,focusListingId,...intakeArgs});panes.set(type,{root:pane,cleanup});}catch{pane.remove();head.hidden=false;status.textContent='این بخش در دسترس نیست.';}}
    }
    select.onchange=()=>chooseType(select.value);chooseType(type);child=()=>{for(const p of panes.values())p.cleanup?.();panes.clear();childRoot.replaceChildren();};
-  }else try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly,marketGroup,focusListingId,...intakeArgs});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
+  }else try{child=mount(childRoot,db,{category:selected.category,mediaEnabled,initialIntent,registrationOnly,marketGroup,focusListingId,...intakeArgs,...switchArgs});}catch{head.hidden=false;status.textContent='این بخش در دسترس نیست.';}
  }
  const listener=db.auth.onAuthStateChange?.((event,session)=>{
   const uid=session?.user?.id??null;

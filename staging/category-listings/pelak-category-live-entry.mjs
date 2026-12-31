@@ -51,7 +51,7 @@ export function mountLiveCategoryEntry(root,db,{path,view='public',capabilities=
   }
   else stop=mountCategoryCatalog(content,db,{category,initialId:params?.get?.('ad')??null,location:geography,initialFilters,onRegister:capabilities.owner===true?onOpenOwner:undefined});
  }else if(view==='owner'&&capabilities.owner===true){
-  stop=mountCategoryOwnerRoute(content,db,{params,mediaEnabled:capabilities.media===true,initialIntent,initialIntake,onIntakeApplied,onIntakeBlocked,focusListingId,onSignIn:openLogin});
+  stop=mountCategoryOwnerRoute(content,db,{params,mediaEnabled:capabilities.media===true,initialIntent,initialIntake,onIntakeApplied,onIntakeBlocked,focusListingId,onSignIn:openLogin,switchCapabilities:capabilities});
  }else if(view==='admin'&&capabilities.review===true){
   const refresh=async()=>{const seq=++generation;clear();status.textContent='در حال بررسی دسترسی…';
    try{await createCategoryDraftAPI(db,{mediaEnabled:capabilities.media===true}).counts();if(closed||seq!==generation)return;
