@@ -155,6 +155,8 @@
     "status": "sent"
   },
   "2026-12-31:local": {
-    "status": "attempting"
+    "message_id": 53,
+    "rows": 220,
+    "status": "sent"
   }
 }
