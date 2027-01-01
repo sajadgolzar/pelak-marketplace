@@ -38,7 +38,7 @@ internal enum class PelakServiceTab(val title:String,val trial:Boolean){MARKET("
     Column(Modifier.fillMaxSize().padding(20.dp).testTag("pelak-service-panel-"+service.name),verticalArrangement=Arrangement.spacedBy(14.dp)){
         Text(service.title,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)
         when(service){
-            PelakServiceTab.MAP->{Text("موقعیت دقیق را روی نقشهٔ پلاک انتخاب کنید. نقشهٔ فعلی برای انتخاب موقعیت و جستجوی آگهی‌هاست؛ مسیریابی سفر هنوز فعال نیست.");Button(onClick=onMap,modifier=Modifier.fillMaxWidth().testTag("pelak-map-open")){Text("باز کردن نقشهٔ پلاک")}}
+            PelakServiceTab.MAP->{Text("پلاک‌مپ مستقل در وب رسمی پلاک باز می‌شود. انتخاب مبدأ و مقصد، مسیر خیابانی و راهنمای سفر در دسترس هستند.");Button(onClick=onMap,modifier=Modifier.fillMaxWidth().testTag("pelak-map-open")){Text("باز کردن نقشهٔ پلاک")}}
             PelakServiceTab.TAXI->Text("پلاک تاکسی در مرحلهٔ آزمایشی است. درخواست سفر و پرداخت واقعی هنوز فعال نیست.")
             PelakServiceTab.FOOD->Text("پلاک فود در مرحلهٔ آزمایشی است. ثبت سفارش و پرداخت واقعی هنوز فعال نیست.")
             PelakServiceTab.MARKET->Unit

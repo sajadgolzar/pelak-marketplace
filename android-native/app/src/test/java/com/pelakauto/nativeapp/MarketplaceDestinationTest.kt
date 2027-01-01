@@ -18,11 +18,14 @@ class MarketplaceDestinationTest {
         assertTrue(MarketplaceDestination.REGISTER.url.endsWith("/?pelakCategoryNav=register"))
     }
     @Test fun onlyAccountSpecificBridgeRoutesNeedAccountNotice() {
-        assertEquals(setOf(MarketplaceDestination.REGISTER,MarketplaceDestination.MANAGE,MarketplaceDestination.GARAGE,MarketplaceDestination.CATEGORY_FAVORITES) + categoryRegistrationDestinations,
+        assertEquals(setOf(MarketplaceDestination.REGISTER,MarketplaceDestination.MANAGE,MarketplaceDestination.MY_LISTINGS,MarketplaceDestination.GARAGE,MarketplaceDestination.CATEGORY_FAVORITES) + categoryRegistrationDestinations,
             MarketplaceDestination.entries.filter(::marketplaceWebAccountRequired).toSet())
         assertEquals("/?pelakCategoryNav=account",MarketplaceDestination.MANAGE.path)
         assertEquals("/#pelakPaymentServices",MarketplaceDestination.PAYMENT.path)
         assertEquals("/businesses/",MarketplaceDestination.BUSINESSES.path)
+        assertEquals("/pelak-map/",MarketplaceDestination.MAP.path)
+        assertEquals("/?pelakGeo=1",MarketplaceDestination.MAP_PICKER.path)
+        assertFalse(marketplaceWebAccountRequired(MarketplaceDestination.MAP))
     }
 
     @Test fun categoryRegistrationUsesExistingExactPublicRoutes() {

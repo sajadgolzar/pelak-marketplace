@@ -110,14 +110,16 @@ class NativeUiRegressionTest {
         compose.runOnIdle { check(manage) }
     }
 
-    @Test fun guestShowroomIntentDistinguishesManageFromRegister() {
+    @Test fun guestBusinessIntentReachesUnifiedAccount() {
         var active by mutableStateOf<ShowroomDestination?>(null)
         compose.setContent { MaterialTheme { GuestShowroomAuth(active, { active = it }) { androidx.compose.material3.Text("fixture-auth") } } }
-        compose.onNodeWithText("مدیریت نمایشگاه").performClick()
-        compose.onNodeWithText("ورود برای مدیریت نمایشگاه").assertIsDisplayed()
+        compose.onNodeWithText("کسب‌وکارهای من").performClick()
+        compose.onNodeWithText("ورود برای مدیریت کسب‌وکارهای من").assertIsDisplayed()
+        compose.runOnIdle {check(active==ShowroomDestination.MANAGE)}
         compose.onNodeWithText("بازگشت").performClick()
-        compose.onNodeWithText("ثبت نمایشگاه").performClick()
-        compose.onNodeWithText("ورود برای ثبت نمایشگاه").assertIsDisplayed()
+        compose.onNodeWithText("کسب‌وکارهای من").assertIsDisplayed()
+        compose.onNodeWithText("ثبت نمایشگاه").assertDoesNotExist()
+        compose.onNodeWithText("مدیریت نمایشگاه").assertDoesNotExist()
     }
 
     @Test fun ownerCategoriesIncludeOlderPagesAndRejectMixedOwners() {
@@ -148,7 +150,7 @@ class NativeUiRegressionTest {
         check(firstArchived.rows.isEmpty() && firstArchived.next != null)
     }
 
-    @Test fun compactAccountKeepsShowroomActionsSeparateAndOpensNotificationsOnlyByTap() {
+    @Test fun compactAccountUnifiesBusinessesAndOpensNotificationsOnlyByTap() {
         val recovery = PelakSessionRecovery(current = { session }, refresh = { it }, save = {})
         compose.setContent {
             CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
@@ -161,10 +163,13 @@ class NativeUiRegressionTest {
         }
         val menu = compose.onNodeWithTag("pelak-account-menu")
         compose.onNodeWithText("پروفایل اجتماعی").assertIsDisplayed()
-        menu.performScrollToNode(hasText("ثبت نمایشگاه"))
-        compose.onNodeWithText("ثبت نمایشگاه").assertIsDisplayed()
-        menu.performScrollToNode(hasText("مدیریت نمایشگاه"))
-        compose.onNodeWithText("مدیریت نمایشگاه").assertIsDisplayed()
+        menu.performScrollToNode(hasText("کسب‌وکارهای من"))
+        compose.onNodeWithText("کسب‌وکارهای من").assertIsDisplayed().performClick()
+        compose.onNodeWithTag("business-owner-chooser").assertIsDisplayed()
+        compose.onNodeWithTag("business-owner-showroom").assertIsDisplayed()
+        compose.onNodeWithTag("business-owner-storefront").assertIsDisplayed()
+        compose.onNodeWithContentDescription("بازگشت").performClick()
+        menu.assertExists()
         menu.performScrollToNode(hasText("اعلان‌های پلاک"))
         compose.onNodeWithTag("pelak-device-notifications-toggle").assertDoesNotExist()
         compose.onNodeWithText("اعلان‌های پلاک").performClick()
@@ -217,7 +222,7 @@ class NativeUiRegressionTest {
             }
         }
         compose.onNodeWithText("پشتیبانی پلاک").assertIsDisplayed()
-        compose.onNodeWithText("ثبت نمایشگاه").assertIsDisplayed().performClick()
+        compose.onNodeWithText("کسب‌وکارهای من").assertIsDisplayed().performClick()
         compose.onNodeWithText("نام نمایشی").performTextInput("نمایشگاه نمونه")
         compose.onNodeWithText("شهر فعالیت").performTextInput("رشت")
         compose.onNodeWithText("ثبت رایگان نمایشگاه").performScrollTo().performClick()

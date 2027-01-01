@@ -106,10 +106,10 @@ internal fun PelakAccountMenu(
             updateAlerts(true)
         }
     }
-    var page by remember(session.userId) { mutableStateOf(initialShowroom?.page) }
+    var page by remember(session.userId) { mutableStateOf(initialShowroom?.let { if(it==ShowroomDestination.MANAGE) "business-owner" else it.page }) }
     LaunchedEffect(initialShowroom) {
         if (initialShowroom != null) {
-            page = initialShowroom.page
+            page = if(initialShowroom==ShowroomDestination.MANAGE) "business-owner" else initialShowroom.page
             onShowroomHandled()
         }
     }
@@ -135,13 +135,10 @@ internal fun PelakAccountMenu(
         AccountEntry("اعلان‌های پلاک", Icons.Outlined.Notifications, "notifications"),
         AccountEntry("پروفایل اجتماعی", Icons.Outlined.Person, "social"),
         AccountEntry("آگهی‌های من", Icons.Outlined.ListAlt, "mine"),
-        AccountEntry("مدیریت سایر آگهی‌ها · وب", Icons.Outlined.ListAlt, "market-owner"),
         AccountEntry("گاراژ من · وب", Icons.Outlined.DirectionsCar, "garage"),
-        AccountEntry("کسب‌وکارهای مجازی · وب", Icons.Outlined.Storefront, "business-store"),
+        AccountEntry("کسب‌وکارهای من", Icons.Outlined.Storefront, "business-owner"),
         AccountEntry("رادار خودرو", Icons.Outlined.Search, "radar"),
         AccountEntry("آمار آگهی‌های من", Icons.Outlined.BarChart, "insights"),
-        AccountEntry(ShowroomDestination.REGISTER.label, Icons.Outlined.Storefront, ShowroomDestination.REGISTER.page),
-        AccountEntry(ShowroomDestination.MANAGE.label, Icons.Outlined.Storefront, ShowroomDestination.MANAGE.page),
         AccountEntry("دعوت به همکاری", Icons.Outlined.Group, "team-invitations"),
         AccountEntry("نشان‌ها", Icons.Outlined.BookmarkBorder, "favorites"),
         AccountEntry("بازدیدهای اخیر", Icons.Outlined.History, "recent"),
@@ -156,13 +153,15 @@ internal fun PelakAccountMenu(
     val menuState = key(session.userId) { rememberLazyListState() }
     val currentPage = page
     if (currentPage != null) {
-        BackHandler { page = null }
-        val title = entries.first { it.action == currentPage }.title
+        val isShowroom=currentPage in ShowroomDestination.entries.map{it.page}
+        val back= { page=if(isShowroom) "business-owner" else null }
+        BackHandler { back() }
+        val title = entries.firstOrNull { it.action == currentPage }?.title ?: "کسب‌وکارهای من"
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp),
                 verticalAlignment = Alignment.CenterVertically) {
                 Text(title, Modifier.weight(1f), style = MaterialTheme.typography.titleLarge)
-                IconButton(onClick = { page = null }) { Icon(Icons.Outlined.Close, contentDescription = "بازگشت") }
+                IconButton(onClick = back) { Icon(Icons.Outlined.Close, contentDescription = "بازگشت") }
             }
             HorizontalDivider()
             Box(Modifier.weight(1f)) {
@@ -179,6 +178,10 @@ internal fun PelakAccountMenu(
                         }
                     }
                     "social" -> NativeSocialProfile(api, session, onListing)
+                    "business-owner" -> NativeBusinessOwnerChooser(
+                        onStorefront={launchMarketplace(MarketplaceDestination.MANAGE)},
+                        onShowroom={page=ShowroomDestination.MANAGE.page},
+                        onRegister={launchMarketplace(MarketplaceDestination.REGISTER_BUSINESS)})
                     ShowroomDestination.REGISTER.page, ShowroomDestination.MANAGE.page -> PelakShowroomPage(api, session,
                         if (currentPage == ShowroomDestination.REGISTER.page) ShowroomDestination.REGISTER else ShowroomDestination.MANAGE,
                         onOtherShowroom = { page = it.page }, onMyListings = { onNavigate(3) })
@@ -200,9 +203,7 @@ internal fun PelakAccountMenu(
     fun openEntry(action: String) {
         when (action) {
             "mine" -> onNavigate(3)
-            "market-owner" -> launchMarketplace(MarketplaceDestination.MANAGE)
             "garage" -> launchMarketplace(MarketplaceDestination.GARAGE)
-            "business-store" -> launchMarketplace(MarketplaceDestination.BUSINESSES)
             "radar" -> onNavigate(8)
             "favorites" -> onNavigate(6)
             "recent" -> onNavigate(7)
@@ -219,8 +220,8 @@ internal fun PelakAccountMenu(
         }
     }
     val sections = listOf(
-        "حساب و آگهی‌ها" to listOf("social", "mine", "market-owner", "insights", "garage"),
-        "نمایشگاه و فروشگاه" to listOf(ShowroomDestination.REGISTER.page, ShowroomDestination.MANAGE.page, "business-store", "team-invitations"),
+        "حساب و آگهی‌ها" to listOf("social", "mine", "insights", "garage"),
+        "کسب‌وکارها" to listOf("business-owner", "team-invitations"),
         "ذخیره‌ها و جست‌وجو" to listOf("favorites", "recent", "radar"),
         "تنظیمات و پشتیبانی" to listOf("notifications", "settings", "help", "safety", "news", "share", "about")
     )
@@ -321,12 +322,26 @@ internal fun PelakAccountMenu(
 }
 
 @Composable
+internal fun NativeBusinessOwnerChooser(onStorefront:()->Unit,onShowroom:()->Unit,onRegister:()->Unit) {
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(16.dp).testTag("business-owner-chooser"),
+        verticalArrangement=Arrangement.spacedBy(10.dp)) {
+        Text("نوع کسب‌وکار",style=MaterialTheme.typography.titleMedium)
+        OutlinedButton(onClick=onStorefront,modifier=Modifier.fillMaxWidth().testTag("business-owner-storefront")) {
+            Text("فروشگاه‌ها، خدمات و دفترهای من · وب")
+        }
+        OutlinedButton(onClick=onShowroom,modifier=Modifier.fillMaxWidth().testTag("business-owner-showroom")) {
+            Text("نمایشگاه خودرو")
+        }
+        Text("فروشگاه‌ها و خدمات در وب رسمی پلاک مدیریت می‌شوند. نمایشگاه خودرو از همین حساب در اپ مدیریت می‌شود.",style=MaterialTheme.typography.bodySmall)
+        Button(onClick=onRegister,modifier=Modifier.fillMaxWidth().testTag("business-owner-register")) {Text("ثبت کسب‌وکار مجازی")}
+    }
+}
+
+@Composable
 internal fun AccountQuickActions(onShowroom: (ShowroomDestination) -> Unit, onSupport: (() -> Unit)? = null) {
     Column(Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 8.dp),
         verticalArrangement = Arrangement.spacedBy(4.dp)) {
-        ShowroomDestination.entries.forEach { destination ->
-            OutlinedButton(onClick = { onShowroom(destination) }, modifier = Modifier.fillMaxWidth()) { Text(destination.label) }
-        }
+        OutlinedButton(onClick = { onShowroom(ShowroomDestination.MANAGE) }, modifier = Modifier.fillMaxWidth()) { Text("کسب‌وکارهای من") }
         if (onSupport != null) TextButton(onClick = onSupport, modifier = Modifier.fillMaxWidth()) { Text("پشتیبانی پلاک") }
     }
 }

@@ -403,6 +403,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     var tab by rememberSaveable { mutableIntStateOf(11) }
     var registrationChosen by rememberSaveable { mutableStateOf(false) }
     var selectedMarket by rememberSaveable { mutableStateOf(MarketplaceDestination.ALL.name) }
+    var discoverMarket by rememberSaveable { mutableStateOf(MarketplaceDestination.ALL.name) }
     var activeService by rememberSaveable {mutableStateOf(PelakServiceTab.MARKET)}
     val launchMarketplace=rememberMarketplaceLauncher()
     fun chooseMarket(destination: MarketplaceDestination) {
@@ -898,7 +899,7 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
     ) { padding ->
         Box(Modifier.padding(padding).consumeWindowInsets(padding).fillMaxSize()) {
             if(BuildConfig.PELAK_STAGE9_SURFACE&&tab in listOf(0,11)&&activeService!=PelakServiceTab.MARKET) {
-                PelakServicePanel(activeService,{activeService=PelakServiceTab.MARKET},{launchMarketplace(MarketplaceDestination.MAP_PICKER)})
+                PelakServicePanel(activeService,{activeService=PelakServiceTab.MARKET},{launchMarketplace(MarketplaceDestination.MAP)})
             } else when (tab) {
                 0, 1 -> {
                     val filtered = if (tab == 0) cars.takeIf { homeDisplayedFilters == publicFilters }.orEmpty() else searched
@@ -1010,7 +1011,13 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                             onOwnerCategory = { if (it != mineCategory) refreshMine(current, it) },
                             hasMore = mineNext != null && mineOwner == current.userId,
                             moreLoading = mineMoreLoading, moreError = mineMoreError,
-                            onLoadMore = { loadMoreMine(current) }
+                            onLoadMore = { loadMoreMine(current) },
+                            browseHeader = {
+                                OutlinedButton(onClick={launchMarketplace(MarketplaceDestination.MY_LISTINGS)},
+                                    modifier=Modifier.fillMaxWidth().padding(horizontal=12.dp,vertical=6.dp).testTag("owner-other-categories-web")) {
+                                    Text("آگهی‌های سایر دسته‌ها · وب")
+                                }
+                            }
                         )
                     }
                 }
@@ -1067,8 +1074,8 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                     session = session,
                     onLogin = {
                         completeSignIn(it)
-                        tab=if(returnAfterLogin in setOf(2,6,11))returnAfterLogin else 4
-                        if(tab==11)marketDetail=pendingMarketLogin
+                        tab=if(returnAfterLogin in setOf(2,6,10,11))returnAfterLogin else 4
+                        if(tab in setOf(10,11))marketDetail=pendingMarketLogin
                         pendingMarketLogin=null
                         returnAfterLogin=-1
                     },
@@ -1096,7 +1103,13 @@ private fun PelakNativeApp(notification: NotificationRoute?, showStartupIntro: B
                 11 -> NativeCategoryBrowse(MarketplaceDestination.valueOf(selectedMarket),api,session,social,favoriteIds,favoriteBusy,
                     ::toggleListingFavorite,{tab=4},{commentsCar=it},{selected=it},::chooseMarket,categorySocial,
                     {marketDetail=it},::categoryLogin,{marketComments=it},launchMarketplace)
-                10 -> NativeDiscoverPanel(api, session, social, favoriteIds, favoriteBusy, ::toggleListingFavorite, { tab = 4 }, { commentsCar = it }, { selected = it })
+                10 -> NativeCategoryBrowse(MarketplaceDestination.valueOf(discoverMarket),api,session,social,favoriteIds,favoriteBusy,
+                    ::toggleListingFavorite,{tab=4},{commentsCar=it},{selected=it},
+                    {destination->when(destination){
+                        MarketplaceDestination.PAYMENT->launchMarketplace(destination)
+                        MarketplaceDestination.AUTO->{selectedMarket=destination.name;tab=0}
+                        else->discoverMarket=destination.name
+                    }},categorySocial,{marketDetail=it},::categoryLogin,{marketComments=it},launchMarketplace,discover=true)
                 8 -> {
                     val current = session
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
@@ -1900,7 +1913,7 @@ internal fun GuestShowroomAuth(intent: ShowroomDestination?, onShowroom: (Showro
     Column(Modifier.fillMaxSize()) {
         if (intent == null) AccountQuickActions(onShowroom = { onShowroom(it) })
         else Row(Modifier.fillMaxWidth().padding(horizontal = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text("ورود برای " + intent.label, modifier = Modifier.weight(1f), color = Navy)
+            Text(if(intent==ShowroomDestination.MANAGE) "ورود برای مدیریت کسب‌وکارهای من" else "ورود برای " + intent.label, modifier = Modifier.weight(1f), color = Navy)
             TextButton(onClick = { onShowroom(null) }) { Text("بازگشت") }
         }
         Box(Modifier.weight(1f)) { auth() }

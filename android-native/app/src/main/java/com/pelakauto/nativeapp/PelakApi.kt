@@ -798,18 +798,14 @@ internal class PelakApi {
             val request=okhttp3.Request.Builder().url(endpoint).header("Authorization","Bearer "+session.accessToken)
                 .header("apikey",PelakConfig.publicKey()).header("x-upsert","false")
                 .post(bytes.toRequestBody("image/jpeg".toMediaType())).build()
-            var ambiguous=false
-            try {
-                val reply=photoUploadClient.newCall(request).boundedReply(64*1024)
-                if(reply.code in 200..299)return@withContext path
-                if(reply.code in listOf(401,403,413))throw PelakHttpException(reply.code)
-                ambiguous=reply.code==409||reply.code>=500||(reply.code==400&&Regex("duplicate|already.?exists",RegexOption.IGNORE_CASE).containsMatchIn(reply.body))
-                if(!ambiguous)throw PelakHttpException(reply.code)
-            }catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
-            catch(error:PelakHttpException){throw error}
-            catch(_:java.io.IOException){ambiguous=true}
-            // Exactly one owner-scoped reconciliation; never retry the write automatically.
-            if(ambiguous&&photoExists(session,path,bytes.size))return@withContext path
+            // One overall deadline; cancel the real socket on leaving the form.
+            val uploaded=kotlinx.coroutines.withTimeoutOrNull(35_000L) {
+                ensureUploadedPhoto(
+                    post={photoUploadClient.newCall(request).boundedReply(64*1024)},
+                    exists={photoExists(session,path,bytes.size)}
+                )
+            }
+            if(uploaded==true)return@withContext path
             throw java.io.IOException("ارسال عکس تأیید نشد؛ اتصال را بررسی کنید و دوباره تلاش کنید.")
         }
 
@@ -820,7 +816,9 @@ internal class PelakApi {
             val payload=JSONObject().put("prefix",session.userId).put("search",filename).put("limit",20)
             val body=perform("/storage/v1/object/list/car-images","POST",payload,session.accessToken)
             matchesUploadedPhoto(body,filename,expectedBytes)
-        }catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}catch(_:Exception){false}
+        }catch(cancel:kotlinx.coroutines.CancellationException){throw cancel}
+        catch(error:PelakHttpException){if(error.status in listOf(401,403))throw error else false}
+        catch(_:Exception){false}
     }
 
     suspend fun removeUnattachedPhoto(session:PelakSession,path:String)=withContext(Dispatchers.IO){

@@ -33,6 +33,7 @@ internal enum class MarketplaceDestination(val title: String, val path: String, 
     VEHICLES("وسایل نقلیه", "/all/", Icons.Outlined.DirectionsCar),
     OTHER("سایر", "/all/", Icons.Outlined.MoreHoriz),
     MAP_PICKER("انتخاب موقعیت روی نقشه", "/?pelakGeo=1", Icons.Outlined.Map),
+    MAP("پلاک مپ", "/pelak-map/", Icons.Outlined.Map),
     AUTO("خودرو", "/ads/", Icons.Outlined.DirectionsCar),
     PROPERTY("املاک", "/property/", Icons.Outlined.Home),
     MOTOR("موتورسیکلت", "/motorcycles/", Icons.Outlined.TwoWheeler),
@@ -44,8 +45,8 @@ internal enum class MarketplaceDestination(val title: String, val path: String, 
     COMPARE("مقایسه خودرو", "/comparisons/", Icons.Outlined.CompareArrows),
     HISTORY("تاریخچه قیمت", "/prices/history/", Icons.Outlined.ShowChart),
     TOOLS("ابزارهای رایگان", "/tools/", Icons.Outlined.Build),
-    SHOWROOMS("نمایشگاه‌های مجازی", "/showrooms/", Icons.Outlined.DirectionsCar),
-    BUSINESSES("کسب‌وکارهای مجازی", "/businesses/", Icons.Outlined.Storefront),
+    SHOWROOMS("کسب‌وکارهای ثبت‌شده", "/businesses/", Icons.Outlined.Storefront),
+    BUSINESSES("کسب‌وکارهای ثبت‌شده", "/businesses/", Icons.Outlined.Storefront),
     GARAGE("گاراژ من", "/?pelakView=garage", Icons.Outlined.DirectionsCar),
     REGISTER("ثبت سایر آگهی‌ها", "/?pelakCategoryNav=register", Icons.Outlined.AddCircleOutline),
     REGISTER_PROPERTY("آگهی املاک", "/property/", Icons.Outlined.Home),
@@ -59,8 +60,9 @@ internal enum class MarketplaceDestination(val title: String, val path: String, 
     REGISTER_LOST("گمشده و پیداشده", "/newspaper/?section=lost_items", Icons.Outlined.Article),
     REGISTER_DOCUMENTS("مدارک مفقودی", "/newspaper/?section=lost_documents", Icons.Outlined.Article),
     REGISTER_ROOMMATES("هم‌خانه", "/newspaper/?section=roommates", Icons.Outlined.Home),
-    REGISTER_BUSINESS("ثبت فروشگاه مجازی", "/businesses/?register=1", Icons.Outlined.Storefront),
-    MANAGE("مدیریت سایر آگهی‌ها", "/?pelakCategoryNav=account", Icons.Outlined.ListAlt),
+    REGISTER_BUSINESS("ثبت کسب‌وکار مجازی", "/businesses/?register=1", Icons.Outlined.Storefront),
+    MANAGE("کسب‌وکارهای من · وب", "/?pelakCategoryNav=account", Icons.Outlined.ListAlt),
+    MY_LISTINGS("آگهی‌های من · وب", "/?pelakCategoryNav=account", Icons.Outlined.ListAlt),
     CATEGORY_FAVORITES("نشان‌های سایر آگهی‌ها", "/?pelakCategoryNav=favorites", Icons.Outlined.BookmarkBorder),
     CAR_NEWS("اخبار خودرویی", "/news/", Icons.Outlined.Article),
     ABOUT("با پلاک بیشتر آشنا شوید", "/about/", Icons.Outlined.Info);
@@ -86,7 +88,7 @@ internal val categoryRegistrationDestinations = listOf(
 
 internal fun marketplaceWebAccountRequired(destination: MarketplaceDestination): Boolean =
     destination in categoryRegistrationDestinations ||
-        destination in setOf(MarketplaceDestination.REGISTER, MarketplaceDestination.MANAGE, MarketplaceDestination.GARAGE, MarketplaceDestination.CATEGORY_FAVORITES)
+        destination in setOf(MarketplaceDestination.REGISTER, MarketplaceDestination.MANAGE, MarketplaceDestination.MY_LISTINGS, MarketplaceDestination.GARAGE, MarketplaceDestination.CATEGORY_FAVORITES)
 
 internal fun categoryRegistrationPathHint(destination: MarketplaceDestination): String? =
     if (destination in categoryRegistrationDestinations && destination != MarketplaceDestination.REGISTER_BUSINESS)
@@ -111,6 +113,8 @@ internal fun MarketplaceBridgeNotice(destination: MarketplaceDestination,onConti
         Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
             Text("این بخش در وب رسمی پلاک باز می‌شود. حساب مرورگر مستقل است؛ اگر قبلاً در وب وارد شده‌ای نیازی به ورود دوباره نیست.")
             categoryRegistrationPathHint(destination)?.let {Text(it)}
+            if(destination==MarketplaceDestination.MANAGE)Text("در بخش پلاک من، گزینه کسب‌وکارهای من را باز کن.")
+            if(destination==MarketplaceDestination.MY_LISTINGS)Text("در بخش پلاک من، گزینه آگهی‌های من را باز کن.")
             Text("در صورت نیاز، فقط خود سایت درخواست ورود می‌کند. برای بازگشت به اپ از دکمه بازگشت گوشی استفاده کن.")
         }
     },confirmButton={Button(onClick=onContinue,modifier=Modifier.testTag("market-web-continue")){Text("ادامه در وب پلاک")}},
@@ -201,10 +205,9 @@ internal fun MarketplaceDiscoverHub(onNativeDiscover: () -> Unit, onRadar: () ->
     val sections = listOf(
         "بازار خودرو" to listOf(MarketplaceDestination.PRICES, MarketplaceDestination.ESTIMATE,
             MarketplaceDestination.COMPARE, MarketplaceDestination.HISTORY),
-        "ابزارها و فروشگاه‌ها" to listOf(MarketplaceDestination.TOOLS, MarketplaceDestination.SHOWROOMS,
-            MarketplaceDestination.BUSINESSES, MarketplaceDestination.GARAGE),
+        "ابزارها و فروشگاه‌ها" to listOf(MarketplaceDestination.TOOLS, MarketplaceDestination.BUSINESSES),
         "راهنما و خدمات" to listOf(MarketplaceDestination.CAR_NEWS, MarketplaceDestination.PAYMENT,
-            MarketplaceDestination.ABOUT)
+            MarketplaceDestination.ABOUT, MarketplaceDestination.MAP)
     )
     val tones = listOf(Color(0xFFE8F0FE), Color(0xFFE8F5E9), Color(0xFFFFF3E0), Color(0xFFF3E8FF))
     LazyColumn(Modifier.fillMaxSize().testTag("market-discover-hub"),
@@ -214,7 +217,7 @@ internal fun MarketplaceDiscoverHub(onNativeDiscover: () -> Unit, onRadar: () ->
                 Text("کشف پلاک", style = MaterialTheme.typography.headlineSmall, fontWeight = FontWeight.Bold, color = MarketNavy)
                 Text("ابزارها و خدمات موردنیازت در یک جا", color = Color(0xFF53657A), fontSize = 13.sp)
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    MarketplaceFeatureCard("تازه‌ترین آگهی‌ها", "در اپ پلاک", Icons.Outlined.StarBorder,
+                    MarketplaceFeatureCard("کشف همهٔ آگهی‌ها", "از همه دسته‌ها · در اپ پلاک", Icons.Outlined.StarBorder,
                         Color(0xFFE8F5E9), Modifier.weight(1f).testTag("discover-native"), onNativeDiscover)
                     MarketplaceFeatureCard("رادار خودرو", "در اپ پلاک", Icons.Outlined.Search,
                         Color(0xFFE0F5F5), Modifier.weight(1f).testTag("discover-radar"), onRadar)

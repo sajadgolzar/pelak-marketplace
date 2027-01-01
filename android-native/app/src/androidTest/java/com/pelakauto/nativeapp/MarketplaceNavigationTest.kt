@@ -37,9 +37,9 @@ class MarketplaceNavigationTest {
         } }
         compose.onNodeWithTag("discover-native").performClick()
         compose.runOnIdle { check(native) }
-        compose.onNodeWithTag("market-discover-hub").performScrollToNode(hasTestTag("discover-GARAGE"))
-        compose.onNodeWithTag("discover-GARAGE").performClick()
-        compose.runOnIdle { check(destination == MarketplaceDestination.GARAGE) }
+        compose.onNodeWithTag("market-discover-hub").performScrollToNode(hasTestTag("discover-BUSINESSES"))
+        compose.onNodeWithTag("discover-BUSINESSES").performClick()
+        compose.runOnIdle { check(destination == MarketplaceDestination.BUSINESSES) }
     }
 
     @Test fun registrationDoesNotConfuseVehicleAndOtherForms() {

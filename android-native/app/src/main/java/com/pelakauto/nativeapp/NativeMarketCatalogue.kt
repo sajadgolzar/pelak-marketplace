@@ -198,7 +198,7 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
     onFavorite: (Car) -> Unit, onLogin: () -> Unit, onComments: (Car) -> Unit, onOpenCar: (Car) -> Unit,
     onChoose: (MarketplaceDestination) -> Unit,categorySocial:NativeSocialState,
     onOpenCategory:(NativeMarketAd)->Unit,onCategoryLogin:(NativeMarketAd)->Unit,onCategoryComments:(NativeMarketAd)->Unit,
-    onWebDestination:(MarketplaceDestination)->Unit) {
+    onWebDestination:(MarketplaceDestination)->Unit,discover:Boolean=false) {
     val context = LocalContext.current
     var query by rememberSaveable(destination.name) { mutableStateOf("") }
     var city by rememberSaveable(destination.name) { mutableStateOf("") }
@@ -233,7 +233,7 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
                     OutlinedTextField(city,{ city=it }, label={Text("شهر")}, singleLine=true,modifier=Modifier.weight(1f))
                     TextButton(onClick={query="";city="";revision++}) { Text("پاک کردن") }
                 }
-                Text("جدیدترین آگهی‌ها",fontWeight=FontWeight.Bold,color=Color(0xFF11243D))
+                Text(if(discover) "کشف آگهی‌های پلاک" else "جدیدترین آگهی‌ها",fontWeight=FontWeight.Bold,color=Color(0xFF11243D))
                 MarketplaceCategoryWebActions(destination,onWebDestination)
                 if(destination==MarketplaceDestination.VEHICLES)Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     TextButton(onClick={onChoose(MarketplaceDestination.AUTO)},modifier=Modifier.weight(1f)){Text("فیلترهای خودرو")}
