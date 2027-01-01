@@ -1726,7 +1726,7 @@ localize();
   <details class="hint" style="grid-column:1/-1"><summary>راهنمای ثبت و حریم خصوصی</summary><p>برای پیشنهاد کمک، شروع ثبت و آخرین زمان فعالیت فرم برای حساب واردشده تا حدود هفت روز قابل پیگیری است. متن و عکس‌ها جزو این گزارش نیستند و این پیگیری پیام خودکار نمی‌فرستد. <a href="/legal/#privacy">حریم خصوصی</a></p></details>
 <input id="editingId" type="hidden"/>
 <div class="pelak-step-header span-all" aria-label="مراحل ثبت آگهی">
-  <button type="button" class="btn outline mini" id="pelakStepChangeCategory" hidden>تغییر دسته آگهی</button>
+  <button type="button" class="btn outline mini" id="pelakStepChangeCategory" aria-label="دسته آگهی: فروش خودرو" aria-haspopup="dialog" hidden>فروش خودرو ⌄</button>
   <div class="pelak-step-tabs" role="list">
     <span class="pelak-step-tab is-active" data-step-indicator="1" role="listitem" aria-current="step"><b>1</b><span>عکس خودرو</span></span>
     <span class="pelak-step-tab" data-step-indicator="2" role="listitem"><b>2</b><span>مشخصات خودرو</span></span>
@@ -8293,7 +8293,7 @@ html.pelak-approved-ui #pelakShowroomStrip .pelak-showroom-strip-inner,html.pela
 </script>
 
 <script src="/pelak-location.js?v=12" defer></script>
-<script src="/pelak-category-live.js?v=74" defer></script>
+<script src="/pelak-category-live.js?v=75" defer></script>
 <script id="pelak-location-car-bridge">window.addEventListener("pelak:location-change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter"))document.getElementById("countryFilter").value="ایران";if(typeof renderPublic==="function"&&typeof db!=="undefined"&&db&&window.pelakPublicFetchColumns)renderPublic();});document.getElementById("countryFilter")?.addEventListener("change",()=>{const v=window.PelakLocation?.get();if(v?.province&&document.getElementById("countryFilter").value!=="ایران")window.PelakLocation.set({});});</script>
 <script id="pelak-live-category-bootstrap">(()=>{'use strict';let started=false;async function boot(){if(started||typeof db==='undefined'||!db||!window.PelakCategories)return;started=true;await window.PelakCategories.activateHome(db);}document.addEventListener('DOMContentLoaded',boot,{once:true});window.addEventListener('pelak:db-ready',boot,{once:true});if(document.readyState==='complete')boot();})();</script>
 </body></html>

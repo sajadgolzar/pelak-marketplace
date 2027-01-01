@@ -82,7 +82,8 @@ assert.deepEqual(republished[0].photo_paths,uploaded);assert.equal((await ownRow
 
 const doc=await reserve(other,'lost_documents',randomUUID());assert(!(await upload(doc.id+'/'+randomUUID()+'.jpg',other)).ok,'lost documents cannot accept image');
 const u=await reserve(unverified,'services',randomUUID());
-const ud={p_reservation_id:u.id,p_category:'services',p_title:'درخواست تعمیر',p_city:'رشت',p_details:JSON.stringify({'رستهٔ شغلی':'electrician','شرح خدمات':'درخواست تعمیر سیم‌کشی'}),p_intent:'wanted',p_amount_toman:null,p_share_verified_phone:true,p_photo_paths:[]};
+const uPhoto=u.id+'/'+randomUUID()+'.jpg';await ok(await upload(uPhoto,unverified),'email-only owner may upload a private draft photo before phone verification');
+const ud={p_reservation_id:u.id,p_category:'services',p_title:'درخواست تعمیر',p_city:'رشت',p_details:JSON.stringify({'رستهٔ شغلی':'electrician','شرح خدمات':'درخواست تعمیر سیم‌کشی'}),p_intent:'wanted',p_amount_toman:null,p_share_verified_phone:true,p_photo_paths:[uPhoto]};
 await ok(await rpc('pelak_category_materialize_draft_v2',ud,unverified.token),'unverified draft materialization');
 assert(!(await rpc('pelak_category_draft_submit',{p_id:u.id},unverified.token)).ok,'account phone verification remains required');
 const abandoned=await reserve(other,'parts',randomUUID()),abPath=abandoned.id+'/'+randomUUID()+'.jpg';

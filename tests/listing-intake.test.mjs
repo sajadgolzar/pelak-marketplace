@@ -77,3 +77,14 @@ test('title guidance is generic placeholder and helpful example below the input,
  }
 });
 
+
+import {isFinalIntakeChoice} from '../pelak-listing-intake.mjs';
+test('occupation categories require a leaf in the one picker rather than a later trade question',()=>{
+ const rows=expandIntakeChoices().filter(isFinalIntakeChoice);
+ assert(!rows.some(c=>['services','goods','jobs'].includes(c.id)));
+ assert(rows.some(c=>c.id==='trade:homegoods'));
+ assert(rows.some(c=>c.id==='trade:other'));
+ assert(rows.some(c=>c.id==='job:other'));
+ assert(rows.some(c=>c.id==='property:apartment'));assert(!rows.some(c=>c.id==='property'));
+ assert.equal(suggestSearchableIntakeChoices('تخت خواب').filter(isFinalIntakeChoice)[0]?.id,'trade:furniture');
+});

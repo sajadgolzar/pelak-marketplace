@@ -188,7 +188,7 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
  // One account-scoped intake. Never put photos, titles, or credentials in URL/sessionStorage.
  // A guest's selection stays in this tab while SMS login completes.
  let intakeDialog=null,intakeBusy=false,intakeState=null,intakeOwner=null,intakeRecovery=null,intakeGeneration=0,intakeSaveTimer=null,vehicleReturn=null,intakeAuthEpoch=0,intakeObservedIdentity=undefined;
- const intakeModuleURL='/pelak-listing-intake.bundle.mjs?v=3';let intakeModule=null;const loadIntake=()=>intakeModule??=(import(intakeModuleURL).catch(e=>{intakeModule=null;throw e;}));
+ const intakeModuleURL='/pelak-listing-intake.bundle.mjs?v=4';let intakeModule=null;const loadIntake=()=>intakeModule??=(import(intakeModuleURL).catch(e=>{intakeModule=null;throw e;}));
  const validIntakeAuth=epoch=>!closed&&epoch===intakeAuthEpoch;
  const assertIntakeAuth=epoch=>{if(!validIntakeAuth(epoch))throw Error('حساب کاربری تغییر کرد. دوباره ثبت آگهی را باز کن.');};
  async function currentIntakeOwner(){try{const res=await db.auth.getUser();if(res?.data?.user?.id&&!res.data.user.is_anonymous&&!res.error)return res.data.user.id;}catch{}return null;}
@@ -210,7 +210,7 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
   }
   const source=vehicleReturn?.owner===actor?vehicleReturn:null;vehicleReturn=null;
   if(source)nav?.('listings');
-  modal('owner',state.choice.category,state.choice.intent,'listing',true,state.choice.marketGroup??'',{initialIntake:{title:state.title,files:state.files,owner:actor,trade:state.choice.trade??''},onIntakeApplied:()=>{if(!validIntakeAuth(authEpoch))return;clearIntake(actor);if(source)win.pelakFinishVehicleCategorySwitch?.(source.token,actor);},onIntakeBlocked:()=>{}});
+  modal('owner',state.choice.category,state.choice.intent,'listing',true,state.choice.marketGroup??'',{initialIntake:{title:state.title,files:state.files,owner:actor,trade:state.choice.trade??'',propertyType:state.choice.propertyType??''},onIntakeApplied:()=>{if(!validIntakeAuth(authEpoch))return;clearIntake(actor);if(source)win.pelakFinishVehicleCategorySwitch?.(source.token,actor);},onIntakeBlocked:()=>{}});
 
   return true;
  }
@@ -252,7 +252,7 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
  win.pelakReturnToListingIntake=returnToIntake;win.pelakRefreshVehicleCategoryBack?.();
  const resumeIntake=async()=>{
   if(closed)return;const authEpoch=intakeAuthEpoch;nav?.('listings',{noHistory:true,scroll:false});
-  let choices,module;try{module=await loadIntake();choices=module.availableIntakeChoices(capabilities);}catch{if(validIntakeAuth(authEpoch))await chooseRegistration();return;}if(!validIntakeAuth(authEpoch))return;const expanded=module.expandIntakeChoices(choices);const choice=expanded.find(c=>c.id===intakeState?.selected);
+  let choices,module;try{module=await loadIntake();choices=module.availableIntakeChoices(capabilities);}catch{if(validIntakeAuth(authEpoch))await chooseRegistration();return;}if(!validIntakeAuth(authEpoch))return;const expanded=module.expandIntakeChoices(choices).filter(module.isFinalIntakeChoice);const choice=expanded.find(c=>c.id===intakeState?.selected);
   if(choice&&intakeState?.title){try{if(await handoffIntake({...intakeState,choice}))return;}catch(e){if(!validIntakeAuth(authEpoch))return;await chooseRegistration();const status=intakeDialog?.dialog?.querySelector('.pelak-intake-status');if(status)status.textContent=e.message;return;}}
   await chooseRegistration();
  };

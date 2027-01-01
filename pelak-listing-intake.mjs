@@ -1,3 +1,5 @@
+import {listingSection,groupedIntakeChoices} from './staging/category-listings/pelak-listing-taxonomy.mjs';
+export {listingSections,listingSection,groupedIntakeChoices} from './staging/category-listings/pelak-listing-taxonomy.mjs';
 import {isListingImageCandidate} from './pelak-listing-image.mjs';
 import {tradeGroups,tradeById,findTrades} from './staging/category-listings/pelak-trade-taxonomy.mjs';
 import {marketGroupForRow} from './staging/category-listings/pelak-market-groups.mjs';
@@ -45,8 +47,11 @@ export function suggestIntakeChoices(title,choices=intakeChoices){
 }
 // Searchable choices are display-only aliases of existing enabled listing routes.
 // No trade text or invented category is trusted as a database key.
+const propertyTypes=Object.freeze([['apartment','آپارتمان'],['house','خانه و ویلا'],['land','زمین'],['commercial','مغازه و تجاری'],['office','اداری'],['other','سایر']]);
+export function propertyChoiceForTitle(input,rows){const text=normalizeIntakeText(input);const id=/(?:مغازه|تجاری|تجاري|فروشگاه)/u.test(text)?'commercial':/(?:اداری|دفتر)/u.test(text)?'office':/(?:آپارتمان|اپارتمان)/u.test(text)?'apartment':/(?:ویلا|ویلایی|خانه)/u.test(text)?'house':/زمین/u.test(text)?'land':'';return rows.find(c=>c.id==='property:'+id);}
 export function expandIntakeChoices(choices=intakeChoices){
  const byId=new Map(choices.map(c=>[c.id,c])),rows=[...choices];
+ const property=byId.get("property");if(property)for(const [id,propertyType] of propertyTypes)rows.push({...property,id:"property:"+id,propertyType,label:propertyType==="سایر"?"سایر املاک":propertyType,groupLabel:"املاک"});
  for(const group of tradeGroups)for(const trade of group.trades){
   const marketGroup=marketGroupForRow({category:'services',details:{'رستهٔ شغلی':trade.id}});
   const service=byId.get(marketGroup);
@@ -73,8 +78,8 @@ export function searchIntakeChoices(query,choices=intakeChoices){
  const jobQuery=/(?:استخدام|فرصت شغلی|جویای کار|کارآموز)/u.test(q);
  return all.filter(c=>{
   if(jobQuery&&c.trade&&!c.id.startsWith('job:'))return false;
-  const routeTerms=c.trade?(c.category==='jobs'?searchSynonyms.jobs:c.marketGroup==='goods'?'فروش کالا محصول':'ارائه درخواست خدمات'):searchSynonyms[c.id];
-  const hay=normalizeIntakeText([c.label,c.groupLabel,c.tradeLabel,routeTerms,...(occupationHint[c.trade]||[])].filter(Boolean).join(' ')),compact=packed(hay);
+  const routeTerms=c.propertyType?'املاک خرید فروش اجاره رهن ملک':c.trade?(c.category==='jobs'?searchSynonyms.jobs:c.marketGroup==='goods'?'فروش کالا محصول':'ارائه درخواست خدمات'):searchSynonyms[c.id];
+  const hay=normalizeIntakeText([c.label,c.groupLabel,listingSection(c),c.tradeLabel,routeTerms,...(occupationHint[c.trade]||[])].filter(Boolean).join(' ')),compact=packed(hay);
   return compact.includes(p)||tokens.every(t=>compact.includes(packed(t))||c.trade&&tokenMatches.get(t).has(c.trade))||!!(c.trade&&matchedTrades.has(c.trade));
  });
 }
@@ -83,7 +88,7 @@ const occupationHint=Object.freeze({
  electrician:['برقکار','برقکاری','سیم کشی'],plumber:['لوله کش','تاسیساتچی','تاسیسات'],autocare:['مکانیک','تعمیرگاه','تعمیر خودرو','تعمیرکار خودرو'],carwash:['کارواش','شستشوی خودرو'],inspection:['کارشناسی خودرو','کارشناس خودرو'],
  decor:['نقاشی ساختمان','رنگ آمیزی دیوار','نقاش ساختمان'],craftshop:['نقاشی هنری','سیاه قلم','تابلو نقاشی','طراحی چهره'],bakery:['قنادی','شیرینی پزی'],cafe:['کافی شاپ'],
  legal:['وکیل'],clinic:['پزشک','مامایی'],therapy:['روانشناس'],realestate:['املاکی'],wholesale:['بنکدار'],it:['خدمات کامپیوتر'],
- guide:['تورگردان'],carpenter:['نجار'],electronics:['موبایل فروشی','گوشی موبایل'],salon:['آرایشگر'],tailor:['خیاط'],photography:['عکاس'],accounting:['حسابدار'],graphic:['گرافیست'],clothes:['لباس','لباس فروشی'],furniture:['مبل']
+ guide:['تورگردان'],carpenter:['نجار'],electronics:['موبایل فروشی','گوشی موبایل'],salon:['آرایشگر'],tailor:['خیاط'],photography:['عکاس'],accounting:['حسابدار'],graphic:['گرافیست'],clothes:['لباس','لباس فروشی'],furniture:['مبل','تخت خواب','تختخواب','میز','صندلی','کمد'],homegoods:['لوازم منزل','آشپزخانه','ظروف']
 });
 export function suggestSearchableIntakeChoices(state,choices=intakeChoices){
  const text=normalizeIntakeText(typeof state==='string'?state:[state?.title,flattenText(state?.description),flattenText(state?.specifications)].filter(Boolean).join(' '));
@@ -113,6 +118,10 @@ export function suggestSearchableIntakeChoices(state,choices=intakeChoices){
  if(!isJob&&['auto','property'].includes(base[0]?.id)&&(!concrete.length||scores.get(concrete[0].id)<10)&&!aliasMatches.size)return base;
  return [...concrete.slice(0,2),...base].slice(0,4);
 }
+// Broad occupational headings are search hints, not an extra selection step.
+export function isFinalIntakeChoice(choice){
+ return !!choice&&(!['services','jobs'].includes(choice.category)||!!choice.trade)&&(choice.category!=='property'||!!choice.propertyType);
+}
 export function mergeIntakeFiles(existing,added){
  const files=[...existing],signature=f=>[f.name,f.size,f.lastModified,f.type].join('|');let invalid=0,overflow=0;
  for(const f of added){if(!isListingImageCandidate(f,12*1024*1024)){invalid++;continue;}if(files.some(x=>signature(x)===signature(f)))continue;if(files.length>=8){overflow++;continue;}files.push(f);}return {files,invalid,overflow};
@@ -129,7 +138,7 @@ export function openListingIntake({doc=document,choices=intakeChoices,state={},o
  const node=(t,txt,cls)=>{const a=doc.createElement(t);if(txt)a.textContent=txt;if(cls)a.className=cls;return a;};
  if(!doc.getElementById('pelak-intake-style')){const sheet=node('style');sheet.id='pelak-intake-style';sheet.textContent=style;doc.head.append(sheet);}
  const dialog=node('dialog',null,'pelak-intake-dialog');dialog.setAttribute('aria-label','ثبت آگهی');const body=node('div'),footer=node('div',null,'pelak-intake-actions'),status=node('p',null,'pelak-intake-status');status.setAttribute('role','status');
- const allChoices=expandIntakeChoices(choices);
+ const allChoices=expandIntakeChoices(choices).filter(isFinalIntakeChoice);
  let step=Math.max(0,Math.min(2,Number(state.step)||0)),files=Array.isArray(state.files)?state.files:[],title=String(state.title??'').slice(0,100),selected=allChoices.find(c=>c.id===state.selected)?.id??'',urls=[],handoff=false,busy=false;
  const cleanURLs=()=>{urls.forEach(u=>URL.revokeObjectURL(u));urls=[];};
  const snapshot=()=>({step,files:[...files],title,selected});
@@ -158,8 +167,8 @@ export function openListingIntake({doc=document,choices=intakeChoices,state={},o
    footer.append(button('قبلی',()=>move(0)),next);queueMicrotask(()=>input.focus());
   }else{
    body.append(node('h2','دسته آگهی'),node('p',title));
-   const suggested=suggestSearchableIntakeChoices({title,description:state.description,specifications:state.specifications},choices),suggestedIds=new Set(suggested.map(c=>c.id));
-   const field=node('div',null,'pelak-intake-category-search'),searchLabel=node('label','دسته یا رستهٔ شغلی *'),search=node('input'),inputRow=node('div',null,'pelak-intake-combobox'),options=node('div',null,'pelak-intake-options');
+   const inferred=suggestSearchableIntakeChoices({title,description:state.description,specifications:state.specifications},choices),propertySuggestion=inferred.some(c=>c.id==='property')?propertyChoiceForTitle(title,allChoices):null,suggested=[...(propertySuggestion?[propertySuggestion]:[]),...inferred.filter(isFinalIntakeChoice)],suggestedIds=new Set(suggested.map(c=>c.id));
+   const field=node('div',null,'pelak-intake-category-search'),searchLabel=node('label','دسته آگهی *'),search=node('input'),inputRow=node('div',null,'pelak-intake-combobox'),options=node('div',null,'pelak-intake-options');
    search.id='pelak-intake-category-field';searchLabel.htmlFor=search.id;search.type='text';search.inputMode='search';search.autocomplete='off';search.placeholder='انتخاب یا جست‌وجوی دسته';search.setAttribute('aria-label','جست‌وجوی دسته یا رستهٔ شغلی');search.setAttribute('role','combobox');search.setAttribute('aria-autocomplete','list');search.setAttribute('aria-expanded','false');search.setAttribute('aria-controls','pelak-intake-category-options');
    options.id='pelak-intake-category-options';options.setAttribute('role','listbox');options.setAttribute('aria-label','نتایج جست‌وجوی دسته‌ها');options.hidden=true;
    const toggle=button('',()=>{if(options.hidden){openList(selected?'':search.value);search.focus();if(selected)search.select();}else closeList();});toggle.setAttribute('aria-label','نمایش فهرست دسته‌ها');toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-controls',options.id);
@@ -170,19 +179,25 @@ export function openListingIntake({doc=document,choices=intakeChoices,state={},o
    const markActive=(i,scroll=false)=>{active=i;rows.forEach((b,j)=>b.classList.toggle('is-active',j===i));if(active>=0){search.setAttribute('aria-activedescendant',rows[active].id);if(scroll)rows[active].scrollIntoView?.({block:'nearest'});}else search.removeAttribute('aria-activedescendant');};
    function closeList(){options.hidden=true;search.setAttribute('aria-expanded','false');toggle.setAttribute('aria-expanded','false');search.removeAttribute('aria-activedescendant');active=-1;options.replaceChildren();rows=[];}
    function pick(c){if(busy)return;selected=c.id;search.value=c.label;changed();setMessage('');closeList();}
-   function openList(value=''){
-    if(busy)return;query=value;const found=searchIntakeChoices(query,choices),foundById=new Map(found.map(c=>[c.id,c]));const ordered=[...suggested.filter(c=>foundById.has(c.id)),...found.filter(c=>!suggestedIds.has(c.id))];options.replaceChildren();rows=[];
-    for(const c of ordered){
-     const isSuggested=suggestedIds.has(c.id),b=button(c.label,()=>pick(c));b.id='pelak-intake-choice-'+rows.length;b.dataset.choice=c.id;if(c.trade)b.dataset.tradeId=c.trade;if(isSuggested)b.dataset.suggested='1';b.setAttribute('role','option');b.tabIndex=-1;b.setAttribute('aria-selected',String(c.id===selected));b.setAttribute('aria-pressed',String(c.id===selected));if(c.groupLabel||isSuggested)b.append(node('small',[c.groupLabel,isSuggested?'پیشنهاد':null].filter(Boolean).join(' · ')));options.append(b);rows.push(b);
+   function openList(value='',section=''){
+    if(busy)return;query=value;const found=searchIntakeChoices(query,choices).filter(isFinalIntakeChoice),foundById=new Map(found.map(c=>[c.id,c]));const ordered=[...suggested.filter(c=>foundById.has(c.id)),...found.filter(c=>!suggestedIds.has(c.id))];options.replaceChildren();rows=[];
+    function addRow(label,action,{choice,group,back=false}={}){
+     const b=button(label,action);b.id='pelak-intake-choice-'+rows.length;b.setAttribute('role','option');b.tabIndex=-1;
+     if(choice){const isSuggested=suggestedIds.has(choice.id);b.dataset.choice=choice.id;if(choice.trade)b.dataset.tradeId=choice.trade;if(isSuggested)b.dataset.suggested='1';b.setAttribute('aria-selected',String(choice.id===selected));b.setAttribute('aria-pressed',String(choice.id===selected));if(isSuggested||query)b.append(node('small',[listingSection(choice),isSuggested?'پیشنهاد':null].filter(Boolean).join(' · ')));}
+     else{b.dataset.section=group||'back';b.classList.add('pelak-intake-group');b.setAttribute('aria-selected','false');b.append(node('small',back?'بازگشت به دسته‌ها':'مشاهده زیرمجموعه‌ها'));}
+     options.append(b);rows.push(b);
     }
-    if(!ordered.length)options.append(node('p','نتیجه‌ای پیدا نشد. عبارت دیگری جست‌وجو کن.'));
+    if(query){for(const c of ordered)addRow(c.label,()=>pick(c),{choice:c});}
+    else if(section){addRow('بازگشت به دسته‌ها',()=>openList(''),{back:true});for(const c of found.filter(c=>listingSection(c)===section))addRow(c.label,()=>pick(c),{choice:c});}
+    else{for(const c of suggested)addRow(c.label,()=>pick(c),{choice:c});for(const g of groupedIntakeChoices(found))addRow(g.label,()=>openList('',g.label),{group:g.label});}
+    if(!rows.length)options.append(node('p','نتیجه‌ای پیدا نشد. عبارت دیگری جست‌وجو کن.'));
     options.hidden=false;search.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');options.scrollTop=0;markActive(-1);
    }
    search.addEventListener('click',()=>{if(options.hidden){openList(selected?'':search.value);if(selected)search.select();}});
    search.addEventListener('input',()=>{selected='';changed();openList(search.value);});
    search.addEventListener('keydown',e=>{if(e.key==='Escape'&&!options.hidden){e.preventDefault();e.stopPropagation();closeList();return;}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(options.hidden)openList(selected?'':search.value);if(rows.length)markActive(Math.max(0,Math.min(rows.length-1,active+(e.key==='ArrowDown'?1:-1))),true);}else if(e.key==='Enter'){e.preventDefault();if(options.hidden)openList(selected?'':search.value);else if(active>=0)rows[active]?.click();}});
    options.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeList();search.focus();}});
-   dismissCategory=e=>{if(!field.contains(e.target))closeList();};
+   dismissCategory=e=>{if(!field.contains(e.target)&&!e.composedPath?.().includes(field))closeList();};
    const next=button('ادامه ثبت آگهی',async()=>{if(busy)return;const choice=allChoices.find(c=>c.id===selected);if(!choice){setMessage('یک دسته را از فهرست انتخاب کن.');search.focus();openList(search.value);return;}if(choice.category==='auto'&&files.some(f=>f.size>10*1024*1024)){setMessage('برای آگهی خودرو، هر عکس باید حداکثر ۱۰ مگابایت باشد. به مرحله عکس‌ها برگرد.');return;}
     busy=true;next.disabled=true;close.disabled=true;try{const accepted=await onContinue({...snapshot(),choice});if(accepted!==false){handoff=true;dialog.close();}}catch(e){setMessage(e?.message||'ادامه ثبت ممکن نشد. اطلاعات حفظ شده است.');}finally{busy=false;next.disabled=false;close.disabled=false;}},'pelak-intake-primary');
    footer.append(button('قبلی',()=>move(1)),next);
