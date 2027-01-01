@@ -50,8 +50,16 @@ function visible(node){if(!node.isConnected||document.visibilityState!=='visible
  if(r.width<=0||r.height<=0||right<=left||bottom<=top||(right-left)*(bottom-top)<.5*r.width*r.height)return false;
  const hit=document.elementFromPoint((left+right)/2,(top+bottom)/2);return node.contains(hit);
 }
+// An intersecting card can still be covered by a temporary loader/dialog.
+function armDwell(node,item,attempt=0,started=visible(node)){
+ item.timer=setTimeout(()=>{item.timer=null;if(watched.get(node)!==item||!node.isConnected)return;
+  const nowVisible=visible(node);
+  if(started&&nowVisible){enqueue(item.row,item.kind,'impression');unobserve(node);}
+  else if(document.visibilityState==='visible'&&attempt<9)armDwell(node,item,attempt+1,nowVisible);
+ },850);
+}
 function getObserver(){if(observer||!window.IntersectionObserver)return observer;
- observer=new IntersectionObserver(entries=>{for(const entry of entries){const item=watched.get(entry.target);if(!item)continue;clearDwell(entry.target);if(entry.isIntersecting&&entry.intersectionRatio>=.5&&document.visibilityState==='visible')item.timer=setTimeout(()=>{item.timer=null;if(visible(entry.target)){enqueue(item.row,item.kind,'impression');unobserve(entry.target);}},850);}},{threshold:[0,.5]});return observer;}
+ observer=new IntersectionObserver(entries=>{for(const entry of entries){const item=watched.get(entry.target);if(!item)continue;clearDwell(entry.target);if(entry.isIntersecting&&entry.intersectionRatio>=.5&&document.visibilityState==='visible')armDwell(entry.target,item);}},{threshold:[0,.5]});return observer;}
 function observe(node,row,kind){if(unavailable||!node||!valid(row,kind)||!KINDS.has(kind)||!getObserver())return;
  if(!publicStatus(row,kind))return;
  if(watched.size>200)for(const n of watched.keys())if(!n.isConnected&&n!==node)unobserve(n);
