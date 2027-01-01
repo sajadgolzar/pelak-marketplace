@@ -33,6 +33,7 @@ function mount(host,c,{owner=false,isActive=()=>host.isConnected}={}){
  function reset(){page=0;cursors=[null];nextCursor=null;void load();}
  function active(n){return !disposed&&n===seq&&root.isConnected&&isActive();}
  async function load(){const n=++seq;clear();reload.disabled=true;state.textContent='در حال دریافت آمار…';try{
+ if(!window.PelakMetricsV3?.canUseClient?.(c)){state.textContent='آمار جدید هنوز فعال نشده است؛ گزارش‌های قبلی بدون تغییر در دسترس‌اند.';return;}
  const args={p_days:Number(days.value),p_after:cursors[page]||null,p_limit:20};
  if(!owner)Object.assign(args,{p_category:cat.value,p_city:city.value.trim(),p_search:search.value.trim(),p_sort:sort.value});
  const res=await c.rpc(owner?'pelak_metrics_v3_owner_report':'pelak_metrics_v3_admin_report',args);if(!active(n))return;
@@ -51,6 +52,7 @@ function mount(host,c,{owner=false,isActive=()=>host.isConnected}={}){
  let detailBusy=false,detailLoaded=false;
  async function detailLoad(){
   if(detailBusy||detailLoaded||!active(n)||!a.isConnected)return;
+  if(!window.PelakMetricsV3?.canUseClient?.(c)){plot.textContent='آمار دقیق این آگهی فعلاً در دسترس نیست.';return;}
   if(!['vehicle','category','storefront','showroom'].includes(x.kind)||!(/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(x.listing_id||''))){plot.textContent='شناسه آگهی معتبر نیست.';return;}
   detailBusy=true;detailButton.disabled=true;plot.textContent='در حال دریافت آمار همین آگهی…';
   try{
