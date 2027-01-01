@@ -1,6 +1,6 @@
 import {intakeChoices,expandIntakeChoices,searchIntakeChoices,isFinalIntakeChoice,groupedIntakeChoices} from '../../pelak-listing-intake.mjs';
 import {confirmedCategoryReviewPhone,mountCategoryReviewPhone} from "./pelak-category-review-phone.mjs";
-import {mountSearchableSelect} from './pelak-searchable-select.mjs';
+import {mountSearchableSelect,exactText} from './pelak-searchable-select.mjs';
 import {draftPublicPointFields,publicPointReady,publicPointFields,hasPublicPoint,mountPublicPointPicker} from '../../pelak-public-point.mjs';
 import {installCategoryFormStyle} from './pelak-category-form-style.mjs';
 import {marketGroupForRow} from './pelak-market-groups.mjs';
@@ -121,7 +121,10 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
   }
   tradeSearch.addEventListener('focus',()=>{if(matches.hidden)openTrades(select.value?'':tradeSearch.value);});
   tradeSearch.addEventListener('click',()=>{if(matches.hidden)openTrades(select.value?'':tradeSearch.value);});
-  tradeSearch.addEventListener('input',()=>{select.value='';validity();openTrades(tradeSearch.value);});
+  let composing=false;function chooseTypedTrade(){if(composing)return;const q=exactText(tradeSearch.value),exact=q?[...select.options].filter(o=>allowed.has(o.value)&&!o.disabled&&!o.parentElement?.disabled&&exactText(o.textContent)===q):[];
+   if(exact.length===1){pickTrade(exact[0].value);return;}select.value='';validity();openTrades(tradeSearch.value);
+  }
+  tradeSearch.addEventListener('input',e=>{if(!e.isComposing)chooseTypedTrade();});tradeSearch.addEventListener('compositionstart',()=>{composing=true;});tradeSearch.addEventListener('compositionend',()=>{composing=false;chooseTypedTrade();});
   tradeSearch.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeTrades();}else if(e.key==='ArrowDown'){e.preventDefault();if(matches.hidden)openTrades(select.value?'':tradeSearch.value);matches.querySelector('button')?.focus();}else if(e.key==='Enter'&&!matches.hidden){e.preventDefault();const choices=matches.querySelectorAll('button');if(choices.length===1)choices[0].click();else choices[0]?.focus();}});
   matches.addEventListener('keydown',e=>{const choices=[...matches.querySelectorAll('button')],i=choices.indexOf(e.target);if(e.key==='Escape'||e.key==='ArrowUp'&&i===0){e.preventDefault();e.stopPropagation();tradeSearch.focus();if(e.key==='Escape')closeTrades();}else if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();choices[Math.max(0,Math.min(choices.length-1,i+(e.key==='ArrowDown'?1:-1)))]?.focus();}});
   // Safari touch buttons may not receive focus; keep the list alive until their click.
@@ -167,7 +170,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  const unifiedProperty=canSwitch&&k==='property';
  const deferUpload=()=>canSwitch&&!categoryLocked&&!edit&&!reservation&&!pendingInsert&&!pendingSubmit;
  let recovery,actor,restoring=true,localLoaded=false,reservationReady=false,reservation=null,reserveTask=null,pendingInsert=null,pendingSubmit=null,localWarning='',uploadTask=null,prepareTask=Promise.resolve();
- const photoJobs=new Map();
+ const photoJobs=new Map();let activeUploadController=null;
  function snapshot(){return {switchHistory,categoryLocked,publicPoint:pointState,publicPointKnown:pointKnown,publicPointDirty:pointDirty,edit,reservation,photos,previouslyShared,pendingInsert,pendingSubmit,step:currentStep,title:title.value,province:province.value,city:city.value,intent:intent.value,amount:amount.value,details:Object.fromEntries(Object.entries(details).map(([k,a])=>[k,a.value])),queued:queued.map(file=>({file,...photoJobs.get(file)}))};}
  function meaningfulDraft(v){return !!(v&&(v.edit||v.pendingInsert||v.pendingSubmit||v.reservation||v.queued?.length||v.photos?.length||v.title?.trim()||v.city||v.province||v.amount?.trim()||Object.values(v.details??{}).some(x=>typeof x==='string'&&x.trim())));}
  async function persist(){if(restoring||switching||closed||!recovery||!localLoaded)return;try{const v=snapshot();if(meaningfulDraft(v))await recovery.save(v);else await recovery.clear();localWarning='';}catch(e){localWarning=e.message;if(success.hidden)showMessage(localWarning,'error',nav,{focus:false});}}
@@ -195,10 +198,14 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
    }
    for(const file of [...queued]){const job=photoJobs.get(file);if(closed||(!edit&&!reservation?.id)||!queued.includes(file)||job?.state!=='ready')continue;
     job.state='uploading';await persist();paintPhotos();
+    const owner=actor,draftId=edit,reservationId=reservation?.id,controller=new AbortController();activeUploadController=controller;
+    const active=()=>!closed&&!switching&&actor===owner&&photoJobs.get(file)===job&&queued.includes(file)&&edit===draftId&&(draftId||reservation?.id===reservationId);
+    const options={photoId:job.photoId,jpeg:job.jpeg,owner,active,signal:controller.signal};
     try{
-     if(edit){photos=await media.upload(edit,file,{photoId:job.photoId,jpeg:job.jpeg,owner:actor});unqueue(file,edit+'/'+job.photoId+'.jpg');}
-     else{job.path=await media.uploadReserved(reservation.id,file,{photoId:job.photoId,jpeg:job.jpeg,owner:actor});job.state='uploaded';}
-    }catch(e){job.state='failed';job.error=e.message;}
+     if(draftId){const paths=await media.upload(draftId,file,options);if(!active())continue;photos=paths;unqueue(file,draftId+'/'+job.photoId+'.jpg');}
+     else{const path=await media.uploadReserved(reservationId,file,options);if(!active())continue;job.path=path;job.state='uploaded';}
+    }catch(e){if(!active())continue;job.state='failed';job.error=e.message;}
+    finally{if(activeUploadController===controller)activeUploadController=null;}
     paintPhotos();await persist();
    }
   })();try{await uploadTask;}finally{uploadTask=null;if(!closed&&actor&&navigator.onLine!==false&&(edit||reservationReady)&&queued.some(file=>photoJobs.get(file)?.state==='ready'))void pump();}
@@ -211,7 +218,7 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
  function fileUrl(file){const jpeg=photoJobs.get(file)?.jpeg;if(!jpeg)return null;if(!currentObjectUrls.has(file))currentObjectUrls.set(file,URL.createObjectURL(jpeg));return currentObjectUrls.get(file);}
  function releasePreviewUrls(){for(const url of retiredPreviewUrls)URL.revokeObjectURL(url);retiredPreviewUrls.clear();previewLocalPaths.clear();}
  function unqueue(file,attachedPath=null){queued=queued.filter(f=>f!==file);const url=currentObjectUrls.get(file);if(url){currentObjectUrls.delete(file);if(!preview.hidden&&attachedPath&&!closed){previewLocalPaths.set(attachedPath,url);retiredPreviewUrls.add(url);const tile=previewTiles.get(file);if(tile){previewTiles.delete(file);previewTiles.set(attachedPath,tile);}}else URL.revokeObjectURL(url);}photoJobs.delete(file);}
- function flushQueue(){for(const file of [...queued])unqueue(file);}
+ function flushQueue(){activeUploadController?.abort();for(const file of [...queued])unqueue(file);}
  function needsPhoto(kind=intent.value){return !!mediaFields&&kind==='offer'&&!['services','jobs','lost_items','lost_documents','roommates'].includes(k);}
  const picture=node('input');picture.type='file';picture.multiple=true;picture.accept='image/jpeg,image/png,image/webp,image/heic,image/heif,.heic,.heif';
  const photoPanel=node('div');

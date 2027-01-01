@@ -3,11 +3,8 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 const html=readFileSync('index.html','utf8');
 test('PWA Account, My Listings and web drawer all point to the existing free showroom form',()=>{
- const account=html.slice(html.indexOf('function renderAccount()'),html.indexOf('async function showInsights('));
- assert.match(account,/makeButton\(showroomLabel,\(\)=>navigate\('dealer'\)\)/);
- assert.match(html,/id="pelakMyShowroomEntry"/);
- assert.match(html,/'pelakMyShowroomEntry'\)\?\.addEventListener\('click',\(\)=>show\('dealer'\)/);
- assert.match(html,/\['ثبت کسب‌وکار مجازی','business-register'\],\['مدیریت کسب‌وکار من','business-manage'\]/);
+ assert.doesNotMatch(html,/pelakMyShowroomEntry|pelakPwaShowroomEntry/);
+ assert.match(html,/\['ثبت کسب‌وکار مجازی','business-register'\]/);assert.doesNotMatch(html,/'business-manage'/);
  assert.match(html,/pelak_free_showroom_save/);
 });
 test('guest entering showroom can resume that route after signing in',()=>{
@@ -31,4 +28,14 @@ test('one owner draft edit starts at step one, restores saved form and clears un
  assert.match(html,/description:\$\('description'\)\.value\.trim\(\)\|\|null/);
  assert.match(html,/engineSize\.value=r\.engine_cc\?\?'';enginePower\.value=r\.engine_power_hp\?\?''/);
  assert.match(html,/for\(const key of \['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'\]\)\$\('pelak_'\+key\)\.value=r\[key\]\?\?''/);
+});
+
+test('business management resumes in the account after sign-in, including deferred host',()=>{
+ const fn=html.slice(html.indexOf('let pelakAfterLoginDealer'),html.indexOf('function pelakFinishLogin'));
+ for(const [mobile,host] of [[true,true],[false,true],[true,false]]){
+  const routes=[],window={pelakNavigate:r=>routes.push(r),scrollTo(){}};if(host)window.pelakResumeBusinessManagementAfterLogin=()=>routes.push('business-management');
+  const document={getElementById:()=>null,documentElement:{classList:{contains:x=>mobile&&x==='pelak-pwa-mode'}}};
+  Function('window','document',fn+';pelakRememberListingLogin({route:"business-management"});pelakReturnHomeAfterLogin();')(window,document);
+  assert.deepEqual(routes,[mobile?'account':'mine',...(host?['business-management']:[])]);assert.equal(window.pelakDeferredBusinessManagementLogin,host?undefined:true);
+ }
 });

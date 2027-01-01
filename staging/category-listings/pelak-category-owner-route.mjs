@@ -15,7 +15,7 @@ export function readOwnerCategory(params) {
 }
 
 // Existing authenticated client only. Server RLS is authoritative.
-export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(location.search),mediaEnabled=false,initialIntent='offer',mountSeller=mountCategorySeller,mountStore=mountStorefrontOwner,onSignIn,initialIntake=null,onIntakeApplied,onIntakeBlocked,focusListingId=null,switchCapabilities=null}={}) {
+export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(location.search),mediaEnabled=false,initialIntent='offer',mountSeller=mountCategorySeller,mountStore=mountStorefrontOwner,onSignIn,initialIntake=null,onIntakeApplied,onIntakeBlocked,focusListingId=null,onOpenShowroom,switchCapabilities=null}={}) {
  const node=(tag,text)=>{const a=root.ownerDocument.createElement(tag);if(text)a.textContent=text;return a;};
  installCategoryFormStyle(root.ownerDocument);
  const shell=node('div'),head=node('div');
@@ -26,7 +26,7 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
  const switchEnabled=registrationOnly&&!!initialIntake&&params.get('panel')==='listing';
  const switchOptions=['property','services','newspaper','other'].filter(k=>switchCapabilities?.public?.includes(k)||switchCapabilities?.privateDrafts?.includes(k));
  const storeRegistration=registrationOnly&&params.get('panel')==='store'&&params.get('category')==='business';
- const title=node('h1',storeRegistration?'ثبت کسب‌وکار مجازی':registrationOnly?'ثبت آگهی':'ثبت و مدیریت آگهی'),status=node('p','در حال بررسی ورود…'),menu=node('nav'),view=node('section');
+ const title=node('h1',storeRegistration?'ثبت کسب‌وکار مجازی':registrationOnly?'ثبت آگهی':params.get('panel')==='store'?'کسب‌وکارهای من':'ثبت و مدیریت آگهی'),status=node('p','در حال بررسی ورود…'),menu=node('nav'),view=node('section');
  status.className='pelak-owner-shell__status';status.setAttribute('role','status');menu.setAttribute('aria-label','دسته‌های قابل مدیریت');menu.className='pelak-owner-shell__nav';
  head.append(title);if(!registrationOnly)head.append(menu);head.append(status);shell.append(head,view);root.replaceChildren(shell);
  let selected=readOwnerCategory(params)??{category:'motor',panel:'listing'},child=null,epoch=0,closed=false,actor=null;
@@ -40,14 +40,15 @@ export function mountCategoryOwnerRoute(root,db,{params=new URLSearchParams(loca
   }
   const filter=node('select');filter.setAttribute('aria-label','انتخاب دسته');filter.className='pelak-category-owner-select';
   for(const [category,label] of options){const opt=node('option',label);opt.value=category;filter.append(opt);}
-  filter.value=selected.category==='lost_documents'?'lost_items':selected.category;filter.onchange=()=>{if(writeInProgress()){filter.value=selected.category==='lost_documents'?'lost_items':selected.category;return;}selected={...selected,category:filter.value};void reload();};
+  if(selected.panel==='store'&&onOpenShowroom){const opt=node('option','نمایشگاه خودرو');opt.value='showroom';filter.append(opt);}
+  filter.value=selected.category==='lost_documents'?'lost_items':selected.category;filter.onchange=()=>{if(writeInProgress()){filter.value=selected.category==='lost_documents'?'lost_items':selected.category;return;}if(filter.value==='showroom'&&onOpenShowroom){onOpenShowroom();return;}selected={...selected,category:filter.value};void reload();};
   const label=node('label');label.className='pelak-owner-shell__category';label.append(node('span','دسته‌بندی'),filter);menu.replaceChildren(tabs,label);
  }
  async function reload(){
   const seq=++epoch;reset();head.hidden=false;status.textContent='در حال بررسی ورود…';
   let res;try{res=await db.auth.getUser();}catch{res=null;}
   if(closed||seq!==epoch)return;
-  actor=res&&!res.error?res.data?.user?.id??null:null;
+  actor=res&&!res.error&&!res.data?.user?.is_anonymous?res.data?.user?.id??null:null;
   if(!actor){status.textContent=storeRegistration?'برای ثبت کسب‌وکار مجازی وارد حساب پلاک شو.':registrationOnly?'برای ثبت آگهی وارد پلاک شو.':'برای مدیریت آگهی و فروشگاه وارد پلاک شو.';if(onSignIn){const b=node('button','ورود به پلاک');b.type='button';b.className='pelak-owner-shell__signin';b.onclick=onSignIn;view.append(b);}return;}
   const mount=selected.panel==='store'?mountStore:mountSeller;const intakeArgs=registrationOnly&&selected.panel==='listing'?{initialIntake,onIntakeApplied:()=>{initialIntake=null;intakeArgs.initialIntake=null;onIntakeApplied?.();},onIntakeBlocked}:{};
   const switchArgs=switchEnabled&&switchOptions.includes(selected.category)?{switchOptions,onCategoryChanged:(next,owner)=>{

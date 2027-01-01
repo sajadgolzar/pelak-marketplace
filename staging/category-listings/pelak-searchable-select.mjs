@@ -1,4 +1,7 @@
 const normalizeTrade=v=>String(v??'').normalize('NFKC').replace(/ي|ى/g,'ی').replace(/ك/g,'ک').replace(/[آأإ]/g,'ا').replace(/[\u064b-\u065f]/g,'').replace(/[۰-۹]/g,c=>String('۰۱۲۳۴۵۶۷۸۹'.indexOf(c))).replace(/[٠-٩]/g,c=>String('٠١٢٣٤٥٦٧٨٩'.indexOf(c))).replace(/[\s\u200c\u200d،./-]+/g,'').toLowerCase();
+// Exact selection is stricter than fuzzy search: preserve punctuation and
+// meaningful word boundaries (e.g. 1.5 must not select 15).
+export const exactText=v=>String(v??'').normalize('NFKC').replace(/ي|ى/g,'ی').replace(/ك/g,'ک').replace(/[\u064b-\u065f]/g,'').replace(/[۰-۹٠-٩]/g,c=>String(c.charCodeAt(0)-(c>='۰'?0x6f0:0x660))).replace(/[\u200c\u200d]/g,' ').replace(/\s+/g,' ').trim().toLowerCase();
 let serial=0;
 const instances=new WeakMap();
 export function mountSearchableSelect(select,{matches,label=select.getAttribute('aria-label')||'انتخاب گزینه',placeholder='جست‌وجو و انتخاب',optionChosen,hierarchical=false}={}){
@@ -28,7 +31,12 @@ export function mountSearchableSelect(select,{matches,label=select.getAttribute(
  else{if(hierarchical&&group)groupRow('بازگشت به دسته‌ها',()=>render(''),'back');for(const option of found.filter(o=>!group||o.parentElement?.label===group)){const choice=make('button','pelak-sselect-option');choice.type='button';choice.id=id+'-'+rows.length;choice.tabIndex=-1;choice.dataset.optionValue=option.value;choice.setAttribute('role','option');choice.setAttribute('aria-selected',String(option.value===select.value));choice.textContent=option.textContent;const parent=option.parentElement?.tagName==='OPTGROUP'?option.parentElement.label:'';if(parent&&(!hierarchical||q)){const sub=make('small','');sub.textContent=parent;choice.append(sub);}choice.addEventListener('click',e=>{e.preventDefault();choose(option);});rows.push(choice);list.append(choice);}}
  if(!rows.length){const empty=make('p','');empty.textContent='گزینه‌ای پیدا نشد.';list.append(empty);}expanded(true);list.scrollTop=0;mark(-1);}
  function open(){if(list.hidden){render('');if(select.value)input.select();}}
- input.addEventListener('click',open);input.addEventListener('input',()=>render(input.value));toggle.addEventListener('pointerdown',e=>e.preventDefault());toggle.addEventListener('click',e=>{e.preventDefault();if(list.hidden){open();input.focus();if(select.value)input.select();}else close();});
+ let composing=false;
+ function typed(){if(composing||select.disabled||wrap.hidden)return;const q=exactText(input.value);
+  const exact=q?[...select.options].filter(o=>o.value&&!o.disabled&&!o.parentElement?.disabled&&exactText(o.textContent)===q):[];
+  if(exact.length===1){choose(exact[0]);return;}render(input.value);
+ }
+ input.addEventListener('click',open);input.addEventListener('input',e=>{if(!e.isComposing)typed();});input.addEventListener('compositionstart',()=>{composing=true;});input.addEventListener('compositionend',()=>{composing=false;typed();});toggle.addEventListener('pointerdown',e=>e.preventDefault());toggle.addEventListener('click',e=>{e.preventDefault();if(list.hidden){open();input.focus();if(select.value)input.select();}else close();});
  input.addEventListener('keydown',e=>{if(e.key==='Escape'&&!list.hidden){e.preventDefault();e.stopPropagation();close();}else if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();open();if(rows.length)mark(Math.max(0,Math.min(rows.length-1,active+(e.key==='ArrowDown'?1:-1))),true);}else if(e.key==='Enter'){e.preventDefault();if(list.hidden)open();else if(active>=0)rows[active]?.click();}});
  // The list remains usable on touch-scroll; do not prevent default touch down.
  // Closing before the click moves the next field and can swallow a mobile tap.

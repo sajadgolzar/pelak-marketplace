@@ -128,7 +128,7 @@ test('obsolete showroom promo never renders; showroom routes and compact strip r
  assert.doesNotMatch(html,/pelakV526ShowroomHome|pelak-showcase-original-20261208|data-v526-show-dealer|data-v526-directory/);
  assert.match(html,/id="pelakDealerPanel"/);
  assert.match(html,/id="pelakShowroomStrip"/);
- assert.match(html,/\$\('pelakMyShowroomEntry'\)\?\.addEventListener\('click',\(\)=>show\('dealer'\)\)/);
+ assert.doesNotMatch(html,/pelakMyShowroomEntry|pelakPwaShowroomEntry/);
  assert.match(html,/href="\/showrooms\/"/);
  assert.match(html,/db\.rpc\('pelak_public_listing_seller_options',\{p_listing:row\.id\}\)/);
 });
@@ -255,12 +255,12 @@ test('brand histories cover every original tile and logos are same-origin',()=>{
 });
 test('dealer invitations give explicit guest, empty, error and acceptance feedback',async()=>{
  const source=html.split(' async function myInvites(){')[1].split("\n document.querySelectorAll('[data-pro-tab]')")[0];
- const build=new Function('user','$','openModal','overlayBody','button','closeModal','window','rpc','overlay','document','action','refreshPro','return (async function myInvites(){'+source+')');
+ const build=new Function('user','$','openModal','overlayBody','button','closeModal','window','rpc','overlay','document','action','refreshPro','showroomModalSequence','return (async function myInvites(){'+source+')');
  function fixture(user,mode){
   const events=[],children=[],overlay={hidden:false};let title='',message='';
   const body={append(x){children.push(x)},replaceChildren(){children.length=0;message=''},set textContent(v){message=v;children.length=0},get textContent(){return message}};
   const make=()=>({children:[],textContent:'',append(x){this.children.push(x)},querySelector(){return this.children[0]}});
-  const run=build(user,id=>id==='pelakProOverlayTitle'?{textContent:title}:{click(){events.push('close menu')}},(t,m)=>{title=t;body.textContent=m;overlay.hidden=false},body,(label,click)=>({label,click}),()=>{overlay.hidden=true}, {pelakNavigate:x=>events.push(x)},async(name,args)=>{events.push([name,args]);if(name==='pelak_pro_accept_team')return true;if(mode==='error')throw Error('offline');return mode==='empty'?[]:[{business_name:'test',role:'staff',dealer_id:'test-id'}]},overlay,{createElement:make},(_b,fn)=>fn(),async()=>events.push('refresh'));
+  const run=build(user,id=>id==='pelakProOverlayTitle'?{textContent:title}:{click(){events.push('close menu')}},(t,m)=>{title=t;body.textContent=m;overlay.hidden=false},body,(label,click)=>({label,click}),()=>{overlay.hidden=true}, {pelakNavigate:x=>events.push(x)},async(name,args)=>{events.push([name,args]);if(name==='pelak_pro_accept_team')return true;if(mode==='error')throw Error('offline');return mode==='empty'?[]:[{business_name:'test',role:'staff',dealer_id:'test-id'}]},overlay,{createElement:make},(_b,fn)=>fn(),async()=>events.push('refresh'),1);
   return {run,events,children,body};
  }
  const guest=fixture(null,'empty');await guest.run();assert.match(guest.body.textContent,/ابتدا وارد حساب/);guest.children[0].click();assert.ok(guest.events.includes('auth'));

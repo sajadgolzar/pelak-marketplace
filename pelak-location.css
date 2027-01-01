@@ -82,3 +82,15 @@
 .pelak-all-filter-price>label,.pelak-all-filter-price>p{grid-column:1/-1}
 .pelak-all-filter-price input{min-width:0;width:100%;box-sizing:border-box;min-height:44px;border:1px solid #d5e0eb;border-radius:9px;padding:6px 9px;font:inherit;font-size:16px;color:#0b6174}
 .pelak-all-filter-fields .pelak-all-filter-error{color:#b42318;font-weight:700}
+
+/* Each marketplace tab uses the same isolated filter sheet, never an inline panel. */
+.pelak-compact-category-root:not(.pelak-compact-expanded) .pelak-dedicated-filter-sheet :is(.pelak-market-subgroups,.pelak-category-switch,.pelak-category-subtabs,.pelak-paper-subtabs,.pelak-paper-job-filters,.pelak-category-catalog-controls,.pelak-storefront-directory-filters):not([hidden]):not([data-pelak-dedicated-proxy]){display:revert!important}
+.pelak-dedicated-filter-sheet [data-pelak-dedicated-proxy],.pelak-dedicated-filter-sheet [hidden]{display:none!important}
+.pelak-dedicated-filter-fields{display:grid;gap:8px;min-width:0;margin-bottom:10px}
+.pelak-dedicated-group{display:grid;gap:6px;font-weight:700;font-size:13px;color:#326771}
+.pelak-dedicated-filter-fields :is(select,input,button){min-height:44px;max-width:100%;min-width:0;box-sizing:border-box}
+.pelak-dedicated-filter-fields :is(select,input){font-size:16px}
+.pelak-dedicated-group select{width:100%;border:1px solid #d5e0eb;border-radius:10px;background:white;color:#0b6174;font:inherit;font-size:16px;padding:8px 10px}
+.pelak-dedicated-filter-sheet .pelak-category-catalog-controls,.pelak-dedicated-filter-sheet .pelak-storefront-directory-filters,.pelak-dedicated-filter-sheet .pelak-paper-job-filters{display:grid!important;grid-template-columns:minmax(0,1fr)!important;margin:0!important;gap:8px!important;padding:0!important;max-width:none!important}
+.pelak-dedicated-filter-sheet .pelak-all-search-controls:has(>[data-pelak-compact-source-search]):not(:has(select[data-pelak-vehicle-type])){display:none!important}
+.pelak-dedicated-filter-fields :is(.pelak-category-catalog-controls,.pelak-storefront-directory-filters,.pelak-paper-job-filters)>:is(input,select,label,.pelak-searchable-select){width:100%!important;max-width:none!important;grid-column:1/-1!important}

@@ -159,7 +159,7 @@ if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',
 
 /* Discover opens the real public listing view, not a mock preview. */
 (()=>{'use strict';
-const labels={fa:'کشف خودرو',en:'Discover cars',ar:'اكتشف السيارات',ka:'აღმოაჩინე ავტომობილები'};
+const labels={fa:'کشف آگهی‌ها',en:'Discover listings',ar:'اكتشف الإعلانات',ka:'აღმოაჩინე განცხადებები'};
 function sync(){
  const menu=document.getElementById('pelakMenuItems');if(!menu)return;
  let a=menu.querySelector('[data-pelak-explore-link]');

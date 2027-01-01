@@ -42,7 +42,7 @@ try{
    }
   };
  });
- await page.addScriptTag({content:readFileSync('staging/category-listings/pelak-searchable-select.mjs','utf8').replace('export function mountSearchableSelect','function mountSearchableSelect')+'\nwindow.PelakSearchableSelect=mountSearchableSelect;'});
+ await page.addScriptTag({content:readFileSync('staging/category-listings/pelak-searchable-select.mjs','utf8').replace('export const exactText','const exactText').replace('export function mountSearchableSelect','function mountSearchableSelect')+'\nwindow.PelakSearchableSelect=mountSearchableSelect;'});
  await page.addScriptTag({content:readFileSync('pelak-category-live.js','utf8')});
  await page.addScriptTag({content:code});
  await page.addScriptTag({content:readFileSync('pelak-admin-sections.js','utf8')});
@@ -60,7 +60,7 @@ try{
  const search=page.getByRole('combobox',{name:'جست‌وجو در دستهٔ آگهی'});assert.equal(await search.isVisible(),true);assert.equal(await select.inputValue(),'all');
  await page.locator('#adminPageNext').click();await waitCount(2);
  assert.match(await list.innerText(),/category-16/);assert.equal(await page.locator('#adminPageNext').isDisabled(),true);
- await search.click();await search.fill('املاک');await page.getByRole('option',{name:'املاک',exact:true}).click();await waitCount(9);
+ await search.click();await search.fill('املاک');await waitCount(9);
  assert.equal(await list.locator('[data-queue-category=property]').count(),9);
  assert.doesNotMatch(await list.innerText(),/خودرو car/);
  await search.click();await page.getByRole('option',{name:'همهٔ دسته‌ها',exact:true}).click();await waitCount(30);
