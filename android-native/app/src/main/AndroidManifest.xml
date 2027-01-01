@@ -11,7 +11,7 @@
         android:roundIcon="@mipmap/pelak_frameless_icon"
         android:supportsRtl="true"
         android:usesCleartextTraffic="false"
-        android:theme="@android:style/Theme.Material.Light.NoActionBar">
+        android:theme="@style/PelakTheme">
         <provider android:name=".PelakUpdateProvider"
             android:authorities="${applicationId}.updates"
             android:exported="false" android:grantUriPermissions="true">

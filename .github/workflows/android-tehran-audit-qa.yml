@@ -25,6 +25,11 @@ jobs:
         with:
           gradle-version: '8.11.1'
           cache-disabled: true
+      - name: Verify no decorative launch code remains
+        run: |
+          set -euo pipefail
+          if grep -R -nE 'PelakStartupIntro|PelakColdStartGate|introPending|introMinimumElapsed|showStartupIntro|pelakIntroMotionAllowed|NostalgicRoad|primePublicListingCover' android-native/app/src/main; then exit 1; fi
+          grep -F 'windowSplashScreenAnimationDuration">0<' android-native/app/src/main/res/values-v31/pelak_theme.xml
       - name: Compile side-by-side debug variant and run synthetic unit tests
         working-directory: android-native
         run: gradle :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest -PpelakStage9Surface=true --no-daemon --stacktrace
@@ -69,4 +74,9 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          script: gradle -p android-native :app:connectedDebugAndroidTest --no-daemon -PpelakStage9Surface=true -Pandroid.testInstrumentationRunnerArguments.class=com.pelakauto.nativeapp.MarketplaceNavigationTest,com.pelakauto.nativeapp.NativeDraftRecoveryTest,com.pelakauto.nativeapp.NativeCategorySocialTest,com.pelakauto.nativeapp.ListingPhotoSwipeWarmupTest,com.pelakauto.nativeapp.NativeSocialBarRegressionTest,com.pelakauto.nativeapp.RedesignGalleryParityTest,com.pelakauto.nativeapp.PublicShowroomTickerUiTest,com.pelakauto.nativeapp.PelakServiceSurfaceTest,com.pelakauto.nativeapp.NativeUiRegressionTest
+          script: |
+            gradle -p android-native :app:connectedDebugAndroidTest --no-daemon -PpelakStage9Surface=true -Pandroid.testInstrumentationRunnerArguments.class=com.pelakauto.nativeapp.MarketplaceNavigationTest,com.pelakauto.nativeapp.NativeDraftRecoveryTest,com.pelakauto.nativeapp.NativeCategorySocialTest,com.pelakauto.nativeapp.ListingPhotoSwipeWarmupTest,com.pelakauto.nativeapp.NativeSocialBarRegressionTest,com.pelakauto.nativeapp.RedesignGalleryParityTest,com.pelakauto.nativeapp.PublicShowroomTickerUiTest,com.pelakauto.nativeapp.PelakServiceSurfaceTest,com.pelakauto.nativeapp.NativeUiRegressionTest
+            adb shell cmd connectivity airplane-mode enable
+            adb shell svc wifi disable
+            adb shell svc data disable
+            gradle -p android-native :app:connectedDebugAndroidTest --no-daemon -PpelakStage9Surface=true -Pandroid.testInstrumentationRunnerArguments.class=com.pelakauto.nativeapp.StartupNavigationTest

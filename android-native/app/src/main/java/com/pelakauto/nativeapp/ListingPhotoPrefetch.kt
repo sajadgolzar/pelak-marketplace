@@ -172,16 +172,3 @@ internal fun PrefetchAdjacentListingPhoto(
     }
     return warm
 }
-
-internal suspend fun primePublicListingCover(context: android.content.Context, api: PelakApi, cover: String) {
-    val loader = context.imageLoader
-    val hasMemory = loader.memoryCache?.get(MemoryCache.Key(
-        listingPhotoMemoryKey(cover, null, ListingPhotoSize.CARD)
-    )) != null
-    if (hasMemory) return
-    val hasDisk = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-        try { loader.diskCache?.openSnapshot(listingPhotoMemoryKey(cover, null, ListingPhotoSize.CARD))?.use { true } ?: false }
-        catch (_: java.io.IOException) { false }
-    }
-    if (!hasDisk) api.signedPhoto(cover)
-}
