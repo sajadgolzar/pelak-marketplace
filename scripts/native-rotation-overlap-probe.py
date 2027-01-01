@@ -11,7 +11,8 @@ enc=lambda x:base64.urlsafe_b64encode(x).rstrip(b'=').decode()
 key=secrets.token_bytes(32)
 head=enc(b'{"alg":"HS256","typ":"JWT","kid":"qa"}')
 pay=enc(json.dumps({'iss':'qa.synthetic','role':'authenticated','sub':'synthetic','exp':int(time.time())+300}).encode())
-anonpay=enc(json.dumps({'iss':'qa.synthetic','role':'anon','exp':int(time.time())+300}).encode())
+PREVIOUS_EXPIRES=int(time.time())+50
+anonpay=enc(json.dumps({'iss':'qa.synthetic','role':'anon','exp':PREVIOUS_EXPIRES}).encode())
 ANON=head+'.'+anonpay+'.'+enc(hmac.new(key,(head+'.'+anonpay).encode(),hashlib.sha256).digest())
 newpay=enc(json.dumps({'iss':'qa.synthetic','role':'anon','exp':int(time.time())+600}).encode())
 NEW=head+'.'+newpay+'.'+enc(hmac.new(key,(head+'.'+newpay).encode(),hashlib.sha256).digest())
@@ -41,12 +42,16 @@ jwt=filt('envoy.filters.http.jwt_authn','envoy.extensions.filters.http.jwt_authn
  'rules':[{'match':{'prefix':'/'},'requires':{'provider_name':'synthetic'}}]})
 # Independently enforce canonical exact scope and verified authenticated role before proxy.
 overlap=filt('envoy.filters.http.lua','envoy.extensions.filters.http.lua.v3.Lua',{'default_source_code':{'inline_string':"""
+local anon=__NEW_TOKEN__
+local previous_anon=__OLD_TOKEN__
+local previous_expires=__PREVIOUS_EXPIRES__
+local function allowed_anon(k) return k==anon or (os.time()<previous_expires and k==previous_anon) end
 function envoy_on_request(h)
  local x=h:headers();local k=x:get("apikey");local b=x:get("authorization");
  local role=h:streamInfo():dynamicMetadata():get("envoy.filters.http.jwt_authn");local v=role and role["verified"]
- if not k or (k~=__OLD_TOKEN__ and k~=__NEW_TOKEN__) or not v or (v.role=="anon" and b~=("Bearer "..__OLD_TOKEN__) and b~=("Bearer "..__NEW_TOKEN__)) then h:respond({[":status"]="401"},"key denied");return end
+ if not k or not allowed_anon(k) or not v or (v.role=="anon" and b~=("Bearer "..anon) and not (os.time()<previous_expires and b==("Bearer "..previous_anon))) then h:respond({[":status"]="401"},"key denied");return end
 end
-""".replace('__OLD_TOKEN__',json.dumps(ANON)).replace('__NEW_TOKEN__',json.dumps(NEW))}})
+""".replace('__OLD_TOKEN__',json.dumps(ANON)).replace('__NEW_TOKEN__',json.dumps(NEW)).replace('__PREVIOUS_EXPIRES__',str(PREVIOUS_EXPIRES))}})
 guard=filt('envoy.filters.http.lua','envoy.extensions.filters.http.lua.v3.Lua',{'default_source_code':{'inline_string':'''
 function envoy_on_request(h)
  local x=h:headers()
@@ -130,7 +135,13 @@ with tempfile.TemporaryDirectory(prefix='pelak-upload-time-qa-') as t:
   assert oldres[0]==408,oldres
   assert newres[0]==200 and newres[1]>30,newres
   assert any(n==SIZE and digest==hashlib.sha256(BODY).hexdigest() and p.startswith('/upload/') and xff=='192.0.2.17' and rid=='a4e2d680-007e-4ae9-a101-f2133f88e04d' and proto=='https' and api in (ANON,NEW) and auth and upsert=='false' and ctype=='image/jpeg' for m,p,n,digest,xff,rid,proto,api,auth,upsert,ctype in seen)
-  print('PASS dual-key overlap, both public listing paths, anon upload/analytics denied, authenticated new-key slow upload; synthetic normal',oldres,'upload',newres,'normal via front',ordinaryres,'exact bytes',SIZE,'auth scope and deny cases validated; no real data.')
+  while time.time()<PREVIOUS_EXPIRES+1:time.sleep(.25)
+  # Authenticated JWT remains valid, proving old apikey expiry comes from overlap guard rather than JWT expiration.
+  assert req('front','/rest/v1/listings','GET',TOKEN,api=ANON)[0]==401
+  assert req('front','/rest/v1/listings','GET',TOKEN,api=NEW)[0]==200
+  assert req('front','/rest/v1/listings','GET',ANON,api=NEW)[0]==401
+  assert req('front','/rest/v1/listings','GET',NEW,api=NEW)[0]==200
+  print('PASS dual-key overlap before/after expiry,  both public listing paths, anon upload/analytics denied, authenticated new-key slow upload; synthetic normal',oldres,'upload',newres,'normal via front',ordinaryres,'exact bytes',SIZE,'auth scope and deny cases validated; no real data.')
  finally:
   subprocess.run(['docker','rm','-f',NAME],stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL)
   srv.shutdown();srv.server_close()

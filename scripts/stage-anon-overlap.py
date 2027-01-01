@@ -1,6 +1,6 @@
 """Offline exact two-config staging only. No services, sockets, network, or production changes.
 Private input files and exact SHA required. Plan contains exact pipe-path mappings only.
-Approved Lua anchors are the exact first two declarations in each known HCM filter.
+Approved Lua anchors are the exact first three declarations in each known HCM filter.
 Never prints tokens or derived configs; creates fresh mode-0600 candidates only."""
 import argparse,base64,copy,hashlib,json,os,pathlib,re,time
 p=argparse.ArgumentParser()
@@ -47,18 +47,20 @@ def stage(which,filename,expected_hash):
  indexes=[0,1] if which=='normal' else [1]
  for ix in indexes:
   path=('static_resources','listeners',ix,'filter_chains',0,'filters',0,'typed_config','http_filters',2,'typed_config','default_source_code','inline_string')
-  node,k=ref(x,path);v=node[k];lines=v.splitlines(keepends=True);assert len(lines)>=3
+  node,k=ref(x,path);v=node[k];lines=v.splitlines(keepends=True);assert len(lines)>=4
   # Exact current production Lua anchor. No arbitrary replacements or predicates.
   assert lines[0].rstrip('\r\n')=='local anon = "'+old+'"'
   m=re.fullmatch(r'local previous_anon = "([A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)"(\r?\n)',lines[1]);assert m
   prev=m.group(1);pc=decode_key(prev)
+  expiry=re.fullmatch(r'local previous_expires = ([0-9]+)(\r?\n)',lines[2]);assert expiry and int(expiry.group(1))==pc['exp'], 'previous expiry must exactly match JWT exp'
   assert prev!=old and prev!=new and pc['exp']<=now and all(pc.get(k)==oc.get(k) for k in ('iss','aud','role')), 'previous anon still valid or different identity; do not drop'
   # Confirm both variable names remain referenced in existing logic. Keep all predicate bytes exact.
-  rest=''.join(lines[2:]);assert re.search(r'\bprevious_anon\b',rest) and re.search(r'\banon\b',rest)
+  rest=''.join(lines[3:]);assert re.search(r'\bprevious_anon\b',rest) and re.search(r'\banon\b',rest) and re.search(r'\bprevious_expires\b',rest)
+  assert re.search(r'os\.time\(\)\s*<\s*previous_expires',rest), 'existing time guard required'
   assert old not in rest and new not in rest and prev not in rest
   previous.append({'sha256':hashlib.sha256(prev.encode()).hexdigest(),'exp':pc['exp']})
-  nl='\r\n' if lines[0].endswith('\r\n') else '\n';lines[0]='local anon = "'+new+'"'+nl;lines[1]='local previous_anon = "'+old+'"'+m.group(2)
-  node[k]=''.join(lines);assert node[k].splitlines(keepends=True)[2:]==v.splitlines(keepends=True)[2:];done.add(path)
+  nl='\r\n' if lines[0].endswith('\r\n') else '\n';lines[0]='local anon = "'+new+'"'+nl;lines[1]='local previous_anon = "'+old+'"'+m.group(2);lines[2]='local previous_expires = '+str(oc['exp'])+expiry.group(2)
+  node[k]=''.join(lines);assert node[k].splitlines(keepends=True)[3:]==v.splitlines(keepends=True)[3:];done.add(path)
  assert count(x,old)==expected and count(x,new)==expected,'dual-key exact reference counts must overlap'
  assert {path for path,v in strings(before) if old in v} == done,'every old-key Lua location must be reviewed'
  mappings=q['sockets'];assert isinstance(mappings,dict) and mappings and len(set(mappings.values()))==len(mappings)
@@ -75,7 +77,7 @@ def stage(which,filename,expected_hash):
  changes={path for path in d if d[path]!=e[path]};pipechanges={path for path,v in pipe_paths(before) if v in mappings}
  assert changes<=done|pipechanges
  out=(json.dumps(x,separators=(',',':'))+'\n').encode()
- return out,x,{'kind':which,'sha256':sha(out),'old_refs':expected,'new_refs':expected,'lua_fields':len(done),'socket_fields':len(pipechanges),'expired_previous':previous}
+ return out,x,{'kind':which,'sha256':sha(out),'old_refs':expected,'new_refs':expected,'lua_fields':len(done),'socket_fields':len(pipechanges),'expired_previous':previous,'overlap_until':oc['exp']}
 normal,n,nr=stage('normal',a.normal_input,a.normal_sha256)
 front,f,fr=stage('front',a.front_input,a.front_sha256)
 assert not set(all_listening(n))&set(all_listening(f))
