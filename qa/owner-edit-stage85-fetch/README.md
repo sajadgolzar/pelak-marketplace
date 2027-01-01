@@ -1,0 +1,15 @@
+# Owner edit private staging (PR 415)
+
+This generic helper verifies exact public source trees and modifies a **copy** of a caller-supplied, already approved W asset snapshot. It never writes production, accesses credentials, changes configuration, deploys or migrates a database. Source PR HEAD `b68d1535c7d0cb13e967c740ff10ea7a3d036861` and tree `8988e522074b3bb52307c104b274df5c5ba3b5cf`; base `38c6c4931d9ed1b7ee04db753a7cb6973395c73d`. The caller must supply the actual approved merged commit, which must be in main ancestry, have the exact reviewed tree and include the reviewed base as a parent. Do not run deployment unless all checks and approval gates are satisfied.
+
+Dry-run (explicit hashes; no output copy):
+
+```sh
+python3 stage.py --input CURRENT_APPROVED_W --manifest-sha256 CURRENT_APPROVED_MANIFEST_SHA256 --source-metadata-sha256 8b7a59032477f9bf1d4022e881c765d9d4f890cc3a50507afd5e1f159a843470 --merged-commit ACTUAL_REVIEWED_MERGED_SHA --confirm-merged-tree-reviewed YES
+```
+
+Only after success, repeat the exact command and add `--output DISJOINT_PRIVATE_CANDIDATE_W` (new path only). Compare the reported candidate digest against dry-run. Old and proposed manifests must have exactly the same ordered asset paths. Only `index.html`, `pelak-category-home.js` and `pelak-category-live.js` change. Index receives exact unique reversible source-hunk replacements from the reviewed base; actual W can have unrelated runtime substitutions. The two existing category bundles must match exact base public source hash before replacement. Every existing manifest entry is verified, all other assets unchanged, no extra files or symlinks, no unknown manifest fields accepted. No runtime token bytes change within any modified asset; unchanged asset hashes prove the remainder. Output copy is independently verified and atomically moved to the private new destination; input untouched.
+
+Before a separately approved release: confirm exact change set, both candidate bundle hashes, correct MIME/cache headers and no credentials exposed to any new surface. Inspect actual W caching policy; unchanged service worker and headers are intentional, but if the active origin can retain a stale bundle, stop and use separately reviewed cache-version/invalidation change instead of assuming users receive new code.
+
+At both domains verify homepage HTTP 200, exact candidate index hash, both category JS response hashes/MIME, valid metadata/social and no bad assets. Smoke-test only synthetic fixtures or a separately approved test account; no real listing publication, deletion, or withdrawal in deployment verification. Check direct edit, returned category/old photos, published vehicle revision remains separate, approved nonvehicle asks before temporary removal and re-review, cancel no mutation, pending/sold/rejected history locked, no cross-account edit and unrelated local draft preserved; 320/390 mobile viewport and cache. Keep prior verified W intact, use separately approved rollback if verification fails, and never print or rotate runtime tokens. No production deployment by this helper.
