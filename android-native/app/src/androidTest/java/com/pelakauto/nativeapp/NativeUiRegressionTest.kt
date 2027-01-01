@@ -384,4 +384,65 @@ class NativeUiRegressionTest {
         compose.onNodeWithContentDescription("بستن دیدگاه‌ها").performClick()
         compose.runOnIdle { check(!shown) }
     }
+
+    @Test fun actualVehicleFeedEmitsOnlyMockVisibleCardAfterGateAndNeverDuplicates() {
+        val visitor=java.util.UUID.randomUUID().toString()
+        val first=car(100).copy(id=java.util.UUID.randomUUID().toString(),userId=java.util.UUID.randomUUID().toString())
+        val rows=listOf(first)+(101..115).map { car(it).copy(id=java.util.UUID.randomUUID().toString(),userId=java.util.UUID.randomUUID().toString()) }
+        val received=java.util.concurrent.CopyOnWriteArrayList<Map<String,Any>>()
+        var uncovered by mutableStateOf(false)
+        val probe=NativeV3QaProbe(visitor,null,true,foregroundOverride={true}){path,payload->
+            check(path==NATIVE_METRICS_V3_RPC);received.add(payload)
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalNativeV3QaProbe provides probe){
+                MaterialTheme { ListingsPanel(rows,false,null,"",false,
+                    onSearchChange={},onRefresh={},onSelect={},onPost={},fullWidth=true,metricsVisible=uncovered) }
+            }
+        }
+        val feed=compose.onNodeWithTag("native-vehicle-feed")
+        feed.performScrollToKey(first.id)
+        compose.runOnIdle{check(received.isEmpty());uncovered=true}
+        compose.waitUntil(8000){received.any{it.toString().contains(first.id)}}
+        compose.runOnIdle{
+            check(received.count{it.toString().contains(first.id)}==1)
+            check(received.none{it.toString().contains(rows.last().id)})
+            check(received.all{it["p_visitor"]==visitor && it["p_source"]=="android"})
+            uncovered=false
+        }
+        compose.runOnIdle{uncovered=true}
+        feed.performScrollToKey(rows.last().id)
+        compose.waitUntil(8000){received.any{it.toString().contains(rows.last().id)}}
+        feed.performScrollToKey(first.id)
+        compose.runOnIdle{check(received.count{it.toString().contains(first.id)}==1)}
+    }
+    @Test fun actualMixedCatalogueGuestUsesCategoryIdentifierWithMockDataOnly() {
+        val visitor=java.util.UUID.randomUUID().toString()
+        val ad=NativeMarketAd(java.util.UUID.randomUUID().toString(),"services","نمونه آزمایشی نمایش آگهی","رشت",emptyMap(),null,"offer",emptyList(),null)
+        val received=java.util.concurrent.CopyOnWriteArrayList<Map<String,Any>>()
+        val api=PelakApi()
+        val category=categorySocialState(api){action,_,_->
+            when(action){
+                "status"->JSONObject().put("enabled",false)
+                "stats"->JSONObject().put("likes",0).put("dislikes",0).put("comments",0).put("my_vote",0).put("bookmarked",false).put("is_owner",false)
+                else->error("no live action")
+            }
+        }
+        val probe=NativeV3QaProbe(visitor,null,true,foregroundOverride={true}){path,payload->
+            check(path==NATIVE_METRICS_V3_RPC);received.add(payload)
+        }
+        compose.setContent {
+            CompositionLocalProvider(LocalNativeV3QaProbe provides probe) {
+                MaterialTheme {
+                    NativeCategoryBrowse(MarketplaceDestination.MARKET,api,null,NativeSocialState(api),emptySet(),false,
+                        {},{},{},{},{},category,{},{},{},{},metricsVisible=true,
+                        loadPage={_,_,_,_->listOf(NativeMarketRow(ad=ad))})
+                }
+            }
+        }
+        val feed=compose.onNodeWithTag("native-market-catalogue")
+        feed.performScrollToKey("ad:"+ad.id)
+        compose.waitUntil(8000){received.any{it.toString().contains(ad.id)}}
+        compose.runOnIdle{check(received.size==1 && received.single().toString().contains("kind=category"))}
+    }
 }

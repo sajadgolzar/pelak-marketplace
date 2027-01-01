@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -188,7 +189,8 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
     onFavorite: (Car) -> Unit, onLogin: () -> Unit, onComments: (Car) -> Unit, onOpenCar: (Car) -> Unit,
     onChoose: (MarketplaceDestination) -> Unit,categorySocial:NativeSocialState,
     onOpenCategory:(NativeMarketAd)->Unit,onCategoryLogin:(NativeMarketAd)->Unit,onCategoryComments:(NativeMarketAd)->Unit,
-    onWebDestination:(MarketplaceDestination)->Unit,discover:Boolean=false) {
+    onWebDestination:(MarketplaceDestination)->Unit,discover:Boolean=false,
+    metricsVisible:Boolean=false,loadPage:suspend (MarketplaceDestination,String,String,NativeMarketCursor?)->List<NativeMarketRow> = { d,q,c,k->api.publicMarketPage(d,q,c,k) }) {
     val context = LocalContext.current
     var query by rememberSaveable(destination.name) { mutableStateOf("") }
     var city by rememberSaveable(destination.name) { mutableStateOf("") }
@@ -204,7 +206,7 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
         try {
             if(nextRequest==0&&(query.isNotBlank()||city.isNotBlank()))delay(300)
             val first=cursor==null
-            val page = api.publicMarketPage(destination, query, city, cursor)
+            val page = loadPage(destination, query, city, cursor)
             rows = (rows + page).distinctBy { it.kind + ":" + it.id }
             more = page.size >= (if(first&&destination==MarketplaceDestination.ALL&&query.isBlank()&&city.isBlank())FAST_MARKET_PAGE else 18)
             cursor = page.lastOrNull()?.let { NativeMarketCursor(it.id,it.time) } ?: cursor
@@ -212,7 +214,12 @@ internal fun NativeCategoryBrowse(destination: MarketplaceDestination, api: Pela
         catch (_: Exception) { error = true }
         finally { loading = false }
     }
-    LazyColumn(Modifier.fillMaxSize().testTag("native-market-catalogue"), contentPadding = PaddingValues(bottom = 14.dp),
+    val feedState=rememberLazyListState()
+    if(LocalNativeV3QaProbe.current!=null){
+        val candidates=remember(rows){rows.associate{row->row.kind+":"+row.id to (row.car?.let(::nativeV3Vehicle)?:nativeV3Category(row.ad!!))}}
+        NativeV3VisibleItems(feedState,candidates,session?.userId,metricsVisible && !loading && !error)
+    }
+    LazyColumn(Modifier.fillMaxSize().testTag("native-market-catalogue"),state=feedState, contentPadding = PaddingValues(bottom = 14.dp),
         verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item("market-controls") {
             MarketplaceCategoryGrid(destination,onChoose)

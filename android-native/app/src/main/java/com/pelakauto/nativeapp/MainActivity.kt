@@ -883,6 +883,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     val filtered = if (tab == 0) cars.takeIf { homeDisplayedFilters == publicFilters }.orEmpty() else searched
                     ListingsPanel(
                         cars = filtered,
+                        metricsVisible=selected==null && marketDetail==null && expandedPhoto==null && commentsCar==null && marketComments==null && reporting==null && !showReauth && ownerActionConfirm==null && !keyboardVisible,
                         social = social,
                         onSocialLogin = { selected = null; tab = 4 },
                         onComments = { commentsCar = it },
@@ -1080,14 +1081,14 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     onOpen = launchMarketplace)
                 11 -> NativeCategoryBrowse(MarketplaceDestination.valueOf(selectedMarket),api,session,social,favoriteIds,favoriteBusy,
                     ::toggleListingFavorite,{tab=4},{commentsCar=it},{selected=it},::chooseMarket,categorySocial,
-                    {marketDetail=it},::categoryLogin,{marketComments=it},launchMarketplace)
+                    {marketDetail=it},::categoryLogin,{marketComments=it},launchMarketplace,metricsVisible=selected==null && marketDetail==null && expandedPhoto==null && commentsCar==null && marketComments==null && reporting==null && !showReauth && ownerActionConfirm==null && !keyboardVisible)
                 10 -> NativeCategoryBrowse(MarketplaceDestination.valueOf(discoverMarket),api,session,social,favoriteIds,favoriteBusy,
                     ::toggleListingFavorite,{tab=4},{commentsCar=it},{selected=it},
                     {destination->when(destination){
                         MarketplaceDestination.PAYMENT->launchMarketplace(destination)
                         MarketplaceDestination.AUTO->{selectedMarket=destination.name;tab=0}
                         else->discoverMarket=destination.name
-                    }},categorySocial,{marketDetail=it},::categoryLogin,{marketComments=it},launchMarketplace,discover=true)
+                    }},categorySocial,{marketDetail=it},::categoryLogin,{marketComments=it},launchMarketplace,discover=true,metricsVisible=selected==null && marketDetail==null && expandedPhoto==null && commentsCar==null && marketComments==null && reporting==null && !showReauth && ownerActionConfirm==null && !keyboardVisible)
                 8 -> {
                     val current = session
                     if (current == null) LoginRequired(onGoToLogin = { tab = 4 })
@@ -1406,7 +1407,7 @@ private fun ReportListingDialog(api: PelakApi, session: PelakSession, car: Car, 
 }
 
 @Composable
-private fun ListingsPanel(
+internal fun ListingsPanel(
     cars: List<Car>,
     loading: Boolean,
     error: String?,
@@ -1439,7 +1440,8 @@ private fun ListingsPanel(
     fullWidth: Boolean = false,
     ownerCategory: OwnerListingCategory? = null,
     onOwnerCategory: (OwnerListingCategory) -> Unit = {},
-    browseHeader: (@Composable () -> Unit)? = null
+    browseHeader: (@Composable () -> Unit)? = null,
+    metricsVisible:Boolean=false
 ) {
     var filterOpen by rememberSaveable { mutableStateOf(false) }
     var brandFilter by rememberSaveable { mutableStateOf("") }
@@ -1531,7 +1533,12 @@ private fun ListingsPanel(
             if (candidate != null) coverWarmup.loadInOrder(listOf(candidate)) { false }
         }
     }
-    LazyColumn(Modifier.fillMaxSize(), state = feedState, contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+    val metricsProbe=LocalNativeV3QaProbe.current
+    if(metricsProbe!=null){
+        val candidates=remember(sortedCars){sortedCars.associate{it.id to nativeV3Vehicle(it)}}
+        NativeV3VisibleItems(feedState,candidates,session?.userId,metricsVisible && !loading && error==null && !cachedPreview && ownerCategory==null && fullWidth)
+    }
+    LazyColumn(Modifier.fillMaxSize().testTag("native-vehicle-feed"), state = feedState, contentPadding = PaddingValues(bottom = 12.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
         item(key = "listing-controls") { Column(Modifier.fillMaxWidth()) {
         browseHeader?.invoke()
         if (!searching && title == "جدیدترین آگهی‌های خودرو") {
