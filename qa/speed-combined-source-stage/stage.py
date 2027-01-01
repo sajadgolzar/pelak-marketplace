@@ -13,7 +13,8 @@ LIVE='pelak-category-live.js'
 PAGES={f'{x}/index.html' for x in ['all','businesses','motorcycles','newspaper','parts','property','services','wanted-cars']}
 STARTUP={'index.html','pelak-startup-intro.js','pelak-sw.js',HOME}
 SSR={'pelak-public-ads.mjs','pelak-market-public.mjs'}
-FULL=STARTUP|PAGES|{LIVE,'pelak-public-card-core.js','pelak-public-detail-gallery.js'}|SSR
+URGENT=STARTUP|PAGES|{LIVE}
+FULL=URGENT|{'pelak-public-card-core.js','pelak-public-detail-gallery.js'}|SSR
 DOMESTIC=re.compile(rb'<script\b[^>]*\bid=["\']pelak-private-domestic-runtime["\'][^>]*>.*?</script>',re.S|re.I)
 TOKENS=re.compile(rb'(?:sb_publishable_[A-Za-z0-9_-]+|sb_secret_[A-Za-z0-9_-]+|eyJ[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+)')
 SEO=(re.compile(rb'<meta[^>]*(?:description|og:|twitter:)[^>]*>',re.I),re.compile(rb'<title>.*?</title>',re.S|re.I),re.compile(rb'<link[^>]*canonical[^>]*>',re.I),re.compile(rb'<script[^>]*application/ld\+json[^>]*>.*?</script>',re.S|re.I),re.compile(rb'<header\b[^>]*>.*?</header>',re.S|re.I))
@@ -57,7 +58,7 @@ def line_edits(a,b,label):
  return ops
 def derive(path,a,b,mode):
  if path in PAGES:
-  old=b'pelak-category-live.js?v=78';new=b'pelak-category-live.js?v=80';ops=[(old,new)]
+  old=b'pelak-category-live.js?v=78';new=b'pelak-category-live.js?v='+ (b'81' if mode=='urgent' else b'80');ops=[(old,new)]
  elif path=='index.html':
   # Avoid replacing the giant minified header/body line to remove the intro.
   gate=b'pelak-pwa-startup-gate';cover=b'pelak-pwa-startup-cover';intro=b'pelak-early-startup-intro';core=b'pelak-public-card-core';bootstrap=b'pelak-live-category-bootstrap'
@@ -66,9 +67,25 @@ def derive(path,a,b,mode):
   old=b'<script src="/pelak-category-live.js?v=78" defer></script>'
   new=re.findall(rb'<script src="/pelak-category-home\.js\?v=\d+" defer onerror="[^"]+"></script>',b);ck(len(new)==1,'Unexpected source bootstrap')
   ops.extend([(old,new[0]),(block(a,bootstrap,b'script'),block(b,bootstrap,b'script'))])
-  mid=exact_ops(a,ops,path);residual=line_edits(mid,b,path+' residual');ops.extend(residual)
+  mid=exact_ops(a,ops,path)
+  if mode=='urgent':
+   auth=[]
+   for id in (b'sendOtpBtn',b'loginBtn',b'signupBtn'):
+    before=b'id="'+id+b'" type=';auth.append((before,b'id="'+id+b'" disabled type='))
+   for id in (b'phoneMessage',b'authMessage'):
+    before=b'<div class="notice hidden" id="'+id+b'" role="status"></div>'
+    after=b'<div class="notice" id="'+id+b'" role="status">'+'در حال آماده‌سازی اتصال ورود…'.encode()+b'</div>'
+    auth.append((before,after))
+   before=b'async function pelakLoadSdk(){';found=re.findall(rb'function pelakSetAuthConnectionState\(state\)\{.*?async function pelakLoadSdk\(\)\{',b,re.S);ck(len(found)==1,'Missing reviewed auth readiness helper');auth.append((before,found[0]))
+   before=b"if(!window.supabase?.createClient){pelakPublicLoadState='error';msg('authMessage'";auth.append((before,b"if(!window.supabase?.createClient){pelakSetAuthConnectionState('failed');pelakPublicLoadState='error';msg('authMessage'"))
+   before=b"db=window.supabase.createClient(SUPABASE_URL,KEY);window.dispatchEvent(new Event('pelak:db-ready'));";auth.append((before,b"db=window.supabase.createClient(SUPABASE_URL,KEY);pelakSetAuthConnectionState('ready');window.dispatchEvent(new Event('pelak:db-ready'));"))
+   before=b"}catch(e){pelakPublicLoadState='error';msg('authMessage','"+'خطا در راه‌اندازی اتصال:'.encode();auth.append((before,b"}catch(e){pelakSetAuthConnectionState('failed');pelakPublicLoadState='error';msg('authMessage','"+'خطا در راه‌اندازی اتصال:'.encode()))
+   before=b"init().catch(e=>{const n=document.getElementById('authMessage');";auth.append((before,b"init().catch(e=>{if(!db)pelakSetAuthConnectionState('failed');const n=document.getElementById('authMessage');"))
+   mid=exact_ops(mid,auth,path+' auth');ops.extend(auth);ck(mid==b,'Urgent auth source residual mismatch');residual=[]
+  else:
+   residual=line_edits(mid,b,path+' residual');ops.extend(residual)
   # Strict residual is only the reviewed gallery comment; startup-only has none.
-  if mode=='startup':ck(mid==b,'Startup-only unexpected residual delta')
+  if mode in ('startup','urgent'):ck(mid==b,'Startup/urgent unexpected residual delta')
   else:
    ck(len(residual)<=1,'Combined unexpected residual changes')
  elif path=='pelak-sw.js':
@@ -101,7 +118,7 @@ def assets(meta,commit,tmp):
  return out
 def build(w,sha,out,meta,data,mode,ssr_input=None,ssr_hashes=None,ssr_output=None):
  raw,m,d=verify(w,sha); changes={}; result=[]
- allowed=STARTUP if mode=='startup' else FULL
+ allowed={'startup':STARTUP,'urgent':URGENT,'combined':FULL}[mode]
  ck(set(meta['paths'])==allowed,'Unexpected public source changed path set')
  ssr_in_w={p for p in SSR if '/'+p in d};ck(not ssr_in_w or ssr_in_w==SSR,'Only one SSR template manifested; stop')
  ssr_separate=mode=='combined' and not ssr_in_w
@@ -145,12 +162,12 @@ def build(w,sha,out,meta,data,mode,ssr_input=None,ssr_hashes=None,ssr_output=Non
  ck(len(nm)==len(m)+1,'Unexpected manifest count')
  nr=json.dumps(nm,ensure_ascii=False,separators=(',',':')).encode()
  # Category references are pinned: all eight standalone pages stay valid; home uses slim plus fallback.
- index=changes['index.html'];v=b'78' if mode=='startup' else b'80'
+ index=changes['index.html'];v={'startup':b'78','urgent':b'81','combined':b'80'}[mode]
  for name in (b'pelak-category-home.js?v=',b'pelak-category-live.js?v='):
   ck(index.count(name+v)==1,'Unexpected home reference')
  ck(b'id="pelak-early-startup-intro"' not in index and b'id="pelak-pwa-startup-cover"' not in index,'Startup overlay still exists')
- if mode=='combined':
-  for p in PAGES:ck(changes[p].count(b'pelak-category-live.js?v=80')==1,p+': unexpected category marker')
+ if mode in ('urgent','combined'):
+  for p in PAGES:ck(changes[p].count(b'pelak-category-live.js?v='+v)==1,p+': unexpected category marker')
  if ssr_output:
   ck(not ssr_output.exists() and not ssr_output.is_symlink() and ssr_output.parent.is_dir() and ssr_output.resolve()!=ssr_input.resolve() and ssr_input.resolve() not in ssr_output.resolve().parents,'Invalid SSR output');ck(out is not None and out.resolve()!=ssr_output.resolve() and out.resolve() not in ssr_output.resolve().parents and ssr_output.resolve() not in out.resolve().parents,'Output overlap')
  if out:
@@ -169,7 +186,7 @@ def build(w,sha,out,meta,data,mode,ssr_input=None,ssr_hashes=None,ssr_output=Non
    ck(not ssr_output.exists(),'SSR output exists');os.rename(q,ssr_output)
  return {'status':'PRIVATE_STAGE_ONLY' if out else 'DRY_RUN_ONLY','mode':mode,'ssr_changes':{p:{'old_sha256':ssr_hashes[p],'new_sha256':H(b),'bytes':len(b)} for p,b in ssr_changes.items()},'old_manifest_sha256':H(raw),'new_manifest_sha256':H(nr),'assets':len(nm),'changed_count':len(changes),'changes':result}
 def main():
- p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,required=True);p.add_argument('--manifest-sha256',required=True);p.add_argument('--output',type=Path);p.add_argument('--mode',choices=['startup','combined'],required=True);p.add_argument('--approved-merged-commit',required=True);p.add_argument('--confirm-merged',choices=['YES'],required=True);p.add_argument('--source-metadata-sha256',required=True);p.add_argument('--ssr-input',type=Path);p.add_argument('--ssr-output',type=Path);p.add_argument('--ssr-ads-sha256');p.add_argument('--ssr-market-sha256');a=p.parse_args()
+ p=argparse.ArgumentParser(description=__doc__);p.add_argument('--input',type=Path,required=True);p.add_argument('--manifest-sha256',required=True);p.add_argument('--output',type=Path);p.add_argument('--mode',choices=['startup','urgent','combined'],required=True);p.add_argument('--approved-merged-commit',required=True);p.add_argument('--confirm-merged',choices=['YES'],required=True);p.add_argument('--source-metadata-sha256',required=True);p.add_argument('--ssr-input',type=Path);p.add_argument('--ssr-output',type=Path);p.add_argument('--ssr-ads-sha256');p.add_argument('--ssr-market-sha256');a=p.parse_args()
  ssr_hashes={k:v for k,v in [('pelak-public-ads.mjs',a.ssr_ads_sha256),('pelak-market-public.mjs',a.ssr_market_sha256)] if v is not None};ck(all(HEX.fullmatch(v) for v in ssr_hashes.values()),'Exact SSR hashes required')
  ck(HEX.fullmatch(a.manifest_sha256) and HEX.fullmatch(a.source_metadata_sha256) and GIT.fullmatch(a.approved_merged_commit),'Full exact hashes required')
  raw=file(ROOT,a.mode+'-source.json').read_bytes();ck(H(raw)==a.source_metadata_sha256,'Source metadata digest mismatch')
