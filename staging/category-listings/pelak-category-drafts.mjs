@@ -1,6 +1,6 @@
 import {intakeChoices,expandIntakeChoices,searchIntakeChoices,isFinalIntakeChoice,groupedIntakeChoices} from '../../pelak-listing-intake.mjs';
 import {confirmedCategoryReviewPhone,mountCategoryReviewPhone} from "./pelak-category-review-phone.mjs";
-import {mountSearchableSelect} from './pelak-searchable-select.mjs';
+import {mountSearchableSelect,exactText} from './pelak-searchable-select.mjs';
 import {draftPublicPointFields,publicPointReady,publicPointFields,hasPublicPoint,mountPublicPointPicker} from '../../pelak-public-point.mjs';
 import {installCategoryFormStyle} from './pelak-category-form-style.mjs';
 import {marketGroupForRow} from './pelak-market-groups.mjs';
@@ -121,7 +121,10 @@ export function mountCategorySeller(root,db,{category,mediaEnabled=false,initial
   }
   tradeSearch.addEventListener('focus',()=>{if(matches.hidden)openTrades(select.value?'':tradeSearch.value);});
   tradeSearch.addEventListener('click',()=>{if(matches.hidden)openTrades(select.value?'':tradeSearch.value);});
-  tradeSearch.addEventListener('input',()=>{select.value='';validity();openTrades(tradeSearch.value);});
+  let composing=false;function chooseTypedTrade(){if(composing)return;const q=exactText(tradeSearch.value),exact=q?[...select.options].filter(o=>allowed.has(o.value)&&!o.disabled&&!o.parentElement?.disabled&&exactText(o.textContent)===q):[];
+   if(exact.length===1){pickTrade(exact[0].value);return;}select.value='';validity();openTrades(tradeSearch.value);
+  }
+  tradeSearch.addEventListener('input',e=>{if(!e.isComposing)chooseTypedTrade();});tradeSearch.addEventListener('compositionstart',()=>{composing=true;});tradeSearch.addEventListener('compositionend',()=>{composing=false;chooseTypedTrade();});
   tradeSearch.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeTrades();}else if(e.key==='ArrowDown'){e.preventDefault();if(matches.hidden)openTrades(select.value?'':tradeSearch.value);matches.querySelector('button')?.focus();}else if(e.key==='Enter'&&!matches.hidden){e.preventDefault();const choices=matches.querySelectorAll('button');if(choices.length===1)choices[0].click();else choices[0]?.focus();}});
   matches.addEventListener('keydown',e=>{const choices=[...matches.querySelectorAll('button')],i=choices.indexOf(e.target);if(e.key==='Escape'||e.key==='ArrowUp'&&i===0){e.preventDefault();e.stopPropagation();tradeSearch.focus();if(e.key==='Escape')closeTrades();}else if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();choices[Math.max(0,Math.min(choices.length-1,i+(e.key==='ArrowDown'?1:-1)))]?.focus();}});
   // Safari touch buttons may not receive focus; keep the list alive until their click.
