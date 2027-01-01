@@ -23,15 +23,15 @@ test('when view/account becomes stale during request no further OTP operation is
  const flow=createCategoryReviewEnrollment(auth,A,()=>active);const running=flow.send(PHONE);while(!finish)await new Promise(r=>setTimeout(r,0));active=false;finish({});await assert.rejects(()=>running,/حساب کاربری تغییر/);await assert.rejects(()=>flow.verify('123456'));assert.equal(calls,1);
 });
 test('known upload failures expose only a user-safe class, never provider secrets or arbitrary body',()=>{
- for(const [value,key] of [[{status:401},'SESSION'],[{status:'403'},'DENIED'],[{statusCode:'413'},'SIZE'],[{status:415},'FORMAT'],[{status:429},'RATE'],[{status:502},'SERVER'],[{name:'StorageUnknownError'},'NETWORK'],[{status:400},'UNKNOWN']]){
+ for(const [value,key] of [[{status:401},'SESSION'],[{status:'403'},'DENIED'],[{statusCode:'413'},'SIZE'],[{status:415},'FORMAT'],[{status:429},'RATE'],[{status:409},'CONFLICT'],[{status:502},'SERVER'],[{name:'StorageUnknownError'},'NETWORK'],[{status:400},'UNKNOWN']]){
   const error=categoryUploadFailure({...value,message:'secret-account-path'});assert.equal(error.code,'PELAK_PHOTO_'+key);assert.match(error.message,/عکس محفوظ است/);assert.doesNotMatch(error.message,/secret/);
  }
 });
 test('reservation upload uses the original candidate once, confirms exact lost-response object only, never overwrites',async()=>{
  const jpeg=new Blob(['jpeg'],{type:'image/jpeg'});let matched=false,fail='403',uploads=0,lists=0;
- const db={auth:{getUser:async()=>({data:{user:{id:A}}})},storage:{from:(bucket)=>{assert.equal(bucket,'pelak-category-photos');return {upload:async(path,blob,opts)=>{uploads++;assert.equal(path,B+'/'+P+'.jpg');assert.equal(blob,jpeg);assert.deepEqual(opts,{contentType:'image/jpeg',cacheControl:'120',upsert:false});return fail?{error:{status:fail,message:'secret'}}:{data:{path}};},list:async(id,options)=>{lists++;assert.equal(id,B);assert.deepEqual(options,{search:P+'.jpg'});return {data:[{name:P+'.jpg',metadata:{size:matched?jpeg.size:jpeg.size+1}}]};}};}}};
- const api=createCategoryMediaAPI(db);const call=()=>api.uploadReserved(B,jpeg,{photoId:P,jpeg,owner:A});await assert.rejects(call,e=>e.code==='PELAK_PHOTO_DENIED');assert.equal(uploads,1);assert.equal(lists,1);
- fail='409';matched=true;assert.equal(await call(),B+'/'+P+'.jpg');assert.equal(uploads,2);assert.equal(lists,2);
- fail='';assert.equal(await call(),B+'/'+P+'.jpg');assert.equal(uploads,3);assert.equal(lists,2);
+ const db={auth:{getUser:async()=>({data:{user:{id:A}}})},storage:{from:(bucket)=>{assert.equal(bucket,'pelak-category-photos');return {upload:async(path,blob,opts)=>{uploads++;assert.equal(path,B+'/'+P+'.jpg');assert.equal(blob,jpeg);assert.deepEqual(opts,{contentType:'image/jpeg',cacheControl:'120',upsert:false});return fail?{error:{status:fail,message:'secret'}}:{data:{path}};},list:async(id,options)=>{lists++;assert.equal(id,B);assert.deepEqual(options,{search:P+'.jpg'});return {data:[{name:P+'.jpg',metadata:{size:matched?jpeg.size:jpeg.size+1}}]};},download:async(path)=>{assert.equal(path,B+'/'+P+'.jpg');return {data:jpeg};}};}}};
+ const api=createCategoryMediaAPI(db);const call=()=>api.uploadReserved(B,jpeg,{photoId:P,jpeg,owner:A});await assert.rejects(call,e=>e.code==='PELAK_PHOTO_DENIED');assert.equal(uploads,1);assert.equal(lists,0);
+ fail='409';matched=true;assert.equal(await call(),B+'/'+P+'.jpg');assert.equal(uploads,2);assert.equal(lists,1);
+ fail='';assert.equal(await call(),B+'/'+P+'.jpg');assert.equal(uploads,3);assert.equal(lists,1);
  await assert.rejects(()=>api.uploadReserved(B,jpeg,{photoId:P,jpeg,owner:B}),/حساب کاربری تغییر/);assert.equal(uploads,3);
 });

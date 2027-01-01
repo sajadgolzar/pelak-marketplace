@@ -1,3 +1,4 @@
+import {exactText} from './staging/category-listings/pelak-searchable-select.mjs';
 import {listingSection,groupedIntakeChoices} from './staging/category-listings/pelak-listing-taxonomy.mjs';
 export {listingSections,listingSection,groupedIntakeChoices} from './staging/category-listings/pelak-listing-taxonomy.mjs';
 import {isListingImageCandidate} from './pelak-listing-image.mjs';
@@ -194,7 +195,8 @@ export function openListingIntake({doc=document,choices=intakeChoices,state={},o
     options.hidden=false;search.setAttribute('aria-expanded','true');toggle.setAttribute('aria-expanded','true');options.scrollTop=0;markActive(-1);
    }
    search.addEventListener('click',()=>{if(options.hidden){openList(selected?'':search.value);if(selected)search.select();}});
-   search.addEventListener('input',()=>{selected='';changed();openList(search.value);});
+   let composing=false;function chooseTyped(){if(composing||busy)return;const q=exactText(search.value),exact=q?allChoices.filter(c=>isFinalIntakeChoice(c)&&exactText(c.label)===q):[];if(exact.length===1){pick(exact[0]);return;}selected='';changed();openList(search.value);}
+   search.addEventListener('input',e=>{if(!e.isComposing)chooseTyped();});search.addEventListener('compositionstart',()=>{composing=true;});search.addEventListener('compositionend',()=>{composing=false;chooseTyped();});
    search.addEventListener('keydown',e=>{if(e.key==='Escape'&&!options.hidden){e.preventDefault();e.stopPropagation();closeList();return;}if(e.key==='ArrowDown'||e.key==='ArrowUp'){e.preventDefault();if(options.hidden)openList(selected?'':search.value);if(rows.length)markActive(Math.max(0,Math.min(rows.length-1,active+(e.key==='ArrowDown'?1:-1))),true);}else if(e.key==='Enter'){e.preventDefault();if(options.hidden)openList(selected?'':search.value);else if(active>=0)rows[active]?.click();}});
    options.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeList();search.focus();}});
    dismissCategory=e=>{if(!field.contains(e.target)&&!e.composedPath?.().includes(field))closeList();};

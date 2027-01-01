@@ -1,4 +1,4 @@
-import {mountSearchableSelect} from './staging/category-listings/pelak-searchable-select.mjs';
+import {mountSearchableSelect} from './staging/category-listings/pelak-searchable-select.mjs?v=2';
 import {estimate,isFresh,normalize,digits,number} from './pelak-price-core.mjs';
 const $=id=>document.getElementById(id),fmt=v=>new Intl.NumberFormat('fa-IR').format(v);
 const formatSolarYear = new Intl.NumberFormat('fa-IR', { useGrouping: false }).format;

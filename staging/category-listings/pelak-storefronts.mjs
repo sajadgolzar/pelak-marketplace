@@ -1,4 +1,4 @@
-import {mountSearchableSelect} from './pelak-searchable-select.mjs';
+import {mountSearchableSelect,exactText} from './pelak-searchable-select.mjs';
 import {activeStorefrontCounts,storefrontCountLabel,createStorefrontProfile,shareStorefront,storefrontIcon} from './pelak-storefront-profile.mjs';
 import {draftPublicPointFields,publicPointReady,publicPointFields,mountPublicPointPicker,mountPublishedPoint} from '../../pelak-public-point.mjs';
 import {storefrontPublicScope} from './pelak-storefront-routing.mjs';
@@ -197,7 +197,11 @@ export function mountStorefrontOwner(root,db,{category,onClose,registrationOnly=
   }
   tradeSearch.addEventListener('focus',()=>{if(matches.hidden)openTrades(select.value?'':tradeSearch.value);});
   tradeSearch.addEventListener('click',()=>{if(matches.hidden)openTrades(select.value?'':tradeSearch.value);});
-  tradeSearch.addEventListener('input',()=>{select.value='';validity();openTrades(tradeSearch.value);});
+  let composing=false;function chooseTypedTrade(){if(composing)return;const q=exactText(tradeSearch.value),exact=q?Object.values(tradeById).filter(t=>exactText(t.label)===q):[];
+   // Showroom is a navigation action with a possible unsaved-data warning, not
+   // an ordinary choice; keep its explicit user tap.
+   if(exact.length===1){pickTrade(exact[0].id);return;}select.value='';validity();openTrades(tradeSearch.value);}
+  tradeSearch.addEventListener('input',e=>{if(!e.isComposing)chooseTypedTrade();});tradeSearch.addEventListener('compositionstart',()=>{composing=true;});tradeSearch.addEventListener('compositionend',()=>{composing=false;chooseTypedTrade();});
   tradeSearch.addEventListener('keydown',e=>{if(e.key==='Escape'){e.preventDefault();e.stopPropagation();closeTrades();}else if(e.key==='ArrowDown'){e.preventDefault();if(matches.hidden)openTrades(select.value?'':tradeSearch.value);matches.querySelector('button')?.focus();}else if(e.key==='Enter'&&!matches.hidden){e.preventDefault();const choices=matches.querySelectorAll('button');if(choices.length===1)choices[0].click();else choices[0]?.focus();}});
   matches.addEventListener('keydown',e=>{const choices=[...matches.querySelectorAll('button')],i=choices.indexOf(e.target);if(e.key==='Escape'||e.key==='ArrowUp'&&i===0){e.preventDefault();e.stopPropagation();tradeSearch.focus();if(e.key==='Escape')closeTrades();}else if(['ArrowDown','ArrowUp'].includes(e.key)){e.preventDefault();choices[Math.max(0,Math.min(choices.length-1,i+(e.key==='ArrowDown'?1:-1)))]?.focus();}});
   // Safari touch buttons may not receive focus; keep the list alive until their click.

@@ -18,6 +18,7 @@ export function categoryUploadFailure(error){
  else if(http===413||['EntityTooLarge','PayloadTooLarge'].includes(code)){key='SIZE';reason='سرور حجم این عکس را نپذیرفت؛ عکس کوچک‌تری انتخاب کن.';}
  else if(http===415||['InvalidMimeType','UnsupportedMediaType'].includes(code)){key='FORMAT';reason='سرور قالب تصویر را نپذیرفت؛ عکس JPEG یا PNG دیگری امتحان کن.';}
  else if(http===429){key='RATE';reason='تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کن.';}
+ else if(http===409){key='CONFLICT';reason='مطابقت عکس ذخیره‌شده تأیید نشد؛ دوباره تلاش کن.';}
  else if(http>=500&&http<=599){key='SERVER';reason='سرویس ذخیرهٔ عکس موقتاً پاسخ درست نداد؛ دوباره تلاش کن.';}
  else if(['StorageUnknownError','TypeError','AbortError'].includes(error?.name)||code==='FETCH'){key='NETWORK';reason='ارتباط با سرویس ذخیرهٔ عکس کامل نشد؛ اتصال را بررسی و دوباره تلاش کن.';}
  const e=new Error(reason+' عکس محفوظ است.');e.code='PELAK_PHOTO_'+key;return e;
@@ -32,13 +33,44 @@ export function createCategoryMediaAPI(db){
   if(!d)throw new Error('این پیش‌نویس قابل ویرایش نیست.');
   return {d,u};
  }
- async function putStable(id,path,jpeg){
-  let result;try{result=await bucket.upload(path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false});}catch(error){result={error};}
-  if(result?.error){
-   // A dropped response can leave the exact same random path saved on the server.
-   // Reconcile only the owner's scoped folder without overwriting any existing file.
-   let found=null;try{found=await bucket.list?.(id,{search:path.split('/')[1]});}catch{}
-   if(found?.error||!found?.data?.some(x=>x.name===path.split('/')[1]&&Number(x.metadata?.size)===jpeg.size))throw categoryUploadFailure(result.error);
+ // Retry only an explicit transient server/gateway status. A conflict, denied
+ // request, expired session, network exception or arbitrary 4xx is never retried.
+ const retryDelays=[350,1200];
+ const retryable=http=>[500,502,503,504].includes(http);
+ function cancelled(){const e=Error('بارگذاری متوقف شد. عکس محفوظ است.');e.code='PELAK_PHOTO_CANCELLED';return e;}
+ function guard({active,signal}={}){if(signal?.aborted||active&&!active())throw cancelled();}
+ async function currentOwner(expected,options={}){guard(options);const r=await db.auth.getUser();guard(options);const u=unwrap(r,'اول وارد حساب پلاک شو.')?.user?.id;if(!u||u!==expected)throw Error('حساب کاربری تغییر کرده است.');return u;}
+ function pause(ms,options){guard(options);return new Promise((resolve,reject)=>{const signal=options.signal;const finish=()=>{signal?.removeEventListener('abort',abort);resolve();};const timer=setTimeout(finish,ms);function abort(){clearTimeout(timer);signal?.removeEventListener('abort',abort);reject(cancelled());}signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();});}
+ // A same path + same size is not sufficient proof of the bytes. Read only the
+ // owner's exact candidate and compare it before acknowledging an ambiguous write.
+ async function reconcile(id,path,jpeg,options){
+  const name=path.split('/')[1];let found;try{found=await bucket.list?.(id,{search:name});}catch{}
+  guard(options);
+  if(found?.error){const http=Number(found.error.status??found.error.statusCode);if(http===401||http===403)throw categoryUploadFailure(found.error);return 'unknown';}
+  if(!Array.isArray(found?.data))return 'unknown';
+  const existing=found.data.find(x=>x.name===name);if(!existing)return 'missing';
+  if(Number(existing.metadata?.size)!==jpeg.size||typeof bucket.download!=='function')return 'conflict';
+  let response;try{response=await bucket.download(path);}catch{}
+  guard(options);if(response?.error){const http=Number(response.error.status??response.error.statusCode);if(http===401||http===403)throw categoryUploadFailure(response.error);return 'conflict';}
+  const data=response?.data;if(!data||data.size!==jpeg.size)return 'conflict';
+  let actual,expected;try{[actual,expected]=await Promise.all([data.arrayBuffer(),jpeg.arrayBuffer()]);}catch{}guard(options);if(!actual||!expected)return 'conflict';
+  const a=new Uint8Array(actual),b=new Uint8Array(expected);return a.length===b.length&&a.every((x,i)=>x===b[i])?'saved':'conflict';
+ }
+ async function putStable(id,path,jpeg,owner,options={}){
+  for(let attempt=0;;attempt++){
+   guard(options);let result;try{result=await bucket.upload(path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false});}catch(error){result={error};}
+   guard(options);if(!result?.error)return;
+   const error=result.error,http=Number(error?.status??error?.statusCode),code=String(error?.code??error?.statusCode??'');
+   const ambiguousNetwork=(!Number.isFinite(http)||http===0)&&!['InvalidJWT','JwtExpired','PGRST301','42501','AccessDenied','Unauthorized'].includes(code)&&(['StorageUnknownError','TypeError','AbortError'].includes(error?.name)||code==='FETCH');
+   if(!retryable(http)&&http!==409&&!ambiguousNetwork)throw categoryUploadFailure(error);
+   // Fresh identity check on the error path ONLY (no extra request on success).
+   await currentOwner(owner,options);
+   const outcome=await reconcile(id,path,jpeg,options);guard(options);
+   if(outcome==='saved'){await currentOwner(owner,options);return;}
+   if(outcome!=='missing'||!retryable(http)||attempt>=retryDelays.length)throw categoryUploadFailure(error);
+   await pause(retryDelays[attempt],options);
+   await currentOwner(owner,options);guard(options);
+   // The candidate path, prepared JPEG and reservation never change across attempts.
   }
  }
  return Object.freeze({
@@ -47,26 +79,26 @@ export function createCategoryMediaAPI(db){
    if(!u||u!==owner)throw Error('حساب کاربری تغییر کرده است.');
    return unwrap(await bucket.remove([checkedPath(checkedId(id)+'/'+checkedId(photoId)+'.jpg',id)]),'حذف عکس انجام نشد. دوباره تلاش کن.');
   },
-  async uploadReserved(id,file,{photoId,jpeg,owner}={}){
-   const u=unwrap(await db.auth.getUser(),'اول وارد حساب پلاک شو.')?.user?.id;
-   if(!u||u!==owner)throw Error('حساب کاربری تغییر کرده است.');
+  async uploadReserved(id,file,{photoId,jpeg,owner,active,signal}={}){
+   const options={active,signal};await currentOwner(owner,options);
    const path=checkedPath(checkedId(id)+'/'+checkedId(photoId)+'.jpg',id);
-   jpeg=jpeg??await makeListingJpeg(file);await putStable(id,path,jpeg);return path;
+   jpeg=jpeg??await makeListingJpeg(file);guard(options);await putStable(id,path,jpeg,owner,options);guard(options);return path;
   },
-  async upload(id,file,{photoId=crypto.randomUUID(),jpeg,owner}={}){
-   const {d,u}=await draft(id,owner);const paths=d.photo_paths??[];
+  async upload(id,file,{photoId=crypto.randomUUID(),jpeg,owner,active,signal}={}){
+   const options={active,signal};guard(options);
+   const {d,u}=await draft(id,owner);guard(options);const paths=d.photo_paths??[];
    const path=checkedPath(id+'/'+checkedId(photoId)+'.jpg',id);
    if(paths.includes(path))return paths;
    if(paths.length>=8)throw new Error('برای هر آگهی حداکثر ۸ عکس.');
-   jpeg=jpeg??await makeListingJpeg(file);
-   await putStable(id,path,jpeg);
-   await draft(id,u);
+   jpeg=jpeg??await makeListingJpeg(file);guard(options);
+   await putStable(id,path,jpeg,u,options);guard(options);
+   await draft(id,u);guard(options);
    try{
     const attached=unwrap(await db.from(draftTable).update({photo_paths:[...paths,path]}).eq('id',id).eq('owner_id',u)
      .eq('photo_paths','{'+paths.map(x=>checkedPath(x,id)).join(',')+'}').in('status',['draft','returned']).select('photo_paths').maybeSingle());
-    if(!attached)throw new Error('پیش‌نویس هم‌زمان تغییر کرد؛ دوباره تلاش کن.');
+    guard(options);if(!attached)throw new Error('پیش‌نویس هم‌زمان تغییر کرد؛ دوباره تلاش کن.');
     return attached.photo_paths;
-   }catch(e){const current=await draft(id,u).catch(()=>null);if(current?.d?.photo_paths?.includes(path))return current.d.photo_paths;throw e;}
+   }catch(e){guard(options);const current=await draft(id,u).catch(()=>null);guard(options);if(current?.d?.photo_paths?.includes(path))return current.d.photo_paths;throw e;}
   },
   async discardCandidate(id,photoId,owner){
    const {d}=await draft(id,owner);const path=checkedPath(id+'/'+checkedId(photoId)+'.jpg',id);

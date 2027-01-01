@@ -148,7 +148,7 @@ try{for(const width of [320,390,1365]){
  if(width<=390){const box=await reg.boundingBox();assert(box.width>=width*.9 && box.width<=width);}
  await reg.getByRole('button',{name:'بستن',exact:true}).click();
  // Management remains accessible under Pelak Man, including both tabs.
- await p.locator('#pelakMineSection').getByRole('button',{name:'مدیریت آگهی و فروشگاه'}).click();
+ await p.locator('#pelakMineSection').getByRole('button',{name:'کسب‌وکارهای من'}).click();
  const management=p.locator('dialog.pelak-real-category-dialog');await management.getByRole('button',{name:'آگهی‌های من',exact:true}).waitFor();
  assert(await management.getByRole('button',{name:'فروشگاه من',exact:true}).isVisible());
  assert(await management.getByLabel('انتخاب دسته',{exact:true}).isVisible());

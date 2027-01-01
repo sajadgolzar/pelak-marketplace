@@ -53,7 +53,7 @@ try{
   assert.equal(await other.getByText('خصوصی حساب دوم').count(),0);
   assert.equal(await p.locator('#myGrid').getByText('پژو آزمایشی',{exact:false}).count(),1);
   assert.equal(await p.locator('#pelakJumpOtherMine').isVisible(),true);
-  assert.equal(await p.locator('#pelakMineSection').getByRole('button',{name:'فروشگاه من',exact:true}).count(),1);
+  assert.equal(await p.locator('#pelakMineSection').getByRole('button',{name:'کسب‌وکارهای من',exact:true}).count(),1);
   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth>innerWidth),false);
   await other.getByRole('button',{name:'آگهی‌های بیشتر',exact:true}).click();await other.getByText('آگهی 13',{exact:true}).waitFor();assert.equal(await other.locator('article').count(),3);
   await other.getByRole('button',{name:'آگهی‌های قبلی',exact:true}).click();await other.getByText('آگهی 0',{exact:true}).waitFor();

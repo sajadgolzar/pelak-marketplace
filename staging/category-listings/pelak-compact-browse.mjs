@@ -20,7 +20,7 @@ export function mountCompactCategory(root,{home=false,onChooseAllCategory}={}){
  // The unified All feed only has its already-proxied search field. Never open
  // an empty filter panel around the entire infinitely scrolling results list.
  const unifiedAll=Boolean(root.querySelector('.pelak-all-search-controls')&&!root.querySelector('[data-pelak-vehicle-type]'));
- let allDialog=null;if(unifiedAll)toggle.setAttribute('aria-haspopup','dialog');
+ let allDialog=null,dedicatedDialog=null,dedicatedBody=null,dedicatedArea=null;const moved=new Map();toggle.setAttribute('aria-haspopup','dialog');
  const locationTrigger=()=>doc.querySelector('#pelakLocationBar .pelak-location-trigger');
  const areaLabel=()=>{const l=win.PelakLocation?.get()??{};return [l.province,l.city,l.neighborhood,l.radiusKm?'شعاع '+l.radiusKm+' کیلومتر':''].filter(Boolean).join('، ')||'همهٔ مناطق';};
  function closeAll(){if(!allDialog)return;const d=allDialog;allDialog=null;expanded=false;if(d.open)d.close();d.remove();paint();if(!dead&&toggle.isConnected)toggle.focus({preventScroll:true});}
@@ -77,15 +77,52 @@ export function mountCompactCategory(root,{home=false,onChooseAllCategory}={}){
   for(const a of root.querySelectorAll('.pelak-market-subgroups [aria-pressed=true],.pelak-category-switch [aria-pressed=true],.pelak-category-subtabs [data-intent][aria-pressed=true],.pelak-paper-subtabs [aria-pressed=true]'))if(a!==a.parentElement?.querySelector('button'))n++;
   if(win.PelakLocation?.get()?.province)n++;return n;};
  function paint(){if(dead)return;const b=toggle.querySelector('[data-pelak-filter-count]'),n=count();if(b){b.hidden=!n;b.textContent=n.toLocaleString('fa-IR');}toggle.setAttribute('aria-label',n?'فیلترها، '+n+' فیلتر فعال':'فیلترها');toggle.setAttribute('aria-expanded',String(expanded||!!doc.querySelector('#pelakAllFilterDialog[data-pelak-initial-all-filter][open]')));}
+ function restoreDedicated(){
+  for(const [node,{anchor,wrapper}] of moved){if(anchor.isConnected)anchor.replaceWith(node);else node.remove();wrapper?.remove();}
+  moved.clear();
+ }
+ function syncDedicated(){
+  if(!dedicatedDialog)return;
+  // Preserve the real native controls and all existing handlers. A subgroup
+  // switch can replace its pane while the dialog is open: orphaned controls
+  // are discarded instead of restoring stale filters into the new pane.
+  for(const [node,{anchor,wrapper}] of moved)if(!anchor.isConnected){node.remove();wrapper?.remove();moved.delete(node);}
+  const nodes=[...root.querySelectorAll(filterPaths)].filter(n=>!n.closest('[hidden]')&&!n.closest('dialog')&&!n.parentElement.closest(filterPaths));
+  for(const node of nodes){
+   const anchor=doc.createComment('pelak-filter-control');node.before(anchor);
+   let wrapper=null;
+   const buttons=[...node.querySelectorAll(':scope > button[aria-pressed]')];
+   if(buttons.length>1 && buttons.length===node.children.length){
+    wrapper=make('label');wrapper.className='pelak-dedicated-group';
+    const caption=make('span',node.getAttribute('aria-label')|| (node.classList.contains('pelak-category-subtabs')?'نوع آگهی':'دسته‌بندی'));
+    const select=make('select');for(const [i,button] of buttons.entries()){const opt=make('option',button.textContent.trim());opt.value=String(i);select.append(opt);}
+    select.value=String(Math.max(0,buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true')));select.onchange=()=>{buttons[Number(select.value)]?.click();queue();};
+    wrapper.append(caption,select,node);node.dataset.pelakDedicatedProxy='';dedicatedBody.append(wrapper);
+   }else dedicatedBody.append(node);
+   moved.set(node,{anchor,wrapper});
+  }
+  const ordered=[...moved.entries()].sort((a,b)=>a[1].anchor.compareDocumentPosition(b[1].anchor)&Node.DOCUMENT_POSITION_FOLLOWING?-1:1).map(([n,v])=>v.wrapper||n);
+  if(ordered.some((n,i)=>dedicatedBody.children[i]!==n))for(const n of ordered)dedicatedBody.append(n);
+  for(const [node,{wrapper}] of moved)if(wrapper){wrapper.hidden=node.hidden;const buttons=[...node.querySelectorAll(':scope > button[aria-pressed]')],select=wrapper.querySelector('select');select.value=String(Math.max(0,buttons.findIndex(b=>b.getAttribute('aria-pressed')==='true')));}
+ }
+ function closeDedicated(){
+  if(!dedicatedDialog)return;const d=dedicatedDialog;dedicatedDialog=null;expanded=false;
+  for(const node of moved.keys())delete node.dataset.pelakDedicatedProxy;
+  restoreDedicated();if(d.open)d.close();d.remove();dedicatedBody=dedicatedArea=null;paint();if(!dead&&toggle.isConnected)toggle.focus({preventScroll:true});
+ }
+ function openDedicated(){
+  if(dedicatedDialog||dead)return;
+  const d=make('dialog'),heading=make('div'),h=make('h2','فیلتر آگهی‌ها'),close=make('button','بستن'),areaFields=make('div'),areaHeading=make('span','محدودهٔ مکانی');
+  d.id='pelakDedicatedFilterDialog';d.className='pelak-vehicle-filter-sheet pelak-all-filter-sheet pelak-dedicated-filter-sheet';d.setAttribute('aria-labelledby','pelakDedicatedFilterTitle');
+  heading.className='pelak-filter-sheet-head';h.id='pelakDedicatedFilterTitle';close.type='button';close.onclick=closeDedicated;heading.append(h,close);
+  areaFields.className='pelak-all-filter-fields';dedicatedArea=make('button',areaLabel());dedicatedArea.type='button';dedicatedArea.className='pelak-all-filter-area';dedicatedArea.disabled=!locationTrigger();dedicatedArea.onclick=()=>{closeDedicated();locationTrigger()?.click();};areaFields.append(areaHeading,dedicatedArea);
+  dedicatedBody=make('div');dedicatedBody.className='pelak-dedicated-filter-fields';
+  const actions=make('div'),resetButton=make('button','پاک کردن همه'),show=make('button','نمایش آگهی‌ها');actions.className='pelak-filter-sheet-actions';resetButton.type=show.type='button';resetButton.dataset.pelakClearAll='';show.dataset.pelakApply='';resetButton.onclick=()=>{reset();queue();};show.onclick=closeDedicated;actions.append(resetButton,show);
+  d.append(heading,areaFields,dedicatedBody,actions);root.append(d);dedicatedDialog=d;expanded=true;syncDedicated();paint();d.addEventListener('cancel',e=>{e.preventDefault();closeDedicated();});d.addEventListener('close',()=>{if(dedicatedDialog===d)closeDedicated();});d.showModal();
+ }
  function refresh(){
   if(dead)return;queued=false;
-  if(!unifiedAll){
-   if(!head.isConnected||head.parentNode!==root)root.prepend(head);
-   // These controls can be rebuilt in place by an existing subgroup switch.
-   // Put Apply directly after the last visible filter block, never after cards.
-   const last=[...root.querySelectorAll(filterPaths)].filter(n=>!n.closest('[hidden]')).at(-1);
-   if(last){if(last.nextElementSibling!==foot)last.after(foot);}else if(head.nextElementSibling!==foot)head.after(foot);
-  }
+  if(dedicatedDialog){syncDedicated();dedicatedArea.textContent=areaLabel();}
   const fields=[...root.querySelectorAll(searchPaths)].filter(n=>!n.hidden&&!n.closest('[hidden]')&&n.getAttribute('aria-label')!=='شهر');
   const field=fields[0]||null;
   if(field!==currentSearch){currentSearch=field;if(field)proxy.value=field.value;else proxy.value='';}
@@ -93,13 +130,13 @@ export function mountCompactCategory(root,{home=false,onChooseAllCategory}={}){
   for(const n of root.querySelectorAll('.pelak-all-search-controls button'))n.setAttribute('data-pelak-compact-source-clear','');
   proxy.placeholder='جست‌وجو';proxy.setAttribute('aria-label',field?.getAttribute('aria-label')||'جست‌وجو در همین بخش');proxy.disabled=!field;toggle.disabled=false;
   if(registrationShortcut){const store=root.querySelector('.pelak-storefront-register');registrationShortcut.textContent=store?store.textContent:'＋ ثبت آگهی';registrationShortcut.classList.toggle('pelak-storefront-register-shortcut',!!store);if(store?.dataset.storefrontCategory)registrationShortcut.dataset.storefrontCategory=store.dataset.storefrontCategory;else delete registrationShortcut.dataset.storefrontCategory;if(store)store.setAttribute('data-pelak-register-proxied','');}
-  root.classList.toggle('pelak-compact-expanded',expanded&&!unifiedAll);paint();
+  paint();
  }
  function queue(){if(!queued){queued=true;queueMicrotask(refresh);}}
  function forward(e){if(!currentSearch||!currentSearch.isConnected)return;if(home){e.stopImmediatePropagation();if(e.type==='keydown'&&e.key==='Enter'||e.type==='click')e.preventDefault();}
   currentSearch.value=proxy.value;currentSearch.dispatchEvent(new Event('input',{bubbles:true}));paint();}
  function input(e){forward(e);}function key(e){if(e.key==='Enter')forward(e);}function click(e){forward(e);}
- function setOpen(v){if(unifiedAll){if(v)openAll();else closeAll();return;}expanded=v;root.classList.toggle('pelak-compact-expanded',v);paint();if(v)head.scrollIntoView({block:'nearest'});else toggle.focus({preventScroll:true});}
+ function setOpen(v){if(unifiedAll){if(v)openAll();else closeAll();return;}if(v)openDedicated();else closeDedicated();}
  function reset(){
   // Retain original event handlers; reset native controls and apply once.
   const fields=[...root.querySelectorAll(filterPaths.split(',').map(p=>p+' :is(input,select)').join(','))].filter(n=>!n.disabled&&n.type!=='hidden'&&!n.hasAttribute('data-pelak-searchable-query'));
@@ -118,5 +155,5 @@ export function mountCompactCategory(root,{home=false,onChooseAllCategory}={}){
  root.addEventListener('input',paint);root.addEventListener('change',paint);root.addEventListener('click',queue);
  observer=new MutationObserver(records=>{if(records.some(r=>r.type==='childList'&&[...r.addedNodes].some(n=>n.nodeType===1&&n!==head&&n!==foot&&(n.matches?.(filterPaths+', '+searchPaths)||n.querySelector?.(filterPaths+', '+searchPaths)))))queue();});
  observer.observe(root,{childList:true,subtree:true});locationSub=win.PelakLocation?.subscribe?.(paint);refresh();
- return ()=>{closeAll();dead=true;observer?.disconnect();locationSub?.();toggle.removeEventListener('click',onToggle,true);proxy.removeEventListener('input',input,true);proxy.removeEventListener('keydown',key,true);submit?.removeEventListener('click',click,true);root.removeEventListener('input',paint);root.removeEventListener('change',paint);root.removeEventListener('click',queue);root.classList.remove('pelak-compact-category-root','pelak-compact-expanded');root.removeAttribute('data-pelak-compact-home');head.remove();foot.remove();if(prior.haspopup===null)toggle.removeAttribute('aria-haspopup');else toggle.setAttribute('aria-haspopup',prior.haspopup);if(toolbar){toolbar.hidden=true;}else{proxy.placeholder=prior.placeholder;if(prior.label)proxy.setAttribute('aria-label',prior.label);proxy.value=prior.value;proxy.disabled=false;const b=toggle.querySelector('[data-pelak-filter-count]');if(b)b.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','فیلترها');queueMicrotask(()=>win.pelakPaintCompactVehicleCount?.());}};
+ return ()=>{closeAll();closeDedicated();dead=true;observer?.disconnect();locationSub?.();toggle.removeEventListener('click',onToggle,true);proxy.removeEventListener('input',input,true);proxy.removeEventListener('keydown',key,true);submit?.removeEventListener('click',click,true);root.removeEventListener('input',paint);root.removeEventListener('change',paint);root.removeEventListener('click',queue);root.classList.remove('pelak-compact-category-root','pelak-compact-expanded');root.removeAttribute('data-pelak-compact-home');head.remove();foot.remove();if(prior.haspopup===null)toggle.removeAttribute('aria-haspopup');else toggle.setAttribute('aria-haspopup',prior.haspopup);if(toolbar){toolbar.hidden=true;}else{proxy.placeholder=prior.placeholder;if(prior.label)proxy.setAttribute('aria-label',prior.label);proxy.value=prior.value;proxy.disabled=false;const b=toggle.querySelector('[data-pelak-filter-count]');if(b)b.hidden=true;toggle.setAttribute('aria-expanded','false');toggle.setAttribute('aria-label','فیلترها');queueMicrotask(()=>win.pelakPaintCompactVehicleCount?.());}};
 }
