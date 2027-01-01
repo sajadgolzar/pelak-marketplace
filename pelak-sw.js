@@ -6,13 +6,13 @@ const PELAK_CACHE = 'pelak-public-shell-v53';
 const PELAK_CACHE_PREFIX = 'pelak-public-shell-';
 const PELAK_STATIC = new Set([
   '/pelak-simple.css', '/pelak-simple.js', '/pelak-android-bridge.js',
-  '/pelak-approved-ui.css', '/pelak-approved-ui.js', '/pelak-showroom-profile.js', '/pelak-showroom-inventory.js', '/pelak-visual-polish.css', '/pelak-visual-polish.js', '/pelak-startup-intro.js', '/pelak-listing-social.js', '/pelak-discovery-entry.js', '/pelak-platform-downloads.js',
+  '/pelak-approved-ui.css', '/pelak-approved-ui.js', '/pelak-showroom-profile.js', '/pelak-showroom-inventory.js', '/pelak-visual-polish.css', '/pelak-visual-polish.js', '/pelak-listing-social.js', '/pelak-discovery-entry.js', '/pelak-platform-downloads.js',
   '/pelak-logo.jpg', '/pelak-wordmark-original-turquoise-20261231.png', '/pelak-sclass-hero.webp',
   '/pelak-icon-192.png', '/pelak-icon-512.png',
   '/pelak-app-icon-v6-192.png', '/pelak-app-icon-v6-512.png',
   '/pelak-app-icon-v6-180.png', '/pelak-app-icon-v6-maskable.png',
   '/apple-touch-icon.png', '/apple-touch-icon-180x180.png', '/apple-touch-icon-precomposed.png',
-  '/pelak-category-live.js', '/pelak-share-entry.js', '/pelak-public-card-core.js', '/pelak-category-shell.css', '/pelak-location.js', '/pelak-location.css', '/pelak-geography-core.mjs', '/pelak-geography-map.mjs', '/pelak-geography-data.json', '/pelak-public-point.mjs', '/pelak-street-point-map.mjs', '/pelak-leaflet-1.9.4.mjs', '/pelak-leaflet-1.9.4.css',
+  '/pelak-category-live.js', '/pelak-category-home.js', '/pelak-share-entry.js', '/pelak-public-card-core.js', '/pelak-category-shell.css', '/pelak-location.js', '/pelak-location.css', '/pelak-geography-core.mjs', '/pelak-geography-map.mjs', '/pelak-geography-data.json', '/pelak-public-point.mjs', '/pelak-street-point-map.mjs', '/pelak-leaflet-1.9.4.mjs', '/pelak-leaflet-1.9.4.css',
   '/pelak-support-chat.js', '/pelak-local-draft-recovery.mjs', '/pelak-listing-image.mjs', '/pelak-listing-intake.mjs', '/pelak-listing-intake.bundle.mjs', '/pelak-heic-worker.mjs',
   '/pelak-font.css', '/fonts/Vazirmatn-variable.woff2', '/discovery.css', '/pelak-car-price.css'
 ]);
