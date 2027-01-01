@@ -45,7 +45,7 @@ function categoryPhotoTimeout(method){const stage=method==='getUser'?'auth':meth
 // 12 seconds can expire while a valid prepared JPEG is still uploading over
 // a weak mobile connection. A larger bound does not delay successful calls.
 // Keep the serial queue, per-call cancellation, stable paths and a finite cap.
-export function categoryUploadDeadline(jpeg){const size=Number(jpeg?.size);return Math.min(45000,Math.max(20000,8000+Math.ceil((Number.isFinite(size)&&size>0?size:0)/32768)*1000));}
+export function categoryUploadDeadline(jpeg){const size=Number(jpeg?.size);return Math.min(90000,Math.max(45000,12000+Math.ceil((Number.isFinite(size)&&size>0?size:0)/4096)*1000));}
 function categoryPhotoCancelled(){const e=Error('بارگذاری متوقف شد. عکس محفوظ است.');e.code='PELAK_PHOTO_CANCELLED';return e;}
 function categoryPhotoGuard({active,signal}={}){if(signal?.aborted||active&&!active())throw categoryPhotoCancelled();}
 export async function categoryPhotoCall(receiver,method,args,options={},ms=method==='upload'?12000:7000){
