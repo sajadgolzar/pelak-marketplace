@@ -221,7 +221,8 @@ for slug,_,_,_ in brand_hubs.BRANDS: model_lastmods[brand_hubs.path(slug)]=summa
 news_date=build_news(ROOT)
 build_registration(ROOT)
 weekly_prices=build_weekly_prices(ROOT)
-seller_lastmods={p:'2026-12-17' for p in ['/sell-car/','/guides/sell-car-checklist/','/car-guide/']}
+seller_lastmods={p:'2026-12-17' for p in ['/guides/sell-car-checklist/','/car-guide/']}
+seller_lastmods.update({'/sell-car/':'2027-01-01','/car-price':'2027-01-01'})
 urls=['/','/brands/','/car-price','/about/','/import-cost/','/ads/','/guides/used-car-checklist/','/guides/sell-car-checklist/']+sorted(paths)+['/ios.html','/sell-car/','/showrooms/','/showrooms/fuman/']+extra_paths+['/legal/','/social/','/news/','/registration/']+list(weekly_prices)
 # Generated tool pages are independent of discovery; retain them on every sitemap rebuild.
 if (ROOT/'tools/routes.json').is_file():
@@ -230,7 +231,7 @@ if (ROOT/'prices/history/index.html').is_file(): urls += ['/prices/history/']
 if (ROOT/'garage/index.html').is_file(): urls += ['/garage/']
 if len(urls)!=len(set(urls)): raise ValueError('Duplicate sitemap URL')
 paths.extend(extra_paths)
-(ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+BASE+p+'</loc>'+('<lastmod>'+price_date+'</lastmod>' if p=='/prices/' else '<lastmod>'+news_date+'</lastmod>' if p=='/news/' else '<lastmod>2026-12-09</lastmod>' if p=='/legal/' else '<lastmod>2026-12-24</lastmod>' if p=='/about/' else '<lastmod>2026-12-12</lastmod>' if p=='/brands/' else '<lastmod>'+model_lastmods[p]+'</lastmod>' if p in model_lastmods else '<lastmod>'+seller_lastmods[p]+'</lastmod>' if p in seller_lastmods else '<lastmod>'+weekly_prices[p]+'</lastmod>' if p in weekly_prices else '')+'</url>' for p in urls)+'</urlset>\n')
+(ROOT/'sitemap.xml').write_text('<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">'+''.join('<url><loc>'+BASE+p+'</loc>'+('<lastmod>'+price_date+'</lastmod>' if p=='/prices/' else '<lastmod>'+news_date+'</lastmod>' if p=='/news/' else '<lastmod>2026-12-09</lastmod>' if p=='/legal/' else '<lastmod>2027-01-01</lastmod>' if p=='/about/' else '<lastmod>2026-12-12</lastmod>' if p=='/brands/' else '<lastmod>'+model_lastmods[p]+'</lastmod>' if p in model_lastmods else '<lastmod>'+seller_lastmods[p]+'</lastmod>' if p in seller_lastmods else '<lastmod>'+weekly_prices[p]+'</lastmod>' if p in weekly_prices else '')+'</url>' for p in urls)+'</urlset>\n')
 (ROOT/'robots.txt').write_text('User-agent: *\nAllow: /\nDisallow: /api/\nSitemap: https://pelakauto.ir/sitemap.xml\nSitemap: https://pelakauto.ir/sitemap-listings.xml\nSitemap: https://pelakauto.ir/sitemap-categories.xml\n')
 (ROOT/'discovery-manifest.json').write_text(json.dumps({'pages':paths,'pricePages':sum(p.startswith('/prices/') and p!='/prices/' for p in paths),'comparisonPages':len(DATA['comparisons']),'budgetPages':len(DATA['budgets'])},ensure_ascii=False,indent=2))
 print('Built',len(paths),'pages and',len(urls),'sitemap entries')
