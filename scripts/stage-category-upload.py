@@ -34,7 +34,7 @@ r=copy.deepcopy(storage[0]);assert r['route'].get('timeout')=='12s' and r['route
 assert not any(k in r['route'] for k in ('retry_policy','request_mirror_policies','weighted_clusters','cluster_header')), 'manual review nonstandard storage route'
 assert sum(c.get('name')==r['route']['cluster'] for c in sr['clusters'])==1
 U=r'[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}'
-EXACT=r'^/storage/v1/object/pelak-category-photos/'+U+'/'+U+r'\.jpg$'
+EXACT=r'^/storage/v1/object/pelak-category-photos/[a-f0-9-]+/[a-f0-9-]+[.]jpg$'
 def match_headers():
  return [{'name':':method','string_match':{'exact':'POST'}},{'name':':path','string_match':{'safe_regex':{'regex':EXACT}}},{'name':'content-length','present_match':True},{'name':'authorization','present_match':True}]
 r['match'].setdefault('headers',[]).extend(match_headers())
@@ -57,7 +57,8 @@ lua='''function envoy_on_request(h)
  local len=x:get("content-length")
  local first,second=p:match("^/storage/v1/object/pelak%-category%-photos/([a-f0-9%-]+)/([a-f0-9%-]+)%.jpg$")
  local function uuid(s) if not s or #s~=36 then return false end;local a,b,c,d,e=s:match("^([a-f0-9]+)%-([a-f0-9]+)%-([a-f0-9]+)%-([a-f0-9]+)%-([a-f0-9]+)$");return a and #a==8 and #b==4 and #c==4 and #d==4 and #e==12 end
- if x:get(":method")~="POST" or not uuid(first) or not uuid(second) or x:getNumValues("content-length")~=1 or not len or not len:match("^[0-9]+$") or tonumber(len)<=0 or tonumber(len)>MAXBODY or x:get("transfer-encoding") then
+ if x:get(":method")~="POST" or not uuid(first) or not uuid(second) then h:respond({[":status"]="403"},"Invalid upload path");return end
+ if x:getNumValues("content-length")~=1 or not len or not len:match("^[0-9]+$") or tonumber(len)<=0 or tonumber(len)>MAXBODY or x:get("transfer-encoding") then
   h:respond({[":status"]="413"},"Invalid upload size");return end
  local m=h:streamInfo():dynamicMetadata():get("envoy.filters.http.jwt_authn") or {}
  local verified=false

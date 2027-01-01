@@ -18,7 +18,7 @@ PREFIX='/storage/v1/object/pelak-category-photos/'
 PATH=PREFIX+'00000000-0000-4000-8000-000000000001/00000000-0000-4000-8000-000000000003.jpg'
 seen=[]
 UUID=r'[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}'
-EXACT=r'^/storage/v1/object/pelak-category-photos/'+UUID+'/'+UUID+r'\.jpg$'
+EXACT=r'^/storage/v1/object/pelak-category-photos/[a-f0-9-]+/[a-f0-9-]+[.]jpg$'
 class Up(BaseHTTPRequestHandler):
  def log_message(self,*a):pass
  def answer(self):
@@ -41,11 +41,13 @@ guard=filt('envoy.filters.http.lua','envoy.extensions.filters.http.lua.v3.Lua',{
 function envoy_on_request(h)
  local x=h:headers()
  local p=x:get(":path") or ""
+ local a,b=p:match("^/storage/v1/object/pelak%-category%-photos/([a-f0-9%-]+)/([a-f0-9%-]+)%.jpg$")
+ local function uuid(s) if not s or #s~=36 then return false end;local a,b,c,d,e=s:match("^([a-f0-9]+)%-([a-f0-9]+)%-([a-f0-9]+)%-([a-f0-9]+)%-([a-f0-9]+)$");return a and #a==8 and #b==4 and #c==4 and #d==4 and #e==12 end
  local len=x:get('content-length')
  if not len or not len:match('^[0-9]+$') or tonumber(len)>5242880 then h:respond({[":status"]="413"},"size");return end
  local role=h:streamInfo():dynamicMetadata():get("envoy.filters.http.jwt_authn")
  local vr=role and role["verified"]
- if x:get(":method")~="POST" or not p:match("^/storage/v1/object/pelak%-category%-photos/[0-9a-f%-]+/[0-9a-f%-]+%.jpg$") or not vr or vr.role~="authenticated" then
+ if x:get(":method")~="POST" or not uuid(a) or not uuid(b) or not vr or vr.role~="authenticated" then
  h:respond({[":status"]="403"},"denied");return end
 end'''}})
 def cluster(name,path):return {'name':name,'type':'STATIC','connect_timeout':'1s','load_assignment':{'cluster_name':name,'endpoints':[{'lb_endpoints':[{'endpoint':{'address':{'pipe':{'path':path}}}}]}]}}
@@ -93,6 +95,8 @@ with tempfile.TemporaryDirectory(prefix='pelak-upload-time-qa-') as t:
   assert req('front','/rest/v1/rpc/pelak_metrics_v3_admin_report','POST')[0]==403
   assert req('front',token=None)[0]==401
   assert req('front',token=ANON)[0]==403
+  assert req('front',PREFIX+'a/b.jpg')[0]==403
+  assert req('front',PREFIX+'00000000-0000-4000-8000-000000000001/a.jpg')[0]==403
   assert req('front',token=TOKEN+'bad')[0]==401
   for p,m in [(PATH+'?x=1','POST'),(PATH.replace('/object/','//object/'),'POST'),(PATH,'GET')]:
    assert req('front',p,m)[0] in (200,400,404)
