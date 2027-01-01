@@ -3,8 +3,9 @@ import assert from 'node:assert/strict';
 import vm from 'node:vm';
 import {readFileSync} from 'node:fs';
 const html=readFileSync('index.html','utf8');
-const controls=html.slice(html.indexOf(' function syncCategoryReviewControls()'),html.indexOf(' const escapeHTML=',html.indexOf(' function syncCategoryReviewControls()')));
-const code=controls+html.slice(html.indexOf(' function reviewControls(busy=false)'),html.indexOf(' function adminPhotoOnDemand('));
+const admin=readFileSync('pelak-admin-review-core.js','utf8');
+const controls=admin.slice(admin.indexOf(' function syncCategoryReviewControls()'),admin.indexOf(' const escapeHTML=',admin.indexOf(' function syncCategoryReviewControls()')));
+const code=controls+admin.slice(admin.indexOf(' function reviewControls(busy=false)'),admin.indexOf(' function adminPhotoOnDemand('));
 function fixture({rpc,rejections=[]}={}){
  const nodes=new Map();
  const get=id=>{if(!nodes.has(id))nodes.set(id,{textContent:'',value:'draft',disabled:false,replaceChildren(){},classList:{add(){}}});return nodes.get(id)};
@@ -38,13 +39,12 @@ test('oversized response is rejected',async()=>{
  await f.ctx.refreshAdmin();assert.equal(f.ctx.adminRows.length,0);assert.equal(f.notices.length,1);
 });
 test('no full-list RPC and thumbnail loading is viewport driven',()=>{
- const admin=html.slice(html.indexOf('/* PELAK admin extension.'),html.indexOf('<!--',html.indexOf('/* PELAK admin extension.'))>0?html.indexOf('<!--',html.indexOf('/* PELAK admin extension.')):html.indexOf('</script>',html.indexOf('/* PELAK admin extension.')));
  assert.ok(admin.includes("rpc('pelak_admin_review_page_v1'"));assert.ok(!admin.includes("rpc('pelak_admin_list_listings'"));
  assert.ok(admin.includes('adminPhotoObserver.observe(el)'));assert.ok(admin.includes('if(entry.isIntersecting)'));
 });test('pending is the selected status; reopening Listings resets the view',()=>{
  assert.match(html,/<input type="hidden" id="adminStatusFilter" value="pending">/);
  assert.doesNotMatch(html,/id="adminRiskFilter"|for="adminStatusFilter"/);
- assert.match(html,/pelak:admin-section.*section!=='listings'.*value='pending'/);
+ assert.match(admin,/pelak:admin-section.*section!=='listings'.*value='pending'/);
 });
 test('pending requests keep published listings out even after a concurrent status change',async()=>{
  const f=fixture({rpc:()=>({matching:1,rows:[{id:'one',listing_status:'published'}]})});

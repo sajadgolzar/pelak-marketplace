@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {createRequire} from 'node:module';
 const pw=createRequire(import.meta.url)('playwright'),engine=process.env.PELAK_ENGINE||'chromium';
 const html=readFileSync('index.html','utf8');
-const code=html.slice(html.indexOf('/* PELAK admin extension.'),html.indexOf('</script>',html.indexOf('/* PELAK admin extension.')));
+const code=readFileSync('pelak-admin-review-core.js','utf8');
 const markup=html.slice(html.indexOf('<section aria-label="پنل مدیریت پلاک"'),html.indexOf('<section class="section hidden" id="pelakSupport"'));
 const css=html.match(/<style id="pelak-admin-sections-v1">([\s\S]*?)<\/style>/)[1];
 const browser=await pw[engine].launch({headless:true,...(engine==='chromium'&&process.env.PELAK_CHROMIUM_PATH?{executablePath:process.env.PELAK_CHROMIUM_PATH,args:['--no-sandbox']}:{})});

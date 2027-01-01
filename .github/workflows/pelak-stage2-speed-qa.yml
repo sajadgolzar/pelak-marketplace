@@ -83,6 +83,8 @@ jobs:
       - name: Admin pending counts and safer storefront moderation across mobile and desktop
         run: |
           node tests/admin-pending-counts.e2e.mjs
+          PELAK_ENGINE=chromium node tests/admin-review-lazy.e2e.cjs
+          PELAK_ENGINE=webkit node tests/admin-review-lazy.e2e.cjs
           node tests/admin-storefront-review.e2e.mjs
           node tests/admin-removal-requests.e2e.mjs
           node tests/storefront-owner-removal.e2e.mjs
