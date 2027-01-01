@@ -42,10 +42,14 @@ class NativeDraftRecoveryTest {
             }}
             compose.onNodeWithTag("listing-editor").performScrollToNode(hasText("توضیح آزمایشی محفوظ"))
             compose.onNodeWithText("توضیح آزمایشی محفوظ").assertIsDisplayed()
-            compose.onNodeWithTag("listing-editor").performScrollToNode(hasText("عکس‌ها:",substring=true))
-            compose.waitUntil(15000){compose.onAllNodesWithText("آمادهٔ ارسال").fetchSemanticsNodes().isNotEmpty()}
-            compose.onNodeWithTag("listing-editor").performScrollToNode(hasText("آمادهٔ ارسال"))
-            compose.onNodeWithText("آمادهٔ ارسال").assertIsDisplayed()
+            val status=hasTestTag("draft-photo-status-"+photo.id)
+            compose.onNodeWithTag("listing-editor").performScrollToNode(status)
+            compose.waitUntil(15000){compose.onAllNodes(status and hasText("آمادهٔ ارسال")).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithTag("listing-editor").performScrollToNode(status)
+            compose.onNode(status and hasText("آمادهٔ ارسال")).assertIsDisplayed()
+            check(jpegBytesValid(runBlocking {
+                PreparedDraftPhotos(context,owner,key,prepare={error("prepared bytes missing after reported readiness")}).bytes(photo)
+            }))
         } finally {
             store.clear(key);checkpoint.clear(key)
             runBlocking{PreparedDraftPhotos(context,owner,key).prune(emptyList())}

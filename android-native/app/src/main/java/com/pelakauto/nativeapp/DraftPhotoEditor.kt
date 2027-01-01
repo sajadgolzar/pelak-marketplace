@@ -12,10 +12,17 @@ import androidx.compose.runtime.*
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.window.Dialog
 import coil.compose.AsyncImage
+
+// Preview rendering and prepared bytes are independent. Report actual upload
+// readiness without suppressing the separate preview warning.
+internal fun draftPhotoStatus(uploadError:String?, uploaded:Boolean, preparation:String?, previewFailed:Boolean):String =
+    uploadError ?: if(uploaded) "بارگذاری‌شده" else preparation
+        ?: if(previewFailed) "عکس نیاز به بررسی یا جایگزینی دارد" else "آمادهٔ بارگذاری"
 
 @Composable
 internal fun DraftPhotoEditor(
@@ -68,8 +75,8 @@ internal fun DraftPhotoEditor(
                             if (previewFailed) Text("پیش‌نمایش در دسترس نیست", style = MaterialTheme.typography.bodySmall)
                         } else CarPhoto(photo.path, "عکس ذخیره‌شده", jwt, Modifier.fillMaxSize())
                     }
-                    Text(errors[photo.id] ?: if (photo.path != null) "بارگذاری‌شده"
-                        else if (previewFailed) "عکس نیاز به بررسی یا جایگزینی دارد" else preparation[photo.id] ?: "آمادهٔ بارگذاری",
+                    Text(draftPhotoStatus(errors[photo.id], photo.path != null, preparation[photo.id], previewFailed),
+                        modifier=Modifier.testTag("draft-photo-status-"+photo.id),
                         style = MaterialTheme.typography.bodySmall)
                     Row {
                         TextButton(enabled = enabled, onClick = { onChange(photos.filterNot { it.id == photo.id }) }) { Text("× حذف") }

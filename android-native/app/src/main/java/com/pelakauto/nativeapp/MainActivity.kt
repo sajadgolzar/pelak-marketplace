@@ -826,7 +826,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     )
                 }
                 if(BuildConfig.PELAK_STAGE9_SURFACE && tab in listOf(0,11)&&selected==null&&!keyboardVisible){
-                    PelakServiceTabs(activeService){activeService=it}
+                    PelakServiceTabs(activeService,{activeService=it},{launchMarketplace(MarketplaceDestination.MAP)})
                 }
                 if (activeService==PelakServiceTab.MARKET && (tab == 0 || (tab==11&&selectedMarket==MarketplaceDestination.ALL.name)) && selected == null && !showReauth && !keyboardVisible) {
                     PublicShowroomTicker(publicShowrooms) { showroom ->

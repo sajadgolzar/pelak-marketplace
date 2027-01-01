@@ -20,15 +20,19 @@ import androidx.compose.ui.unit.sp
 // Enabled only after the parent verifies the actual corresponding public web release.
 // This native surface matches the approved initial service scope, not simulated transactions.
 internal enum class PelakServiceTab(val title:String,val trial:Boolean){MARKET("آگهی‌ها",false),TAXI("پلاک تاکسی",true),FOOD("پلاک فود",true),MAP("پلاک مپ",false)}
-@Composable internal fun PelakServiceTabs(active:PelakServiceTab,onChoose:(PelakServiceTab)->Unit){
+internal fun choosePelakServiceTab(tab:PelakServiceTab,onChoose:(PelakServiceTab)->Unit,onMap:()->Unit){
+    onChoose(tab)
+    if(tab==PelakServiceTab.MAP)onMap()
+}
+@Composable internal fun PelakServiceTabs(active:PelakServiceTab,onChoose:(PelakServiceTab)->Unit,onMap:()->Unit){
     Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=8.dp,vertical=5.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
         PelakServiceTab.entries.forEach{item->
             val selected=item==active
-            Surface(modifier=Modifier.weight(1f).height(43.dp).testTag("pelak-service-"+item.name).semantics{this.selected=selected}.clickable{onChoose(item)},
-                shape=RoundedCornerShape(8.dp),color=if(selected)Color(0xFFE6F4EA) else Color(0xFFF5F6F7)){
+            Surface(modifier=Modifier.weight(1f).height(43.dp).testTag("pelak-service-"+item.name).semantics{this.selected=selected}.clickable{choosePelakServiceTab(item,onChoose,onMap)},
+                shape=RoundedCornerShape(8.dp),color=if(selected)Color(0xFFE0F5F4) else Color(0xFFF5F6F7)){
                 Column(Modifier.fillMaxSize(),horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.Center){
-                    Text(item.title,fontSize=11.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=if(selected)Color(0xFF167447) else Color(0xFF536070),maxLines=1)
-                    if(item.trial)Text("آزمایشی",fontSize=9.sp,color=Color(0xFF658275),maxLines=1)
+                    Text(item.title,fontSize=11.sp,fontWeight=if(selected)FontWeight.Bold else FontWeight.Medium,color=if(selected)Color(0xFF087D83) else Color(0xFF536070),maxLines=1)
+                    if(item.trial)Text("آزمایشی",fontSize=9.sp,color=Color(0xFF557F82),maxLines=1)
                 }
             }
         }

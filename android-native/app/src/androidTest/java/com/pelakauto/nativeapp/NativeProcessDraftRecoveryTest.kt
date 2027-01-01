@@ -79,10 +79,14 @@ class NativeProcessDraftRecoveryTest {
             }}
             compose.onNodeWithTag("listing-editor").performScrollToNode(hasText(fields.getValue("description")))
             compose.onNodeWithText(fields.getValue("description")).assertIsDisplayed()
-            compose.onNodeWithTag("listing-editor").performScrollToNode(hasText("عکس‌ها:",substring=true))
-            compose.waitUntil(15000){compose.onAllNodesWithText("آمادهٔ ارسال").fetchSemanticsNodes().isNotEmpty()}
-            compose.onNodeWithTag("listing-editor").performScrollToNode(hasText("آمادهٔ ارسال"))
-            compose.onNodeWithText("آمادهٔ ارسال").assertIsDisplayed()
+            val status=hasTestTag("draft-photo-status-"+photo.id)
+            compose.onNodeWithTag("listing-editor").performScrollToNode(status)
+            compose.waitUntil(15000){compose.onAllNodes(status and hasText("آمادهٔ ارسال")).fetchSemanticsNodes().isNotEmpty()}
+            compose.onNodeWithTag("listing-editor").performScrollToNode(status)
+            compose.onNode(status and hasText("آمادهٔ ارسال")).assertIsDisplayed()
+            check(jpegBytesValid(runBlocking {
+                PreparedDraftPhotos(context,owner,key,prepare={error("prepared bytes missing after reported readiness")}).bytes(photo)
+            }))
             android.util.Log.i("PELAK_QA_DRAFT","FORCE_STOP_RECOVERY_OK old="+data.getInt("pid")+" new="+Process.myPid())
         } finally {
             store.clear(key);checkpoint.clear(key)
