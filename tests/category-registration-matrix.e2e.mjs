@@ -483,13 +483,13 @@ async function intakeBusinessCase(p,width){
  await search.waitFor();assert.equal(await search.getAttribute('aria-expanded'),'false');await search.click();assert.equal(await intake.getByRole('button',{name:/ثبت کسب‌وکار|نمایشگاه مجازی/}).count(),0);
  const suggested=intake.locator('[data-choice="job:electrician"]');assert.equal(await suggested.getAttribute('data-suggested'),'1');assert.equal(await suggested.getAttribute('aria-pressed'),'false');
  await search.fill('هیچ‌چیز یافت نمی‌شود');await intake.getByText('نتیجه‌ای پیدا نشد. عبارت دیگری جست‌وجو کن.').waitFor();
- await search.fill('نقاشی ساختمان');const corrected=intake.locator('[data-choice="trade:decor"]');await corrected.click();assert.equal(await search.getAttribute('aria-expanded'),'false');assert.match(await search.inputValue(),/نقاشی و دکوراسیون داخلی/);await search.click();assert.equal(await corrected.getAttribute('aria-selected'),'true');await search.press('Escape');assert.equal(await search.getAttribute('aria-expanded'),'false');
+ await search.fill('نقاشی ساختمان');const corrected=intake.locator('[data-choice="trade:decor"]');await corrected.click();assert.equal(await search.getAttribute('aria-expanded'),'false');assert.match(await search.inputValue(),/نقاشی و دکوراسیون داخلی/);await search.click();await intake.locator('[data-section="خدمات"]').click();assert.equal(await corrected.getAttribute('aria-selected'),'true');await search.press('Escape');assert.equal(await search.getAttribute('aria-expanded'),'false');
  await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();await p.waitForFunction(()=>qa.lastRoute==='auth');
  assert.equal((await p.evaluate(()=>qa.loginIntent)).route,'intake');assert.equal((await rowData(p)).length,0);
  await p.evaluate(()=>{qa.auth(qa.A);window.pelakResumeListingIntakeAfterLogin();});
  const f=owner.getByRole('form',{name:'فرم ثبت آگهی'});await f.waitFor();await p.waitForFunction(()=>![...document.querySelectorAll('form[aria-label="فرم ثبت آگهی"]')].some(f=>f.offsetParent&&f.inert));
  assert.equal(await f.locator('input[required]:visible').first().inputValue(),title);
- assert.equal(await f.locator('.pelak-store-trade-field select').inputValue(),'decor');
+ assert.equal(await f.locator('select[aria-label="رستهٔ شغلی"]').inputValue(),'decor');assert.equal(await f.locator('.pelak-store-trade-field').count(),0);
  assert.equal((await rowData(p)).length,0);
  console.log('PASS',width,'single searchable category+trade, advisory suggestion, manual override survives login, separate business entry');
 }
@@ -502,9 +502,9 @@ async function otherIntakeCase(p,width){
  await intake.getByRole('button',{name:'ادامه',exact:true}).click();
  await intake.getByLabel('عنوان آگهی',{exact:true}).fill('فروش پژو ۲۰۷');await intake.getByRole('button',{name:'ادامه',exact:true}).click();
  await intake.getByRole('combobox').click();assert.match(await intake.locator('[data-choice=auto]').innerText(),/پیشنهاد/);
- assert.equal(await intake.locator('[data-choice=other]').count(),1);assert.equal(await intake.locator('[data-choice=newspaper]').count(),1);
+ await intake.locator('[data-section="سایر"]').click();assert.equal(await intake.locator('[data-choice=other]').count(),1);await intake.locator('[data-section=back]').click();await intake.locator('[data-section="اجتماعی و نیازمندی‌ها"]').click();assert.equal(await intake.locator('[data-choice=newspaper]').count(),1);
  await intake.getByRole('button',{name:'قبلی',exact:true}).click();await intake.getByLabel('عنوان آگهی',{exact:true}).fill(title);
- await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.getByRole('combobox').click();await intake.locator('[data-choice=other]').click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();
+ await intake.getByRole('button',{name:'ادامه',exact:true}).click();await intake.getByRole('combobox').click();await intake.locator('[data-section="سایر"]').click();await intake.locator('[data-choice=other]').click();await intake.getByRole('button',{name:'ادامه ثبت آگهی',exact:true}).click();
  const f=p.getByRole('form',{name:'فرم ثبت آگهی'}).filter({visible:true});await f.waitFor();await p.waitForFunction(()=>![...document.querySelectorAll('form[aria-label="فرم ثبت آگهی"]')].some(f=>f.offsetParent&&f.inert));
  assert.equal(await f.locator('input[required]:visible').first().inputValue(),title);await f.getByRole('button',{name:'مرحلهٔ قبل',exact:true}).click();
  const c={k:'other',photo:false};const preview=await fillForm(p,f,c,{validation:true,title});await submit(p,preview);
