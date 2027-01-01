@@ -32,7 +32,7 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
  const SHORT_RETURN_MS=20000;
  const hasExpired=()=>[...contents.querySelectorAll('[data-pelak-public-expiry]')].some(n=>n.dataset.pelakPublicExpiry!=='never'&&(!Number.isFinite(Number(n.dataset.pelakPublicExpiry))||Number(n.dataset.pelakPublicExpiry)<=Date.now()));
  const stale=s=>!s||s.invalid||Date.now()-s.time>SHORT_RETURN_MS||Date.now()<s.time||hasExpired();
- const refreshAll=term=>{select('all',null,null,term,{},false);win.scrollTo(0,0);};
+ const refreshAll=term=>{select('all',null,null,term,captureBrowseFilters(contents),false);win.scrollTo(0,0);};
  const browseTerm=()=>contents.querySelector('.pelak-all-search-input')?.value??'';
  function suspendBrowse(){
   if(browseSuspended){tabs.hidden=true;return;}
@@ -139,7 +139,7 @@ export function attachPelakCategoryHome({db,capabilities={},initialPage=null,doc
   if(k==='payments'){close();nav?.('listings',{scroll:false});current='payments';paint();doc.documentElement.classList.add('pelak-real-category-active','pelak-payments-active');if(payment){payment.hidden=false;payment.open=true;payment.scrollIntoView({block:'center'});}return;}
   if(!['all','vehicles'].includes(k)&&!capabilities.public.includes(k)&&!capabilities.privateDrafts?.includes(k))return;
   if(navigate)nav?.('listings',{scroll:false});close();current=k;if(k==='services')marketSection=['all','services','goods','business','parts'].includes(section)?section:'all';if(k==='newspaper')newspaperSection=section==='lost_documents'?'lost_items':newspaperSections.has(section)?section:'newspaper';paint();host.hidden=false;doc.documentElement.classList.add('pelak-real-category-active');const v=++version;
-  if(k==='all'||k==='vehicles'){if(k==='all')root.classList.add('pelak-home-all-active');else root.classList.add('pelak-home-vehicles-active');stop=mountAllCategorySearch(contents,db,{capabilities,scope:k==='vehicles'?'vehicles':'all',location:getLocation()??{},initialTerm,initialPage:k==='all'?initialPage:null,onVehicleTypeChange:chooseVehicleType,onOpenCategory:k=>newspaperSections.has(k)?select('newspaper',null,k):select(k==='other'?'all':k),onOpenStore:(c,id)=>showShop(c,id)});initialPage=null;compactStop=mountCompactCategory(contents,{home:true,onChooseAllCategory:(category,term)=>{
+  if(k==='all'||k==='vehicles'){if(k==='all')root.classList.add('pelak-home-all-active');else root.classList.add('pelak-home-vehicles-active');stop=mountAllCategorySearch(contents,db,{capabilities,scope:k==='vehicles'?'vehicles':'all',location:getLocation()??{},initialTerm,initialBrowseFilter:initialFilters.allBrowse,initialPage:k==='all'?initialPage:null,onVehicleTypeChange:chooseVehicleType,onOpenCategory:k=>newspaperSections.has(k)?select('newspaper',null,k):select(k==='other'?'all':k),onOpenStore:(c,id)=>showShop(c,id)});initialPage=null;compactStop=mountCompactCategory(contents,{home:true,onChooseAllCategory:(category,term)=>{
     const query=String(term??'').slice(0,120);const initialFilters={'جستجو در دسته انتخاب‌شده':query,'جستجو در آگهی‌های روزنامه‌ای':query,'جست‌وجوی کسب‌وکار':query};
     select(category==='auto'?'vehicles':category,null,null,query,initialFilters);
    }});if(k==='vehicles'){win.pelakVehicleDirectoryRequested=true;win.dispatchEvent(new Event('pelak:vehicle-directory-request'));if(capabilities.public.includes('motor'))void showStores('motor',v);}return;}

@@ -1,6 +1,7 @@
+import {allBrowseFilterController} from './pelak-all-browse-filter.mjs';
 // Capture only public search controls (never form/owner inputs) during a geographic change.
 export function captureBrowseFilters(root){
- const out={};
+ const out={};const all=allBrowseFilterController(root);if(all)out.allBrowse=all.get().state;
  for(const n of root.querySelectorAll('.pelak-category-catalog-controls :is(input,select),.pelak-storefront-directory-filters :is(input,select),.pelak-paper-job-filters :is(input,select)')){
   if(n.hasAttribute('data-pelak-searchable-query'))continue;const name=n.getAttribute('aria-label');if(name&&typeof n.value==='string')out[name]=n.value.slice(0,120);
  }
