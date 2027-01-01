@@ -39,3 +39,24 @@ test('about metadata is consistent, claims are framed as guidance, and real cate
   assert.doesNotMatch(section, /پلاک بهترین|رتبه اول|تضمین فروش/);
   assert.equal((html.match(/<script/g) || []).length, 1);
 });
+
+test('platform terms are meaningful and navigation guide is indexable without indexing the map app', () => {
+  const about = read('about/index.html');
+  const guide = read('guides/iran-navigation/index.html');
+  assert.match(about, /بهترین پلتفرم ثبت آگهی و نیازمندی‌های ایران/);
+  assert.match(about, /بهترین پلتفرم خرید و فروش/);
+  assert.ok(about.includes('href="/guides/iran-navigation/"'));
+  assert.equal((guide.match(/<h1>/g) || []).length, 1);
+  assert.match(guide, /بهترین مسیریاب ایرانی/);
+  assert.match(guide, /بهترین مسیریاب رایگان/);
+  assert.match(guide, /بهترین مسیریاب رشت/);
+  assert.match(guide, /آیفون و اندروید/);
+  assert.match(guide, /نصب فایل اندرویدی نیست/);
+  assert.ok(guide.includes('rel="canonical" href="https://pelakauto.ir/guides/iran-navigation/"'));
+  assert.ok(guide.includes('href="/pelak-map/"'));
+  assert.doesNotMatch(guide, /name="robots"[^>]*noindex/i);
+  assert.doesNotMatch(guide, /پلاک‌مپ بهترین مسیریاب|مطمئن‌ترین مسیریاب|رتبه اول/);
+  assert.equal(sitemap.split('<loc>https://pelakauto.ir/guides/iran-navigation/</loc>').length, 2);
+  assert.ok(!sitemap.includes('<loc>https://pelakauto.ir/pelak-map/</loc>'));
+  assert.ok(read('scripts/build_discovery.py').includes("'/guides/iran-navigation/'"));
+});

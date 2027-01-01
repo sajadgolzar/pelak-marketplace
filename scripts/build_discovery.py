@@ -222,8 +222,8 @@ news_date=build_news(ROOT)
 build_registration(ROOT)
 weekly_prices=build_weekly_prices(ROOT)
 seller_lastmods={p:'2026-12-17' for p in ['/guides/sell-car-checklist/','/car-guide/']}
-seller_lastmods.update({'/sell-car/':'2027-01-01','/car-price':'2027-01-01'})
-urls=['/','/brands/','/car-price','/about/','/import-cost/','/ads/','/guides/used-car-checklist/','/guides/sell-car-checklist/']+sorted(paths)+['/ios.html','/sell-car/','/showrooms/','/showrooms/fuman/']+extra_paths+['/legal/','/social/','/news/','/registration/']+list(weekly_prices)
+seller_lastmods.update({'/sell-car/':'2027-01-01','/car-price':'2027-01-01','/guides/iran-navigation/':'2027-01-01'})
+urls=['/','/brands/','/car-price','/about/','/import-cost/','/ads/','/guides/used-car-checklist/','/guides/sell-car-checklist/','/guides/iran-navigation/']+sorted(paths)+['/ios.html','/sell-car/','/showrooms/','/showrooms/fuman/']+extra_paths+['/legal/','/social/','/news/','/registration/']+list(weekly_prices)
 # Generated tool pages are independent of discovery; retain them on every sitemap rebuild.
 if (ROOT/'tools/routes.json').is_file():
     urls += json.loads((ROOT/'tools/routes.json').read_text(encoding='utf-8'))

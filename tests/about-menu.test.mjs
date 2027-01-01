@@ -12,7 +12,7 @@ test('the introduction link lives in the drawer and its early fallback, not the 
 test('new service descriptions state actual availability and retain about-page SEO',()=>{
  assert.match(about,/rel="canonical" href="https:\/\/pelakauto\.ir\/about\/"/);
  assert.match(about,/"@type":"AboutPage"/);
- assert.match(about,/data-feature="pelak-map"[^]*?در دسترس برای آگهی‌ها[^]*?مسیریابی خیابانی و راهنمای سفر هنوز فعال نشده‌اند/);
+ assert.match(about,/data-feature="pelak-map"[^]*?نسخه وب در دسترس[^]*?نسخه وب پلاک‌مپ برای جستجوی مقصد و انتخاب مبدأ و مقصد[^]*?href="\/pelak-map\/"/);
  assert.match(about,/data-feature="pelak-food"[^]*?آزمایشی[^]*?ثبت سفارش، ارسال واقعی و پرداخت هنوز فعال نیستند/);
  assert.match(about,/data-feature="pelak-taxi"[^]*?آزمایشی[^]*?درخواست سفر، تخصیص راننده و پرداخت واقعی هنوز فعال نیستند/);
  assert.match(about,/href="\/#pelakStage9Tabs"/);

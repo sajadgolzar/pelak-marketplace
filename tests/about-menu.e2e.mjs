@@ -14,8 +14,8 @@ try{for(const width of [320,390,1280]){
  assert.equal(await p.locator('h1').innerText(),'پلاک چیست؟');
  await p.locator('.service-grid').scrollIntoViewIfNeeded();
  const layout=await p.evaluate(()=>{const header=document.querySelector('.intro-header'),box=header.getBoundingClientRect(),cards=[...document.querySelectorAll('.service-grid .feature-tile')];return {headerHeight:box.height,headerColor:getComputedStyle(header).backgroundColor,overflow:document.documentElement.scrollWidth>innerWidth,services:cards.map(c=>({name:c.querySelector('h3').innerText,state:c.querySelector('.service-state').innerText,overflow:c.scrollWidth>c.clientWidth+1}))};});
- assert.equal(layout.headerColor,'rgb(255, 255, 255)');assert.ok(layout.headerHeight<=52&&layout.headerHeight>=44,JSON.stringify(layout));assert.equal(layout.overflow,false);assert.equal(layout.services.length,3);assert.ok(layout.services.every(s=>!s.overflow));assert.deepEqual(layout.services.map(s=>s.state),['در دسترس برای آگهی‌ها','آزمایشی','آزمایشی']);
- assert.ok(await p.locator('[data-feature="pelak-map"]').innerText().then(s=>s.includes('مسیریابی خیابانی و راهنمای سفر هنوز فعال نشده‌اند')));
+ assert.equal(layout.headerColor,'rgb(255, 255, 255)');assert.ok(layout.headerHeight<=52&&layout.headerHeight>=44,JSON.stringify(layout));assert.equal(layout.overflow,false);assert.equal(layout.services.length,3);assert.ok(layout.services.every(s=>!s.overflow));assert.deepEqual(layout.services.map(s=>s.state),['نسخه وب در دسترس','آزمایشی','آزمایشی']);
+ assert.ok(await p.locator('[data-feature="pelak-map"]').innerText().then(s=>s.includes('نسخه وب پلاک‌مپ برای جستجوی مقصد و انتخاب مبدأ و مقصد')));
  if(process.env.PELAK_PREVIEW_DIR)await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/about-services-'+width+'.png'});
  await p.locator('.services-home').click();await p.waitForURL('**/#pelakStage9Tabs');
  await p.locator('#pelakMenuItems a[data-target=about]').waitFor({state:'attached'});
