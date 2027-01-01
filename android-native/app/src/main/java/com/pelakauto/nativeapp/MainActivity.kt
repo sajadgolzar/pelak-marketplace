@@ -206,7 +206,7 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, pre
             val page = galleryLogicalIndex(physical,paths.size)
             CarPhoto(paths.getOrNull(page), title.takeIf { physical == pager.currentPage }, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true, warmup = warm,
-                publicRelayUrl=listingId?.let{id->relayIndices.getOrNull(page)?.let{idx->publicListingPhotoRelay(id,false,idx,false)}},
+                publicRelayUrl=listingId?.let{id->relayIndices.getOrNull(page)?.let{idx->publicListingPhotoRelay(id,false,idx,false,640)}},
                 onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
         }
         }
@@ -242,7 +242,7 @@ private fun ListingPhotoViewer(car: Car, initial: Int, jwt: String?, onClose: ()
     var page by remember(car.id, initial) { mutableIntStateOf(initial.coerceIn(0, (car.imagePaths.size - 1).coerceAtLeast(0))) }
     val displayed = remember(car.imagePaths, jwt) { mutableStateMapOf<String, Boolean>() }
     val path = car.imagePaths.getOrNull(page)
-    val warm = PrefetchAdjacentListingPhoto(car.imagePaths, page, displayed.keys, jwt, ListingPhotoSize.FULL, cyclic = true)
+    val warm = PrefetchAdjacentListingPhoto(car.imagePaths, page, displayed.keys, jwt, ListingPhotoSize.FULL, cyclic = true, listingId=car.id.takeIf{jwt==null&&car.listingStatus=="published"}, relayIndices=car.photoRelayIndices)
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false)) {
         Column(Modifier.fillMaxSize().background(Color(0xFF101722)).systemBarsPadding().padding(12.dp),
             horizontalAlignment = Alignment.CenterHorizontally) {
@@ -2541,6 +2541,8 @@ internal fun CarPhoto(
     warmup: ListingPhotoWarmup<androidx.compose.ui.graphics.ImageBitmap>? = null,
     showWait: Boolean = false,
     publicRelayUrl:String?=null,
+    photoNamespace:String="vehicle",
+    photoResolver:(suspend (String,Boolean)->String?)?=null,
     onPhotoReady: () -> Unit = {}
 ) {
     val photoSize = when {
@@ -2552,21 +2554,21 @@ internal fun CarPhoto(
     val context = LocalContext.current
     val api = remember { PelakApi() }
     val memory = context.imageLoader.memoryCache
-    var retry by remember(path, jwt, cacheOnly, photoSize) { mutableIntStateOf(0) }
-    val hotImage = remember(path, jwt, photoSize, cacheOnly, memory) {
+    var retry by remember(path, jwt, cacheOnly, photoSize, photoNamespace) { mutableIntStateOf(0) }
+    val hotImage = remember(path, jwt, photoSize, cacheOnly, memory, photoNamespace) {
         if (path == null || photoSize == null) null else memory?.get(
-            coil.memory.MemoryCache.Key(listingPhotoMemoryKey(path, jwt, photoSize))
+            coil.memory.MemoryCache.Key(listingPhotoMemoryKey(path, jwt, photoSize, photoNamespace))
         )?.bitmap?.asImageBitmap()
     }
-    val quickPreview = remember(path, jwt, photoSize, cacheOnly, memory) {
+    val quickPreview = remember(path, jwt, photoSize, cacheOnly, memory, photoNamespace) {
         if (path == null || hotImage != null || cacheOnly) null else listingPhotoFallbacks(photoSize)
             .firstNotNullOfOrNull { size ->
-                memory?.get(coil.memory.MemoryCache.Key(listingPhotoMemoryKey(path, jwt, size)))
+                memory?.get(coil.memory.MemoryCache.Key(listingPhotoMemoryKey(path, jwt, size, photoNamespace)))
                     ?.bitmap?.asImageBitmap()
             }
     }
     // Join ongoing prefetch on a swipe instead of starting another download.
-    val pending = remember(path, jwt, photoSize, warmup, cacheOnly) {
+    val pending = remember(path, jwt, photoSize, warmup, cacheOnly, photoNamespace) {
         if (hotImage != null || cacheOnly) null else path?.let { warmup?.pending(it) }
     }
     val joined by produceState<Pair<kotlinx.coroutines.Deferred<androidx.compose.ui.graphics.ImageBitmap?>,
@@ -2597,28 +2599,32 @@ internal fun CarPhoto(
         return
     }
 
-    var cacheMiss by remember(path, jwt, retry, photoSize, cacheOnly) { mutableStateOf(false) }
-    var failed by remember(path, jwt, retry, photoSize, cacheOnly) { mutableStateOf(false) }
-    var loaded by remember(path, jwt, retry, photoSize, cacheOnly) { mutableStateOf(false) }
+    var cacheMiss by remember(path, jwt, retry, photoSize, cacheOnly, photoNamespace) { mutableStateOf(false) }
+    var failed by remember(path, jwt, retry, photoSize, cacheOnly, photoNamespace) { mutableStateOf(false) }
+    var loaded by remember(path, jwt, retry, photoSize, cacheOnly, photoNamespace) { mutableStateOf(false) }
     // Public cached images can be decoded from disk before attempting to sign
     // again. Cached catalogue previews never request a signing URL.
     val probe = path != null && photoSize != null && jwt == null && retry == 0 && !cacheMiss
-    val resolved by produceState<Triple<String,Int,String>?>(null,path,jwt,retry,probe,cacheOnly,publicRelayUrl){
+    val currentResolver=rememberUpdatedState(photoResolver)
+    val resolved by produceState<Triple<String,Int,String>?>(null,path,jwt,retry,probe,cacheOnly,publicRelayUrl,photoNamespace){
         value=null
         if(!probe&&!cacheOnly&&path!=null){
             failed=false;loaded=false
-            val url=if(jwt==null&&retry==0&&publicRelayUrl!=null)publicRelayUrl
-                else kotlinx.coroutines.withTimeoutOrNull(12_000L){api.signedPhoto(path,jwt,forceRefresh=retry>0)}
+            val resolve=currentResolver.value
+            val url=try { if(resolve!=null)kotlinx.coroutines.withTimeoutOrNull(12_000L){resolve(path,retry>0)}
+                else if(jwt==null&&retry==0&&publicRelayUrl!=null)publicRelayUrl
+                else kotlinx.coroutines.withTimeoutOrNull(12_000L){api.signedPhoto(path,jwt,forceRefresh=retry>0)} }
+                catch(c:kotlinx.coroutines.CancellationException){throw c} catch(_:Exception){null}
             value=url?.let{Triple(path,retry,it)}
             if(url==null)failed=true
         }
     }
     val url=resolved?.takeIf{it.first==path&&it.second==retry}?.third
     val data=if(probe)"https://pelakauto.ir/" else if(cacheOnly)null else url
-    val request = remember(data, path, jwt, photoSize, retry, probe) {
+    val request = remember(data, path, jwt, photoSize, retry, probe, photoNamespace) {
         coil.request.ImageRequest.Builder(context).data(data)
             .apply {
-                if (path != null) listingPhotoCache(path, jwt, photoSize)
+                if (path != null) listingPhotoCache(path, jwt, photoSize, photoNamespace)
                 if (probe) {
                     networkCachePolicy(coil.request.CachePolicy.DISABLED)
                     memoryCachePolicy(if (cacheOnly) coil.request.CachePolicy.READ_ONLY else coil.request.CachePolicy.ENABLED)
@@ -2635,12 +2641,12 @@ internal fun CarPhoto(
             androidx.compose.foundation.Image(quickPreview, if (data == null) title else null,
                 Modifier.fillMaxSize(), contentScale = contentScale)
         }
-        if (data != null) androidx.compose.runtime.key(path, jwt, cacheOnly, probe, retry) {
+        if (data != null) androidx.compose.runtime.key(path, jwt, cacheOnly, probe, retry, photoNamespace) {
             AsyncImage(request, title, Modifier.fillMaxSize(), contentScale = contentScale,
                 onSuccess = { loaded = true; failed = false; onPhotoReady() },
                 onError = {
                     if (probe) { cacheMiss = true; loaded = false }
-                    else if(retry==0 && jwt==null && publicRelayUrl!=null){retry++;loaded=false}
+                    else if(retry==0 && jwt==null && (publicRelayUrl!=null||photoResolver!=null)){retry++;loaded=false}
                     else { failed = true; loaded = false }
                 })
         }

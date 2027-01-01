@@ -24,9 +24,6 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import coil.compose.AsyncImage
-import coil.request.CachePolicy
-import coil.request.ImageRequest
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.async
@@ -161,31 +158,24 @@ internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
         return
     }
     val pager=rememberCycleGalleryPager(count,initialIndex)
+    val size = if(expanded) ListingPhotoSize.FULL else if(full) ListingPhotoSize.GALLERY else ListingPhotoSize.CARD
+    val displayed = remember(ad.id,ad.photos,size) { mutableStateMapOf<String,Boolean>() }
+    val resolver:suspend (String,Boolean)->String? = {path,retry ->
+        if(photoLoader!=null)photoLoader(path)
+        else if(!retry)ad.photoRelayIndices.getOrNull(ad.photos.indexOf(path))?.let{publicListingPhotoRelay(ad.id,true,it,!full,if(full&&!expanded)640 else null)}?:api.publicCategoryPhoto(ad.id,path,!full)
+        else api.publicCategoryPhoto(ad.id,path,!full)
+    }
+    val warm = PrefetchAdjacentListingPhoto(ad.photos,galleryLogicalIndex(pager.settledPage,count),displayed.keys,null,size,
+        cyclic=true,namespace="category",resolver=resolver)
     Box(Modifier.fillMaxSize(),contentAlignment=Alignment.Center){
         CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl){
             HorizontalPager(state=pager,modifier=Modifier.fillMaxSize().testTag("category-gallery-"+ad.id),beyondViewportPageCount=0){physical->
-                val index=galleryLogicalIndex(physical,count); val path=ad.photos[index]; val context=LocalContext.current
-                var retry by remember(path){mutableIntStateOf(0)}
-                var failed by remember(path,retry){mutableStateOf(false)};var loaded by remember(path,retry){mutableStateOf(false)}
-                val resolved by produceState<Triple<String,Int,String>?>(null,path,retry,full,expanded){
-                    value=null
-                    val url=try {kotlinx.coroutines.withTimeoutOrNull(12_000L){
-                        if(photoLoader!=null)photoLoader(path)
-                        else if(retry==0)ad.photoRelayIndices.getOrNull(index)?.let{publicListingPhotoRelay(ad.id,true,it,!full)}?:api.publicCategoryPhoto(ad.id,path,!full)
-                        else api.publicCategoryPhoto(ad.id,path,!full)
-                    }}catch(c:CancellationException){throw c}catch(_:Exception){null}
-                    value=url?.let{Triple(path,retry,it)};failed=url==null
-                }
-                val url=resolved?.takeIf{it.first==path&&it.second==retry}?.third
-                Box(Modifier.fillMaxSize().background(Color(0xFFEDF1F5)),contentAlignment=Alignment.Center){
-                    if(url!=null){
-                        val request=remember(url,path,full,expanded){ImageRequest.Builder(context).data(url).size(if(expanded)1600 else if(full)960 else 400)
-                            .diskCachePolicy(CachePolicy.DISABLED).memoryCacheKey("tehran-market-public:"+path+(if(expanded)":full" else if(full)":detail" else ":card")).crossfade(false).build()}
-                        AsyncImage(request,ad.title.takeIf { physical == pager.currentPage },Modifier.fillMaxSize().clickable{if(onOpenIndex!=null)onOpenIndex(index)else onOpen()},contentScale=if(full)ContentScale.Fit else ContentScale.Crop,
-                            onSuccess={loaded=true;failed=false},onError={if(retry==0&&photoLoader==null)retry++ else failed=true})
-                    }
-                    if(failed)TextButton(onClick={retry++}){Text("تلاش مجدد برای عکس")}else if(!loaded)ListingPhotoWaiting()
-                }
+                val index=galleryLogicalIndex(physical,count); val path=ad.photos[index]
+                CarPhoto(path,ad.title.takeIf{physical==pager.currentPage},null,
+                    Modifier.fillMaxSize().clickable{if(onOpenIndex!=null)onOpenIndex(index)else onOpen()},
+                    contentScale=if(full)ContentScale.Fit else ContentScale.Crop,
+                    thumbnail=!full,galleryPreview=full&&!expanded,highResolution=expanded,warmup=warm,
+                    showWait=true,photoNamespace="category",photoResolver=resolver,onPhotoReady={displayed[path]=true})
             }
         }
         ListingPhotoCount(galleryLogicalIndex(pager.currentPage,count),count,Modifier.align(Alignment.BottomCenter).padding(8.dp))

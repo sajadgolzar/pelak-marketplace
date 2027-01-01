@@ -75,7 +75,7 @@ jobs:
           target: google_apis
           disable-animations: true
           script: |
-            gradle -p android-native :app:connectedDebugAndroidTest --no-daemon -PpelakStage9Surface=true -Pandroid.testInstrumentationRunnerArguments.class=com.pelakauto.nativeapp.MarketplaceNavigationTest,com.pelakauto.nativeapp.NativeDraftRecoveryTest,com.pelakauto.nativeapp.NativeCategorySocialTest,com.pelakauto.nativeapp.ListingPhotoSwipeWarmupTest,com.pelakauto.nativeapp.NativeSocialBarRegressionTest,com.pelakauto.nativeapp.RedesignGalleryParityTest,com.pelakauto.nativeapp.PublicShowroomTickerUiTest,com.pelakauto.nativeapp.PelakServiceSurfaceTest,com.pelakauto.nativeapp.NativeUiRegressionTest
+            gradle -p android-native :app:connectedDebugAndroidTest --no-daemon -PpelakStage9Surface=true -Pandroid.testInstrumentationRunnerArguments.class=com.pelakauto.nativeapp.MarketplaceNavigationTest,com.pelakauto.nativeapp.NativeDraftRecoveryTest,com.pelakauto.nativeapp.NativeCategorySocialTest,com.pelakauto.nativeapp.ListingPhotoSwipeWarmupTest,com.pelakauto.nativeapp.NativeSocialBarRegressionTest,com.pelakauto.nativeapp.RedesignGalleryParityTest,com.pelakauto.nativeapp.PublicShowroomTickerUiTest,com.pelakauto.nativeapp.PelakServiceSurfaceTest,com.pelakauto.nativeapp.NativeUiRegressionTest,com.pelakauto.nativeapp.CategoryGalleryLatencyTest
             adb shell cmd connectivity airplane-mode enable
             adb shell svc wifi disable
             adb shell svc data disable

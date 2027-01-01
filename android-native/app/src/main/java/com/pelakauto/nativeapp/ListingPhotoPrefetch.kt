@@ -38,17 +38,20 @@ internal fun listingPhotoFallbacks(size: ListingPhotoSize?): List<ListingPhotoSi
     else -> emptyList()
 }
 
-internal fun listingPhotoMemoryKey(path: String, jwt: String?, size: ListingPhotoSize?): String =
-    photoCacheKey(path, jwt) + size?.suffix.orEmpty()
+internal fun listingPhotoMemoryKey(path: String, jwt: String?, size: ListingPhotoSize?, namespace: String = "vehicle"): String =
+    photoCacheKey(path, jwt) + (if(namespace == "vehicle") "" else ":$namespace") + size?.suffix.orEmpty()
 
-internal fun ImageRequest.Builder.listingPhotoCache(path: String, jwt: String?, size: ListingPhotoSize?) {
-    val key = photoCacheKey(path, jwt)
+// Gallery derivative and full original must never share a disk key.
+internal fun listingPhotoDiskKey(path: String, jwt: String?, size: ListingPhotoSize?, namespace: String = "vehicle"): String =
+    listingPhotoMemoryKey(path,jwt,size,namespace)
+
+internal fun ImageRequest.Builder.listingPhotoCache(path: String, jwt: String?, size: ListingPhotoSize?, namespace: String = "vehicle") {
     if (size != null) {
         size(size.pixels)
         scale(if (size == ListingPhotoSize.CARD) Scale.FILL else Scale.FIT)
     }
-    memoryCacheKey(listingPhotoMemoryKey(path, jwt, size))
-    diskCacheKey(listingPhotoMemoryKey(path, jwt, size))
+    memoryCacheKey(listingPhotoMemoryKey(path, jwt, size, namespace))
+    diskCacheKey(listingPhotoDiskKey(path, jwt, size, namespace))
 }
 
 // Opening at the beginning queues 2, 3, 4...; when opening full screen in
@@ -125,20 +128,22 @@ private val photoSigningSlots = Semaphore(2)
 
 @Composable
 internal fun rememberListingPhotoWarmup(
-    paths: List<String>, jwt: String?, size: ListingPhotoSize, slots: Semaphore = photoPrefetchSlots,listingId:String?=null,relayIndices:List<Int>?=null
+    paths: List<String>, jwt: String?, size: ListingPhotoSize, slots: Semaphore = photoPrefetchSlots,listingId:String?=null,relayIndices:List<Int>?=null, namespace:String="vehicle", resolver:(suspend (String,Boolean)->String?)?=null
 ): ListingPhotoWarmup<ImageBitmap> {
     val context = LocalContext.current
     val api = remember { PelakApi() }
     val scope = rememberCoroutineScope()
-    return remember(context, scope, paths, jwt, size, slots,listingId,relayIndices) {
+    val currentResolver = androidx.compose.runtime.rememberUpdatedState(resolver)
+    return remember(context, scope, paths, jwt, size, slots,listingId,relayIndices,namespace) {
         ListingPhotoWarmup<ImageBitmap>(scope, slots) { next ->
             val loader = context.imageLoader
-            val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size))
+            val key = MemoryCache.Key(listingPhotoMemoryKey(next, jwt, size, namespace))
             loader.memoryCache?.get(key)?.bitmap?.asImageBitmap() ?: run {
-                val relay=listingId?.takeIf{jwt==null}?.let{id->relayIndices?.getOrNull(paths.indexOf(next))?.let{idx->publicListingPhotoRelay(id,false,idx,size==ListingPhotoSize.CARD)}}
-                val url=relay?:api.signedPhoto(next,jwt)?:return@ListingPhotoWarmup null
+                val relay=listingId?.takeIf{jwt==null}?.let{id->relayIndices?.getOrNull(paths.indexOf(next))?.let{idx->publicListingPhotoRelay(id,false,idx,size==ListingPhotoSize.CARD,if(size==ListingPhotoSize.GALLERY)640 else null)}}
+                val resolve=currentResolver.value
+                val url=(if(resolve!=null)resolve(next,false) else relay?:api.signedPhoto(next,jwt))?:return@ListingPhotoWarmup null
                 val result = loader.execute(ImageRequest.Builder(context).data(url).apply {
-                    listingPhotoCache(next, jwt, size)
+                    listingPhotoCache(next, jwt, size, namespace)
                 }.build())
                 ((result as? coil.request.SuccessResult)?.drawable as? BitmapDrawable)?.bitmap?.asImageBitmap()
             }
@@ -155,16 +160,16 @@ internal fun rememberFeedCoverWarmup(paths: List<String>): ListingPhotoWarmup<Im
 @Composable
 internal fun PrefetchAdjacentListingPhoto(
     paths: List<String>, current: Int, displayed: Set<String>, jwt: String?, size: ListingPhotoSize,
-    enabled: Boolean = true, cyclic: Boolean = false,listingId:String?=null,relayIndices:List<Int>?=null
+    enabled: Boolean = true, cyclic: Boolean = false,listingId:String?=null,relayIndices:List<Int>?=null,namespace:String="vehicle",resolver:(suspend (String,Boolean)->String?)?=null
 ): ListingPhotoWarmup<ImageBitmap> {
-    val warm=rememberListingPhotoWarmup(paths,jwt,size,listingId=listingId,relayIndices=relayIndices)
+    val warm=rememberListingPhotoWarmup(paths,jwt,size,listingId=listingId,relayIndices=relayIndices,namespace=namespace,resolver=resolver)
     val shown=paths.getOrNull(current)
     val nextIndex=if(cyclic&&paths.size>1&&current in paths.indices)galleryAdvance(current,paths.size,1) else listingPhotoNeighbor(current,paths.size)
     val next=nextIndex?.let(paths::getOrNull)?.takeUnless{it==shown}
     val ready=shown!=null && shown in displayed
     DisposableEffect(warm){onDispose{warm.pause()}}
     LaunchedEffect(warm,shown,next,ready,enabled){
-        if(!enabled || size==ListingPhotoSize.FULL) warm.pause()
+        if(!enabled) warm.pause()
         else {
             warm.retain(shown,next)
             if(ready && next!=null)warm.begin(next)

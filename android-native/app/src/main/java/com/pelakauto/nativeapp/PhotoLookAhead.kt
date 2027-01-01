@@ -22,10 +22,10 @@ internal fun trustedSignedStorageUrl(root:String,bucket:String,path:String,signe
 internal fun publicBatchPhotoUrl(root:String,path:String,signed:String):String? =
     trustedSignedStorageUrl(root,"car-images",path,signed)
 
-internal fun publicListingPhotoRelay(id:String,category:Boolean,index:Int,thumbnail:Boolean):String? {
+internal fun publicListingPhotoRelay(id:String,category:Boolean,index:Int,thumbnail:Boolean, galleryPreviewWidth:Int?=null):String? {
     if(!marketUuid.matches(id)||index !in 0..7)return null
     return PelakConfig.API_ROOT+(if(category)"/market/ad/" else "/ads/")+id+"/cover?relay=1"+
-        (if(index>0)"&photo="+(index+1) else "")+(if(thumbnail)"&preview=400&card=1" else "")
+        (if(index>0)"&photo="+(index+1) else "")+(if(thumbnail)"&preview=400&card=1" else if(galleryPreviewWidth==640)"&preview=640&card=1" else "")
 }
 
 // Speculate only one card past the visible range, and only when a visible
