@@ -1,0 +1,12 @@
+{
+  "name": "pelak-private-card-thumbs-draft",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node sql.test.mjs && node worker.test.mjs && node encoder.bench.mjs"
+  },
+  "dependencies": {
+    "@electric-sql/pglite": "0.6.4",
+    "@imagemagick/magick-wasm": "0.0.47"
+  }
+}
