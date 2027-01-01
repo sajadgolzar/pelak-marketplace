@@ -13,6 +13,7 @@ function unwrap(result,text='انجام نشد. دوباره تلاش کن.'){if
 export function categoryUploadFailure(error){
  const http=Number(error?.status??error?.statusCode),code=String(error?.code??error?.statusCode??'');
  let key='UNKNOWN',reason='بارگذاری عکس ناموفق بود.';
+ if(error?.code==='PELAK_PHOTO_TIMEOUT'){return error;}
  if(http===401||['InvalidJWT','JwtExpired','PGRST301'].includes(code)){key='SESSION';reason='اعتبار ورود به حساب برای بارگذاری عکس تأیید نشد؛ دوباره وارد همین حساب شو.';}
  else if(http===403||['42501','AccessDenied','Unauthorized'].includes(code)){key='DENIED';reason='سرور اجازهٔ ذخیرهٔ عکس را نداد؛ دوباره تلاش کن و اگر تکرار شد با پشتیبانی تماس بگیر.';}
  else if(http===413||['EntityTooLarge','PayloadTooLarge'].includes(code)){key='SIZE';reason='سرور حجم این عکس را نپذیرفت؛ عکس کوچک‌تری انتخاب کن.';}
@@ -24,10 +25,25 @@ export function categoryUploadFailure(error){
  const e=new Error(reason+' عکس محفوظ است.');e.code='PELAK_PHOTO_'+key;return e;
 }
 export async function makeListingJpeg(file){return prepareListingJpeg(file,{maxBytes:12*1024*1024,maxEdge:1440,quality:.84,maxPixels:50_000_000,maxOutputBytes:5*1024*1024});}
-export function createCategoryMediaAPI(db){
+// Isolated SDK receiver: forwards the existing authenticated fetch with a real
+// abort signal, without changing shared auth, headers, client or other uploads.
+// Promise.race also releases UI if a transport ignores cancellation.
+function categoryPhotoTimeout(){const e=Error('پاسخ سرور عکس به‌موقع نرسید؛ عکس محفوظ است. دوباره تلاش کن.');e.code='PELAK_PHOTO_TIMEOUT';return e;}
+function categoryPhotoCancelled(){const e=Error('بارگذاری متوقف شد. عکس محفوظ است.');e.code='PELAK_PHOTO_CANCELLED';return e;}
+function categoryPhotoGuard({active,signal}={}){if(signal?.aborted||active&&!active())throw categoryPhotoCancelled();}
+export async function categoryPhotoCall(receiver,method,args,options={},ms=method==='upload'?12000:7000){
+ categoryPhotoGuard(options);const control=new AbortController(),isolated=Object.create(receiver);
+ if(typeof receiver.fetch==='function')isolated.fetch=(input,init={})=>receiver.fetch(input,{...init,signal:control.signal});
+ let timer,abort;const expiry=new Promise((_resolve,reject)=>{timer=setTimeout(()=>{reject(categoryPhotoTimeout());control.abort();},ms);abort=()=>{reject(categoryPhotoCancelled());control.abort();};options.signal?.addEventListener('abort',abort,{once:true});if(options.signal?.aborted)abort();});
+ try{const result=await Promise.race([Promise.resolve().then(()=>{categoryPhotoGuard(options);return isolated[method](...args);}),expiry]);categoryPhotoGuard(options);return result;}
+ finally{clearTimeout(timer);options.signal?.removeEventListener('abort',abort);}
+}
+export function createCategoryMediaAPI(db,{deadlines={}}={}){
  const bucket=db.storage.from(bucketName);
- async function draft(id,expected){
-  const u=unwrap(await db.auth.getUser(),'اول وارد حساب پلاک شو.')?.user?.id;
+ const storage=(method,args,options)=>categoryPhotoCall(bucket,method,args,options,deadlines[method]);
+ const auth=options=>categoryPhotoCall({getUser:()=>db.auth.getUser()},'getUser',[],options,deadlines.auth??5000);
+ async function draft(id,expected,options={}){
+  const u=unwrap(await auth(options),'اول وارد حساب پلاک شو.')?.user?.id;
   if(!u)throw new Error('اول وارد حساب پلاک شو.');if(expected&&u!==expected)throw Error('حساب کاربری تغییر کرده است.');
   const d=unwrap(await db.from(draftTable).select('id,status,photo_paths').eq('id',checkedId(id)).eq('owner_id',u).in('status',['draft','returned']).maybeSingle());
   if(!d)throw new Error('این پیش‌نویس قابل ویرایش نیست.');
@@ -37,20 +53,20 @@ export function createCategoryMediaAPI(db){
  // request, expired session, network exception or arbitrary 4xx is never retried.
  const retryDelays=[350,1200];
  const retryable=http=>[500,502,503,504].includes(http);
- function cancelled(){const e=Error('بارگذاری متوقف شد. عکس محفوظ است.');e.code='PELAK_PHOTO_CANCELLED';return e;}
+ function cancelled(){return categoryPhotoCancelled();}
  function guard({active,signal}={}){if(signal?.aborted||active&&!active())throw cancelled();}
- async function currentOwner(expected,options={}){guard(options);const r=await db.auth.getUser();guard(options);const u=unwrap(r,'اول وارد حساب پلاک شو.')?.user?.id;if(!u||u!==expected)throw Error('حساب کاربری تغییر کرده است.');return u;}
+ async function currentOwner(expected,options={}){guard(options);const r=await auth(options);guard(options);const u=unwrap(r,'اول وارد حساب پلاک شو.')?.user?.id;if(!u||u!==expected)throw Error('حساب کاربری تغییر کرده است.');return u;}
  function pause(ms,options){guard(options);return new Promise((resolve,reject)=>{const signal=options.signal;const finish=()=>{signal?.removeEventListener('abort',abort);resolve();};const timer=setTimeout(finish,ms);function abort(){clearTimeout(timer);signal?.removeEventListener('abort',abort);reject(cancelled());}signal?.addEventListener('abort',abort,{once:true});if(signal?.aborted)abort();});}
  // A same path + same size is not sufficient proof of the bytes. Read only the
  // owner's exact candidate and compare it before acknowledging an ambiguous write.
  async function reconcile(id,path,jpeg,options){
-  const name=path.split('/')[1];let found;try{found=await bucket.list?.(id,{search:name});}catch{}
+  const name=path.split('/')[1];let found;try{found=typeof bucket.list==='function'?await storage('list',[id,{search:name}],options):null;}catch(e){guard(options);if(e?.code==='PELAK_PHOTO_TIMEOUT')throw e;}
   guard(options);
   if(found?.error){const http=Number(found.error.status??found.error.statusCode);if(http===401||http===403)throw categoryUploadFailure(found.error);return 'unknown';}
   if(!Array.isArray(found?.data))return 'unknown';
   const existing=found.data.find(x=>x.name===name);if(!existing)return 'missing';
   if(Number(existing.metadata?.size)!==jpeg.size||typeof bucket.download!=='function')return 'conflict';
-  let response;try{response=await bucket.download(path);}catch{}
+  let response;try{response=await storage('download',[path],options);}catch(e){guard(options);if(e?.code==='PELAK_PHOTO_TIMEOUT')throw e;}
   guard(options);if(response?.error){const http=Number(response.error.status??response.error.statusCode);if(http===401||http===403)throw categoryUploadFailure(response.error);return 'conflict';}
   const data=response?.data;if(!data||data.size!==jpeg.size)return 'conflict';
   let actual,expected;try{[actual,expected]=await Promise.all([data.arrayBuffer(),jpeg.arrayBuffer()]);}catch{}guard(options);if(!actual||!expected)return 'conflict';
@@ -58,10 +74,11 @@ export function createCategoryMediaAPI(db){
  }
  async function putStable(id,path,jpeg,owner,options={}){
   for(let attempt=0;;attempt++){
-   guard(options);let result;try{result=await bucket.upload(path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false});}catch(error){result={error};}
+   guard(options);let result;try{result=await storage('upload',[path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false}],options);}catch(error){result={error};}
    guard(options);if(!result?.error)return;
    const error=result.error,http=Number(error?.status??error?.statusCode),code=String(error?.code??error?.statusCode??'');
    const ambiguousNetwork=(!Number.isFinite(http)||http===0)&&!['InvalidJWT','JwtExpired','PGRST301','42501','AccessDenied','Unauthorized'].includes(code)&&(['StorageUnknownError','TypeError','AbortError'].includes(error?.name)||code==='FETCH');
+   if(error?.code==='PELAK_PHOTO_TIMEOUT')throw error;
    if(!retryable(http)&&http!==409&&!ambiguousNetwork)throw categoryUploadFailure(error);
    // Fresh identity check on the error path ONLY (no extra request on success).
    await currentOwner(owner,options);
@@ -86,19 +103,19 @@ export function createCategoryMediaAPI(db){
   },
   async upload(id,file,{photoId=crypto.randomUUID(),jpeg,owner,active,signal}={}){
    const options={active,signal};guard(options);
-   const {d,u}=await draft(id,owner);guard(options);const paths=d.photo_paths??[];
+   const {d,u}=await draft(id,owner,options);guard(options);const paths=d.photo_paths??[];
    const path=checkedPath(id+'/'+checkedId(photoId)+'.jpg',id);
    if(paths.includes(path))return paths;
    if(paths.length>=8)throw new Error('برای هر آگهی حداکثر ۸ عکس.');
    jpeg=jpeg??await makeListingJpeg(file);guard(options);
    await putStable(id,path,jpeg,u,options);guard(options);
-   await draft(id,u);guard(options);
+   await draft(id,u,options);guard(options);
    try{
     const attached=unwrap(await db.from(draftTable).update({photo_paths:[...paths,path]}).eq('id',id).eq('owner_id',u)
      .eq('photo_paths','{'+paths.map(x=>checkedPath(x,id)).join(',')+'}').in('status',['draft','returned']).select('photo_paths').maybeSingle());
     guard(options);if(!attached)throw new Error('پیش‌نویس هم‌زمان تغییر کرد؛ دوباره تلاش کن.');
     return attached.photo_paths;
-   }catch(e){guard(options);const current=await draft(id,u).catch(()=>null);guard(options);if(current?.d?.photo_paths?.includes(path))return current.d.photo_paths;throw e;}
+   }catch(e){guard(options);const current=await draft(id,u,options).catch(()=>null);guard(options);if(current?.d?.photo_paths?.includes(path))return current.d.photo_paths;throw e;}
   },
   async discardCandidate(id,photoId,owner){
    const {d}=await draft(id,owner);const path=checkedPath(id+'/'+checkedId(photoId)+'.jpg',id);

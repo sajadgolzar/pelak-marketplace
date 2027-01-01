@@ -74,7 +74,7 @@ function fixture(){
  const db={
   auth:{getUser:async()=>{const result={data:{user:me()},error:null};if(!delayNextAuth)return result;delayNextAuth=false;return new Promise(resolve=>{staleAuthRelease=()=>{staleAuthRelease=null;resolve(result);};});},updateUser:async({phone})=>{pendingPhone=phone;calls.push({kind:'sms-mock'});return ok({user:me()});},verifyOtp:async({phone,token,type})=>{calls.push({kind:'otp-mock'});if(token!=='123456'||phone!==pendingPhone||type!=='phone_change')return err('invalid mock code');phoneVerified=true;return ok({user:me()});},getSession:async()=>({data:{session:actor?{user:me(),access_token:'synthetic-not-a-token'}:null},error:null}),onAuthStateChange:f=>{subscribers.add(f);return{data:{subscription:{unsubscribe:()=>subscribers.delete(f)}}};}},
   storage:{from:bucket=>({
-   upload:async(p,blob)=>{const x=records.find(r=>r.id===p.split('/')[0]&&r.owner_id===actor&&['draft','returned'].includes(r.status))||reservations.find(r=>r.id===p.split('/')[0]&&r.owner_id===actor&&!r.materialized&&r.category!=='lost_documents'&&r.state==='reserved');if(offline)return err('تلاش مجدد: اینترنت قطع است','FETCH');calls.push({kind:'upload_attempt',path:p});if(failure==='upload403')return {error:{status:403,message:'mock denied'}};if(failure==='upload500'||failure==='upload500-once'){if(failure==='upload500-once')failure='';return {error:{status:500,message:'mock storage failure'}};}if(bucket!=='pelak-category-photos'||!x||!blob.size||blob.type!=='image/jpeg'||objects.has(p))return err();objects.set(p,{size:blob.size,owner_id:actor});calls.push({kind:'upload',path:p,id:x.id});saveMock();return ok({path:p});},
+   upload:async(p,blob)=>{const x=records.find(r=>r.id===p.split('/')[0]&&r.owner_id===actor&&['draft','returned'].includes(r.status))||reservations.find(r=>r.id===p.split('/')[0]&&r.owner_id===actor&&!r.materialized&&r.category!=='lost_documents'&&r.state==='reserved');if(offline)return err('تلاش مجدد: اینترنت قطع است','FETCH');calls.push({kind:'upload_attempt',path:p});if(failure==='uploadhang')return new Promise(()=>{});if(failure==='upload403')return {error:{status:403,message:'mock denied'}};if(failure==='upload500'||failure==='upload500-once'){if(failure==='upload500-once')failure='';return {error:{status:500,message:'mock storage failure'}};}if(bucket!=='pelak-category-photos'||!x||!blob.size||blob.type!=='image/jpeg'||objects.has(p))return err();objects.set(p,{size:blob.size,owner_id:actor});calls.push({kind:'upload',path:p,id:x.id});saveMock();return ok({path:p});},
    createSignedUrl:async p=>{const x=records.find(r=>r.id===p.split('/')[0])||reservations.find(r=>r.id===p.split('/')[0]);if(!x||!objects.has(p)||!(x.owner_id===actor||actor===M||x.status==='approved'))return err();return ok({signedUrl:'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jR00AAAAASUVORK5CYII='});},
    remove:async paths=>{for(const p of paths){const x=records.find(r=>r.id===p.split('/')[0])||reservations.find(r=>r.id===p.split('/')[0]&&!r.materialized);if(!x||x.owner_id!==actor||!(x.state==='reserved'||x.state==='canceled'||['draft','returned'].includes(x.status)))return err();objects.delete(p);}saveMock();return ok([]);},
    list:async prefix=>ok([...objects].filter(([p,v])=>p.startsWith(prefix+'/')&&v.owner_id===actor).map(([p,v])=>({name:p.split('/').pop(),metadata:{size:v.size}})))
@@ -631,6 +631,19 @@ async function categoryPhoneUploadCase(p,width){
   await p.evaluate(()=>qa.setPhoneVerified(true));
  }else{
   assert.equal(await verifyBox.isVisible(),true);await verifyBox.getByRole('textbox',{name:'شماره همراه ایران'}).fill('۰۹۱۱۰۰۰۰۰۰۰');await verifyBox.getByRole('button',{name:'ارسال کد تأیید'}).click();const code=verifyBox.getByRole('textbox',{name:'کد تأیید شماره'});await code.fill('000000');await verifyBox.getByRole('button',{name:'تأیید کد'}).click();await verifyBox.getByText(/کد تأیید نشد/).waitFor();await code.fill('۱۲۳۴۵۶');await verifyBox.getByRole('button',{name:'تأیید کد'}).click();await status(p).filter({hasText:'شماره تأیید شد'}).waitFor();assert.equal(await verifyBox.isVisible(),false);assert.equal(await writes(),0,'OTP must not submit');
+ }
+ if(process.env.QA_CATEGORY_DEADLINE==='1'){
+  await p.evaluate(()=>qa.setFailure('uploadhang'));await submit(p,preview);
+  await status(p).filter({hasText:'پاسخ سرور عکس به‌موقع نرسید'}).waitFor({timeout:20000});
+  assert(await preview.getByRole('button',{name:'ارسال برای بررسی',exact:true}).isEnabled());
+  assert.equal(await preview.locator('img:not([hidden])').count(),1);assert.equal((await rowData(p)).length,0);
+  assert.equal((await p.evaluate(()=>qa.calls())).filter(c=>c.kind==='upload_attempt').length,1);
+  await p.evaluate(()=>qa.setFailure(''));await submit(p,preview);
+  await status(p).filter({hasText:'آگهی برای بررسی ارسال شد'}).waitFor();
+  const rows=await rowData(p),calls=await p.evaluate(()=>qa.calls()),attempts=calls.filter(c=>c.kind==='upload_attempt');
+  assert.equal(rows.length,1);assert.equal(rows[0].status,'pending');assert.equal(attempts.length,2);assert(attempts.every(c=>c.path===rows[0].photo_paths[0]));
+  for(const k of ['reserve','upload','materialize','submit'])assert.equal(calls.filter(c=>c.kind===k).length,1);
+  console.log('PASS',width,'hung storage releases preview in 12s, photo retained, manual retry exact path, one submission');return;
  }
  // Independent storage failure after verification: no draft/publication and exact retry path preserved.
  await p.evaluate(()=>qa.setFailure('upload403'));await submit(p,preview);await status(p).filter({hasText:'سرور اجازهٔ ذخیرهٔ عکس را نداد'}).waitFor();assert.equal(await preview.locator('img:not([hidden])').count(),1);assert.equal((await rowData(p)).length,0);
