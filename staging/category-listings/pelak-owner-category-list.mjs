@@ -43,11 +43,13 @@ export function mountOwnerCategoryList(root,db,{onManage,onChanged,ownerSection,
    const card=make('article');card.className='pelak-owner-other-card';card.dataset.ownerCategoryListing=row.id;
    const title=make('strong',row.title);title.dir='auto';const info=make('p',[categoryLabels[row.category]||'سایر',row.city,statuses[row.status]||'وضعیت نامشخص'].filter(Boolean).join(' · '));
    const actions=make('div');actions.className='row';
-   if(row.status==='approved'){
+   if(actor===row.owner_id&&row.status==='approved'){
     const del=button('حذف آگهی',()=>void withdraw(row),'btn outline mini pelak-owner-delete');del.setAttribute('aria-label','حذف آگهی '+row.title);actions.append(del);
     // Keep the existing sold/completed and editing workflow accessible without a second account entry.
-    actions.append(button('مدیریت آگهی',()=>{if(actor===row.owner_id&&visible())onManage?.(row.category,row.id);}));
-   }else if(row.category!=='stay'&&['draft','returned'].includes(row.status))actions.append(button('ویرایش و ادامه',()=>{if(actor===row.owner_id&&visible())onManage?.(row.category,row.id);}));
+    actions.append(button('مدیریت آگهی',()=>{if(!busy&&actor===row.owner_id&&visible())onManage?.(row.category,null);}));
+    if(row.category!=='stay')actions.prepend(button('ویرایش آگهی',()=>{if(!busy&&actor===row.owner_id&&visible())onManage?.(row.category,row.id);},'btn outline mini pelak-owner-edit'));
+   }else if(actor===row.owner_id&&row.category!=='stay'&&['draft','returned'].includes(row.status))actions.append(button('ویرایش آگهی',()=>{if(!busy&&actor===row.owner_id&&visible())onManage?.(row.category,row.id);},'btn outline mini pelak-owner-edit'));
+   else if(row.status==='pending')actions.append(make('p','ویرایش پس از پایان بررسی امکان‌پذیر است.'));
    card.append(title,info);if(['returned','rejected'].includes(row.status)&&typeof row.moderation_note==='string'&&row.moderation_note.trim()){const reason=make('p','دلیل مدیریت: '+row.moderation_note);reason.className='notice';card.append(reason);}card.append(actions);return card;
  }
  function render(rows,more,success){
