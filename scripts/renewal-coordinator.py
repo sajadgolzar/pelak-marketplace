@@ -87,7 +87,7 @@ def run():
  except Exception:
   phase(j,'aborted');print('STAGING_ABORTED; no commit attempted, candidate retained; verify active generation');return 2
  try:
-  phase(j,'switch_api');call('switch_api',j,{'new_api_link','old_stack_retained'})
+  phase(j,'switch_api');call('switch_api',j,{'new_api_link','old_stack_retained','both_keys_public'})
   phase(j,'switch_web_key');call('switch_web_key',j,{'new_web_link','new_key_file','source_unchanged'})
   phase(j,'restart_display');call('restart_display',j,{'display_only'})
   phase(j,'verify_public');call('verify_public',j,public_checks)

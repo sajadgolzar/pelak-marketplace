@@ -94,7 +94,7 @@ def web_switch(target,expected,expected_sha,new_sha):
  assert hashlib.sha256(out).hexdigest()==new_sha
  st=p.stat();atomic_bytes(p,out,stat.S_IMODE(st.st_mode),st.st_uid,st.st_gid)
  assert web_resolve()==target and web_pointer_sha()==new_sha
-HOOKS=C['hooks'];required={'artifacts','gateway_health','stage','verify_private','verify_public','verify_old_web','verify_old_public','restart_display','commit_state','retain'}
+HOOKS=C['hooks'];required={'artifacts','gateway_health','stage','verify_private','verify_public_api','verify_public','verify_old_web','verify_old_public','restart_display','commit_state','retain'}
 assert set(HOOKS)==required
 def hook(name,*args,checks=None):
  argv=HOOKS[name];assert isinstance(argv,list) and argv and all(isinstance(v,str) and '\x00' not in v for v in argv)
@@ -188,7 +188,7 @@ def main():
   check_phase(j,'staged_only');snap_matches(j);q=checked_result(hook(STEP,str(J),str(txn(j))));print(json.dumps(q));return
  if STEP=='switch_api':
   check_phase(j,'switch_api');snap_matches(j);assert capture()==old
-  atomic_link(API,t['candidate_api'],t['old_api']);hook('gateway_health',old['generation'],t['old_api'],checks={'config_hashes_loaded','gate_healthy','normal_healthy','front_healthy'});result({'new_api_link','old_stack_retained'});return
+  atomic_link(API,t['candidate_api'],t['old_api']);hook('gateway_health',old['generation'],t['old_api'],checks={'config_hashes_loaded','gate_healthy','normal_healthy','front_healthy'});hook('verify_public_api',str(J),str(txn(j)),checks={'both_keys_public','old_stack_retained'});result({'new_api_link','old_stack_retained','both_keys_public'});return
  if STEP=='switch_web_key':
   check_phase(j,'switch_web_key');assert resolved_link(API)==t['candidate_api'] and digest(K)==old['key_sha']
   assert artifacts(t['candidate_web'])==(cand['web_sha'],cand['source_sha'])

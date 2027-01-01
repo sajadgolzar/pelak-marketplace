@@ -22,7 +22,7 @@ def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def key(exp):
  enc=lambda x:base64.urlsafe_b64encode(x).rstrip(b'=').decode()
  return enc(b'{"alg":"HS256"}')+'.'+enc(json.dumps({'role':'anon','iss':'synthetic','exp':exp}).encode())+'.fake'
-for fail,mode in [(f,m) for m in ('link','file') for f in ('','verify_private','verify_public')]:
+for fail,mode in [(f,m) for m in ('link','file') for f in ('','verify_private','verify_public_api','verify_public')]:
  with tempfile.TemporaryDirectory() as tmp:
   d=pathlib.Path(tmp);d.chmod(0o700);state=d/'state';reg=d/'registry';state.mkdir(mode=0o700);reg.mkdir(mode=0o700)
   def write(p,s,mode=0o600):p.write_text(s);p.chmod(mode);return p
@@ -50,7 +50,7 @@ for fail,mode in [(f,m) for m in ('link','file') for f in ('','verify_private','
    if mode=='link':return web.resolve()==d/(g+'-web')
    return web.read_text()==old_pointer.replace('/old-web','/'+g+'-web')
   K=write(d/'current-key',keys['old'])
-  names=['artifacts','gateway_health','stage','verify_private','verify_public','verify_old_web','verify_old_public','restart_display','commit_state','retain']
+  names=['artifacts','gateway_health','stage','verify_private','verify_public_api','verify_public','verify_old_web','verify_old_public','restart_display','commit_state','retain']
   config=write(d/'config.json',json.dumps({'api_link':str(api),'web_link':wc,'key_file':str(K),'registry_dir':str(reg),'hooks':{name:[str(hk),name] for name in names}}))
   checks=sorted(set(re.findall(r"'([a-z][a-z0-9_]{2,63})'",(base/'renewal-coordinator.py').read_text()+(base/'renewal-adapter.py').read_text())))
   fs=write(d/'hook-state.json',json.dumps({'fail':fail,'log':[],'checks':checks}))
