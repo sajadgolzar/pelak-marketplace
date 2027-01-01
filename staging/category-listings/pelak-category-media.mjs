@@ -24,24 +24,41 @@ export function categoryUploadFailure(error){
  else if(['StorageUnknownError','TypeError','AbortError'].includes(error?.name)||code==='FETCH'){key='NETWORK';reason='ارتباط با سرویس ذخیرهٔ عکس کامل نشد؛ اتصال را بررسی و دوباره تلاش کن.';}
  const e=new Error(reason+' عکس محفوظ است.');e.code='PELAK_PHOTO_'+key;return e;
 }
-export async function makeListingJpeg(file){return prepareListingJpeg(file,{maxBytes:12*1024*1024,maxEdge:1440,quality:.84,maxPixels:50_000_000,maxOutputBytes:5*1024*1024});}
+const categoryImageBase={maxBytes:12*1024*1024,maxPixels:50_000_000,maxOutputBytes:5*1024*1024};
+const categoryImageTarget=384*1024,categoryImageFallback=512*1024;
+export async function makeListingJpeg(file,prepare=prepareListingJpeg){
+ // Preserve the usual 1440px/84% output unless its ACTUAL JPEG bytes exceed
+ // the mobile transfer budget. The shared helper has a bounded compact pass.
+ let jpeg=await prepare(file,{...categoryImageBase,maxEdge:1440,quality:.84,compactThreshold:categoryImageTarget,compactQuality:.78,compactMinEdge:1280});
+ if(jpeg.size>categoryImageFallback){
+  // One extra decode from the ORIGINAL, never repeatedly transcode the JPEG.
+  // If it fails or grows, keep the previous valid bytes. The editor also
+  // retains the original file, and existing prepared retry jobs are untouched.
+  try{const compact=await prepare(file,{...categoryImageBase,maxEdge:1280,quality:.76,compactThreshold:categoryImageTarget,compactQuality:.72,compactMinEdge:1200});if(compact.size>0&&compact.size<jpeg.size)jpeg=compact;}catch{}
+ }
+ return jpeg;
+}
 // Isolated SDK receiver: forwards the existing authenticated fetch with a real
 // abort signal, without changing shared auth, headers, client or other uploads.
 // Promise.race also releases UI if a transport ignores cancellation.
-function categoryPhotoTimeout(){const e=Error('پاسخ سرور عکس به‌موقع نرسید؛ عکس محفوظ است. دوباره تلاش کن.');e.code='PELAK_PHOTO_TIMEOUT';return e;}
+function categoryPhotoTimeout(method){const stage=method==='getUser'?'auth':method==='upload'?'upload':'verify';const messages={auth:'بررسی ورود به حساب دیر پاسخ داد؛ عکس محفوظ است. دوباره تلاش کن.',upload:'ارسال عکس به سرور طول کشید؛ عکس محفوظ است. دوباره تلاش کن.',verify:'بررسی عکس ذخیره‌شده دیر پاسخ داد؛ عکس محفوظ است. دوباره تلاش کن.'};const e=Error(messages[stage]);e.code='PELAK_PHOTO_TIMEOUT';e.stage=stage;return e;}
+// 12 seconds can expire while a valid prepared JPEG is still uploading over
+// a weak mobile connection. A larger bound does not delay successful calls.
+// Keep the serial queue, per-call cancellation, stable paths and a finite cap.
+export function categoryUploadDeadline(jpeg){const size=Number(jpeg?.size);return Math.min(45000,Math.max(20000,8000+Math.ceil((Number.isFinite(size)&&size>0?size:0)/32768)*1000));}
 function categoryPhotoCancelled(){const e=Error('بارگذاری متوقف شد. عکس محفوظ است.');e.code='PELAK_PHOTO_CANCELLED';return e;}
 function categoryPhotoGuard({active,signal}={}){if(signal?.aborted||active&&!active())throw categoryPhotoCancelled();}
 export async function categoryPhotoCall(receiver,method,args,options={},ms=method==='upload'?12000:7000){
  categoryPhotoGuard(options);const control=new AbortController(),isolated=Object.create(receiver);
  if(typeof receiver.fetch==='function')isolated.fetch=(input,init={})=>receiver.fetch(input,{...init,signal:control.signal});
- let timer,abort;const expiry=new Promise((_resolve,reject)=>{timer=setTimeout(()=>{reject(categoryPhotoTimeout());control.abort();},ms);abort=()=>{reject(categoryPhotoCancelled());control.abort();};options.signal?.addEventListener('abort',abort,{once:true});if(options.signal?.aborted)abort();});
+ let timer,abort;const expiry=new Promise((_resolve,reject)=>{timer=setTimeout(()=>{reject(categoryPhotoTimeout(method));control.abort();},ms);abort=()=>{reject(categoryPhotoCancelled());control.abort();};options.signal?.addEventListener('abort',abort,{once:true});if(options.signal?.aborted)abort();});
  try{const result=await Promise.race([Promise.resolve().then(()=>{categoryPhotoGuard(options);return isolated[method](...args);}),expiry]);categoryPhotoGuard(options);return result;}
  finally{clearTimeout(timer);options.signal?.removeEventListener('abort',abort);}
 }
 export function createCategoryMediaAPI(db,{deadlines={}}={}){
  const bucket=db.storage.from(bucketName);
- const storage=(method,args,options)=>categoryPhotoCall(bucket,method,args,options,deadlines[method]);
- const auth=options=>categoryPhotoCall({getUser:()=>db.auth.getUser()},'getUser',[],options,deadlines.auth??5000);
+ const storage=(method,args,options)=>categoryPhotoCall(bucket,method,args,options,deadlines[method]??(method==='upload'?categoryUploadDeadline(args[1]):10000));
+ const auth=options=>categoryPhotoCall({getUser:()=>db.auth.getUser()},'getUser',[],options,deadlines.auth??10000);
  async function draft(id,expected,options={}){
   const u=unwrap(await auth(options),'اول وارد حساب پلاک شو.')?.user?.id;
   if(!u)throw new Error('اول وارد حساب پلاک شو.');if(expected&&u!==expected)throw Error('حساب کاربری تغییر کرده است.');
@@ -78,7 +95,13 @@ export function createCategoryMediaAPI(db,{deadlines={}}={}){
    guard(options);if(!result?.error)return;
    const error=result.error,http=Number(error?.status??error?.statusCode),code=String(error?.code??error?.statusCode??'');
    const ambiguousNetwork=(!Number.isFinite(http)||http===0)&&!['InvalidJWT','JwtExpired','PGRST301','42501','AccessDenied','Unauthorized'].includes(code)&&(['StorageUnknownError','TypeError','AbortError'].includes(error?.name)||code==='FETCH');
-   if(error?.code==='PELAK_PHOTO_TIMEOUT')throw error;
+   if(error?.code==='PELAK_PHOTO_TIMEOUT'){
+    // A client timeout is an ambiguous write, not proof of failure. Once only,
+    // verify the exact owner/path/bytes. Never issue another automatic POST.
+    await currentOwner(owner,options);const outcome=await reconcile(id,path,jpeg,options);guard(options);
+    if(outcome==='saved'){await currentOwner(owner,options);return;}
+    throw error;
+   }
    if(!retryable(http)&&http!==409&&!ambiguousNetwork)throw categoryUploadFailure(error);
    // Fresh identity check on the error path ONLY (no extra request on success).
    await currentOwner(owner,options);
