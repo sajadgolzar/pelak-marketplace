@@ -22,7 +22,7 @@ def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def key(exp):
  enc=lambda x:base64.urlsafe_b64encode(x).rstrip(b'=').decode()
  return enc(b'{"alg":"HS256"}')+'.'+enc(json.dumps({'role':'anon','iss':'synthetic','exp':exp}).encode())+'.fake'
-for fail in ('','verify_private','verify_public'):
+for fail,mode in [(f,m) for m in ('link','file') for f in ('','verify_private','verify_public')]:
  with tempfile.TemporaryDirectory() as tmp:
   d=pathlib.Path(tmp);d.chmod(0o700);state=d/'state';reg=d/'registry';state.mkdir(mode=0o700);reg.mkdir(mode=0o700)
   def write(p,s,mode=0o600):p.write_text(s);p.chmod(mode);return p
@@ -42,20 +42,27 @@ for fail in ('','verify_private','verify_public'):
    n=write(d/(g+'-normal'),json.dumps({'static_resources':{'listeners':[l,l]}}));f=write(d/(g+'-front'),json.dumps({'static_resources':{'listeners':[{},l]}}));gt=write(d/(g+'-gate'),g)
    m={'generation':g,'api_target':str(sock),'normal_config':str(n),'front_config':str(f),'gate_launcher':str(gt),'key_backup':str(k),'previous_expires':now-100 if g=='old' else now+7200,'normal_sha':digest(n),'front_sha':digest(f),'gate_sha':digest(gt),'key_sha':digest(k)}
    write(reg/(g+'.json'),json.dumps(m))
-  api=d/'api-link';api.symlink_to(d/'old.sock');web=d/'web-link';web.symlink_to(d/'old-web');K=write(d/'current-key',keys['old'])
+  api=d/'api-link';api.symlink_to(d/'old.sock');web=d/'web-link'
+  old_pointer=f'from pathlib import Path\nW = Path("{d}/old-web")\nOTHER = 17 # preserve this byte-for-byte\n'
+  if mode=='link':web.symlink_to(d/'old-web');wc=str(web)
+  else:write(web,old_pointer);wc={'mode':'python_path_assignment','file':str(web),'variable':'W'}
+  def current_web(g):
+   if mode=='link':return web.resolve()==d/(g+'-web')
+   return web.read_text()==old_pointer.replace('/old-web','/'+g+'-web')
+  K=write(d/'current-key',keys['old'])
   names=['artifacts','gateway_health','stage','verify_private','verify_public','verify_old_web','verify_old_public','restart_display','commit_state','retain']
-  config=write(d/'config.json',json.dumps({'api_link':str(api),'web_link':str(web),'key_file':str(K),'registry_dir':str(reg),'hooks':{name:[str(hk),name] for name in names}}))
+  config=write(d/'config.json',json.dumps({'api_link':str(api),'web_link':wc,'key_file':str(K),'registry_dir':str(reg),'hooks':{name:[str(hk),name] for name in names}}))
   checks=sorted(set(re.findall(r"'([a-z][a-z0-9_]{2,63})'",(base/'renewal-coordinator.py').read_text()+(base/'renewal-adapter.py').read_text())))
   fs=write(d/'hook-state.json',json.dumps({'fail':fail,'log':[],'checks':checks}))
   env={**os.environ,'PELAK_RENEWAL_ADAPTER_CONFIG':str(config),'TEST_ROOT':str(d)}
   cmd=['python3',str(co),'--adapter',str(ad),'--state-dir',str(state),'--lock',str(d/'lock')]
   r=subprocess.run(cmd+['--check-only'],env=env,capture_output=True,text=True);assert r.returncode==0 and 'DUE' in r.stdout,(r.stdout,r.stderr)
-  assert api.resolve()==d/'old.sock' and web.resolve()==d/'old-web' and K.read_text()==keys['old']
+  assert api.resolve()==d/'old.sock' and current_web('old') and K.read_text()==keys['old']
   r=subprocess.run(cmd,env=env,capture_output=True,text=True);assert r.returncode==(0 if not fail else 2),(fail,r.stdout,r.stderr)
   phase=json.loads((state/'rotation-journal.json').read_text())['phase']
-  g='new' if not fail else 'old';assert api.resolve()==d/(g+'.sock') and web.resolve()==d/(g+'-web') and K.read_text()==keys[g]
+  g='new' if not fail else 'old';assert api.resolve()==d/(g+'.sock') and current_web(g) and K.read_text()==keys[g]
   assert all(p.is_socket() if HAS_SOCKET else p.is_file() for p in (d/'old.sock',d/'new.sock'))
   assert phase==('completed' if not fail else 'aborted' if fail=='verify_private' else 'rolled_back'),(phase,r.stdout)
   if fail=='verify_private':assert 'restart_display' not in json.loads(fs.read_text())['log']
   for s in sk:s.close()
-  print('PASS real local symlinks/key file, check-only and',fail or 'success',phase)
+  print('PASS real local API symlink/key and web pointer',mode,'check-only and',fail or 'success',phase)
