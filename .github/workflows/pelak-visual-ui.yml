@@ -47,6 +47,7 @@ jobs:
           QA_INTAKE_BUSINESS=1 QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
           QA_OTHER=1 QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
           QA_TRADE_GOODS=1 QA_WIDTHS=320,390,1365 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
+          QA_OWNER_APPROVED=1 QA_CASE=services QA_WIDTHS=320,390 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
           QA_CATEGORY_SWITCH=1 QA_MAP=1 QA_WIDTHS=320,390 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
           QA_ONE_CATEGORY=1 QA_WIDTHS=320,390 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs
           QA_CATEGORY_PHONE=1 QA_SAFETY=1 QA_WIDTHS=320,390 QA_RESERVATION=1 node tests/category-registration-matrix.e2e.mjs

@@ -118,6 +118,7 @@ function fixture(){
      return ok(null);
    }
    if(name==='pelak_category_draft_return'){if(actor!==M||row?.status!=='pending')return err();row.status='returned';calls.push({kind:'return',id:row.id});saveMock();return ok(null);}
+   if(name==='pelak_category_withdraw'){if(row?.owner_id!==actor||row?.status!=='approved')return err();row.status='returned';calls.push({kind:'withdraw',id:row.id});saveMock();return ok(null);}
    if(name==='pelak_category_approve'){if(actor!==M||row?.status!=='pending')return err();const issue=violation(row);if(issue)return err(issue,'22023');row.status='approved';return ok(null);}
    if(name==='pelak_storefront_review'||name==='pelak_storefront_draft_submit'){if(row?.owner_id!==actor)return err();row.status='pending';return ok(null);}
    return ok([]);
@@ -255,8 +256,8 @@ async function close(p,c){
 }
 async function account(p,c,row){
  await p.evaluate(()=>window.pelakRefreshOwnerCategoryMine(window.qa.A,'all',true));
- const item=p.locator('#pelakOtherMine article').filter({hasText:row.title});await item.getByRole('button',{name:'ویرایش و ادامه',exact:true}).click();
- const d=p.locator('dialog.pelak-real-category-dialog');await d.locator('[data-owner-category-listing]').filter({hasText:row.title}).getByRole('button',{name:'ویرایش و ادامه',exact:true}).click();
+ const item=p.locator('#pelakOtherMine article').filter({hasText:row.title});await item.getByRole('button',{name:'ویرایش آگهی',exact:true}).click();
+ const d=p.locator('dialog.pelak-real-category-dialog');await d.locator('[data-owner-category-listing]').filter({hasText:row.title}).getByRole('button',{name:'ویرایش آگهی',exact:true}).waitFor();await p.waitForFunction(title=>[...document.querySelectorAll('dialog.pelak-real-category-dialog form input')].some(e=>e.value===title),row.title);
  return d.getByRole('form',{name:'فرم ثبت آگهی'}).filter({visible:true});
 }
 async function assertReturnedEditAndManager(p,c,row){
@@ -316,6 +317,18 @@ async function runCase(p,c,width){
   const records=await rowData(p);assert.equal(records.length,1);const row=records[0];assert.equal(row.category,c.k);assert.equal(row.intent,c.intent??'offer');assert.equal(row.status,'pending');assert.equal(row.share_verified_phone,true);assert.equal(row.photo_paths.length,c.photo?1:0);if(process.env.QA_MAP==='1'&&!['lost_items','lost_documents','roommates'].includes(c.k)){assert.equal(typeof row.public_latitude,'number');assert.equal(typeof row.public_longitude,'number');}
   assert.equal((await p.evaluate(()=>window.qa.calls())).filter(x=>x.kind==='submit').length,1);
   await close(p,c);await assertReturnedEditAndManager(p,c,row);
+  if(process.env.QA_OWNER_APPROVED==='1'){
+   const edited=(await rowData(p))[0];await p.evaluate(async id=>{qa.auth(qa.M);const {error}=await qa.db.rpc('pelak_category_approve',{p_id:id});if(error)throw Error(error.message);qa.auth(qa.A);await window.pelakRefreshOwnerCategoryMine(qa.A,'all',true);},edited.id);
+   const item=p.locator('#pelakOtherMine article').filter({hasText:edited.title});const action=item.getByRole('button',{name:'ویرایش آگهی',exact:true});await action.waitFor();
+   p.once('dialog',d=>d.dismiss());await action.click();const d=p.locator('dialog.pelak-real-category-dialog');await d.locator('[data-owner-category-listing]').filter({hasText:edited.title}).getByRole('button',{name:'ویرایش آگهی',exact:true}).waitFor();await p.waitForTimeout(100);
+   assert.equal((await rowData(p))[0].status,'approved');assert.equal((await p.evaluate(()=>qa.calls())).filter(c=>c.kind==='withdraw').length,0);await d.getByRole('button',{name:'بستن',exact:true}).click();
+   await p.evaluate(async()=>{const {createLocalDraftRecovery}=await import('/pelak-local-draft-recovery.mjs');await createLocalDraftRecovery({owner:qa.A,kind:'category:services'}).save({title:'پیش‌نویس دیگری محفوظ است',step:0,intent:'offer',details:{},photos:[],queued:[]});});
+   await action.click();await d.getByText('پیش‌نویس دیگری در این دسته باز است؛ ابتدا آن را تکمیل کن. اطلاعات و عکس‌ها محفوظ‌اند.',{exact:true}).waitFor();assert.equal((await rowData(p))[0].status,'approved');await p.waitForFunction(()=>[...document.querySelectorAll('dialog.pelak-real-category-dialog form input')].some(e=>e.value==='پیش‌نویس دیگری محفوظ است'));await d.getByRole('button',{name:'بستن',exact:true}).click();
+   await p.evaluate(async()=>{const {createLocalDraftRecovery}=await import('/pelak-local-draft-recovery.mjs');await createLocalDraftRecovery({owner:qa.A,kind:'category:services'}).clear();});
+   p.once('dialog',dialog=>dialog.accept());await action.click();await p.waitForFunction(title=>[...document.querySelectorAll('dialog.pelak-real-category-dialog form input')].some(e=>e.value===title),edited.title);
+   const updated=(await rowData(p))[0];assert.equal(updated.status,'returned');assert.deepEqual(updated.photo_paths,edited.photo_paths);assert.equal((await p.evaluate(()=>qa.calls())).filter(c=>c.kind==='withdraw').length,1);await d.getByRole('button',{name:'بستن',exact:true}).click();
+   console.log('PASS',width,'approved edit confirmation/cancel, previous photo paths retained, returned only after confirmation');
+  }
   console.log('PASS',width,label);
  }catch(e){const data=await p.evaluate(()=>({records:window.qa.records(),calls:window.qa.calls(),visible:[...document.querySelectorAll('.pelak-ad-editor__message')].filter(n=>n.offsetParent).map(n=>n.textContent)})).catch(()=>null);fail.push({width,label,error:String(e),data});console.log('FAIL',width,label,String(e).slice(0,250),JSON.stringify(data?.calls?.slice(-4)));await load(p);}
 }
@@ -655,7 +668,7 @@ async function categoryPhoneUploadCase(p,width){
 
 try{
  const widths=process.env.QA_WIDTHS?process.env.QA_WIDTHS.split(',').map(Number):[320,390,1365];
- const chosen=process.env.QA_TRADE_GOODS==='1'?[{k:'services',intent:'offer',marketGroup:'goods'},{k:'services',intent:'wanted',marketGroup:'goods'}]:process.env.QA_CASE?cases.filter(c=>c.k===process.env.QA_CASE):cases;
+ const chosen=process.env.QA_OWNER_APPROVED==='1'?cases.filter(c=>c.k==='services'&&c.intent!=='wanted').slice(0,1):process.env.QA_TRADE_GOODS==='1'?[{k:'services',intent:'offer',marketGroup:'goods'},{k:'services',intent:'wanted',marketGroup:'goods'}]:process.env.QA_CASE?cases.filter(c=>c.k===process.env.QA_CASE):cases;
  await Promise.all(widths.map(async width=>{
   const p=await browser.newPage({viewport:{width,height:900}});p.setDefaultTimeout(5000);
   const errors=[];p.on('pageerror',e=>errors.push(e.message));

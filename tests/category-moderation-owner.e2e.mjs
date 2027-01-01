@@ -12,7 +12,7 @@ try{const p=await browser.newPage({viewport:{width:390,height:844}});await p.got
  });
  const card=p.locator('[data-owner-category-listing]');assert.equal(await card.count(),2);
  const returned=card.filter({hasText:'آگهی نیازمند اصلاح'}),removed=card.filter({hasText:'آگهی حذف‌شده'});
- assert.match(await returned.innerText(),/تصویر کامل اضافه کن/);assert.ok(await returned.getByRole('button',{name:'ویرایش و ادامه'}).isVisible());
+ assert.match(await returned.innerText(),/تصویر کامل اضافه کن/);assert.ok(await returned.getByRole('button',{name:'ویرایش آگهی'}).isVisible());
  assert.match(await removed.innerText(),/اطلاعات خلاف قوانین/);assert.equal(await removed.locator('button').count(),0);
  assert.equal(await p.getByText('آگهی شخص دیگر').count(),0);
  await p.evaluate(()=>ctrl.load(owner,'archived',{force:true}));assert.equal(await card.count(),1);assert.match(await card.innerText(),/حذف توسط مدیریت/);

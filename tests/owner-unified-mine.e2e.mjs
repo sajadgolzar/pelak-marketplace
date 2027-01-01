@@ -55,6 +55,7 @@ try{
   const grid=p.locator('#myGrid');const loadStatus=p.locator('#pelakMineLoadStatus');
   await grid.getByText('car 20',{exact:true}).waitFor();await grid.getByText('category 19',{exact:true}).waitFor();
   assert.equal(await grid.locator('article').count(),12);
+  assert.equal(await grid.locator('[data-owner-category-listing]').getByRole('button',{name:'ویرایش آگهی',exact:true}).count(),6);
   const titleOrder=()=>grid.locator('article strong').allTextContents();
   assert.deepEqual(await titleOrder(),Array.from({length:12},(_,i)=>(i%2?'category ':'car ')+(20-i)));
   assert.equal(await p.locator('#pelakOtherMine').isVisible(),false);assert.equal(await p.locator('#pelakJumpOtherMine').isVisible(),false);assert.equal(await p.locator('.pelak-mine-heading').isVisible(),false);
