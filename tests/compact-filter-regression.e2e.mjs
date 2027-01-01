@@ -130,8 +130,11 @@ try{
     await dedicated.getByRole('button',{name:'بستن'}).click();await dedicated.waitFor({state:'detached'});
    }
    // Delay the external category bundle so first tap before hydration can be exercised.
-   await p.route('**/pelak-category-live.js*',async r=>{await new Promise(resolve=>setTimeout(resolve,2500));await r.continue();});
+   await p.route('**/pelak-category-home.js*',async r=>{await new Promise(resolve=>setTimeout(resolve,2500));await r.continue();});
    await p.goto(origin+'/',{waitUntil:'commit'});await p.waitForFunction(()=>document.documentElement.classList.contains('pelak-home-all-pending')&&typeof window.pelakOpenCompactVehicleFilters==='function');await toggle.click();await dlg.waitFor({state:'visible'});assert.equal(await dlg.getAttribute('data-pelak-initial-all-filter'),'');assert.equal(await p.locator('#pelakVehicleFilterDialog').count(),0);await dlg.locator('#pelakAllFilterCategory').selectOption('services');await p.locator('#pelakRealCategoryTabs').waitFor({timeout:15000});assert.equal(await dlg.count(),1);assert.equal(await dlg.locator('#pelakAllFilterCategory').inputValue(),'services');await dlg.getByRole('button',{name:'نمایش آگهی‌ها'}).click();await p.locator('[data-category=services][aria-pressed=true]').waitFor();await dlg.waitFor({state:'detached'});
+   // A missing new static asset falls back once to the established full bundle.
+   await p.unroute('**/pelak-category-home.js*');await p.route('**/pelak-category-home.js*',r=>r.abort());let fallback=0;await p.route('**/pelak-category-live.js*',r=>{fallback++;return r.continue();});
+   await p.goto(origin+'/',{waitUntil:'domcontentloaded'});await p.locator('.pelak-unified-ad-feed [data-pelak-all-id]').first().waitFor();assert.equal(fallback,1);assert.equal(await p.locator('#pelakRealCategoryTabs').count(),1);
   }
   assert.deepEqual(errors,[]);assert.deepEqual(writes,[]);assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),true);
   console.log(JSON.stringify({engine,width,pwa,allModal:true,location:true,category:true,applyBeforeFeed:true,clearAndRestore:true,paymentGuard:true,errors:0,writes:0}));
