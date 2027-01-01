@@ -3224,7 +3224,7 @@ async function pelakApplyAutoPoint(payload,owner,id){
   Object.assign(payload,{public_latitude:null,public_longitude:null});
  }
 }
-function clearForm(){window.pelakVehicleExitConfirmation?.();pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;pelakRevisionOpenSeq++;pelakPublishedRevision=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();$('listingForm').reset();$('pelakPhotoStatus').textContent='هنوز عکس جدیدی انتخاب نشده است.';if(window.pelakSellerReset)window.pelakSellerReset();$('editingId').value='';pelakAutoPointEditor?.ctrl?.dispose();pelakAutoPointEditor=null;if($('pelakAutoPublicPoint'))$('pelakAutoPublicPoint').hidden=true;queueMicrotask(pelakAutoPointStartIfNeeded);window.pelakRefreshSavedPhotos?.();$('saveBtn').textContent='ذخیرهٔ پیش‌نویس';$('sellerMessage').classList.add('hidden');}
+function clearForm(){window.pelakVehicleSaveAbort?.();window.pelakVehicleExitConfirmation?.();pelakGarageSaleIntent=null;pelakNewDraftAttempt=null;pelakRevisionOpenSeq++;pelakPublishedRevision=null;window.pelakResetEarlyPhotos?.();pelakUploadedPhotoKeys.clear();smartShots=[];smartGallery();$('listingForm').reset();$('pelakPhotoStatus').textContent='هنوز عکس جدیدی انتخاب نشده است.';if(window.pelakSellerReset)window.pelakSellerReset();$('editingId').value='';pelakAutoPointEditor?.ctrl?.dispose();pelakAutoPointEditor=null;if($('pelakAutoPublicPoint'))$('pelakAutoPublicPoint').hidden=true;queueMicrotask(pelakAutoPointStartIfNeeded);window.pelakRefreshSavedPhotos?.();$('saveBtn').textContent='ذخیرهٔ پیش‌نویس';$('sellerMessage').classList.add('hidden');}
 function editListing(id){
  const r=myRows.find(x=>x.id===id);if(!r||r.user_id!==user?.id||r.listing_status!=='draft')return;
  pelakRevisionOpenSeq++;pelakPublishedRevision=null;pelakPopulateSellerEditor(r);
@@ -3463,13 +3463,68 @@ function pelakReadableUploadError(error){
  const info=errText(error),offline=(typeof navigator!=='undefined'&&navigator.onLine===false);
  if(/engine_cc|engine_power_hp/i.test(info)&&/column|schema cache|does not exist|could not find/i.test(info))return 'ذخیره مشخصات موتور موقتاً تأیید نشد. اطلاعات فرم را حفظ کن و کمی بعد دوباره تلاش کن.';
  if(offline)return 'اینترنت قطع است. به شبکه وصل شو و دوباره ذخیره کن.';
+ if(error?.code==='PELAK_VEHICLE_PHOTO_TIMEOUT')return error.message;
+ if([500,502,503,504].includes(pelakVehicleStorageStatus(error))||/ENOENT.*mkdir|mkdir.*ENOENT/i.test(info))return 'سرویس ذخیرهٔ عکس موقتاً پاسخ درست نداد. عکس و پیش‌نویس محفوظ‌اند؛ دوباره تلاش کن.';
+ if([401,403].includes(pelakVehicleStorageStatus(error)))return 'دسترسی ذخیرهٔ عکس تأیید نشد. دوباره وارد همین حساب شو و تلاش کن.';
  if(/load failed|failed to fetch|networkerror|network request failed/i.test(info))
-  return 'ارتباط مرورگر با سرور عکس قطع شد (Load failed). اینترنت، فیلترشکن و اتصال به Supabase را بررسی کن و دوباره بزن.';
- return info;
+  return 'ارتباط با سرور عکس کامل نشد. اتصال را بررسی کن و دوباره تلاش کن.';
+ // Never display provider filesystem paths, account/listing UUIDs, SQL or stack traces.
+ if(/\b(?:ENOENT|EACCES|EPERM|EROFS|ENOSPC|EIO|SQLSTATE|internal server error|stack trace|mkdir|stat|unlink|open)\b|(?:\/var\/|\/app\/|\/root\/|\/tmp\/|\/storage\/)|[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}/i.test(info))return 'ذخیرهٔ اطلاعات روی سرور تأیید نشد. اطلاعات و عکس‌ها محفوظ‌اند؛ دوباره تلاش کن.';
+ // Local validation and explicit server-independent messages are already in Persian.
+ if(/[\u0600-\u06ff]/u.test(info)&&info.length<=300&&!/https?:\/\/|[<>]/i.test(info))return info;
+ return 'ذخیره یا ارسال تأیید نشد. اطلاعات و عکس‌ها محفوظ‌اند؛ دوباره تلاش کن.';
 }
 function pelakTransientUploadError(error){
  const text=errText(error),status=Number(error?.statusCode||error?.status||0);
  return [408,429,500,502,503,504].includes(status)||/load failed|failed to fetch|networkerror|network request failed|timeout|temporar/i.test(text);
+}
+// Bound only the seller's existing Storage calls. The shipped SDK's per-bucket
+// authenticated fetch is inherited by an isolated receiver, so abort does not
+// alter global auth/origin settings or another simultaneous upload.
+function pelakVehiclePhotoTimeout(){const e=Error('پاسخ سرور عکس به‌موقع نرسید. اطلاعات و عکس محفوظ است؛ دوباره تلاش کن.');e.code='PELAK_VEHICLE_PHOTO_TIMEOUT';return e;}
+function pelakVehiclePhotoGuard(options={}){if(options.signal?.aborted||options.active&&!options.active())throw Error('حساب یا فرم تغییر کرده است؛ عکس محفوظ است.');}
+async function pelakVehicleStorageCall(bucket,method,args,options={},ms=method==='upload'?12000:7000){
+ pelakVehiclePhotoGuard(options);
+ const control=typeof AbortController==='function'?new AbortController():null;
+ const client=Object.create(bucket);
+ if(control&&typeof bucket.fetch==='function')client.fetch=(input,init={})=>bucket.fetch(input,{...init,signal:control.signal});
+ let timer,abort;
+ const expiry=new Promise((_resolve,reject)=>{
+  timer=setTimeout(()=>{reject(pelakVehiclePhotoTimeout());control?.abort();},ms);
+  abort=()=>{reject(Error('حساب یا فرم تغییر کرده است؛ عکس محفوظ است.'));control?.abort();};
+  options.signal?.addEventListener('abort',abort,{once:true});if(options.signal?.aborted)abort();
+ });
+ try{const result=await Promise.race([Promise.resolve().then(()=>{pelakVehiclePhotoGuard(options);return client[method](...args);}),expiry]);pelakVehiclePhotoGuard(options);return result;}
+ finally{if(typeof clearTimeout==='function')clearTimeout(timer);options.signal?.removeEventListener('abort',abort);}
+}
+function pelakVehicleStorageStatus(error){return Number(error?.status??error?.statusCode??0);}
+function pelakVehicleStorageRetryable(error){return [500,502,503,504].includes(pelakVehicleStorageStatus(error));}
+function pelakVehicleStorageAmbiguous(error){const status=pelakVehicleStorageStatus(error);return status===409||(!status&&error?.code!=='PELAK_VEHICLE_PHOTO_TIMEOUT'&&/load failed|failed to fetch|networkerror|network error|network request failed|timeout/i.test(errText(error)));}
+async function pelakVehiclePhotoProbe(bucket,path,jpeg,options={}){
+ const slash=path.lastIndexOf('/'),folder=path.slice(0,slash),name=path.slice(slash+1);let result;
+ try{result=await pelakVehicleStorageCall(bucket,'list',[folder,{search:name,limit:10}],options);}catch(error){pelakVehiclePhotoGuard(options);if(error?.code==='PELAK_VEHICLE_PHOTO_TIMEOUT')throw error;return 'unknown';}
+ if(result?.error){if([401,403].includes(pelakVehicleStorageStatus(result.error)))throw result.error;return 'unknown';}
+ if(!Array.isArray(result?.data))return 'unknown';
+ const entry=result.data.find(x=>x.name===name);if(!entry)return 'missing';
+ if(Number(entry.metadata?.size)!==jpeg.size||typeof bucket.download!=='function')return 'conflict';
+ try{const response=await pelakVehicleStorageCall(bucket,'download',[path],options);if(response?.error){if([401,403].includes(pelakVehicleStorageStatus(response.error)))throw response.error;return 'conflict';}if(response?.data?.size!==jpeg.size)return 'conflict';const [a,b]=await Promise.all([response.data.arrayBuffer(),jpeg.arrayBuffer()]);pelakVehiclePhotoGuard(options);const actual=new Uint8Array(a),expected=new Uint8Array(b);return actual.length===expected.length&&actual.every((x,i)=>x===expected[i])?'saved':'conflict';}catch(error){pelakVehiclePhotoGuard(options);if([401,403].includes(pelakVehicleStorageStatus(error))||error?.code==='PELAK_VEHICLE_PHOTO_TIMEOUT')throw error;return 'conflict';}
+}
+async function pelakVehicleCheckRetryOwner(expected,options){pelakVehiclePhotoGuard(options);if(user?.id!==expected)throw Error('حساب کاربری تغییر کرده است.');if(typeof db.auth?.getUser==='function'){const {data,error}=await pelakVehicleStorageCall({getUser:()=>db.auth.getUser()},'getUser',[],options,5000);pelakVehiclePhotoGuard(options);if(error||data?.user?.id!==expected||user?.id!==expected)throw Error('حساب کاربری تغییر کرده است.');}}
+function pelakVehiclePhotoDelay(ms,options){pelakVehiclePhotoGuard(options);return new Promise((resolve,reject)=>{let timer;const abort=()=>{if(typeof clearTimeout==='function')clearTimeout(timer);options.signal?.removeEventListener('abort',abort);reject(Error('حساب یا فرم تغییر کرده است؛ عکس محفوظ است.'));};options.signal?.addEventListener('abort',abort,{once:true});timer=setTimeout(()=>{options.signal?.removeEventListener('abort',abort);resolve();},ms);if(options.signal?.aborted)abort();});}
+async function pelakTransferVehiclePhoto(bucket,item,expected,options={},maxAttempts=3,onAttempt=()=>{}){
+ pelakVehiclePhotoGuard(options);
+ if(item.uploaded)return;
+ if(item.attempted){await pelakVehicleCheckRetryOwner(expected,options);const probe=await pelakVehiclePhotoProbe(bucket,item.path,item.safe,options);if(probe==='saved'){item.uploaded=true;return;}if(probe!=='missing')throw Error('وضعیت عکس قبلی هنوز تأیید نشده است. عکس محفوظ است؛ دوباره تلاش کن.');}
+ for(let n=1;n<=maxAttempts&&!item.uploaded;n++){
+  pelakVehiclePhotoGuard(options);if(user?.id!==expected)throw Error('حساب کاربری تغییر کرده است.');onAttempt(n);item.attempted=true;
+  let error;try{({error}=await pelakVehicleStorageCall(bucket,'upload',[item.path,item.safe,{contentType:'image/jpeg',upsert:false}],options));}catch(e){error=e;}
+  pelakVehiclePhotoGuard(options);if(!error){item.uploaded=true;return;}
+  if(!pelakVehicleStorageRetryable(error)&&!pelakVehicleStorageAmbiguous(error))throw error;
+  await pelakVehicleCheckRetryOwner(expected,options);const probe=await pelakVehiclePhotoProbe(bucket,item.path,item.safe,options);
+  if(probe==='saved'){item.uploaded=true;return;}
+  if(probe!=='missing'||!pelakVehicleStorageRetryable(error)||n===maxAttempts)throw error;
+  await pelakVehiclePhotoDelay(n===1?350:900,options);await pelakVehicleCheckRetryOwner(expected,options);
+ }
 }
 async function pelakPrepareDraftImage(file){
  // Seller path: compress only. NEVER invoke OCR, masks, or review dialogs here.
@@ -3587,7 +3642,7 @@ async function pelakAttachPreparedDraftPhotos(id,owner,verified,row){
  throw Error('اتصال عکس‌ها به پیش‌نویس تأیید نشد؛ دوباره ذخیره کن.');
 }
 async function uploadFiles(files,id,oldPaths=[],sourceKeys=[]){
- const owner=user.id,bucket=db.storage.from('car-images');
+ const owner=user.id,bucket=db.storage.from('car-images'),options={signal:window.pelakVehicleSaveSignal,active:()=>user?.id===owner};
  const status=$('pelakPhotoStatus'),announce=text=>{if(status)status.textContent=text;};
  const initialRow=await pelakReadDraftPhotos(id,owner);
  let paths=initialRow.image_paths;
@@ -3622,20 +3677,8 @@ async function uploadFiles(files,id,oldPaths=[],sourceKeys=[]){
    item={path:`${owner}/${id}/${crypto.randomUUID()}.jpg`,safe,uploaded:false,attempted:false};
    pelakUploadedPhotoKeys.set(key,item);
   }
-  if(!item.uploaded&&item.attempted)item.uploaded=await pelakPhotoStored(bucket,item.path,item.safe.size);
-  for(let attempt=1;!item.uploaded&&attempt<=3;attempt++){
-   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
-   announce(`آپلود عکس ${i+1} از ${files.length} — تلاش ${attempt} از ۳…`);
-   item.attempted=true;
-   let error;
-   try{({error}=await bucket.upload(item.path,item.safe,{contentType:'image/jpeg',upsert:false}));}
-   catch(e){error=e;}
-   if(!error){item.uploaded=true;break;}
-   const transient=pelakTransientUploadError(error),duplicate=pelakDuplicatePhotoError(error);
-   if((transient||duplicate)&&await pelakPhotoStored(bucket,item.path,item.safe.size)){item.uploaded=true;break;}
-   if(!transient||attempt===3)throw Error(`آپلود عکس ${i+1} تأیید نشد: ${pelakReadableUploadError(error)}. پیش‌نویس را حذف نکن.`);
-   await new Promise(resolve=>setTimeout(resolve,700*attempt));
-  }
+  try{await pelakTransferVehiclePhoto(bucket,item,owner,options,3,attempt=>announce(`آپلود عکس ${i+1} از ${files.length} — تلاش ${attempt} از ۳…`));}
+  catch(error){throw Error(`آپلود عکس ${i+1} تأیید نشد: ${pelakReadableUploadError(error)}. پیش‌نویس را حذف نکن.`);}
   if(!item.uploaded)throw Error('ارسال عکس تأیید نشد.');
   if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
   return item;
@@ -3742,6 +3785,7 @@ const garageIntent=typeof pelakGarageSaleIntent!=='undefined'&&pelakGarageSaleIn
 const reviewBtn=$('pelakSubmitReview');
 const btn=$('saveBtn');window.pelakSavingListing=true;btn.disabled=true;reviewBtn.disabled=true;if(submitReview)reviewBtn.textContent='در حال ارسال، لطفاً صبر کن…';else btn.textContent='در حال ذخیره، لطفاً صبر کن…';msg('sellerMessage','ثبت آگهی و عکس‌ها در حال انجام است؛ لطفاً صبر کن.');const id=$('editingId').value;let old=myRows.find(x=>x.id===id&&x.user_id===owner);const payload={title:$('title').value.trim(),make:$('make').value.trim(),model:$('model').value.trim(),trim:$('trim').value.trim()||null,year:Number($('year').value),mileage_km:$('mileage').value===''?null:Number($('mileage').value),price:$('priceNegotiable').checked?null:(window.pelakPriceForStorage?window.pelakPriceForStorage():pelakPriceNumber($('price').value)),price_negotiable:$('priceNegotiable').checked,currency:$('currency').value,country:$('country').value,city:$('city').value.trim()||null,vehicle_status:$('vehicleStatus').value,description:$('description').value.trim()||null};// The authenticated owner write, not the deferred public feed, validates these columns.
 if(typeof window.pelakEngineCC==='function')payload.engine_cc=window.pelakEngineCC()??null;if(typeof window.pelakEngineHP==='function')payload.engine_power_hp=window.pelakEngineHP()??null;for(const key of ['body_condition','technical_condition','comprehensive_insurance','third_party_insurance'])payload[key]=$('pelak_'+key).value||null;if(!payload.title||!payload.make||!payload.model||!Number.isInteger(payload.year)||(!payload.price_negotiable&&(!Number.isFinite(payload.price)||payload.price<=0))){msg('sellerMessage','اطلاعات اجباری آگهی را درست وارد کن.','error');btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();btn.textContent='ذخیره پیش‌نویس';return;}let savedId=id,photoTotal=old?.image_paths?.length||0;
+const saveController=typeof AbortController==='function'?new AbortController():null;window.pelakVehicleSaveSignal=saveController?.signal;window.pelakVehicleSaveAbort=()=>saveController?.abort();
 try{
  if(user?.id!==owner)throw Error('حساب کاربری تغییر کرده است.');
  await window.pelakVehicleDraftFlush?.();
@@ -3812,17 +3856,18 @@ try{
    :'پیش‌نویس بدون عکس ذخیره شد. برای انتشار باید حداقل یک عکس سالم آپلود شود.');
 }catch(e){
  if(user?.id!==owner)return;
- if(revision){await window.pelakVehicleDraftFlush?.();window.pelakShowListingStep?.(4);msg('sellerMessage','ارسال ویرایش انجام نشد: '+pelakReadableUploadError(e)+' آگهی منتشرشده تغییری نکرده است.','error');return;}
+ if(revision){window.pelakShowListingStep?.(4);msg('sellerMessage','ارسال ویرایش انجام نشد: '+pelakReadableUploadError(e)+' آگهی منتشرشده تغییری نکرده است.','error');void Promise.resolve().then(()=>window.pelakVehicleDraftFlush?.()).catch(()=>{});return;}
  if(savedId){
   $('editingId').value=savedId;
-  await window.pelakVehicleDraftFlush?.();
-  try{await loadMine();}catch(_ignored){}
-  if(user?.id!==owner)return;
   window.pelakShowListingStep?.(submitReview?4:3);
  }
  msg('sellerMessage',(submitReview?'ارسال برای بررسی انجام نشد: ':'آپلود یا ذخیره کامل نشد: ')+pelakReadableUploadError(e)
   +(savedId?'\nپیش‌نویس محفوظ است؛ عکس‌های ذخیره‌شده دوباره ارسال نمی‌شوند.':''),'error');
+ // Background recovery and list refresh must not delay the terminal button state.
+ void Promise.resolve().then(()=>window.pelakVehicleDraftFlush?.()).catch(()=>{});
+ if(savedId)void Promise.resolve().then(()=>{if(user?.id===owner)return loadMine();}).catch(()=>{});
 }finally{
+ saveController?.abort();if(window.pelakVehicleSaveSignal===saveController?.signal){window.pelakVehicleSaveSignal=null;window.pelakVehicleSaveAbort=null;}
  btn.disabled=false;window.pelakSavingListing=false;pelakShowSellerContact();
  btn.textContent=$('editingId').value?'ذخیرهٔ تغییرات':'ذخیرهٔ پیش‌نویس';
 } }
@@ -8101,7 +8146,7 @@ function install(){
  function release(e){
   if(e.preview)URL.revokeObjectURL(e.preview);
   if(e.rawPreview&&e.rawPreview!==e.preview)URL.revokeObjectURL(e.rawPreview);
-  e.removed=true;
+  e.removed=true;e.controller?.abort();
   if(!e.claimed&&!e.pending&&e.path&&e.owner===owner())void clean(e);
  }
  async function clean(e){if(e.cleaning)return e.cleaning;e.cleaning=(async()=>{try{if(!e.claimed&&e.owner===owner()&&e.path&&e.uploaded){const {error}=await bucket().remove([e.path]);if(!error)e.uploaded=false;}}catch(_){/* Retention audit will report leftovers. */}})();try{await e.cleaning;}finally{e.cleaning=null;}}
@@ -8156,19 +8201,11 @@ function install(){
    e.state='uploading';paint();
    // Hash in parallel with transfer; final save shares the same promise.
    void pelakDraftPhotoDigest(e.file).catch(()=>{});
-   if(e.attempted&&await pelakPhotoStored(bucket(),e.path,e.safe.size)){e.uploaded=true;e.state='uploaded';return;}
-   for(let i=0;i<2;i++){
-    if(e.removed||e.owner!==owner())return;
-    if(navigator.onLine===false){e.state='queued';return;}
-    e.attempted=true;let error;try{({error}=await bucket().upload(e.path,e.safe,{contentType:'image/jpeg',upsert:false}))}catch(x){error=x}
-    if(!error){e.uploaded=true;e.state='uploaded';return}
-    if(navigator.onLine===false){e.state='queued';return;}
-    const transient=pelakTransientUploadError(error);
-    if((transient||pelakDuplicatePhotoError(error))&&await pelakPhotoStored(bucket(),e.path,e.safe.size)){e.uploaded=true;e.state='uploaded';return}
-    if(!transient||i===1)throw error;
-    await new Promise(resolve=>setTimeout(resolve,700));
-   }
-  }catch(error){e.retryable=navigator.onLine===false||pelakTransientUploadError(error);e.state='failed'}
+   e.controller=typeof AbortController==='function'?new AbortController():null;
+   const options={signal:e.controller?.signal,active:()=>!e.removed&&e.owner===owner()};
+   await pelakTransferVehiclePhoto(bucket(),e,e.owner,options,2);
+   if(!e.removed&&e.owner===owner())e.state='uploaded';
+  }catch(error){if(e.removed||e.owner!==owner())return;if(navigator.onLine===false){e.state='queued';return;}e.retryable=pelakVehicleStorageRetryable(error)||pelakVehicleStorageAmbiguous(error);e.state='failed'}finally{e.controller=null;}
  }
  function filesRemove(f){replacements.delete(f);files=files.filter(x=>x!==f);input.value='';sync();}
  function reset(){replacements.clear();previews.clear();if(savedGrid){savedGrid.replaceChildren();savedGrid.hidden=true;}files=[];selectionError='';input.value='';for(const e of entries.values())release(e);entries.clear();grid.replaceChildren();status.textContent='0 / 8';paint();}
@@ -8220,11 +8257,12 @@ function install(){
   // Keep the original listing folder convention for moderation and retention.
   // Copy inside Storage; the device never transmits the JPEG again if this succeeds.
   const finalEntries=[];
+  for(const e of chosen)if(e&&e.owner===currentOwner&&!e.removed)e.state='uploading';paint();
   for(let i=0;i<files.length;i++){
    const e=chosen[i];if(!e||e.owner!==currentOwner||!e.safe||!e.path)continue;
    const digest=await pelakDraftPhotoDigest(files[i]);
    const replacePath=replacements.get(files[i]);
-   const key=currentOwner+'|'+id+'|'+(replacePath?'replace:'+replacePath:i)+'|'+digest;
+   const key=currentOwner+'|'+id+'|'+(replacePath?'replace:'+replacePath:i)+'|'+digest;e.finalKey=key;
    if(!pelakUploadedPhotoKeys.has(key)){
     const destination=currentOwner+'/'+id+'/'+e.path.split('/').pop();
     finalEntries.push({e,key,destination});
@@ -8233,18 +8271,18 @@ function install(){
   for(let i=0;i<finalEntries.length;i+=2){
    await Promise.all(finalEntries.slice(i,i+2).map(async({e,key,destination})=>{
     if(owner()!==currentOwner)throw Error('حساب کاربری تغییر کرده است.');
-    let copied=false;
+    const options={signal:window.pelakVehicleSaveSignal,active:()=>owner()===currentOwner&&!e.removed};
+    const item={path:destination,safe:e.safe,uploaded:false,attempted:false};pelakUploadedPhotoKeys.set(key,item);
     if(e.uploaded){
-     try{
-      const {error}=await bucket().copy(e.path,destination);
-      copied=!error;
-     }catch(_){}
-     if(!copied)copied=await pelakPhotoStored(bucket(),destination,e.safe.size);
+     item.attempted=true;let error;try{({error}=await pelakVehicleStorageCall(bucket(),'copy',[e.path,destination],options));}catch(x){error=x;}
+     pelakVehiclePhotoGuard(options);
+     if(!error)item.uploaded=true;
+     else if([401,403].includes(pelakVehicleStorageStatus(error))||error?.code==='PELAK_VEHICLE_PHOTO_TIMEOUT')throw error;
+     else{await pelakVehicleCheckRetryOwner(currentOwner,options);const proof=await pelakVehiclePhotoProbe(bucket(),destination,e.safe,options);if(proof==='saved')item.uploaded=true;else if(proof!=='missing'||pelakVehicleStorageStatus(error)===409)throw error;else item.attempted=false;}
     }
-    // A copy may fail or the temporary file may have expired. Keep the safe
-    // JPEG and the same final destination so the original uploader can recover.
-    if(owner()!==currentOwner)throw Error('حساب کاربری تغییر کرده است.');
-    pelakUploadedPhotoKeys.set(key,{path:destination,safe:e.safe,uploaded:copied,attempted:!copied});
+    // Failed or expired preupload can use original prepared JPEG only at the
+    // same immutable final destination; never create another photo UUID.
+    pelakVehiclePhotoGuard(options);
    }));
   }
   const result=await original.call(this,files,id,oldPaths,sourceKeys);
@@ -8253,7 +8291,7 @@ function install(){
   }finally{
    // A failed save must not leave the photos locked or hide their retry controls.
    for(const e of chosen)if(e&&e.owner===currentOwner){
-    e.claimed=false;
+    e.claimed=false;if(!e.removed&&e.owner===owner())e.state=saved||pelakUploadedPhotoKeys.get(e.finalKey)?.uploaded?'uploaded':'failed';
     if(saved&&e.uploaded&&e.path&&owner()===currentOwner)void clean(e);
    }
    paint();

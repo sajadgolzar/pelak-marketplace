@@ -37,7 +37,7 @@ test('verification suggestions have three safe external links and a working opti
  assert.equal(panel.children.some(x=>x.tag==='input'),false);
 });
 
-test('photo selection is first and early uploader is linked without replacing final save',()=>{const first=form.indexOf('data-pelak-step="0"');const specs=form.indexOf('data-pelak-step="1"');assert.ok(first>=0&&first<form.indexOf('id="photos"')&&form.indexOf('id="photos"')<specs);assert.match(html,/<script id="pelak-photo-first-inline">/);assert.match(html,/window\.pelakGalleryFiles\?\.\(\)/);const js=readFileSync('pelak-photo-first.js','utf8');assert.match(js,/running<2/);assert.match(js,/input\.addEventListener\('change'/);assert.match(js,/bucket\(\)\.upload\(e\.path/);assert.match(js,/original\.call\(this,files,id,oldPaths,sourceKeys\)/);});
+test('photo selection is first and early uploader is linked without replacing final save',()=>{const first=form.indexOf('data-pelak-step="0"');const specs=form.indexOf('data-pelak-step="1"');assert.ok(first>=0&&first<form.indexOf('id="photos"')&&form.indexOf('id="photos"')<specs);assert.match(html,/<script id="pelak-photo-first-inline">/);assert.match(html,/window\.pelakGalleryFiles\?\.\(\)/);const js=readFileSync('pelak-photo-first.js','utf8');assert.match(js,/running<2/);assert.match(js,/input\.addEventListener\('change'/);assert.match(js,/pelakTransferVehiclePhoto\(bucket\(\),e,e\.owner,options,2\)/);assert.match(html,/pelakVehicleStorageCall\(bucket,'upload',\[item\.path,item\.safe,\{contentType:'image\/jpeg',upsert:false\}/);assert.match(js,/original\.call\(this,files,id,oldPaths,sourceKeys\)/);});
 
 test('seller contact is read-only and explicit review follows a notice',()=>{
  assert.doesNotMatch(form, /id="pelakContactPhone"/);

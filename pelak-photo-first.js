@@ -125,7 +125,7 @@ function install(){
  function release(e){
   if(e.preview)URL.revokeObjectURL(e.preview);
   if(e.rawPreview&&e.rawPreview!==e.preview)URL.revokeObjectURL(e.rawPreview);
-  e.removed=true;
+  e.removed=true;e.controller?.abort();
   if(!e.claimed&&!e.pending&&e.path&&e.owner===owner())void clean(e);
  }
  async function clean(e){if(e.cleaning)return e.cleaning;e.cleaning=(async()=>{try{if(!e.claimed&&e.owner===owner()&&e.path&&e.uploaded){const {error}=await bucket().remove([e.path]);if(!error)e.uploaded=false;}}catch(_){/* Retention audit will report leftovers. */}})();try{await e.cleaning;}finally{e.cleaning=null;}}
@@ -180,19 +180,11 @@ function install(){
    e.state='uploading';paint();
    // Hash in parallel with transfer; final save shares the same promise.
    void pelakDraftPhotoDigest(e.file).catch(()=>{});
-   if(e.attempted&&await pelakPhotoStored(bucket(),e.path,e.safe.size)){e.uploaded=true;e.state='uploaded';return;}
-   for(let i=0;i<2;i++){
-    if(e.removed||e.owner!==owner())return;
-    if(navigator.onLine===false){e.state='queued';return;}
-    e.attempted=true;let error;try{({error}=await bucket().upload(e.path,e.safe,{contentType:'image/jpeg',upsert:false}))}catch(x){error=x}
-    if(!error){e.uploaded=true;e.state='uploaded';return}
-    if(navigator.onLine===false){e.state='queued';return;}
-    const transient=pelakTransientUploadError(error);
-    if((transient||pelakDuplicatePhotoError(error))&&await pelakPhotoStored(bucket(),e.path,e.safe.size)){e.uploaded=true;e.state='uploaded';return}
-    if(!transient||i===1)throw error;
-    await new Promise(resolve=>setTimeout(resolve,700));
-   }
-  }catch(error){e.retryable=navigator.onLine===false||pelakTransientUploadError(error);e.state='failed'}
+   e.controller=typeof AbortController==='function'?new AbortController():null;
+   const options={signal:e.controller?.signal,active:()=>!e.removed&&e.owner===owner()};
+   await pelakTransferVehiclePhoto(bucket(),e,e.owner,options,2);
+   if(!e.removed&&e.owner===owner())e.state='uploaded';
+  }catch(error){if(e.removed||e.owner!==owner())return;if(navigator.onLine===false){e.state='queued';return;}e.retryable=pelakVehicleStorageRetryable(error)||pelakVehicleStorageAmbiguous(error);e.state='failed'}finally{e.controller=null;}
  }
  function filesRemove(f){replacements.delete(f);files=files.filter(x=>x!==f);input.value='';sync();}
  function reset(){replacements.clear();previews.clear();if(savedGrid){savedGrid.replaceChildren();savedGrid.hidden=true;}files=[];selectionError='';input.value='';for(const e of entries.values())release(e);entries.clear();grid.replaceChildren();status.textContent='0 / 8';paint();}
@@ -244,11 +236,12 @@ function install(){
   // Keep the original listing folder convention for moderation and retention.
   // Copy inside Storage; the device never transmits the JPEG again if this succeeds.
   const finalEntries=[];
+  for(const e of chosen)if(e&&e.owner===currentOwner&&!e.removed)e.state='uploading';paint();
   for(let i=0;i<files.length;i++){
    const e=chosen[i];if(!e||e.owner!==currentOwner||!e.safe||!e.path)continue;
    const digest=await pelakDraftPhotoDigest(files[i]);
    const replacePath=replacements.get(files[i]);
-   const key=currentOwner+'|'+id+'|'+(replacePath?'replace:'+replacePath:i)+'|'+digest;
+   const key=currentOwner+'|'+id+'|'+(replacePath?'replace:'+replacePath:i)+'|'+digest;e.finalKey=key;
    if(!pelakUploadedPhotoKeys.has(key)){
     const destination=currentOwner+'/'+id+'/'+e.path.split('/').pop();
     finalEntries.push({e,key,destination});
@@ -257,18 +250,18 @@ function install(){
   for(let i=0;i<finalEntries.length;i+=2){
    await Promise.all(finalEntries.slice(i,i+2).map(async({e,key,destination})=>{
     if(owner()!==currentOwner)throw Error('حساب کاربری تغییر کرده است.');
-    let copied=false;
+    const options={signal:window.pelakVehicleSaveSignal,active:()=>owner()===currentOwner&&!e.removed};
+    const item={path:destination,safe:e.safe,uploaded:false,attempted:false};pelakUploadedPhotoKeys.set(key,item);
     if(e.uploaded){
-     try{
-      const {error}=await bucket().copy(e.path,destination);
-      copied=!error;
-     }catch(_){}
-     if(!copied)copied=await pelakPhotoStored(bucket(),destination,e.safe.size);
+     item.attempted=true;let error;try{({error}=await pelakVehicleStorageCall(bucket(),'copy',[e.path,destination],options));}catch(x){error=x;}
+     pelakVehiclePhotoGuard(options);
+     if(!error)item.uploaded=true;
+     else if([401,403].includes(pelakVehicleStorageStatus(error))||error?.code==='PELAK_VEHICLE_PHOTO_TIMEOUT')throw error;
+     else{await pelakVehicleCheckRetryOwner(currentOwner,options);const proof=await pelakVehiclePhotoProbe(bucket(),destination,e.safe,options);if(proof==='saved')item.uploaded=true;else if(proof!=='missing'||pelakVehicleStorageStatus(error)===409)throw error;else item.attempted=false;}
     }
-    // A copy may fail or the temporary file may have expired. Keep the safe
-    // JPEG and the same final destination so the original uploader can recover.
-    if(owner()!==currentOwner)throw Error('حساب کاربری تغییر کرده است.');
-    pelakUploadedPhotoKeys.set(key,{path:destination,safe:e.safe,uploaded:copied,attempted:!copied});
+    // Failed or expired preupload can use original prepared JPEG only at the
+    // same immutable final destination; never create another photo UUID.
+    pelakVehiclePhotoGuard(options);
    }));
   }
   const result=await original.call(this,files,id,oldPaths,sourceKeys);
@@ -277,7 +270,7 @@ function install(){
   }finally{
    // A failed save must not leave the photos locked or hide their retry controls.
    for(const e of chosen)if(e&&e.owner===currentOwner){
-    e.claimed=false;
+    e.claimed=false;if(!e.removed&&e.owner===owner())e.state=saved||pelakUploadedPhotoKeys.get(e.finalKey)?.uploaded?'uploaded':'failed';
     if(saved&&e.uploaded&&e.path&&owner()===currentOwner)void clean(e);
    }
    paint();

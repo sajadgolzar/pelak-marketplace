@@ -7,16 +7,17 @@ const html=readFileSync(process.env.PELAK_UPLOAD_TEST_HTML||'index.html','utf8')
 const code=html.slice(html.indexOf('const PELAK_MAX_LISTING_PHOTOS='),html.indexOf('async function saveListing(e)'));
 function fixture({uploadError,attachError,concurrent=false,wrongSize=false,latency=0,changeOwner=false,initialPaths=[],connection={effectiveType:'4g'},deviceMemory=4,navigatorMissing=false,uploadLatency=0,failNames=[]}={}){
  let uploads=0,updates=0,reads=0,probes=0,row={id:'draft',image_paths:[...initialPaths],updated_at:'original'};
- const objects=new Map(),names=new Map(),fail=new Set(failNames);let active=0,peak=0;
+ const objects=new Map(),names=new Map(),bytes=new Map(),fail=new Set(failNames);let active=0,peak=0;
  const bucket={
   async upload(path,file,options){uploads++;assert.equal(options.upsert,false);
    active++;peak=Math.max(peak,active);
    if(uploadLatency)await new Promise(r=>globalThis.setTimeout(r,file.name==='photo-0.jpg'?2*uploadLatency:uploadLatency));
    active--;
    if(fail.has(file.name)||uploadError==='denied')return {error:{statusCode:403,message:'denied'}};
-   names.set(path,file.name);objects.set(path,wrongSize?file.size+1:file.size);
+   names.set(path,file.name);objects.set(path,wrongSize?file.size+1:file.size);bytes.set(path,file);
    return uploadError==='lost'?{error:{message:'network error timeout'}}: {error:null};
   },
+  async download(path){return {data:bytes.get(path)};},
   async list(folder,{search}){probes++;const size=objects.get(folder+'/'+search);return {data:size==null?[]:[{name:search,metadata:{size}}]};}
  };
  function from(){let changes,expected;
@@ -34,7 +35,7 @@ function fixture({uploadError,attachError,concurrent=false,wrongSize=false,laten
     return {data:{...row}};
    }};return q;
  }
- const ctx=vm.createContext({window:{},navigator:navigatorMissing?{}:{connection,deviceMemory},db:{from,storage:{from:()=>bucket}},user:{id:'owner'},$:()=>null,errText:e=>e?.message||String(e),crypto:{subtle:webcrypto.subtle,randomUUID},setTimeout:f=>f(),Uint8Array});
+ const ctx=vm.createContext({window:{},navigator:navigatorMissing?{}:{connection,deviceMemory},db:{from,storage:{from:()=>bucket}},user:{id:'owner'},$:()=>null,errText:e=>e?.message||String(e),crypto:{subtle:webcrypto.subtle,randomUUID},setTimeout:(f,ms)=>ms>=5000?setTimeout(f,ms):setTimeout(f,1),clearTimeout,AbortController,Uint8Array});
  vm.runInContext(code,ctx);
  vm.runInContext('pelakPrepareDraftImage=async file=>file',ctx);
  const file={name:'a.jpg',type:'image/jpeg',size:3,arrayBuffer:async()=>new Uint8Array([1,2,3]).buffer};
@@ -55,7 +56,7 @@ test('lost database acknowledgement does not duplicate upload or link',async()=>
 test('retry after denied link reuses existing upload in same edit',async()=>{const f=fixture({attachError:'denied'});await assert.rejects(f.run());await f.run();assert.equal(f.stats().uploads,1);assert.equal(f.stats().paths.length,1);});
 test('concurrent draft update is preserved',async()=>{const f=fixture({concurrent:true});await f.run();assert.equal(f.stats().paths[0],'concurrent.jpg');assert.equal(f.stats().paths.length,2);});
 test('permission failure does not retry',async()=>{const f=fixture({uploadError:'denied'});await assert.rejects(f.run());assert.equal(f.stats().uploads,1);assert.equal(f.stats().paths.length,0);});
-test('mismatched size cannot be accepted as recovered',async()=>{const f=fixture({uploadError:'lost',wrongSize:true});await assert.rejects(f.run());assert.equal(f.stats().paths.length,0);assert.equal(f.stats().uploads,3);});
+test('mismatched size cannot be accepted as recovered',async()=>{const f=fixture({uploadError:'lost',wrongSize:true});await assert.rejects(f.run());assert.equal(f.stats().paths.length,0);assert.equal(f.stats().uploads,1);});
 
 test('eight photos accepted and retry does not upload again',async()=>{const f=fixture();assert.equal((await f.run(8)).length,8);assert.equal((await f.run(8)).length,8);assert.equal(f.stats().uploads,8);});
 test('nine photos rejected before any upload',async()=>{const f=fixture();await assert.rejects(f.run(9),/۸ عکس/);assert.equal(f.stats().uploads,0);assert.equal(f.stats().paths.length,0);});
@@ -106,7 +107,7 @@ test('data saver, slow connection, low memory and unknown capability keep transf
 });
 test('fallback partial failure retains only the prefix and reuses out-of-order success on retry',async()=>{
  const f=fixture({failNames:['photo-2.jpg'],uploadLatency:5});
- await assert.rejects(f.runDistinct(6),/دن|denied/);
+ await assert.rejects(f.runDistinct(6),/دسترسی|denied/);
  assert.deepEqual(Array.from(f.linkedNames()),['photo-0.jpg','photo-1.jpg']);
  assert.equal(f.stats().uploads,4);assert.equal(f.stats().updates,1);
  f.allow('photo-2.jpg');
