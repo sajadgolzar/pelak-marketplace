@@ -78,7 +78,8 @@ def derive(path,a,b,mode):
     auth.append((before,after))
    before=b'async function pelakLoadSdk(){';found=re.findall(rb'function pelakSetAuthConnectionState\(state\)\{.*?async function pelakLoadSdk\(\)\{',b,re.S);ck(len(found)==1,'Missing reviewed auth readiness helper');auth.append((before,found[0]))
    before=b"if(!window.supabase?.createClient){pelakPublicLoadState='error';msg('authMessage'";auth.append((before,b"if(!window.supabase?.createClient){pelakSetAuthConnectionState('failed');pelakPublicLoadState='error';msg('authMessage'"))
-   before=b"db=window.supabase.createClient(SUPABASE_URL,KEY);window.dispatchEvent(new Event('pelak:db-ready'));";auth.append((before,b"db=window.supabase.createClient(SUPABASE_URL,KEY);pelakSetAuthConnectionState('ready');window.dispatchEvent(new Event('pelak:db-ready'));"))
+   # Domestic runtime may adapt the client initializer, but dispatch remains its exact readiness boundary.
+   before=b"window.dispatchEvent(new Event('pelak:db-ready'));";auth.append((before,b"pelakSetAuthConnectionState('ready');window.dispatchEvent(new Event('pelak:db-ready'));"))
    before=b"}catch(e){pelakPublicLoadState='error';msg('authMessage','"+'خطا در راه‌اندازی اتصال:'.encode();auth.append((before,b"}catch(e){pelakSetAuthConnectionState('failed');pelakPublicLoadState='error';msg('authMessage','"+'خطا در راه‌اندازی اتصال:'.encode()))
    before=b"init().catch(e=>{const n=document.getElementById('authMessage');";auth.append((before,b"init().catch(e=>{if(!db)pelakSetAuthConnectionState('failed');const n=document.getElementById('authMessage');"))
    mid=exact_ops(mid,auth,path+' auth');ops.extend(auth);ck(mid==b,'Urgent auth source residual mismatch');residual=[]
@@ -198,3 +199,4 @@ def main():
 if __name__=='__main__':
  try:main()
  except (ValueError,OSError) as e:raise SystemExit(str(e))
+
