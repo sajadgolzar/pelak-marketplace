@@ -41,12 +41,19 @@ public_checks={'ir_listing','com_listing','ir_category','com_category','ir_auth'
 old_checks={'old_web_exact','old_key_exact','old_listing','old_category','old_auth','source_unchanged'}
 def phase(j,p):j['phase']=p;write(j)
 def rollback(j):
- # Idempotent private adapter restoration. Old W/key must be working through candidate API
- # BEFORE switching API back to the old gateway, which does not accept new key.
- phase(j,'rollback_web_key')
- call('restore_web_key',j,{'old_web_link','old_key_file'})
- call('restart_display',j,{'display_only'})
- call('verify_old_web',j,old_checks)
+ # If API-only activation failed before any W/K change, reverting the API FIRST is
+ # safer: candidate may reject the old key, and old W/K are still exact. Adapter
+ # restore_api independently enforces those old bytes and pointer before reverting.
+ # Persist the branch so an interrupted early rollback is idempotent on next run.
+ early=j['phase'] in ('switch_api','rollback_api') or j.get('rollback_api_first') is True
+ if early:
+  j['rollback_api_first']=True
+ else:
+  # W/K MAY have changed: restore and prove old display through candidate before API.
+  phase(j,'rollback_web_key')
+  call('restore_web_key',j,{'old_web_link','old_key_file'})
+  call('restart_display',j,{'display_only'})
+  call('verify_old_web',j,old_checks)
  phase(j,'rollback_api')
  call('restore_api',j,{'old_api_link'})
  call('verify_old_public',j,old_checks|{'old_api_link','ir_ok','com_ok'})

@@ -164,8 +164,18 @@ def copy_key(src,expected_sha):
 def old_key(t):return manifest(t['old_snapshot']['generation'])['key_backup']
 def new_key(j):return manifest(j['candidate']['generation'])['key_backup']
 def restore_link(p,old,allowed):
- cur=resolved_link(p);assert cur in allowed
- if cur!=old:atomic_link(p,old,cur)
+ # A failed candidate may have lost its socket. In rollback ONLY, accept a
+ # dangling symlink when its exact absolute target is the recorded candidate.
+ p=pathlib.Path(p);assert p.is_symlink();raw=os.readlink(p);assert pathlib.Path(raw).is_absolute()
+ cur=str(pathlib.Path(raw).resolve(strict=False));assert cur in allowed
+ if cur==old:return
+ assert pathlib.Path(old).is_socket() and os.readlink(p)==raw
+ tmp=p.parent/('.restore-link-'+secrets.token_hex(8));os.symlink(old,tmp)
+ try:
+  assert os.readlink(p)==raw;os.replace(tmp,p);syncdir(p.parent)
+ finally:
+  if tmp.is_symlink():tmp.unlink()
+ assert resolved_link(p)==str(pathlib.Path(old).resolve(strict=True))
 def snap_matches(j):
  t=gettx(j);m=manifest(j['candidate']['generation']);assert snapshot(m,t['candidate_web'],new_key(j))==j['candidate'];return t,m
 def main():

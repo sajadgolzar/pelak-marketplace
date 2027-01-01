@@ -13,7 +13,9 @@ def local_test_copy(p):
 hook_source=r'''#!/usr/bin/env python3
 import hashlib,json,os,pathlib,sys
 name=sys.argv[1];d=pathlib.Path(os.environ['TEST_ROOT']);f=d/'hook-state.json';s=json.loads(f.read_text());s['log'].append(name);f.write_text(json.dumps(s))
-if name==s['fail']:sys.exit(1)
+if s['fail']=='verify_public_api_dead' and name=='verify_public_api':
+ (d/'new.sock').unlink();sys.exit(1)
+if name==s['fail'] or (s['fail'] in ('verify_public_api','verify_public_api_dead') and name=='verify_old_web'):sys.exit(1)
 if name=='artifacts':print(json.dumps({'web_sha':hashlib.sha256((pathlib.Path(sys.argv[2])/'content').read_bytes()).hexdigest(),'source_sha':'f'*64,'checks':['web_manifest_exact','source_manifest_exact']}))
 elif name=='stage':print(json.dumps({'generation':'new','candidate_web':str(d/'new-web')}))
 else:print(json.dumps({'ok':True,'checks':s['checks']}))
@@ -22,7 +24,7 @@ def digest(p):return hashlib.sha256(p.read_bytes()).hexdigest()
 def key(exp):
  enc=lambda x:base64.urlsafe_b64encode(x).rstrip(b'=').decode()
  return enc(b'{"alg":"HS256"}')+'.'+enc(json.dumps({'role':'anon','iss':'synthetic','exp':exp}).encode())+'.fake'
-for fail,mode in [(f,m) for m in ('link','file') for f in ('','verify_private','verify_public_api','verify_public')]:
+for fail,mode in [(f,m) for m in ('link','file') for f in ('','verify_private','verify_public_api','verify_public_api_dead','verify_public')]:
  with tempfile.TemporaryDirectory() as tmp:
   d=pathlib.Path(tmp);d.chmod(0o700);state=d/'state';reg=d/'registry';state.mkdir(mode=0o700);reg.mkdir(mode=0o700)
   def write(p,s,mode=0o600):p.write_text(s);p.chmod(mode);return p
@@ -61,8 +63,11 @@ for fail,mode in [(f,m) for m in ('link','file') for f in ('','verify_private','
   r=subprocess.run(cmd,env=env,capture_output=True,text=True);assert r.returncode==(0 if not fail else 2),(fail,r.stdout,r.stderr)
   phase=json.loads((state/'rotation-journal.json').read_text())['phase']
   g='new' if not fail else 'old';assert api.resolve()==d/(g+'.sock') and current_web(g) and K.read_text()==keys[g]
-  assert all(p.is_socket() if HAS_SOCKET else p.is_file() for p in (d/'old.sock',d/'new.sock'))
+  assert d.joinpath('old.sock').exists() and (d.joinpath('new.sock').exists() or fail=='verify_public_api_dead')
   assert phase==('completed' if not fail else 'aborted' if fail=='verify_private' else 'rolled_back'),(phase,r.stdout)
   if fail=='verify_private':assert 'restart_display' not in json.loads(fs.read_text())['log']
+  if fail in ('verify_public_api','verify_public_api_dead'):
+   log=json.loads(fs.read_text())['log'];assert 'restart_display' not in log and 'verify_old_web' not in log and 'verify_old_public' in log
+   assert json.loads((state/'rotation-journal.json').read_text())['rollback_api_first'] is True
   for s in sk:s.close()
   print('PASS real local API symlink/key and web pointer',mode,'check-only and',fail or 'success',phase)

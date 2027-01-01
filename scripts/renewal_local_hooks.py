@@ -69,7 +69,7 @@ def stage_web(oldw,neww,oldkey,newkey,expected_sha):
     for p in oldw.rglob('*'):
         need(not p.is_symlink() and (p.is_dir() or p.is_file()))
         if p.is_file() and p.relative_to(oldw).parts[:1]==('served',):need('/'+p.relative_to(oldw/'served').as_posix() in d)
-        if p.is_file() and p.relative_to(oldw).parts[:1]!=('served',) and p.name!='manifest.json':need(ok not in p.read_bytes() and nk not in p.read_bytes())
+        if p.is_file() and p.relative_to(oldw).parts[:1]!=('served',) and p.relative_to(oldw).as_posix()!='manifest.json':need(ok not in p.read_bytes() and nk not in p.read_bytes())
     for p,e in d.items():
         b=local_file(oldw/'served',p[1:]).read_bytes();need(nk not in b)
         if ok in b:
@@ -213,7 +213,14 @@ def run_main(c,step,args):
     if step=='commit_state':
         need(j['phase']=='commit_state' and activew()==nw and H(K.read_bytes())==cand['key_sha']);proof_gateway(g,t['candidate_api']);need(Path(c['api_link']).resolve(strict=True)==Path(t['candidate_api']).resolve(strict=True));emit({'generation_state_exact'});return
     if step=='retain':
-        proof_gateway(g,t['candidate_api']);proof_gateway(oldg,t['old_api']);emit({'old_stack_retained','candidate_retained'});return
+        proof_gateway(oldg,t['old_api'])
+        if j['phase']=='rolled_back':
+            # A failed candidate may have stopped itself; retain its immutable
+            # artifacts/registry for inspection, not a claim its socket is healthy.
+            for f,k in [('normal_config','normal_sha'),('front_config','front_sha'),('gate_launcher','gate_sha'),('key_backup','key_sha')]:need(sha_file(regular(cm[f]))==cm[k])
+            need(H(manifest(nw)[0])==cand['web_sha']);rr(g)
+        else:proof_gateway(g,t['candidate_api'])
+        emit({'old_stack_retained','candidate_retained'});return
     raise ValueError('unknown hook')
 
 def main():
