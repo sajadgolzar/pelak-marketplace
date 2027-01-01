@@ -9,6 +9,14 @@ test('the introduction link lives in the drawer and its early fallback, not the 
  assert.equal((fallback.match(/href="\/about\/"/g)||[]).length,1);
  assert.match(index,/\['درباره پلاک','about'\]/);
 });
+test('advanced vehicle search is removed only from the drawer, preserving the actual vehicle search',()=>{
+ const title='جست‌وجوی پیشرفته';
+ assert.ok(!index.includes(",['"+title+"','search']"));
+ assert.ok(!index.includes(",'"+title+"'"));
+ assert.match(index,/class="pv-shortcut" data-pelak-view="search"/);
+ assert.match(index,/id="searchBtn"/);
+ assert.match(index,/id="engineSearchUnit"/);
+});
 test('new service descriptions state actual availability and retain about-page SEO',()=>{
  assert.match(about,/rel="canonical" href="https:\/\/pelakauto\.ir\/about\/"/);
  assert.match(about,/"@type":"AboutPage"/);

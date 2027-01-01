@@ -9,7 +9,7 @@ try{for(const width of [320,390,1280]){
  await p.route('**/*',r=>new URL(r.request().url()).origin===origin?r.continue():r.abort());
  await p.goto(origin+'/early-menu',{waitUntil:'domcontentloaded'});
  await p.locator('#pelakMenuTrigger').click();
- const fallback=p.locator('#pelakMenuFallback a[href="/about/"]');await fallback.waitFor();assert.equal(await fallback.count(),1);
+ const fallback=p.locator('#pelakMenuFallback a[href="/about/"]');await fallback.waitFor();assert.equal(await fallback.count(),1);assert.equal(await p.locator('#pelakMenuFallback').getByText('جست‌وجوی پیشرفته',{exact:true}).count(),0);
  await fallback.click();await p.waitForURL('**/about/');
  assert.equal(await p.locator('h1').innerText(),'پلاک چیست؟');
  await p.locator('.service-grid').scrollIntoViewIfNeeded();
@@ -21,7 +21,7 @@ try{for(const width of [320,390,1280]){
  await p.locator('#pelakMenuItems a[data-target=about]').waitFor({state:'attached'});
  assert.equal(await p.locator('#pelakIntroLink').count(),0);
  await p.locator('#pelakMenuTrigger').click();const about=p.locator('#pelakMenuItems a[data-target=about]');if(!await about.isVisible())await p.locator('#pelakMenuItems > .pelak-menu-group-title[data-pelak-menu-group=services]').click();await about.waitFor();
- assert.equal(await about.getAttribute('href'),'/about/');assert.equal(await p.locator('#pelakMenuItems a[href="/about/"]').count(),1);
+ assert.equal(await about.getAttribute('href'),'/about/');assert.equal(await p.locator('#pelakMenuItems a[href="/about/"]').count(),1);assert.equal(await p.locator('#pelakMenuItems').getByText('جست‌وجوی پیشرفته',{exact:true}).count(),0);assert.equal(await p.locator('#searchBtn').count(),1);assert.equal(await p.locator('#engineSearchUnit').count(),1);
  if(process.env.PELAK_PREVIEW_DIR)await p.screenshot({path:process.env.PELAK_PREVIEW_DIR+'/about-menu-'+width+'.png'});
  await about.click();await p.waitForURL('**/about/');
  console.log(JSON.stringify({engine,width,earlyMenu:true,hydratedMenu:true,...layout}));await ctx.close();
