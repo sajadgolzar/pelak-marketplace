@@ -39,10 +39,12 @@ def atomic_link(p,target,expected):
  finally:
   if tmp.is_symlink():tmp.unlink()
  assert resolved_link(p)==str(pathlib.Path(target).resolve(strict=True))
-def anon(path):
- b=pathlib.Path(path).read_bytes();t=b.decode().strip();assert re.fullmatch(r'[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+',t)
+def anon_claims(t):
+ assert re.fullmatch(r'[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+\.[A-Za-z0-9_-]+',t)
  x=t.split('.')[1];c=json.loads(base64.urlsafe_b64decode(x+'='*(-len(x)%4)));assert c.get('role')=='anon' and type(c.get('exp')) is int
- return b,c
+ return c
+def anon(path):
+ b=pathlib.Path(path).read_bytes();return b,anon_claims(b.decode().strip())
 def hash64(v):assert isinstance(v,str) and re.fullmatch(r'[a-f0-9]{64}',v);return v
 C=load(os.environ['PELAK_RENEWAL_ADAPTER_CONFIG'])
 assert set(C)=={'api_link','web_link','key_file','registry_dir','hooks'}
@@ -72,6 +74,20 @@ def manifest(g):
  for f,h in [('normal_config','normal_sha'),('front_config','front_sha'),('gate_launcher','gate_sha'),('key_backup','key_sha')]:
   p=private(m[f]) if f=='key_backup' else runtime_file(m[f]);assert digest(p)==hash64(m[h])
  assert pathlib.Path(m['api_target']).is_socket()
+ # Verify the active three anchors and overlap expiry against the registry key,
+ # rather than accepting yesterday's generation metadata as authority.
+ key,c=anon(m['key_backup']);key=key.decode().strip()
+ previous=set()
+ for field,indexes in [('normal_config',(0,1)),('front_config',(1,))]:
+  cfg=json.loads(pathlib.Path(m[field]).read_text())
+  for ix in indexes:
+   lua=cfg['static_resources']['listeners'][ix]['filter_chains'][0]['filters'][0]['typed_config']['http_filters'][2]['typed_config']['default_source_code']['inline_string']
+   l=lua.splitlines();assert len(l)>=4 and l[0]=='local anon = "'+key+'"'
+   pm=re.fullmatch(r'local previous_anon = "([A-Za-z0-9_.-]+)"',l[1]);em=re.fullmatch(r'local previous_expires = ([0-9]+)',l[2]);assert pm and em
+   pc=anon_claims(pm.group(1));assert pc['exp']==int(em.group(1))==m['previous_expires'] and pm.group(1)!=key and pc['exp']<c['exp']
+   assert all(pc.get(k)==c.get(k) for k in ('iss','aud','role')) and re.search(r'os\.time\(\)\s*<\s*previous_expires','\n'.join(l[3:]))
+   previous.add(hashlib.sha256(pm.group(1).encode()).hexdigest())
+ assert len(previous)==1
  return m
 def live_manifest(api):
  found=[]

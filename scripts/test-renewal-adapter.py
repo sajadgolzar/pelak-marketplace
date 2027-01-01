@@ -36,7 +36,10 @@ for fail in ('','verify_private','verify_public'):
    sock=d/(g+'.sock')
    if HAS_SOCKET:s=socket.socket(socket.AF_UNIX);s.bind(str(sock));sk.append(s)
    else:write(sock,'synthetic socket placeholder')
-   k=write(d/(g+'.jwt'),keys[g]);n=write(d/(g+'-normal'),g);f=write(d/(g+'-front'),g);gt=write(d/(g+'-gate'),g)
+   k=write(d/(g+'.jwt'),keys[g]);prev=key(now-100) if g=='old' else keys['old'];pexp=now-100 if g=='old' else now+7200
+   lua=f'local anon = "{keys[g]}"\nlocal previous_anon = "{prev}"\nlocal previous_expires = {pexp}\nlocal function allowed_anon(k) return k==anon or (os.time()<previous_expires and k==previous_anon) end'
+   l={'filter_chains':[{'filters':[{'typed_config':{'http_filters':[{}, {}, {'typed_config':{'default_source_code':{'inline_string':lua}}}]}}]}]}
+   n=write(d/(g+'-normal'),json.dumps({'static_resources':{'listeners':[l,l]}}));f=write(d/(g+'-front'),json.dumps({'static_resources':{'listeners':[{},l]}}));gt=write(d/(g+'-gate'),g)
    m={'generation':g,'api_target':str(sock),'normal_config':str(n),'front_config':str(f),'gate_launcher':str(gt),'key_backup':str(k),'previous_expires':now-100 if g=='old' else now+7200,'normal_sha':digest(n),'front_sha':digest(f),'gate_sha':digest(gt),'key_sha':digest(k)}
    write(reg/(g+'.json'),json.dumps(m))
   api=d/'api-link';api.symlink_to(d/'old.sock');web=d/'web-link';web.symlink_to(d/'old-web');K=write(d/'current-key',keys['old'])
