@@ -18,10 +18,10 @@ test('one crawlable cover is in the first HTML; share metadata uses the same siz
  assert.equal(calls,1);
  const page=await out.text();
  assert.equal(out.status,200);
- assert.equal((page.match(/<img\b/g)||[]).length,2);
+ assert.equal((page.match(/<img\b/g)||[]).length,1);
  assert.ok(page.includes('cover?photo=2'));
- assert.ok(page.includes('loading="lazy"'));
- assert.ok(page.includes('src="/ads/'+id+'/cover"'));
+ assert.ok(!page.includes('loading="lazy"'));
+ assert.ok(page.includes('data-pelak-original-src="/ads/'+id+'/cover"'));assert.ok(page.includes('src="/ads/'+id+'/cover?relay=1&amp;preview=640&amp;card=1"'));
  assert.ok(page.includes('alt="عکس تویوتا پرادو &lt;script&gt;'));
  assert.ok(page.includes('property="og:image" content="https://pelakauto.ir/ads/'+id+'/cover"'));
  assert.ok(!page.includes('other.jpg'));
