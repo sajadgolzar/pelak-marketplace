@@ -1,0 +1,57 @@
+name: PELAK analytics v3 synthetic acceptance QA
+on:
+  pull_request:
+    paths:
+      - 'pelak-analytics.js'
+      - 'pelak-metrics-v3*.js'
+      - 'tests/pelak-metrics-v3*'
+      - 'staging/metrics-v3/**'
+      - 'supabase/migrations/2026123100*.sql'
+      - '.github/workflows/pelak-metrics-v3-private-qa.yml'
+permissions:
+  contents: read
+concurrency:
+  group: analytics-synthetic-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+jobs:
+  native-pg:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+      - name: Synthetic isolated PostgreSQL 17.6
+        shell: bash
+        run: |
+          set -Eeuo pipefail
+          qa="pelak-metrics-fixture-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          trap 'docker rm -f "$qa" >/dev/null 2>&1 || true' EXIT
+          docker run --rm -d --name "$qa" --network none -e POSTGRES_HOST_AUTH_METHOD=trust postgres:17.6 -c work_mem=8MB -c shared_buffers=64MB
+          for i in $(seq 1 60); do
+            if docker exec "$qa" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then break; fi
+            sleep 1
+          done
+          [[ "$(docker inspect --format '{{.HostConfig.NetworkMode}}' "$qa")" == none ]]
+          for f in staging/metrics-v3/fixture.sql supabase/migrations/20261231000000_pelak_metrics_v3.sql supabase/migrations/20261231000100_pelak_metrics_v3_ingest_cap.sql supabase/migrations/20261231000200_pelak_metrics_v3_prune_bounded.sql staging/metrics-v3/post-migration-acl.sql staging/metrics-v3/native-single-qa.sql staging/metrics-v3/drilldown-qa.sql staging/metrics-v3/optimizer-regression.sql; do
+            docker exec -i "$qa" psql -X -U postgres -d postgres -v ON_ERROR_STOP=1 < "$f"
+          done
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.pull_request.base.sha }}
+          path: analytics-fixture-baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-audit playwright@1.62.1
+      - run: npx playwright install --with-deps chromium
+      - run: node --test tests/pelak-metrics-v3*.test.*
+      - run: |
+          node tests/pelak-metrics-v3-drilldown.e2e.cjs
+          node tests/pelak-metrics-v3-real-contract.e2e.cjs
+          node tests/pelak-metrics-v3-standalone.e2e.cjs
+          node tests/pelak-metrics-v3.e2e.cjs
+          PELAK_COMBINED_BASELINE="$GITHUB_WORKSPACE/analytics-fixture-baseline" node tests/pelak-metrics-v3-combined.e2e.cjs

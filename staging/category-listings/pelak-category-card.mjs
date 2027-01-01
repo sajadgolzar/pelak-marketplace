@@ -236,7 +236,8 @@ export function createCategoryCard(row,{db,category=row.category,store=false,onO
   card.__pelakReleaseCategorySocial=()=>{window.removeEventListener('pelak:category-social-ready',bindSocial);settleSocial();social?.dispose?.();};
  }
 
- return {node:card,dispose(){closed=true;pointCleanup?.();card.__pelakReleaseCategorySocial?.();gallery?.dispose();coverSources.delete(card);discardPoster();window.removeEventListener('pelak:category-safety-ready',enableReport);}};
+ if(!full)window.PelakMetricsV3?.observe(card,row,store?'storefront':category==='auto'?'vehicle':'category');
+ return {node:card,dispose(){window.PelakMetricsV3?.unobserve(card);closed=true;pointCleanup?.();card.__pelakReleaseCategorySocial?.();gallery?.dispose();coverSources.delete(card);discardPoster();window.removeEventListener('pelak:category-safety-ready',enableReport);}};
 }
 
 let opened=null;
@@ -251,6 +252,6 @@ export function openCategoryDetail(row,{db,sourceCard=null}={}){
  dialog.append(head,card.node);document.body.append(dialog);opened=dialog;
  dialog.addEventListener('close',()=>{card.dispose();dialog.remove();if(opened===dialog)opened=null;if(prior?.isConnected)prior.focus();},{once:true});
  dialog.addEventListener('click',e=>{if(e.target===dialog){const r=dialog.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)dialog.close();}});
- dialog.showModal();close.focus();
+ dialog.showModal();close.focus();window.PelakMetricsV3?.detail(row,row.category==='auto'?'vehicle':'category');
  return ()=>{if(dialog.open)dialog.close();};
 }

@@ -1,3 +1,4 @@
+import '../../pelak-metrics-v3-tracker.js';
 import {mountCompactCategory} from './pelak-compact-browse.mjs';
 import {mountStorefrontStrip} from './pelak-storefront-strip.mjs';
 import {hookCategorySocialModeration} from "./pelak-category-social.mjs";
@@ -19,14 +20,14 @@ async function backendReady(db,previewPage=null,{requireStorefront=true}={}){
  const checks=await Promise.all(requireStorefront?[catalog,db.rpc('pelak_search_storefronts_v1',{p_category:'business',p_limit:1})]:[catalog]);
  return !checks.some(r=>r.error||!Array.isArray(r.data));
 }
-export async function activateHome(db){if(!db?.auth?.getUser)return null;checkSafety(db);hookReportQueue(db);hookCategorySocialModeration(db);try{
+export async function activateHome(db){if(!db?.auth?.getUser)return null;window.PelakMetricsV3?.attachClient(db);checkSafety(db);hookReportQueue(db);hookCategorySocialModeration(db);try{
  const early=window.pelakStartedAllFeed;window.pelakStartedAllFeed=null;
  const initialPage=document.documentElement.classList.contains('pelak-home-all-pending')&&new URLSearchParams(location.search).get('pelakCategory')!=='vehicles'?beginAllFirstPage(db,{capabilities:{...baseCapabilities,public:[...baseCapabilities.public,'property']},location:window.PelakLocation?.get()??{},early}):null;
  if(!initialPage)early?.cancel?.();
  const [ready,capabilities]=await Promise.all([backendReady(db,initialPage,{requireStorefront:!initialPage}),propertyCapabilities(db,initialPage?.verified,initialPage?.property)]);if(!ready)return null;return attachPelakCategoryHome({db,capabilities,initialPage});
 }catch{return null;}}
 export async function activateStandalone(root,db,path){
- if(!root||!db?.auth?.getUser)return;mountStandaloneCategoryShell(root.ownerDocument,path);checkSafety(db);
+ if(!root||!db?.auth?.getUser)return;window.PelakMetricsV3?.attachClient(db);mountStandaloneCategoryShell(root.ownerDocument,path);checkSafety(db);
  const status=root.querySelector('[data-loading]'),params=new URLSearchParams(location.search);let sharedFocus=path==='/all/'?params.get('focus'):null;let stop=null,compactStop=null,stripStop=null,owner=false,capabilities=baseCapabilities;
  const strip=root.ownerDocument.createElement('section');strip.className='pelak-real-category-banner';root.before(strip);
  const showStrip=(kind,location)=>{stripStop?.();stripStop=mountStorefrontStrip(strip,db,{kind,location,onOpen:(k,id)=>{params.set('store',id);params.set('mode','stores');if(path==='/services/'||path==='/businesses/'||path==='/parts/')params.set('section',k);browse();}});};
