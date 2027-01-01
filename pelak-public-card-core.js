@@ -161,7 +161,7 @@ function pump(){while(warming<1&&warmQueue.length&&!visiblePending.size){const j
 /** Move the already-decoded public detail gallery into a modal. No new signer,
  * request, photo copy, or index is created; closing restores the same DOM. */
 let activeFullscreen=null;
-function mountFullscreen({media,visible,image,loaded,step,feedback,anticipate,disposeGallery,ensurePending}){
+function mountFullscreen({media,visible,image,loaded,step,feedback,anticipate,disposeGallery,ensurePending,ensureOriginal=()=>{},cancelOriginal=()=>{}}){
  const doc=media.ownerDocument,win=doc.defaultView,history=win.history;
  let dialog=null,anchor=null,closeButton=null,observer=null,historyToken=null,historyPending=false,historyTimer=0,dead=false,oldOverflow=null;
  let pointers=new Map(),gesture=null,pinch=null,scale=1,panX=0,panY=0,wasMulti=false;
@@ -192,8 +192,8 @@ dialog.pelak-photo-viewer .pelak-photo-zoomed{cursor:move!important}
  }
  const bounds=()=>{const r=media.getBoundingClientRect();return {x:r.width*(scale-1)/2,y:r.height*(scale-1)/2};};
  const clamp=(n,m)=>Math.max(-m,Math.min(m,n));
- function applyZoom(){const b=bounds();panX=clamp(panX,b.x);panY=clamp(panY,b.y);media.classList.toggle('pelak-photo-zoomed',scale>1.001);media.style.setProperty('--pelak-fs-scale',String(scale));media.style.setProperty('--pelak-fs-x',panX+'px');media.style.setProperty('--pelak-fs-y',panY+'px');}
- function resetZoom(){scale=1;panX=panY=0;media.classList.remove('pelak-photo-zoomed');for(const k of ['--pelak-fs-scale','--pelak-fs-x','--pelak-fs-y'])media.style.removeProperty(k);}
+ function applyZoom(){if(scale>1.001)ensureOriginal();const b=bounds();panX=clamp(panX,b.x);panY=clamp(panY,b.y);media.classList.toggle('pelak-photo-zoomed',scale>1.001);media.style.setProperty('--pelak-fs-scale',String(scale));media.style.setProperty('--pelak-fs-x',panX+'px');media.style.setProperty('--pelak-fs-y',panY+'px');}
+ function resetZoom(){cancelOriginal();scale=1;panX=panY=0;media.classList.remove('pelak-photo-zoomed');for(const k of ['--pelak-fs-scale','--pelak-fs-x','--pelak-fs-y'])media.style.removeProperty(k);}
  function zoom(next){feedback(0);scale=Math.max(1,Math.min(4,next));if(scale<=1)resetZoom();else applyZoom();}
  function points(){return [...pointers.values()];}
  function pair(){const [a,b]=points();return b?{d:Math.max(1,Math.hypot(a.x-b.x,a.y-b.y)),x:(a.x+b.x)/2,y:(a.y+b.y)/2}:null;}
@@ -254,17 +254,22 @@ dialog.pelak-photo-viewer .pelak-photo-zoomed{cursor:move!important}
  return {frameChanged(){if(dialog)resetZoom();},close:requestClose,dispose(){dead=true;requestClose(false);media.removeEventListener('click',onClick);media.removeEventListener('keydown',onKey);for(const [k,f] of tapEvents)media.removeEventListener(k,f,true);}};
 }
 
-function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>waitVisibleCover(media),initialPriority='auto',warm=true,adoptInitial=false,primeOriginals=false}){
+function mountGallery({media,paths,signer,full=false,prime=false,visible=()=>connected(media),image=null,makeImage,counter,retry,onPaint=()=>{},onLoading=()=>{},onError=()=>{},onStart=()=>{},onDispose=()=>{},onAuthChanged=()=>{},waitForTransfer=()=>waitVisibleCover(media),initialPriority='auto',warm=true,adoptInitial=false,primeOriginals=false,initialOriginal=true}){
  if(galleries.has(media))return galleries.get(media);
  let dead=false,seq=0,current=0,displayed=-1,view=false,started=false,firstObserver,viewObserver,loadedScope=null,lastUser=0,clock=0,signAhead=null,gestureBound=false,initialAvailable=adoptInitial&&!!image;
  const entries=new Map();const doc=media.ownerDocument,win=doc.defaultView;
  function initialPending(on){if(full||!paths.length)return;media.classList.toggle('pelak-initial-photo-pending',on);if(on)media.setAttribute('aria-busy','true');else media.removeAttribute('aria-busy');}
  if(!full&&paths.length){installStyle(doc);initialPending(true);}
-let drag=null,coverRetry=false,queuedStep=0,waiting=null,wave=null,pendingDirection=0,fullscreenViewer=null;
+let drag=null,coverRetry=false,queuedStep=0,waiting=null,wave=null,pendingDirection=0,fullscreenViewer=null,upgrade=null;
  const reduced=()=>win.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
  const wrap=i=>(i+paths.length)%paths.length;
  const active=()=>!dead&&connected(media)&&visible();const inView=()=>viewObserver?view:viewport(media);
- const opts=()=>previewOptions({full,connection:win.navigator?.connection,devicePixelRatio:win.devicePixelRatio});
+ // Public full details use the already supported strict display-resolution
+ // relay. Private/unsupported galleries retain their original path.
+ const connection=win.navigator?.connection,compactLink=connection?.saveData||['slow-2g','2g','3g'].includes(connection?.effectiveType)||Number.isFinite(connection?.downlink)&&connection.downlink<2;
+ const detailOptions={transform:{width:compactLink?480:640,height:compactLink?480:640,quality:68,resize:'contain'}};
+ const detailPreview=Boolean(full&&paths.length&&signer.relay?.(paths[0],detailOptions)),displayOriginal=full&&!detailPreview;
+ const opts=()=>detailPreview?detailOptions:previewOptions({full,connection:win.navigator?.connection,devicePixelRatio:win.devicePixelRatio});
  const scope=()=>signer.scope();
  // The directional edge follows the finger even before the next image exists.
  // The wait wave never substitutes a blank or fake image, and animates only during an actual request.
@@ -288,13 +293,38 @@ let drag=null,coverRetry=false,queuedStep=0,waiting=null,wave=null,pendingDirect
  function clearWait(){if(waiting)waiting.hidden=true;pendingDirection=0;media.removeAttribute('aria-busy');hideWave();}
 
  const valid=e=>e&&e.scope!==null&&scope()===e.scope&&Date.now()-e.time<120000;
- function evict(i){const e=entries.get(i);if(!e)return;if(drag?.neighbor===e.img)feedback(0);prepared.delete(e);entries.delete(i);e.cancel=true;e.cancelTransfer?.();if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;}
+ // Full-size bytes are requested only by deliberate fullscreen zoom, not
+ // initial rendering or neighbor prefetch. Keep the display frame visible.
+ function cancelOriginal(){const job=upgrade;if(!job)return;upgrade=null;job.cancelled=true;job.cancelTransfer?.();}
+ async function ensureOriginal(){
+  if(!detailPreview||displayed<0||!active()||!image?.naturalWidth)return;
+  const i=displayed,entry=entries.get(i),before=image,identity=scope();if(!entry||entry.original||upgrade)return;
+  const job={i,entry,before,cancelled:false};upgrade=job;
+  const live=()=>upgrade===job&&!job.cancelled&&active()&&displayed===i&&image===before&&entries.get(i)===entry&&(identity===null||scope()===identity);
+  const bounded=(task,ms)=>new Promise((resolve,reject)=>{const t=setTimeout(()=>reject(Error('image timeout')),ms);Promise.resolve(task).then(v=>{clearTimeout(t);resolve(v);},e=>{clearTimeout(t);reject(e);});});
+  try{
+   let url;
+   try{url=await bounded(signer.sign(paths[i],undefined),5000);}catch{if(live())url=signer.relay?.(paths[i]);}
+   if(!url||!live())return;
+   const im=makeImage?makeImage():doc.createElement('img');im.loading='eager';im.decoding='async';im.draggable=false;im.fetchPriority='high';
+   await new Promise((resolve,reject)=>{let done=false;const finish=ok=>{if(done)return;done=true;clearTimeout(t);im.onload=im.onerror=null;if(ok)resolve();else{im.removeAttribute('src');reject(Error('original unavailable'));}};const t=setTimeout(()=>finish(false),12000);job.cancelTransfer=()=>finish(false);im.onload=()=>finish(true);im.onerror=()=>finish(false);im.src=url;if(im.complete&&im.naturalWidth)finish(true);});
+   if(im.decode)try{await bounded(im.decode(),2000);}catch{}
+   if(!live()||!im.naturalWidth)return;
+   im.alt=before.alt;im.hidden=false;for(const key of ['pelakLoadedPhoto','pelakFrame'])im.dataset[key]=before.dataset[key];im.dataset.pelakOriginal='1';
+   before.replaceWith(im);image=im;revokeEntry(entry);entry.img=im;entry.original=true;
+  }catch{/* Preview remains usable when original is unavailable. */}
+  // Do not repeat a failed original on every pinch event. Close/reset or a
+  // new frame releases this attempt and permits a fresh explicit zoom.
+ }
+ function cancelOtherPending(target){if(detailPreview)for(const [j,e] of entries)if(j!==displayed&&j!==target&&!e.ready)evict(j);}
+ function revokeEntry(e){if(e?.objectURL){win.URL?.revokeObjectURL(e.objectURL);e.objectURL=null;}}
+ function evict(i){const e=entries.get(i);if(!e)return;if(drag?.neighbor===e.img)feedback(0);prepared.delete(e);entries.delete(i);e.cancel=true;e.cancelTransfer?.();revokeEntry(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;}
  function trim(){for(const [i,e] of entries)if(i!==displayed&&i!==current)evict(i);}
  function clearWarm(){clock++;for(const i of [...entries.keys()])if(i!==displayed&&i!==current)evict(i);}
  function build(i,priority,force=false,speculative=false){
   let e=entries.get(i);if(!force&&valid(e)){e.priority=priority;if(e.img)e.img.fetchPriority=priority;return e;}
   if(e)evict(i);
-  e={scope:scope(),time:Date.now(),img:null,cancel:false,priority,relayAttempted:false,speculative};entries.set(i,e);
+  e={scope:scope(),time:Date.now(),img:null,cancel:false,priority,relayAttempted:false,speculative,original:false};entries.set(i,e);
   e.evict=()=>{if(entries.get(i)===e&&i!==displayed&&i!==current)evict(i);};
   const bounded=(task,ms)=>new Promise((resolve,reject)=>{const timer=setTimeout(()=>reject(Error('image connection timeout')),ms);Promise.resolve(task).then(v=>{clearTimeout(timer);resolve(v);},err=>{clearTimeout(timer);reject(err);});});
   const fetchImage=async(original,useRelay=false)=>{
@@ -302,33 +332,45 @@ let drag=null,coverRetry=false,queuedStep=0,waiting=null,wave=null,pendingDirect
    try{const signature=useRelay?Promise.resolve(signer.relay?.(paths[i],o)):signer.sign(paths[i],o,force),earlyImage=useRelay?signer.takeEarlyRelay?.(paths[i],o,signer.relay?.(paths[i],o)):signer.takeEarlyImage?.(paths[i],o);url=await (signer.relay?.(paths[i])?bounded(signature,5000):signature);if(!url)throw Error('photo unavailable');if(e.cancel||!active()||e.scope!==null&&e.scope!==scope())throw Error('gallery inactive');
     if(i===0&&e.priority!=='high')await waitForTransfer();
     if(e.cancel||!active())throw Error('gallery inactive');
-    if(earlyImage){try{const warmed=await (signer.relay?.(paths[i])?bounded(earlyImage,useRelay?8000:6000):earlyImage);if(warmed?.naturalWidth&&warmed.src===new URL(url,doc.baseURI).href&&!e.cancel&&active()&&(e.scope===null||e.scope===scope())){e.img=warmed;return warmed;}}catch(err){if(!e.cancel&&active()&&e.priority==='high'&&i===current&&signer.relay?.(paths[i]))throw err;}}
-    const candidate=makeImage?makeImage():doc.createElement('img');e.img=candidate;candidate.loading='eager';candidate.decoding='async';candidate.draggable=false;candidate.fetchPriority=e.priority;
-    await new Promise((resolve,reject)=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);candidate.onload=candidate.onerror=null;if(ok)resolve();else{candidate.removeAttribute('src');reject(Error('image load'));}};const timer=signer.relay?.(paths[i])?setTimeout(()=>finish(false),useRelay?(original?12000:8000):6000):null;candidate.onload=()=>finish(true);candidate.onerror=()=>finish(false);if(speculative)e.cancelTransfer=()=>finish(false);candidate.src=url;if(candidate.complete&&candidate.naturalWidth)finish(true);});
+    if(earlyImage){try{const warmed=await (signer.relay?.(paths[i])?bounded(earlyImage,useRelay?8000:6000):earlyImage);if(warmed?.naturalWidth&&warmed.src===new URL(url,doc.baseURI).href&&!e.cancel&&active()&&(e.scope===null||e.scope===scope())){e.img=warmed;e.original=original;return warmed;}}catch(err){if(!e.cancel&&active()&&e.priority==='high'&&i===current&&signer.relay?.(paths[i]))throw err;}}
+    let loadURL=url;
+    // For same-origin authorized detail variants, abort the actual HTTP
+    // transfer on rapid opposite swipes/disposal (detached <img> cancellation
+    // is not reliable). The strict server relay already caps public bytes.
+    if(detailPreview&&!original&&useRelay&&win.fetch&&win.AbortController&&win.URL?.createObjectURL&&new URL(url,doc.baseURI).origin===win.location.origin){
+     const control=new win.AbortController(),timer=setTimeout(()=>control.abort(),8000);e.cancelTransfer=()=>control.abort();
+     try{const response=await win.fetch(url,{signal:control.signal,credentials:'omit',cache:'no-store'});
+      const type=(response.headers.get('content-type')||'').split(';')[0].toLowerCase();if(!response.ok||!['image/jpeg','image/png','image/webp','image/avif'].includes(type)||Number(response.headers.get('content-length'))>512*1024)throw Error('preview unavailable');
+      let blob;if(response.body?.getReader){const reader=response.body.getReader(),chunks=[];let size=0;try{for(;;){const {done,value}=await reader.read();if(done)break;size+=value.byteLength;if(size>512*1024){await reader.cancel();throw Error('preview too large');}chunks.push(value);}}finally{reader.releaseLock();}blob=new win.Blob(chunks,{type});}else blob=await response.blob();
+      if(!blob.size||blob.size>512*1024||e.cancel||!active())throw Error('preview unavailable');e.objectURL=win.URL.createObjectURL(blob);loadURL=e.objectURL;
+     }finally{clearTimeout(timer);}
+    }
+    const candidate=makeImage?makeImage():doc.createElement('img');e.img=candidate;if(detailPreview&&!original)candidate.dataset.pelakDisplayPreview='1';candidate.loading='eager';candidate.decoding='async';candidate.draggable=false;candidate.fetchPriority=e.priority;
+    await new Promise((resolve,reject)=>{let settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);candidate.onload=candidate.onerror=null;if(ok)resolve();else{candidate.removeAttribute('src');reject(Error('image load'));}};const timer=signer.relay?.(paths[i])?setTimeout(()=>finish(false),useRelay?(original?12000:8000):6000):null;candidate.onload=()=>finish(true);candidate.onerror=()=>finish(false);if(speculative||detailPreview)e.cancelTransfer=()=>finish(false);candidate.src=loadURL;if(candidate.complete&&candidate.naturalWidth)finish(true);});
     if(candidate.decode)try{const decoding=candidate.decode();await (signer.relay?.(paths[i])?bounded(decoding,2000):decoding);}catch{if(!candidate.naturalWidth)throw Error('image decode');}
     if(e.cancel||!active()||e.scope!==null&&e.scope!==scope()||!candidate.naturalWidth)throw Error('gallery inactive');
-    return candidate;
-   }catch(err){if(!e.cancel&&active())signer.invalidate(paths[i],o);if(!e.cancel&&active()){if(!useRelay&&!e.relayAttempted&&e.priority==='high'&&i===current&&signer.relay?.(paths[i])){e.relayAttempted=true;try{return await fetchImage(original,true);}catch{}}if(!original&&!useRelay&&e.priority==='high'&&i===current)return fetchImage(true);}throw err;}
+    e.original=original;return candidate;
+   }catch(err){revokeEntry(e);if(!e.cancel&&active())signer.invalidate(paths[i],o);if(!e.cancel&&active()){if(!useRelay&&!e.relayAttempted&&e.priority==='high'&&i===current&&signer.relay?.(paths[i])){e.relayAttempted=true;try{return await fetchImage(original,true);}catch{}}if(!original&&!useRelay&&e.priority==='high'&&i===current)return fetchImage(true);}throw err;}
   };
   if(initialAvailable&&i===0&&!force&&image?.getAttribute('src')){
-   initialAvailable=false;e.img=image;
-   e.task=new Promise((resolve,reject)=>{let timer=null,settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);image.removeEventListener('load',loaded);image.removeEventListener('error',failed);if(ok)resolve(image);else reject(Error('cover unavailable'));};const loaded=()=>finish(true),failed=()=>finish(false);if(image.complete){finish(Boolean(image.naturalWidth));return;}image.addEventListener('load',loaded,{once:true});image.addEventListener('error',failed,{once:true});if(signer.relay?.(paths[i]))timer=setTimeout(failed,6000);}).then(async im=>{if(im.decode)try{const decoding=im.decode();await (signer.relay?.(paths[i])?bounded(decoding,2000):decoding);}catch{}if(!im.naturalWidth)throw Error('cover unavailable');return im;}).catch(()=>{if(!e.cancel&&active()&&!e.relayAttempted&&e.priority==='high'&&i===current&&signer.relay?.(paths[i])){e.relayAttempted=true;if(!image.naturalWidth)image.removeAttribute('src');return fetchImage(full,true).catch(()=>fetchImage(full));}return fetchImage(full);}).then(img=>{e.ready=true;return img;});
+   initialAvailable=false;e.img=image;e.original=initialOriginal;
+   e.task=new Promise((resolve,reject)=>{let timer=null,settled=false;const finish=ok=>{if(settled)return;settled=true;clearTimeout(timer);image.removeEventListener('load',loaded);image.removeEventListener('error',failed);if(ok)resolve(image);else reject(Error('cover unavailable'));};const loaded=()=>finish(true),failed=()=>finish(false);if(image.complete){finish(Boolean(image.naturalWidth));return;}image.addEventListener('load',loaded,{once:true});image.addEventListener('error',failed,{once:true});if(signer.relay?.(paths[i]))timer=setTimeout(failed,6000);}).then(async im=>{if(im.decode)try{const decoding=im.decode();await (signer.relay?.(paths[i])?bounded(decoding,2000):decoding);}catch{}if(!im.naturalWidth)throw Error('cover unavailable');return im;}).catch(()=>{if(!e.cancel&&active()&&!e.relayAttempted&&e.priority==='high'&&i===current&&signer.relay?.(paths[i])){e.relayAttempted=true;if(!image.naturalWidth)image.removeAttribute('src');return fetchImage(displayOriginal,true).catch(()=>fetchImage(displayOriginal));}return fetchImage(displayOriginal);}).then(img=>{e.ready=true;return img;});
   }else{
    // Begin with the existing public, revalidated bounded preview, not a series
    // of direct signing and transfer timeouts. Originals remain detail-only
    // except recovery from a genuine visible preview failure.
-   const firstRelay=!full&&!force&&!signer.hasDirectEarly?.(paths[i],opts())&&signer.relay?.(paths[i],opts());
+   const firstRelay=!displayOriginal&&(!force||detailPreview)&&!signer.hasDirectEarly?.(paths[i],opts())&&signer.relay?.(paths[i],opts());
    if(firstRelay){e.relayAttempted=true;e.task=fetchImage(false,true).catch(err=>{if(e.cancel||!active()||e.speculative&&!inView())throw err;return fetchImage(false);}).then(img=>{e.ready=true;return img;});}
-   else e.task=fetchImage(full).then(img=>{e.ready=true;return img;});
+   else e.task=fetchImage(displayOriginal).then(img=>{e.ready=true;return img;});
   }
   e.task.catch(()=>{if(entries.get(i)===e)evict(i);});
   return e;
  }
  function schedule(i){
   if(!active()||!warm||paths.length<2||!canWarm(media,inView())||scope()===null)return;
-  const next=wrap(i+1);if(valid(entries.get(next)))return;
+  const targets=[...new Set([wrap(i+1),...(detailPreview&&lookLimit(doc)?[wrap(i-1)]:[])])].filter(j=>!valid(entries.get(j)));if(!targets.length)return;
   const ticket=++clock;
-  if(warmQueue.length>=40)warmQueue.splice(0,warmQueue.length-39);warmQueue.push({valid:()=>active()&&ticket===clock&&displayed===i&&canWarm(media,inView()),work:async()=>{if(!active()||displayed!==i||ticket!==clock||!canWarm(media,inView()))return;const e=build(next,'low');reserve(e);await e.task;if(!e.cancel&&active()&&e.ready&&entries.get(next)===e&&next!==displayed)media.dataset.pelakPreparedFrame=String(next);}});
+  for(const next of targets){if(warmQueue.length>=40)warmQueue.splice(0,warmQueue.length-39);warmQueue.push({valid:()=>active()&&ticket===clock&&displayed===i&&canWarm(media,inView()),work:async()=>{if(!active()||displayed!==i||ticket!==clock||!canWarm(media,inView()))return;const e=build(next,'low');reserve(e);await e.task;if(!e.cancel&&active()&&e.ready&&entries.get(next)===e&&next!==displayed)media.dataset.pelakPreparedFrame=String(next);}});}
   pump();
  }
  function feedback(dx){
@@ -347,28 +389,28 @@ let drag=null,coverRetry=false,queuedStep=0,waiting=null,wave=null,pendingDirect
  }
  function paint(i,candidate,e,n,direction=0){
   if(!active()||n!==seq||e.cancel||e.scope!==null&&e.scope!==scope())return;
-  feedback(0);const old=displayed,oldEntry=entries.get(old);candidate.hidden=false;candidate.alt='عکس '+number(i+1)+' از '+number(paths.length)+' آگهی';
+  feedback(0);const old=displayed,oldEntry=entries.get(old);if(old!==i)cancelOriginal();candidate.hidden=false;candidate.alt='عکس '+number(i+1)+' از '+number(paths.length)+' آگهی';
   candidate.dataset.pelakLoadedPhoto=paths[i];candidate.dataset.pelakFrame=String(i);
   if(image?.parentNode===media&&image!==candidate)image.replaceWith(candidate);else if(!candidate.isConnected)media.prepend(candidate);
   image=candidate;displayed=i;loadedScope=e.scope;clearWait();releaseCover(media);if(i===0){coverDone(media);if(!full&&scope()!==null&&signer.relay?.(paths[0],opts()))decodedCover(media,Date.now()-e.time);}prepared.delete(e);if(media.dataset.pelakPreparedFrame===String(i))delete media.dataset.pelakPreparedFrame;paintGalleryDots(counter,i,paths.length);
   if(old>=0&&old!==i&&direction&&!reduced())showWave('settle',direction);
   if(retry)retry.hidden=true;initialPending(false);media.classList.remove('pelak-image-waiting');fullscreenViewer?.frameChanged();onPaint(candidate,i,old);
   // One previous frame (bounded globally) makes reverse swipe instant. No duplicate download.
-  if(oldEntry&&old!==i&&valid(oldEntry))reserve(oldEntry);
+  if(oldEntry&&old!==i&&valid(oldEntry)&&(!detailPreview||[wrap(i-1),wrap(i+1)].includes(old)))reserve(oldEntry);
   // Retain a recently viewed first frame within the same six-entry global prepared budget.
-  for(const [j] of entries)if(j!==0&&j!==i&&j!==old&&j!==wrap(i+1))evict(j);
+  for(const [j] of entries)if(detailPreview?![i,wrap(i-1),wrap(i+1)].includes(j):j!==0&&j!==i&&j!==old&&j!==wrap(i+1))evict(j);
   schedule(i);if(queuedStep){const delta=queuedStep;queuedStep=0;queueMicrotask(()=>step(delta));}
  }
  async function choose(next,force=false,manual=true,direction=0,speculative=false){
   if(!active()||!paths.length)return;
-  started=true;firstObserver?.disconnect();if(primeOriginals&&seq===0)signer.primeOriginals?.(paths);current=Math.max(0,Math.min(paths.length-1,next));const n=++seq,i=current;
-  if(manual){lastUser=Date.now();clock++;}
+  started=true;firstObserver?.disconnect();if(primeOriginals&&!detailPreview&&seq===0)signer.primeOriginals?.(paths);current=Math.max(0,Math.min(paths.length-1,next));const n=++seq,i=current;
+  if(manual){lastUser=Date.now();clock++;if(detailPreview){cancelOriginal();cancelOtherPending(i);}}
   if(retry)retry.hidden=true;
   const old=entries.get(i);
   // Cached decoded image is swapped synchronously, including its counter.
   if(!force&&valid(old)&&old.img?.complete&&old.img.naturalWidth&&old.ready){paint(i,old.img,old,n,direction);return;}
   if(displayed<0)initialPending(true);if(manual)setWait(i,direction);onLoading(i,displayed);if(displayed<0&&inView())visiblePending.add(media);const priority=manual||inView()||full?'high':initialPriority==='high'?'high':'low';const e=build(i,priority,force,speculative);if(i===0&&!full&&displayed<0)coverStart(media,speculative?cancelLook:null);
-  if(full&&paths.length>1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=wrap(i+1);if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
+  if(full&&!detailPreview&&paths.length>1&&scope()!==null&&canWarm(media,viewport(media))){const nextIndex=wrap(i+1);if(signAhead!==nextIndex){signAhead=nextIndex;void signer.sign(paths[nextIndex],undefined).catch(()=>{});}}
   try{const img=await e.task;e.ready=true;paint(i,img,e,n,direction);}catch{if(active()&&n===seq){queuedStep=0;clearWait();releaseCover(media);if(i===0)coverDone(media);if(e.speculative&&!inView()){started=false;return;}if(displayed<0)initialPending(false);if(retry)retry.hidden=false;onError(i,displayed);}}finally{if(i===0&&n===seq)coverDone(media);}
  }
  function anticipate(delta){
@@ -376,7 +418,7 @@ let drag=null,coverRetry=false,queuedStep=0,waiting=null,wave=null,pendingDirect
   const target=wrap(displayed+delta);if(valid(entries.get(target)))return;
   // A genuinely horizontal, threshold-sized gesture may start its intended photo
   // before finger-up. No second direction, preload for all cards, or extra network on Save-Data.
-  const e=build(target,'high');reserve(e);
+  cancelOtherPending(target);const e=build(target,'high');reserve(e);
  }
  function step(delta){if(paths.length<2)return;
   if(displayed<0){queuedStep=delta;setWait(current,delta);if(!entries.has(current))void choose(current,true,true);return;}
@@ -385,8 +427,8 @@ let drag=null,coverRetry=false,queuedStep=0,waiting=null,wave=null,pendingDirect
   if(next!==displayed)void choose(next,false,true,delta);
  }
  function cancelLook(){const e=entries.get(0);if(!e?.speculative||viewport(media)||displayed>=0)return;seq++;clock++;evict(0);started=false;releaseCover(media);coverDone(media);}
- function dispose(){if(dead)return;initialPending(false);fullscreenViewer?.dispose();coverDone(media);feedback(0);clearWait();queuedStep=0;dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
- function authChanged(){initialPending(false);fullscreenViewer?.close(false);coverDone(media);feedback(0);clearWait();queuedStep=0;coverRetry=false;seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);if(scope()!==null&&inView())void choose(current,false,false);}}
+ function dispose(){if(dead)return;cancelOriginal();initialPending(false);fullscreenViewer?.dispose();coverDone(media);feedback(0);clearWait();queuedStep=0;dead=true;seq++;clock++;releaseCover(media);firstObserver?.disconnect();viewObserver?.disconnect();for(const i of [...entries.keys()])evict(i);galleries.delete(media);gallerySet.delete(ctl);unsubscribe?.();onDispose();}
+ function authChanged(){cancelOriginal();initialPending(false);fullscreenViewer?.close(false);coverDone(media);feedback(0);clearWait();queuedStep=0;coverRetry=false;seq++;clock++;onAuthChanged();for(const i of [...entries.keys()])evict(i);loadedScope=null;displayed=-1;if(image){image.removeAttribute('src');image.hidden=true;}if(active()){releaseCover(media);if(retry)retry.hidden=false;onError(current,-1);if(scope()!==null&&inView())void choose(current,false,false);}}
  function updatePaths(next){if(!Array.isArray(next)||!next.length||next[0]!==paths[0]||dead)return false;paths.splice(0,paths.length,...next.slice(0,8));paintGalleryDots(counter,Math.max(0,displayed),paths.length);if(paths.length>1&&!gestureBound){bindGesture(media,step,feedback,anticipate);gestureBound=true;}if(displayed>=0)schedule(displayed);return true;}
  const ctl={choose,step,dispose,authChanged,updatePaths,scope:()=>loadedScope,loaded:()=>displayed,image:()=>image,cover(path){
   // Only a still-authorized decoded first frame from this active public gallery.
@@ -396,7 +438,7 @@ let drag=null,coverRetry=false,queuedStep=0,waiting=null,wave=null,pendingDirect
  if(retry)retry.onclick=()=>void choose(current,true,true);
  paintGalleryDots(counter,0,paths.length);
  if(paths.length>1){bindGesture(media,step,feedback,anticipate);gestureBound=true;}
- if(full&&paths.length)fullscreenViewer=mountFullscreen({media,visible,image:()=>image,loaded:()=>displayed,step,feedback,anticipate,disposeGallery:dispose,ensurePending:()=>{if(displayed<0&&started&&entries.has(current))setWait(current,0);}});
+ if(full&&paths.length)fullscreenViewer=mountFullscreen({media,visible,image:()=>image,loaded:()=>displayed,step,feedback,anticipate,disposeGallery:dispose,ensureOriginal,cancelOriginal,ensurePending:()=>{if(displayed<0&&started&&entries.has(current))setWait(current,0);}});
  const canLook=()=>!full&&!prime&&!started&&active()&&scope()!==null&&Boolean(signer.relay?.(paths[0],opts()))&&!signer.hasDirectEarly?.(paths[0],opts());
  function start(entry,speculative=false){if(started||!active()||!media.getClientRects().length||speculative&&!canLook())return false;started=true;view=viewport(media);if(image)image.fetchPriority=view?'high':'low';onStart(entry);void choose(0,false,false,0,speculative&&!view);return true;}
  if(paths.length){
