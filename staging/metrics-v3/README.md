@@ -1,0 +1,6 @@
+# Analytics v3 — private synthetic verification only
+Three exact source migrations are proposed as additive schema changes. This source PR does not authorize deployment. Do not run a broad migration command or apply to production automatically. Production activation requires explicitly approved encrypted backup/isolated restore, independently fenced three RPCs, scoped gate, ACL and safe frontend release.
+
+Local QA: create a **fresh disposable PostgreSQL 17.6** cluster with no public ports/network. As fixture superuser, run fixture.sql, then the three exact supabase/migrations/2026123100*.sql files in order, then post-migration-acl.sql, native-single-qa.sql, drilldown-qa.sql and optimizer-regression.sql. All fixture rows/users are invented. Never apply these staging files to operational DB or restore over an operational DB. No real production secrets needed.
+
+The original legacy count remains separate from new impressions and opened details. Native optimizer preaggregates the legacy visit stream once by day/listing to avoid a per-entity index scan on 100k data with generic plans, including duplicate and NULL-site semantics. Exact listing drilldown requires both kind/UUID; owner scope uses auth.uid, admin requires super_admin. No public private-table access, no historical fake backfill.

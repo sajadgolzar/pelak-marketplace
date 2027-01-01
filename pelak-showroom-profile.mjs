@@ -31,7 +31,7 @@ export function createVehicleStoreCard(row,{doc=document,avatarNode,avatarURL,on
  title.dir='auto';if(avatarNode)media.append(avatarNode);else{media.append(storefrontIcon(doc,'store'));if(https(avatarURL)){const img=el(doc,'img');img.alt='';img.loading='lazy';img.decoding='async';img.referrerPolicy='no-referrer';img.hidden=true;img.onload=()=>{img.hidden=false;};img.onerror=()=>img.remove();img.src=avatarURL;media.append(img);}}
  body.append(title,el(doc,'p','pelak-vehicle-store-trade',t[0]));if(row.city){place.append(storefrontIcon(doc,'pin'),doc.createTextNode(row.city));body.append(place);}body.append(count);if(row.verified===true)body.append(el(doc,'span','pelak-store-verified',t[3]));if(onOpen){open.type='button';open.onclick=onOpen;}else open.href='/?showroom='+encodeURIComponent(row.slug);
  shareBtn.type='button';shareBtn.setAttribute('aria-label',t[4]);shareBtn.title=t[4];shareBtn.append(storefrontIcon(doc,'share'));feedback.setAttribute('role','status');shareBtn.onclick=()=>void share(row,feedback);open.classList.add('pelak-category-open','pelak-short-open');shareBtn.className='pelak-store-share pelak-category-share';const bar=el(doc,'div','pelak-vehicle-store-social');bar.append(shareBtn,feedback);actions.append(open);if(globalThis.PelakPublicCard)globalThis.PelakPublicCard.assemble({card,media,body,actions,social:bar});else{actions.append(shareBtn,feedback);card.append(media,body,actions);}card.dataset.showroomSlug=row.slug;
- let disposed=false,social;card.__pelakDisposeStoreCard=()=>{disposed=true;social?.dispose?.();};if(db)queueMicrotask(()=>{if(!disposed&&card.isConnected)social=mountStorefrontCardSocial({db,kind:'showroom',key:row.slug,bar,shareButton:shareBtn});});return card;
+ let disposed=false,social;doc.defaultView?.PelakMetricsV3?.observe(card,row,'showroom');card.__pelakDisposeStoreCard=()=>{doc.defaultView?.PelakMetricsV3?.unobserve(card);disposed=true;social?.dispose?.();};if(db)queueMicrotask(()=>{if(!disposed&&card.isConnected)social=mountStorefrontCardSocial({db,kind:'showroom',key:row.slug,bar,shareButton:shareBtn});});return card;
 }
 export function mountVehicleStoreProfile(row,{doc=document,avatarURL,coverURL,db}={}){
  if(!validSlug(row.slug))return null;style(doc);const t=locale(doc),description=[row.bio,row.address?t[11]+row.address:''].filter(Boolean).join('\n');
@@ -46,6 +46,7 @@ export function mountVehicleStoreProfile(row,{doc=document,avatarURL,coverURL,db
  const more=helper.node.querySelector('.pelak-store-description-more');if(more){more.textContent=t[8];more.addEventListener('click',()=>more.textContent=more.getAttribute('aria-expanded')==='true'?t[9]:t[8]);}
  if(https(coverURL)){const details=el(doc,'details','pelak-showroom-cover'),summary=el(doc,'summary','',t[10]),img=el(doc,'img');img.alt=t[10];img.loading='lazy';img.decoding='async';img.onerror=()=>details.remove();details.append(summary,img);details.addEventListener('toggle',()=>{if(details.open&&!img.hasAttribute('src'))img.src=coverURL;});helper.node.append(details);}
  const update=n=>{count.textContent=countLabel(doc,n);};count.textContent=countLabel(doc,row.cars==null?undefined:Number(row.cars),false);
+ queueMicrotask(()=>{if(helper.node.isConnected)doc.defaultView?.PelakMetricsV3?.detail(row,'showroom');});
  return {...helper,count:update};
 }
 
