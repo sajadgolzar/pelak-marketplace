@@ -8,6 +8,20 @@ const publicCols='id,category,title,city,details,photo_paths,contact_phone,publi
 function checkedId(id){if(typeof id!=='string'||!uuidRE.test(id))throw new Error('آگهی معتبر نیست.');return id;}
 function checkedPath(path,id){if(typeof path!=='string'||!photoRE.test(path)||!path.startsWith(checkedId(id)+'/'))throw new Error('عکس معتبر نیست.');return path;}
 function unwrap(result,text='انجام نشد. دوباره تلاش کن.'){if(result.error){const e=new Error(text);e.code=result.error.code;throw e;}return result.data;}
+// Never expose arbitrary provider response bodies, storage paths or account identifiers.
+// Classify only stable HTTP/status codes; callers retain the photo and may retry.
+export function categoryUploadFailure(error){
+ const http=Number(error?.status??error?.statusCode),code=String(error?.code??error?.statusCode??'');
+ let key='UNKNOWN',reason='بارگذاری عکس ناموفق بود.';
+ if(http===401||['InvalidJWT','JwtExpired','PGRST301'].includes(code)){key='SESSION';reason='اعتبار ورود به حساب برای بارگذاری عکس تأیید نشد؛ دوباره وارد همین حساب شو.';}
+ else if(http===403||['42501','AccessDenied','Unauthorized'].includes(code)){key='DENIED';reason='سرور اجازهٔ ذخیرهٔ عکس را نداد؛ دوباره تلاش کن و اگر تکرار شد با پشتیبانی تماس بگیر.';}
+ else if(http===413||['EntityTooLarge','PayloadTooLarge'].includes(code)){key='SIZE';reason='سرور حجم این عکس را نپذیرفت؛ عکس کوچک‌تری انتخاب کن.';}
+ else if(http===415||['InvalidMimeType','UnsupportedMediaType'].includes(code)){key='FORMAT';reason='سرور قالب تصویر را نپذیرفت؛ عکس JPEG یا PNG دیگری امتحان کن.';}
+ else if(http===429){key='RATE';reason='تعداد درخواست‌ها زیاد است؛ کمی بعد دوباره تلاش کن.';}
+ else if(http>=500&&http<=599){key='SERVER';reason='سرویس ذخیرهٔ عکس موقتاً پاسخ درست نداد؛ دوباره تلاش کن.';}
+ else if(['StorageUnknownError','TypeError','AbortError'].includes(error?.name)||code==='FETCH'){key='NETWORK';reason='ارتباط با سرویس ذخیرهٔ عکس کامل نشد؛ اتصال را بررسی و دوباره تلاش کن.';}
+ const e=new Error(reason+' عکس محفوظ است.');e.code='PELAK_PHOTO_'+key;return e;
+}
 export async function makeListingJpeg(file){return prepareListingJpeg(file,{maxBytes:12*1024*1024,maxEdge:1440,quality:.84,maxPixels:50_000_000,maxOutputBytes:5*1024*1024});}
 export function createCategoryMediaAPI(db){
  const bucket=db.storage.from(bucketName);
@@ -19,10 +33,12 @@ export function createCategoryMediaAPI(db){
   return {d,u};
  }
  async function putStable(id,path,jpeg){
-  const result=await bucket.upload(path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false});
-  if(result.error){
-   const found=await bucket.list?.(id,{search:path.split('/')[1]}).catch(()=>null);
-   if(found?.error||!found?.data?.some(x=>x.name===path.split('/')[1]&&Number(x.metadata?.size)===jpeg.size))throw Error('بارگذاری عکس ناموفق بود. عکس محفوظ است؛ دوباره تلاش کن.');
+  let result;try{result=await bucket.upload(path,jpeg,{contentType:'image/jpeg',cacheControl:'120',upsert:false});}catch(error){result={error};}
+  if(result?.error){
+   // A dropped response can leave the exact same random path saved on the server.
+   // Reconcile only the owner's scoped folder without overwriting any existing file.
+   let found=null;try{found=await bucket.list?.(id,{search:path.split('/')[1]});}catch{}
+   if(found?.error||!found?.data?.some(x=>x.name===path.split('/')[1]&&Number(x.metadata?.size)===jpeg.size))throw categoryUploadFailure(result.error);
   }
  }
  return Object.freeze({

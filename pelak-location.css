@@ -73,3 +73,12 @@
 /* Isolated precise location dialog. Only public-point registration uses this viewport. */
 .pelak-point-dialog{box-sizing:border-box;width:min(94vw,700px);max-width:94vw;max-height:92dvh;padding:14px;border:1px solid #d5e0dc;border-radius:16px;background:#fff;color:#0b6174;overflow:auto;overscroll-behavior:contain}.pelak-point-dialog::backdrop{background:#087b9180}.pelak-point-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:8px;direction:rtl}.pelak-point-dialog-head button,.pelak-point-dialog .pelak-geo-map-controls button,.pelak-point-dialog .pelak-geo-point-confirm{min-height:44px;font:inherit;border:1px solid #d5e0dc;border-radius:10px;padding:8px}.pelak-point-dialog .pelak-street-picker{padding:8px}.pelak-point-dialog .pelak-location-note{line-height:1.55}.pelak-point-dialog .pelak-geo-point-confirm{background:#167345;color:#fff;font-weight:800}.pelak-point-dialog .pelak-street-map{height:min(58dvh,520px)!important;max-height:none;min-height:248px}
 @media(max-width:600px){.pelak-point-dialog{position:fixed;inset:0;margin:0;width:100%;height:100%;height:100dvh;max-width:none;max-height:none;border:0;border-radius:0;padding:calc(10px + env(safe-area-inset-top)) 10px calc(10px + env(safe-area-inset-bottom))}.pelak-point-dialog .pelak-street-map{height:calc(100dvh - 260px)!important;min-height:240px}}
+
+/* Shared listing hierarchy and real applied feed filters. */
+.pelak-all-filter-fields [hidden]{display:none!important}
+.pelak-all-filter-fields .pelak-all-filter-checkbox{display:flex;gap:9px;align-items:center;min-height:44px;padding:5px 8px;border:1px solid #d5e0eb;border-radius:9px;font-size:14px;box-sizing:border-box}
+.pelak-all-filter-checkbox input{width:22px;height:22px;accent-color:#167345;flex:none;margin:0}
+.pelak-all-filter-price{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:7px}
+.pelak-all-filter-price>label,.pelak-all-filter-price>p{grid-column:1/-1}
+.pelak-all-filter-price input{min-width:0;width:100%;box-sizing:border-box;min-height:44px;border:1px solid #d5e0eb;border-radius:9px;padding:6px 9px;font:inherit;font-size:16px;color:#0b6174}
+.pelak-all-filter-fields .pelak-all-filter-error{color:#b42318;font-weight:700}

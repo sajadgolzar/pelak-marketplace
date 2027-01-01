@@ -1,6 +1,8 @@
+import {allBrowseFilterController} from './pelak-all-browse-filter.mjs';
 import {categoryShellDescriptors} from './pelak-category-shell.mjs';
 const filterPaths=' .pelak-category-catalog-controls,.pelak-storefront-directory-filters,.pelak-paper-job-filters,.pelak-market-subgroups,.pelak-category-switch,.pelak-category-subtabs,.pelak-paper-subtabs'.trim();
 const searchPaths='.pelak-all-search-input,.pelak-category-catalog-controls input[type="search"]:not([data-pelak-searchable-query]),.pelak-storefront-directory-filters input[type="search"]:not([data-pelak-searchable-query]),.pelak-paper-job-filters input[type="search"]:not([data-pelak-searchable-query])';
+const allDrafts=new WeakMap();
 const allTabDestinations=Object.fromEntries(Object.entries(categoryShellDescriptors).filter(([key])=>key!=='payments').map(([key,descriptor])=>[key,descriptor[2]]));
 export function mountCompactCategory(root,{home=false,onChooseAllCategory}={}){
  const doc=root.ownerDocument,win=doc.defaultView;if(home&&!doc.getElementById('pelakSharedSearchToolbar')||!home&&!doc.getElementById('pelakStandaloneToolbar'))return ()=>{};const make=(tag,txt)=>{const a=doc.createElement(tag);if(txt!==undefined)a.textContent=txt;return a;};
@@ -27,26 +29,50 @@ export function mountCompactCategory(root,{home=false,onChooseAllCategory}={}){
   const dialog=make('dialog'),heading=make('div'),h=make('h2','فیلتر آگهی‌ها'),close=make('button','بستن');
   dialog.id='pelakAllFilterDialog';dialog.className='pelak-vehicle-filter-sheet pelak-all-filter-sheet';dialog.setAttribute('aria-labelledby','pelakAllFilterTitle');
   heading.className='pelak-filter-sheet-head';h.id='pelakAllFilterTitle';close.type='button';heading.append(h,close);
-  const category=make('select'),categoryLabel=make('label','دستهٔ آگهی'),area=make('button'),areaHeading=make('span','محدودهٔ مکانی');category.id='pelakAllFilterCategory';categoryLabel.htmlFor=category.id;
-  area.type='button';area.className='pelak-all-filter-area';area.setAttribute('aria-haspopup','dialog');area.textContent=areaLabel();area.setAttribute('aria-label','محدودهٔ مکانی: '+area.textContent);area.disabled=!locationTrigger();
-  // Use only existing, visibly available category destinations. Payment is
-  // not a kind of ad. No new query, duplicate taxonomy, or unsupported sort.
-  const nodes=home?[...doc.querySelectorAll('#pelakRealCategoryTabs [data-category]')]:[...doc.querySelectorAll('body>.tabs a')];const choices=new Map();
-  for(const node of nodes){const key=home?node.dataset.category:Object.keys(allTabDestinations).find(k=>allTabDestinations[k]===node.getAttribute('href'));if(!Object.hasOwn(allTabDestinations,key))continue;choices.set(key,node);}
-  for(const [key,node] of choices){const option=make('option',key==='all'?'همهٔ آگهی‌ها':node.textContent.trim());option.value=key;category.append(option);}
-  if(!choices.has('all')){const option=make('option','همهٔ آگهی‌ها');option.value='all';category.prepend(option);}category.value='all';category.disabled=category.options.length<2;
-  const controls=make('div'),note=make('p','برای فیلترهای تخصصی، دستهٔ آگهی مورد نظر را انتخاب کنید.');controls.className='pelak-all-filter-fields';controls.append(categoryLabel,category,areaHeading,area,note);
+  const category=make('select'),categoryLabel=make('label','دستهٔ آگهی'),sub=make('select'),subLabel=make('label','زیرمجموعه'),area=make('button'),areaHeading=make('span','محدودهٔ مکانی');
+  category.id='pelakAllFilterCategory';categoryLabel.htmlFor=category.id;sub.id='pelakAllFilterSubcategory';subLabel.htmlFor=sub.id;area.type='button';area.className='pelak-all-filter-area';area.setAttribute('aria-haspopup','dialog');area.textContent=areaLabel();area.setAttribute('aria-label','محدودهٔ مکانی: '+area.textContent);area.disabled=!locationTrigger();
+  const controller=allBrowseFilterController(root);if(!controller)return;
+  const choices=controller.get().groups;
+  for(const g of choices){const opt=make('option',g.label);opt.value=g.id;category.append(opt);}
+  const existing=allDrafts.get(root)||controller.get().state;allDrafts.delete(root);category.value=existing.group;
+  const photo=make('input'),photoLabel=make('label','فقط آگهی‌های عکس‌دار'),days=make('select'),daysLabel=make('label','زمان انتشار آگهی');
+  photo.type='checkbox';photo.id='pelakAllFilterPhoto';photoLabel.htmlFor=photo.id;photo.checked=existing.photoOnly===true;photoLabel.className='pelak-all-filter-checkbox';photoLabel.prepend(photo);
+  days.id='pelakAllFilterTime';daysLabel.htmlFor=days.id;
+  for(const [v,t] of [['0','همهٔ زمان‌ها'],['1','۲۴ ساعت گذشته'],['7','۷ روز گذشته'],['30','۳۰ روز گذشته']]){const option=make('option',t);option.value=v;days.append(option);}days.value=String(existing.days||0);
+  const deal=make('select'),dealLabel=make('label','نوع معامله');
+  deal.id='pelakAllFilterDeal';dealLabel.htmlFor=deal.id;for(const [v,t] of [['','همهٔ معاملات'],['sale','فروش'],['buy','درخواست خرید'],['rent','رهن و اجاره']]){const opt=make('option',t);opt.value=v;deal.append(opt);}deal.value=existing.propertyDeal||'';
+  const priceBox=make('div'),priceTitle=make('label','بازهٔ قیمت (تومان)'),min=make('input'),max=make('input'),priceNote=make('p','قیمت آگهی‌های خودرو با واحد تومان مقایسه می‌شود؛ نرخ ارز تبدیل نمی‌شود.');
+  priceBox.className='pelak-all-filter-price';min.inputMode=max.inputMode='numeric';min.placeholder='از';max.placeholder='تا';min.setAttribute('aria-label','حداقل قیمت (تومان)');max.setAttribute('aria-label','حداکثر قیمت (تومان)');min.maxLength=max.maxLength=28;min.value=existing.min||'';max.value=existing.max||'';priceBox.append(priceTitle,min,max,priceNote);
+  const status=make('p');status.className='pelak-all-filter-error';status.setAttribute('role','alert');status.hidden=true;
+  function draft(){return {group:category.value,leaf:sub.value,photoOnly:photo.checked,days:Number(days.value),propertyDeal:deal.value,min:min.value,max:max.value};}
+  function context(resetLeaf=false){const g=choices.find(x=>x.id===category.value)||choices[0],old=resetLeaf?'':sub.value;
+   sub.replaceChildren();const general=make('option','همهٔ '+g.label);general.value='';sub.append(general);
+   for(const item of g.children){const opt=make('option',item.label);opt.value=item.id;sub.append(opt);}if([...sub.options].some(o=>o.value===old))sub.value=old;
+   sub.hidden=subLabel.hidden=!g.children.length;deal.hidden=dealLabel.hidden=g.id!=='property';if(deal.hidden)deal.value='';
+   const allowed=controller.normalize({...draft(),min:'',max:''}).priceAllowed;priceBox.hidden=!allowed;if(!allowed){min.value=max.value='';}status.hidden=true;
+  }
+  context();sub.value=existing.leaf||'';context();
+  const controls=make('div');controls.className='pelak-all-filter-fields';controls.append(categoryLabel,category,subLabel,sub,areaHeading,area,dealLabel,deal,priceBox,photoLabel,daysLabel,days,status);
+  category.onchange=()=>{deal.value='';context(true);};sub.onchange=()=>context();deal.onchange=()=>context();
   const actions=make('div'),resetAll=make('button','پاک کردن همه'),show=make('button','نمایش آگهی‌ها');actions.className='pelak-filter-sheet-actions';resetAll.type=show.type='button';resetAll.dataset.pelakClearAll='';show.dataset.pelakApply='';actions.append(resetAll,show);
   dialog.append(heading,controls,actions);doc.body.append(dialog);allDialog=dialog;expanded=true;paint();
-  close.onclick=()=>closeAll();dialog.addEventListener('cancel',e=>{e.preventDefault();closeAll();});
+  close.onclick=()=>{allDrafts.delete(root);closeAll();};dialog.addEventListener('cancel',e=>{e.preventDefault();allDrafts.delete(root);closeAll();});
   dialog.addEventListener('close',()=>{if(allDialog===dialog)closeAll();},{once:true});
-  area.onclick=()=>{const trigger=locationTrigger();closeAll();trigger?.click();};
-  resetAll.onclick=()=>{category.value='all';reset();if(dead){queueMicrotask(()=>{if(toggle.isConnected&&toggle.getClientRects().length)toggle.click();});}else{area.textContent=areaLabel();area.setAttribute('aria-label','محدودهٔ مکانی: '+area.textContent);paint();}};
-  show.onclick=()=>{const selected=category.value,target=choices.get(selected),term=currentSearch?.value??proxy.value;closeAll();if(selected!=='all'&&target?.isConnected){if(home&&onChooseAllCategory)onChooseAllCategory(selected,term);else target.click();}};
+  area.onclick=()=>{const trigger=locationTrigger();allDrafts.set(root,draft());closeAll();trigger?.click();};
+  resetAll.onclick=()=>{allDrafts.delete(root);category.value='all';photo.checked=false;days.value='0';deal.value='';min.value=max.value='';context(true);controller.apply({});reset();if(dead){queueMicrotask(()=>{if(toggle.isConnected&&toggle.getClientRects().length)toggle.click();});}else{area.textContent=areaLabel();area.setAttribute('aria-label','محدودهٔ مکانی: '+area.textContent);paint();}};
+  show.onclick=()=>{
+   let result;try{result=controller.normalize(draft());}catch(e){status.textContent=e.message;status.hidden=false;return;}
+   const state=result.state,term=currentSearch?.value??proxy.value,plain=!state.leaf&&!state.photoOnly&&!state.days&&!state.min&&!state.max&&!state.propertyDeal;
+   allDrafts.delete(root);closeAll();
+   // Keep the established broad route shortcut; precise choices actually
+   // filter the same chronological feed without another screen or a second tap.
+   if(plain&&state.group!=='all'&&Object.hasOwn(allTabDestinations,state.group)){const key=state.group,target=home?doc.querySelector('#pelakRealCategoryTabs [data-category="'+key+'"]'):[...doc.querySelectorAll('body>.tabs a')].find(node=>node.getAttribute('href')===allTabDestinations[key]);if(target?.isConnected){if(home&&onChooseAllCategory)onChooseAllCategory(key,term);else target.click();return;}}
+   controller.apply(state);paint();
+  };
   dialog.showModal();
  }
 
- const count=()=>{let n=0;for(const node of root.querySelectorAll(filterPaths.split(',').map(p=>p+' :is(input,select)').join(','))){if(node===currentSearch||node.disabled||node.hidden||node.type==='hidden'||node.hasAttribute('data-pelak-searchable-query'))continue; if(node.tagName==='SELECT'){if(node.value&&node.selectedIndex!==0)n++;}else if(node.value.trim())n++;}
+ const count=()=>{let n=0;const all=allBrowseFilterController(root)?.get()?.state;if(all){if(all.group!=='all')n++;if(all.photoOnly)n++;if(all.days)n++;if(all.min||all.max)n++;if(all.propertyDeal)n++;}for(const node of root.querySelectorAll(filterPaths.split(',').map(p=>p+' :is(input,select)').join(','))){if(node===currentSearch||node.disabled||node.hidden||node.type==='hidden'||node.hasAttribute('data-pelak-searchable-query'))continue; if(node.tagName==='SELECT'){if(node.value&&node.selectedIndex!==0)n++;}else if(node.value.trim())n++;}
   // A non-default public subgroup and intent are meaningful filter choices.
   for(const a of root.querySelectorAll('.pelak-market-subgroups [aria-pressed=true],.pelak-category-switch [aria-pressed=true],.pelak-category-subtabs [data-intent][aria-pressed=true],.pelak-paper-subtabs [aria-pressed=true]'))if(a!==a.parentElement?.querySelector('button'))n++;
   if(win.PelakLocation?.get()?.province)n++;return n;};

@@ -75,3 +75,38 @@ test('vehicles scope uses existing car search and only motorcycle catalog, witho
  const unavailable=buildAllCategoryQueries(db,{capabilities:{public:['property','services']},scope:'vehicles'});
  assert.equal(unavailable.catalog,null);assert.ok(unavailable.car);assert.equal(unavailable.shops,null);
 });
+
+import {browseFilterGroups,normalizeAllBrowseFilter} from '../staging/category-listings/pelak-all-browse-filter.mjs';
+test('hierarchy only exposes enabled schema-backed groups and canonical leaves',()=>{
+ const caps={public:['motor','parts','services','property','newspaper','other','car_wanted']};
+ const groups=browseFilterGroups(caps);
+ assert.ok(groups.find(g=>g.id==='home').children.some(c=>c.id==='trade:furniture'));
+ assert.ok(groups.find(g=>g.id==='property').children.some(c=>c.propertyType==='آپارتمان'));
+ assert.deepEqual(groups.find(g=>g.id==='auto').children.map(c=>c.category),['auto','motor','parts','car_wanted']);
+ assert.deepEqual(browseFilterGroups({public:[]}).map(g=>g.id),['all','auto']);
+ assert.deepEqual(browseFilterGroups(caps,'vehicles').map(g=>g.id),['all','auto']);
+ assert.equal(normalizeAllBrowseFilter({group:'property',leaf:'trade:illegal'},caps).state.leaf,'');
+ assert.equal(normalizeAllBrowseFilter({group:'all',min:'100'},caps).state.min,'','mixed currency price not exposed');
+ assert.equal(normalizeAllBrowseFilter({group:'property',min:'100',propertyDeal:'rent'},caps).state.min,'','rent/deposit not mislabeled as sale price');
+ assert.throws(()=>normalizeAllBrowseFilter({group:'home',min:'500',max:'400'},caps));
+ assert.throws(()=>normalizeAllBrowseFilter({group:'digital',min:'1.2'},caps));
+});
+test('precise hierarchy filters apply actual category, trade, image array, published date and numeric price before pagination',()=>{
+ const db={rpc:()=>query(),from:()=>query()},caps={public:['motor','parts','services','property','newspaper','other','car_wanted']};
+ const selected=buildAllCategoryQueries(db,{capabilities:caps,browseFilter:{group:'home',leaf:'trade:furniture',photoOnly:true,days:7,min:'۲۰۰۰۰',max:'۵۰۰۰۰'}});
+ assert.equal(selected.car,null);assert.equal(selected.carEnabled,false);assert.equal(selected.shops,null);assert.deepEqual([...selected.categories],['services']);
+ assert.ok(selected.catalog.ops.some(op=>op[0]==='or'&&op[1].includes('furniture')&&!op[1].includes('electronics')));
+ assert.ok(selected.catalog.ops.some(op=>op[0]==='not'&&op[1]==='photo_paths'&&op[2]==='is'&&op[3]===null));
+ assert.ok(selected.catalog.ops.some(op=>op[0]==='neq'&&op[1]==='photo_paths'&&op[2]==='{}'));
+ assert.ok(selected.catalog.ops.some(op=>op[0]==='gte'&&op[1]==='published_at'));
+ assert.ok(selected.catalog.ops.some(op=>op[0]==='gte'&&op[1]==='amount_toman'&&op[2]==='20000'));
+ assert.ok(selected.catalog.ops.some(op=>op[0]==='lte'&&op[1]==='amount_toman'&&op[2]==='50000'));
+ const car=buildAllCategoryQueries(db,{capabilities:caps,browseFilter:{group:'auto',leaf:'car',photoOnly:true,days:1,min:'100'}});
+ assert.equal(car.catalog,null);assert.ok(car.car.ops.some(op=>op[0]==='eq'&&op[1]==='currency'&&op[2]==='IRR'));
+ assert.ok(car.car.ops.some(op=>op[0]==='neq'&&op[1]==='image_paths'&&op[2]==='{}'));
+ const property=buildAllCategoryQueries(db,{capabilities:caps,browseFilter:{group:'property',leaf:'property:0',propertyDeal:'sale',min:'100'}});
+ assert.equal(property.car,null);assert.ok(property.catalog.ops.some(op=>op[0]==='ilike'&&op[2].includes('آپارتمان')));
+ assert.ok(property.catalog.ops.some(op=>op[0]==='eq'&&op[1]==='intent'&&op[2]==='offer'));
+ const jobs=buildAllCategoryQueries(db,{capabilities:caps,browseFilter:{group:'jobs'}});
+ assert.deepEqual([...jobs.categories],['jobs']);assert.ok(!jobs.catalog.ops.some(op=>op[0]==='or'&&op[1].includes('رستهٔ شغلی')));
+});
