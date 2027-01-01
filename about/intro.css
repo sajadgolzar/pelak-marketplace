@@ -98,3 +98,9 @@ footer small { display:block; }
   .service-grid .tile-icon { width:25px; height:25px; }
   .service-grid .service-heading,.service-grid .feature-tile p { grid-column:2; }
 }
+
+/* SEO guide link layout: retain readable, wrapping links at small widths. */
+.service-grid .tile-links { min-width:0; max-width:100%; }
+.service-grid .tile-links a { display:block; padding-block:5px; white-space:normal; overflow-wrap:anywhere; }
+.about-notes[aria-labelledby="best-classifieds-title"] a { white-space:normal; overflow-wrap:anywhere; }
+@media(max-width:620px){ .service-grid .tile-links { grid-column:2; justify-self:stretch; } }

@@ -4494,7 +4494,7 @@ document.querySelectorAll('.brand-tile').forEach(tile=>tile.addEventListener('cl
 const $=id=>document.getElementById(id);
 const buttons=[...document.querySelectorAll('[data-pelak-view]')];
 const drawer=$('pelakDrawer'),trigger=$('pelakMenuTrigger'),items=$('pelakMenuItems');
-const routes=[['صفحه اصلی','listings'],['آگهی‌های فروش','listings'],['ثبت آگهی فروش','sell'],['آگهی‌های من','mine'],['گاراژ من','garage'],['جست‌وجوی پیشرفته','search'],['تاریخچه برندها','brands'],['مقایسه خودروها','compare'],['مجله و راهنمای خرید','journal'],['دریافت اپلیکیشن','apps'],['ارتباط با پشتیبانی','support'],['شبکه‌های اجتماعی','social'],['آخرین اخبار خودرویی','news'],['تقویم ثبت‌نام خودرو','registration'],['درباره پلاک','about'],['مشاهده کسب‌وکارهای ثبت‌شده','business-directory'],['ثبت کسب‌وکار مجازی','business-register'],['مدیریت کسب‌وکار من','business-manage'],['مدیریت سایت','admin']];
+const routes=[['صفحه اصلی','listings'],['آگهی‌های فروش','listings'],['ثبت آگهی فروش','sell'],['آگهی‌های من','mine'],['گاراژ من','garage'],['تاریخچه برندها','brands'],['مقایسه خودروها','compare'],['مجله و راهنمای خرید','journal'],['دریافت اپلیکیشن','apps'],['ارتباط با پشتیبانی','support'],['شبکه‌های اجتماعی','social'],['آخرین اخبار خودرویی','news'],['تقویم ثبت‌نام خودرو','registration'],['درباره پلاک','about'],['مشاهده کسب‌وکارهای ثبت‌شده','business-directory'],['ثبت کسب‌وکار مجازی','business-register'],['مدیریت کسب‌وکار من','business-manage'],['مدیریت سایت','admin']];
 const visible={discover:['pelakPwaDiscover'],account:['pelakPwaAccount'],listings:['cars'],search:['cars'],sell:['sell'],mine:['pelakMineSection'],auth:['sell'],brands:['brands'],compare:['compare'],journal:['journal'],apps:['apps'],support:['pelakSupport'],report:['pelakBugReportSection'],about:['pelakAbout'],dealer:['pelakDealerPanel'],admin:['adminPanel'],how:['how']};
 const ids=['pelakPwaDiscover','pelakPwaAccount','pelakMineSection','cars','brands','vehicle-types','compare','journal','apps','how','sell','adminPanel','pelakDealerPanel','pelakSupport','pelakBugReportSection','pelakAbout'];
 let adminAllowed=false,viewNow='listings';const history=[];
@@ -6738,7 +6738,7 @@ menu.append(report);
 const favorites=document.createElement('button');favorites.type='button';favorites.textContent='علاقه‌مندی‌ها';
 favorites.addEventListener('click',()=>{document.getElementById('pelakCloseMenu')?.click();shortcuts?.querySelector('.pelak-fav-launch')?.click();});menu.append(favorites);
 const groups=[
- ['دسترسی‌های اصلی',['صفحه اصلی','آگهی‌های فروش','ثبت آگهی فروش','جست‌وجوی پیشرفته','آگهی‌های من','گاراژ من','علاقه‌مندی‌ها' ]],
+ ['دسترسی‌های اصلی',['صفحه اصلی','آگهی‌های فروش','ثبت آگهی فروش','آگهی‌های من','گاراژ من','علاقه‌مندی‌ها' ]],
  ['کسب‌وکارهای مجازی',['مشاهده کسب‌وکارهای ثبت‌شده','ثبت کسب‌وکار مجازی','مدیریت کسب‌وکار من','پیام‌های کسب‌وکار']],
  ['شناخت خودرو',['آخرین اخبار خودرویی','تقویم ثبت‌نام خودرو','تاریخچه برندها','مقایسه خودروها','مجله و راهنمای خرید']],
  ['خدمات و اطلاعات',['دریافت اپلیکیشن','ارتباط با پشتیبانی','گزارش مشکل','دعوت به همکاری','اشتراک‌گذاری با دوستان','شبکه‌های اجتماعی','درباره پلاک']],
