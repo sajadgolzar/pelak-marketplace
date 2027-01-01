@@ -1,0 +1,12 @@
+import test from 'node:test';import assert from 'node:assert/strict';import vm from 'node:vm';import {readFileSync} from 'node:fs';
+const html=readFileSync('index.html','utf8'),source=html.slice(html.indexOf('function pelakVehiclePhotoTimeout'),html.indexOf('async function pelakPrepareDraftImage'));
+const ctx=vm.createContext({setTimeout,clearTimeout,AbortController,Uint8Array,errText:e=>e?.message||String(e),user:{id:'owner'},db:{auth:{getUser:async()=>({data:{user:{id:'owner'}}})}}});vm.runInContext(source,ctx);
+test('seller scoped fetch uses real deadline abort and never changes original shared fetch',async()=>{
+ let captured;const original=async(_input,init)=>{captured=init.signal;return new Promise(()=>{});};const bucket={fetch:original,upload(){return this.fetch('/synthetic-car-images',{method:'POST'});}};await assert.rejects(()=>ctx.pelakVehicleStorageCall(bucket,'upload',[],{},25),e=>e.code==='PELAK_VEHICLE_PHOTO_TIMEOUT');assert.equal(captured.aborted,true);assert.equal(bucket.fetch,original);
+});
+test('form/account abort cancels in-flight request and does not call another upload',async()=>{
+ const controller=new AbortController();let captured,calls=0;const bucket={async fetch(_url,init){calls++;captured=init.signal;return new Promise(()=>{});},upload(){return this.fetch('/synthetic-upload',{});}};
+ const pending=ctx.pelakVehicleStorageCall(bucket,'upload',[],{signal:controller.signal},5000);await new Promise(r=>setTimeout(r,5));controller.abort();await assert.rejects(pending,/حساب یا فرم تغییر/);assert.equal(captured.aborted,true);assert.equal(calls,1);
+});
+test('phone or auth errors never trigger a storage retry',async()=>{const item={path:'owner/draft/one.jpg',safe:new Blob(['x'],{type:'image/jpeg'})};let uploads=0;const b={upload:async()=>{uploads++;return {error:{status:403,message:'denied'}};},list:async()=>{throw Error('must not probe denied');}};await assert.rejects(()=>ctx.pelakTransferVehiclePhoto(b,item,'owner',{},3),e=>e.status===403);assert.equal(uploads,1);});
+test('only explicit gateway errors retry; raw server path never needs exposing',()=>{for(const status of [500,502,503,504])assert.equal(ctx.pelakVehicleStorageRetryable({status}),true);for(const status of [0,401,403,409,429,501,505])assert.equal(ctx.pelakVehicleStorageRetryable({status}),false);assert.equal(ctx.pelakVehicleStorageAmbiguous({code:'PELAK_VEHICLE_PHOTO_TIMEOUT',message:'timeout'}),false);});
