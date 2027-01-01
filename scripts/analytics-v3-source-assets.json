@@ -1,0 +1,119 @@
+{
+  "source_base": "328529dc67ff826ec6bcb5a90a50cd246dfe5099",
+  "source_candidate_commit": "de91639c1c1f1f04972c190ae69b9f3b571a84df",
+  "source_candidate_tree": "f17962b59d998f8af6d9339b7c5135a0d23577ca",
+  "paths": {
+    "all/index.html": {
+      "old_sha256": "9068d006177e76fb9e5ae18fb797bfdadbea892562e2444efbea3808c7facc93",
+      "new_sha256": "35d927c25bdcc8c3beeb4d0efba4d5ed134dc88813e4d2267acbce09870de728",
+      "old_bytes": 6472,
+      "new_bytes": 6472,
+      "mode": "source_anchors"
+    },
+    "businesses/index.html": {
+      "old_sha256": "1af6bee8381e5b1dd2afb802e278df3382537053c810c4ec46b8956f974529f5",
+      "new_sha256": "f9bdac03e1ac1f8e9a2db5ce4e0572f56e7ee086318af722b87f8611530b32fc",
+      "old_bytes": 8268,
+      "new_bytes": 8268,
+      "mode": "source_anchors"
+    },
+    "index.html": {
+      "old_sha256": "662f073aba17eb8ca75c33b039dac8868e0b05e262794e15bca06aef75aa75f6",
+      "new_sha256": "70b081c0cd67a7ea1ae24eca41e1ae870c91906d876dbdde52072746f696aaef",
+      "old_bytes": 1088412,
+      "new_bytes": 1089654,
+      "mode": "source_anchors"
+    },
+    "motorcycles/index.html": {
+      "old_sha256": "ac264af5fb522169b2f5e2d185caf6fd166e6075652dd032d946277c7c511c2c",
+      "new_sha256": "4ad4803707d02f3bd831ed180eebd4ceac9d05745e1c88075d962c7d07a11468",
+      "old_bytes": 6590,
+      "new_bytes": 6590,
+      "mode": "source_anchors"
+    },
+    "newspaper/index.html": {
+      "old_sha256": "dc524d02351f9d35326a751bc91066f00c17edff1cde6e59e1c35a136b9a7c7c",
+      "new_sha256": "7fedc6dbf89c9e10f70bf348bd03d7d09913998d2bb0ef2ec23f76038afa5a04",
+      "old_bytes": 6680,
+      "new_bytes": 6680,
+      "mode": "source_anchors"
+    },
+    "parts/index.html": {
+      "old_sha256": "23fb1d204e665ab46de4d708c8aa7ab268a77e103feb345e782794d49507a983",
+      "new_sha256": "cb7899b8d7db27b03da872afd4b67243733cfe234534e2f3d65f4795de185879",
+      "old_bytes": 6546,
+      "new_bytes": 6546,
+      "mode": "source_anchors"
+    },
+    "pelak-analytics.js": {
+      "old_sha256": "c01083eb5b798b81541f26e7830a98e5c031ff08a78884aed3b8975ebc751563",
+      "new_sha256": "f6cd348e0070b09c8e65feefaeffca855033fe1b1a16880546b6c11bf1dfec8d",
+      "old_bytes": 21792,
+      "new_bytes": 45376,
+      "mode": "source_anchors"
+    },
+    "pelak-approved-ui.js": {
+      "old_sha256": "bc30371ac7250efc26d4fe62e1628f6b297c954c70a87e0a29d14ce03d52e6b3",
+      "new_sha256": "597ee8122b1670dbd12bfebd3486ef5178d3530664a565c802fa6cacc5546355",
+      "old_bytes": 19447,
+      "new_bytes": 19447,
+      "mode": "source_anchors"
+    },
+    "pelak-category-live.js": {
+      "old_sha256": "f507c71326f1c7875b705bfc41f2d388151077918c8df3d56f1887b69957c888",
+      "new_sha256": "55fce934c9b1ce6bae08962b57e73e5e4fc92bad7d1cf55b02cb902e69822308",
+      "old_bytes": 558784,
+      "new_bytes": 564644,
+      "mode": "exact_source"
+    },
+    "pelak-showroom-inventory.js": {
+      "old_sha256": "c002287600b1b5f4dee239ffdbf044626de4eeaf1dd9c02eb7a8914bf8674e73",
+      "new_sha256": "7ecff4f54f55cd52e852363d4ff36d1cf6ef1242fbd6f62eefbb68e020aee9f1",
+      "old_bytes": 9388,
+      "new_bytes": 9471,
+      "mode": "source_anchors"
+    },
+    "pelak-showroom-profile.js": {
+      "old_sha256": "d71a03db3e9e31d8ef39fce80a5a5c4941a4d76cfdd34f60afbc482ed77d712c",
+      "new_sha256": "cbf76e6fdc035d08c6d4daa32e3cdd6b85600ca34059987f209e2791038c0c24",
+      "old_bytes": 41336,
+      "new_bytes": 41529,
+      "mode": "exact_source"
+    },
+    "pelak-showroom-profile.mjs": {
+      "old_sha256": "a74236af635714e42c28cc2ae772686b7fa4e78619177827c9f0dd818d41f48f",
+      "new_sha256": "167778f6c383335eb43f14de9d544cb2e538d11e8caf6abe2124182f7877ef4c",
+      "old_bytes": 11844,
+      "new_bytes": 12063,
+      "mode": "source_anchors"
+    },
+    "property/index.html": {
+      "old_sha256": "c24364c6948a720631761f5616b6b99ceeae0c57d197e1a1e5d89eab3da41d05",
+      "new_sha256": "82ff1b818096ff59d6189e14cfe053d154fa8167c7691164f3014e02da4a3069",
+      "old_bytes": 6611,
+      "new_bytes": 6611,
+      "mode": "source_anchors"
+    },
+    "services/index.html": {
+      "old_sha256": "2d92f6757f8c84fdcc68b6c286d69699a61157e146fc3ea70a03168b847148f2",
+      "new_sha256": "0935913f77e374e1f1bf37360325903e1e6cc537643941c6979fbf2119643a32",
+      "old_bytes": 6688,
+      "new_bytes": 6688,
+      "mode": "source_anchors"
+    },
+    "showrooms/directory.js": {
+      "old_sha256": "e1375fadc722c73643adc9217a6fb54ee27649a202ecaaff8d2a582fd7d6e09f",
+      "new_sha256": "011fd928e6371e9b45ea0d3c54b11cd0d91bcdad3194913caa5836c71dfd0341",
+      "old_bytes": 10922,
+      "new_bytes": 10922,
+      "mode": "source_anchors"
+    },
+    "wanted-cars/index.html": {
+      "old_sha256": "d59507a74568edbc34f5b4e9f7314100ac4fdf64b592b8d48fff7c920da1f096",
+      "new_sha256": "0e743a8644aac89f8589b763be897aae8afa1ae81c92763b7e9a306834261a4b",
+      "old_bytes": 6589,
+      "new_bytes": 6589,
+      "mode": "source_anchors"
+    }
+  }
+}
