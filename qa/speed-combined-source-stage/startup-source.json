@@ -1,0 +1,31 @@
+{
+  "base": "c8cd4beb2e78adbee726b87bf3f8d78d368810bb",
+  "mode": "startup",
+  "reviewed": "9433020b3a4d2d6377ad308c7fbba42f611a91bf",
+  "paths": {
+    "index.html": {
+      "old_sha256": "70b081c0cd67a7ea1ae24eca41e1ae870c91906d876dbdde52072746f696aaef",
+      "old_bytes": 1089654,
+      "new_sha256": "1548bfc95873aaf8fd9c1241443c6c614a4033a3e4e9b17d64c50f407cf8a1bc",
+      "new_bytes": 1082196
+    },
+    "pelak-category-home.js": {
+      "old_sha256": null,
+      "old_bytes": null,
+      "new_sha256": "d46396cd8e31f49687e45a97de5f0f78300734f3e49803ad5507e000da97da62",
+      "new_bytes": 502753
+    },
+    "pelak-startup-intro.js": {
+      "old_sha256": "46cb3057970d1169dc44c4a92b31e5a8b422aa899b460ef61728575da98e98d4",
+      "old_bytes": 6201,
+      "new_sha256": "276886a360248688c974fc561b38e9a4adf797891d99995652d17e49811bf5ca",
+      "new_bytes": 225
+    },
+    "pelak-sw.js": {
+      "old_sha256": "feee9cc7d3cd5e45f161f237e2b357219c0956501ef5f2db475bf507a445f512",
+      "old_bytes": 9567,
+      "new_sha256": "93628ad60cd4008e2c2ae49318d2e0dc9f893f32be7389fdf03a840f5da5673a",
+      "new_bytes": 9567
+    }
+  }
+}
