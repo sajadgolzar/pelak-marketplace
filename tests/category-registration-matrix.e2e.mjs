@@ -131,7 +131,7 @@ const server=createServer(async(req,res)=>{
  const u=new URL(req.url,'http://127.0.0.1');
  if(u.pathname==='/fixture'){
   res.setHeader('content-type','text/html; charset=utf-8');
-  return res.end(`<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<link rel="stylesheet" href="/pelak-location.css"><body><header class="nav pelak-premium-header"></header><main id="home"><nav id="pelakVehicleSubtabs"></nav><nav id="pelakMenuItems"></nav><button id="pelakHomeFreeListing" data-pelak-view="sell">ثبت آگهی</button><section id="cars"></section><section id="pelakMineSection"></section></main><main id="queue"></main><script src="/pelak-location.js"></script><script>const PELAK_ACCOUNT_PHONE_ENROLLMENT=${u.searchParams.has('phoneEnrollment')};</script><script src="/pelak-category-live.js"></script><script>(${fixture.toString()})();</script></body></html>`);
+  return res.end(`<!doctype html><html dir="rtl" lang="fa"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">${styles}<link rel="stylesheet" href="/pelak-location.css"><body><header class="nav pelak-premium-header"></header><main id="home"><nav id="pelakVehicleSubtabs"></nav><nav id="pelakMenuItems"></nav><button id="pelakHomeFreeListing" data-pelak-view="sell">ثبت آگهی</button><section id="cars"></section><section id="pelakMineSection"><div id="pelakOtherMine"></div></section></main><main id="queue"></main><script src="/pelak-location.js"></script><script>const PELAK_ACCOUNT_PHONE_ENROLLMENT=${u.searchParams.has('phoneEnrollment')};</script><script src="/pelak-category-live.js"></script><script>(${fixture.toString()})();</script></body></html>`);
  }
  try{const p=path.resolve(root,'.'+u.pathname);if(!p.startsWith(root+'/'))throw Error();res.setHeader('content-type',u.pathname.endsWith('.mjs')||u.pathname.endsWith('.js')?'text/javascript':u.pathname.endsWith('.css')?'text/css':'application/octet-stream');res.end(await readFile(p));}catch{res.statusCode=404;res.end();}
 });
@@ -254,10 +254,9 @@ async function close(p,c){
  else await p.locator('#pelakRealCategoryTabs button[data-category=auto]').click();
 }
 async function account(p,c,row){
- await p.locator('#pelakMineSection').getByRole('button',{name:'مدیریت آگهی و فروشگاه'}).click();
- const d=p.locator('dialog.pelak-real-category-dialog');await d.getByLabel('انتخاب دسته',{exact:true}).selectOption(c.k==='lost_documents'?'lost_items':c.k);
- if(c.k==='lost_documents')await d.getByLabel('نوع مورد گمشده یا پیداشده',{exact:true}).selectOption('lost_documents');
- const item=d.locator('article').filter({hasText:row.title});await item.getByRole('button',{name:'ویرایش و ادامه',exact:true}).click();
+ await p.evaluate(()=>window.pelakRefreshOwnerCategoryMine(window.qa.A,'all',true));
+ const item=p.locator('#pelakOtherMine article').filter({hasText:row.title});await item.getByRole('button',{name:'ویرایش و ادامه',exact:true}).click();
+ const d=p.locator('dialog.pelak-real-category-dialog');await d.locator('[data-owner-category-listing]').filter({hasText:row.title}).getByRole('button',{name:'ویرایش و ادامه',exact:true}).click();
  return d.getByRole('form',{name:'فرم ثبت آگهی'}).filter({visible:true});
 }
 async function assertReturnedEditAndManager(p,c,row){
