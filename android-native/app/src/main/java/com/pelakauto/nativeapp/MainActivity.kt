@@ -204,7 +204,7 @@ private fun ListingGallery(paths: List<String>, title: String, jwt: String?, pre
         CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
         HorizontalPager(state = pager, modifier = Modifier.fillMaxSize()) { physical ->
             val page = galleryLogicalIndex(physical,paths.size)
-            CarPhoto(paths.getOrNull(page), title, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
+            CarPhoto(paths.getOrNull(page), title.takeIf { physical == pager.currentPage }, jwt, Modifier.fillMaxSize().clickable { onOpen(page) },
                 contentScale = androidx.compose.ui.layout.ContentScale.Fit, galleryPreview = true, warmup = warm,
                 publicRelayUrl=listingId?.let{id->relayIndices.getOrNull(page)?.let{idx->publicListingPhotoRelay(id,false,idx,false)}},
                 onPhotoReady = { paths.getOrNull(page)?.let { displayed[it] = true } })
@@ -1785,7 +1785,7 @@ internal fun CarRow(car: Car, session: PelakSession?, cachedPreview: Boolean = f
                 val pager = rememberPagerState(pageCount = { photoCount })
                 Box(Modifier.size(coverSize).clip(RoundedCornerShape(12.dp)).background(Pale)) {
                     HorizontalPager(state = pager, modifier = Modifier.fillMaxSize(), beyondViewportPageCount = 0) { page ->
-                        CarPhoto(car.imagePaths.getOrNull(page), car.title,
+                        CarPhoto(car.imagePaths.getOrNull(page), car.title.takeIf { page == pager.currentPage },
                             session?.takeIf { !cachedPreview && it.userId == car.userId }?.accessToken,
                             Modifier.fillMaxSize().then(if (cachedPreview) Modifier else Modifier.clickable(onClick = onClick)),
                             contentScale = androidx.compose.ui.layout.ContentScale.Crop,
@@ -2559,7 +2559,7 @@ private fun NativeField(
 
 @Composable
 internal fun CarPhoto(
-    path: String?, title: String, jwt: String?, modifier: Modifier = Modifier,
+    path: String?, title: String?, jwt: String?, modifier: Modifier = Modifier,
     contentScale: androidx.compose.ui.layout.ContentScale = androidx.compose.ui.layout.ContentScale.Crop,
     highResolution: Boolean = false,
     thumbnail: Boolean = false,

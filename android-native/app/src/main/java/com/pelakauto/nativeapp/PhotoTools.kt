@@ -206,7 +206,7 @@ internal fun PhotoGallery(paths: List<String>, title: String, jwt: String?, init
     }
     Column {
         HorizontalPager(pager, beyondViewportPageCount = 1, modifier = Modifier.fillMaxWidth().height(330.dp)) { page ->
-            CarPhoto(paths[page], title, jwt, Modifier.fillMaxSize(),
+            CarPhoto(paths[page], title.takeIf { page == pager.currentPage }, jwt, Modifier.fillMaxSize(),
                 androidx.compose.ui.layout.ContentScale.Fit)
         }
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {

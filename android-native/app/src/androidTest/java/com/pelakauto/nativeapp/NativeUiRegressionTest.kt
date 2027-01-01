@@ -338,9 +338,11 @@ class NativeUiRegressionTest {
             }
             val gallery = compose.onNodeWithTag("feed-gallery-fixture-0")
             compose.onNodeWithTag("gallery-dot-0").assertIsSelected().assertIsDisplayed()
+            compose.onAllNodesWithContentDescription(listing.title).assertCountEquals(1)
             compose.onNodeWithContentDescription(listing.title).assertIsDisplayed()
             gallery.performTouchInput { swipeRight() }
             compose.onNodeWithTag("gallery-dot-1").assertIsSelected().assertIsDisplayed()
+            compose.onAllNodesWithContentDescription(listing.title).assertCountEquals(1)
             compose.onNodeWithContentDescription(listing.title).assertIsDisplayed()
             compose.onNodeWithText("دریافت دوبارهٔ عکس").assertDoesNotExist()
         } finally { keys.forEach { memory.remove(it) } }

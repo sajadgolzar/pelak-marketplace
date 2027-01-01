@@ -85,6 +85,8 @@ class RedesignGalleryParityTest {
         gallery.performTouchInput {swipeLeft()}
         compose.onNodeWithTag("gallery-dot-1").assertIsSelected().assertIsDisplayed()
         compose.waitUntil(7_000){compose.onAllNodesWithContentDescription(ad.title).fetchSemanticsNodes().isNotEmpty()}
+        compose.onAllNodesWithContentDescription(ad.title).assertCountEquals(1)
+        compose.onNodeWithContentDescription(ad.title).assertIsDisplayed()
         capture("redesign-category-card.png")
     }
     @Test fun singleImageDoesNotPretendThereAreMorePhotos(){

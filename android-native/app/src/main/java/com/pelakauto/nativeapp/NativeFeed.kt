@@ -71,7 +71,9 @@ internal fun NativeFeedCard(car: Car, session: PelakSession?, cached: Boolean, s
                 CompositionLocalProvider(androidx.compose.ui.platform.LocalLayoutDirection provides androidx.compose.ui.unit.LayoutDirection.Rtl) {
                 HorizontalPager(state = pager,modifier = Modifier.fillMaxSize().testTag("feed-gallery-"+car.id),beyondViewportPageCount = 0) { physical ->
                     val i = galleryLogicalIndex(physical,count)
-                    CarPhoto(car.imagePaths.getOrNull(i),car.title,null,
+                    // Adjacent pages may already be composed to keep swiping smooth.
+                    // Only the selected photo should expose the listing's accessible label.
+                    CarPhoto(car.imagePaths.getOrNull(i),car.title.takeIf { physical == pager.currentPage },null,
                         Modifier.fillMaxSize().then(if (cached) Modifier else Modifier.clickable(onClick = onOpen)),
                         thumbnail = true, cacheOnly = cached, warmup = if (i == 0) coverWarmup ?: warm else warm,
                         publicRelayUrl=car.id.takeIf{car.listingStatus=="published"}?.let{id->car.photoRelayIndices.getOrNull(i)?.let{idx->publicListingPhotoRelay(id,false,idx,true)}},

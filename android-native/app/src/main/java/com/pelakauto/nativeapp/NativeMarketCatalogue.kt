@@ -181,7 +181,7 @@ internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
                     if(url!=null){
                         val request=remember(url,path,full,expanded){ImageRequest.Builder(context).data(url).size(if(expanded)1600 else if(full)960 else 400)
                             .diskCachePolicy(CachePolicy.DISABLED).memoryCacheKey("tehran-market-public:"+path+(if(expanded)":full" else if(full)":detail" else ":card")).crossfade(false).build()}
-                        AsyncImage(request,ad.title,Modifier.fillMaxSize().clickable{if(onOpenIndex!=null)onOpenIndex(index)else onOpen()},contentScale=if(full)ContentScale.Fit else ContentScale.Crop,
+                        AsyncImage(request,ad.title.takeIf { physical == pager.currentPage },Modifier.fillMaxSize().clickable{if(onOpenIndex!=null)onOpenIndex(index)else onOpen()},contentScale=if(full)ContentScale.Fit else ContentScale.Crop,
                             onSuccess={loaded=true;failed=false},onError={if(retry==0&&photoLoader==null)retry++ else failed=true})
                     }
                     if(failed)TextButton(onClick={retry++}){Text("تلاش مجدد برای عکس")}else if(!loaded)ListingPhotoWaiting()
