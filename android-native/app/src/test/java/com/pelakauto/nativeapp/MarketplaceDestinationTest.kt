@@ -39,4 +39,25 @@ class MarketplaceDestinationTest {
         assertEquals(MarketplaceDestination.REGISTER_PROPERTY,categoryRegistrationShortcut(MarketplaceDestination.PROPERTY))
         assertEquals(MarketplaceDestination.REGISTER,categoryRegistrationShortcut(MarketplaceDestination.ALL))
     }
+
+    @Test fun singleRegistrationFieldContainsAllExistingAdRoutesWithoutBusinessDuplicate(){
+        assertEquals(nativeRegistrationCategories.size,nativeRegistrationCategories.map{it.key}.distinct().size)
+        assertEquals(1,nativeRegistrationCategories.count{it.destination==null})
+        assertEquals(setOf(MarketplaceDestination.REGISTER)+categoryRegistrationDestinations.filter{it!=MarketplaceDestination.REGISTER_BUSINESS},
+            nativeRegistrationCategories.mapNotNull{it.destination}.toSet())
+        assertEquals("vehicle",exactRegistrationCategory("خودرو")?.key)
+        assertEquals("motor",exactRegistrationCategory("وسایل نقلیه / موتورسیکلت")?.key)
+        assertEquals(setOf("vehicle","motor","parts","wanted"),searchRegistrationCategories("","وسایل نقلیه").map{it.key}.toSet())
+        assertNull(exactRegistrationCategory("وسایل نقلیه"))
+        assertTrue(searchRegistrationCategories("رسته ناموجود",null).isEmpty())
+    }
+    @Test fun exactNormalizedLocationCommitsOnlyWhenUniqueAndPrefixSafe(){
+        assertEquals("گیلان",uniqueExactLocation("گيلان",listOf("گیلان","تهران")))
+        assertEquals("رشت",unambiguousLocationAutoCommit("رشت",listOf("رشت","لاهیجان")))
+        assertEquals("رشت",uniqueExactLocation("رشت",listOf("رشت","رشتخوار")))
+        assertNull(unambiguousLocationAutoCommit("رشت",listOf("رشت","رشتخوار")))
+        assertNull(uniqueExactLocation("گيل",listOf("گیلان")))
+        assertNull(uniqueExactLocation("",listOf("گیلان")))
+        assertNull(uniqueExactLocation("گیلان",listOf("گیلان","گيلان")))
+    }
 }

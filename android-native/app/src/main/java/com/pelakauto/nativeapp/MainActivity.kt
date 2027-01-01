@@ -397,6 +397,7 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
     val scope = rememberCoroutineScope()
     var tab by rememberSaveable { mutableIntStateOf(11) }
     var registrationChosen by rememberSaveable { mutableStateOf(false) }
+    var registrationChoice by rememberSaveable {mutableStateOf("")}
     var selectedMarket by rememberSaveable { mutableStateOf(MarketplaceDestination.ALL.name) }
     var discoverMarket by rememberSaveable { mutableStateOf(MarketplaceDestination.ALL.name) }
     var activeService by rememberSaveable {mutableStateOf(PelakServiceTab.MARKET)}
@@ -962,14 +963,21 @@ private fun PelakNativeApp(notification: NotificationRoute?) {
                     if (editing == null && editingRevision == null && !registrationChosen) {
                         MarketplaceRegistrationChooser(
                             onVehicle = { registrationChosen = true },
-                            onOther = { launchMarketplace(MarketplaceDestination.REGISTER) }, onCategory = launchMarketplace)
+                            onOther = { launchMarketplace(MarketplaceDestination.REGISTER) }, onCategory = launchMarketplace,
+                            selectedChoice=registrationChoice,onSelectionChanged={registrationChoice=it})
                     } else if (current == null) LoginRequired(onGoToLogin = { returnAfterLogin = 2; tab = 4 })
                     else key(current.userId, editing?.id, editingRevision?.id) {
                         DraftPanel(api = api, session = current, editing = editing,
-                            startAtReview = editing?.id?.let { it == openReviewFor } == true, revision = editingRevision, onSaved = {
+                            startAtReview = editing?.id?.let { it == openReviewFor } == true, revision = editingRevision,
+                            onChooseRegistrationCategory=if(editing==null&&editingRevision==null){choice->
+                                registrationChoice=choice.key
+                                if(choice.destination!=null){registrationChosen=false;launchMarketplace(choice.destination)}
+                            }else null,onSaved = {
                                 editing = null
                                 editingRevision = null
                                 openReviewFor = null
+                                registrationChoice=""
+                                registrationChosen=false
                                 tab = 3
                                 refreshMine(current)
                             })
@@ -1966,6 +1974,7 @@ private fun ListingYearPicker(selected: Int?, make: String, onSelect: (Int) -> U
 @Composable
 internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, startAtReview: Boolean,
     onSaved: () -> Unit, revision: PublishedListingRevision? = null,
+    onChooseRegistrationCategory:((RegistrationCategoryChoice)->Unit)?=null,
     loadVerifiedPhone: suspend () -> String? = { api.verifiedListingPhone(session) }) {
     val keyboardVisible = WindowInsets.isImeVisible
     val formScroll = androidx.compose.foundation.lazy.rememberLazyListState()
@@ -2408,6 +2417,22 @@ internal fun DraftPanel(api: PelakApi, session: PelakSession, editing: Car?, sta
         }
         }
         if (step == 2) {
+        if(editing==null&&revision==null&&onChooseRegistrationCategory!=null) item {
+            Text("دسته آگهی",fontWeight=FontWeight.Bold,color=Navy)
+            RegistrationCategoryField("vehicle",enabled=!working){choice->
+                if(choice.key!="vehicle"){
+                    try {
+                        persistNewForm()
+                        if(photos.isNotEmpty()||photoCheckpoint.hasCheckpoint(checkpointKey))
+                            photoCheckpoint.saveSelection(checkpointKey,photos,emptyList())
+                        onChooseRegistrationCategory(choice)
+                    }catch (_:Exception){
+                        info="ذخیره پیش‌نویس محلی ناموفق بود؛ دسته تغییر نکرد."
+                    }
+                }
+            }
+            Text("در صورت تغییر به فرم وب، پیش‌نویس خودرو روی همین گوشی محفوظ می‌ماند؛ فرم وب مستقل است.",fontSize=12.sp,color=ListingMuted)
+        }
         item {
             OutlinedTextField(value = description, onValueChange = { description = it.take(4000) },
                 label = { Text("توضیحات خودرو") }, modifier = Modifier.fillMaxWidth(),

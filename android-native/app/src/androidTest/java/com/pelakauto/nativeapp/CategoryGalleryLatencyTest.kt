@@ -57,16 +57,20 @@ class CategoryGalleryLatencyTest {
             val start=SystemClock.elapsedRealtime()
             gallery.performTouchInput{swipeRight()}
             compose.onNodeWithTag("gallery-dot-1").assertIsSelected()
-            compose.onNodeWithTag("gallery-photo-wait").assertIsDisplayed()
+            compose.waitUntil(3000){runCatching{compose.onNodeWithTag("gallery-photo-wait").assertIsDisplayed();true}.getOrDefault(false)}
             check(requests[photos[1]]==1)
             compose.runOnIdle{secondGate.complete(Unit)}
             compose.waitUntil(8_000){requests[photos[2]]==1}
-            compose.onNodeWithContentDescription(ad.title).assertIsDisplayed()
+            // The next transfer may start before Coil has decoded the selected image.
+            // Assert actual display within the bounded decode window, not resolver completion.
+            compose.waitUntil(3000){runCatching{compose.onNodeWithContentDescription(ad.title).assertIsDisplayed();true}.getOrDefault(false)}
             val elapsed=SystemClock.elapsedRealtime()-start
             check(requests[photos[1]]==1 && requests[photos[3]]==null)
             gallery.performTouchInput{swipeLeft()}
             compose.onNodeWithTag("gallery-dot-0").assertIsSelected()
-            compose.onNodeWithContentDescription(ad.title).assertIsDisplayed()
+            // The next transfer may start before Coil has decoded the selected image.
+            // Assert actual display within the bounded decode window, not resolver completion.
+            compose.waitUntil(3000){runCatching{compose.onNodeWithContentDescription(ad.title).assertIsDisplayed();true}.getOrDefault(false)}
             compose.waitUntil(8_000){thirdCancelled.isCompleted}
             check(requests[photos[0]]==1)
             android.util.Log.i("GalleryLatencyQA","Controlled slow adjacent transfer and decoded back-swipe passed; total swipe plus release elapsed ms=$elapsed; no fourth transfer")

@@ -7,6 +7,10 @@ import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.text.KeyboardActions
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.ImeAction
+import kotlinx.coroutines.delay
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -244,30 +248,110 @@ internal fun MarketplaceDiscoverHub(onNativeDiscover: () -> Unit, onRadar: () ->
     }
 }
 
+internal data class RegistrationCategoryChoice(val key:String,val group:String,val label:String,val destination:MarketplaceDestination?) {
+    val display get()="$group / $label"
+}
+internal val nativeRegistrationCategories=listOf(
+    RegistrationCategoryChoice("vehicle","وسایل نقلیه","خودرو",null),
+    RegistrationCategoryChoice("motor","وسایل نقلیه","موتورسیکلت",MarketplaceDestination.REGISTER_MOTOR),
+    RegistrationCategoryChoice("parts","وسایل نقلیه","لوازم یدکی",MarketplaceDestination.REGISTER_PARTS),
+    RegistrationCategoryChoice("wanted","وسایل نقلیه","درخواست خرید خودرو",MarketplaceDestination.REGISTER_WANTED),
+    RegistrationCategoryChoice("property","املاک","خرید، فروش و اجاره",MarketplaceDestination.REGISTER_PROPERTY),
+    RegistrationCategoryChoice("service","خدمات و کسب‌وکارها","ارائه یا درخواست خدمات",MarketplaceDestination.REGISTER_SERVICE),
+    RegistrationCategoryChoice("goods","کالا و محصولات","فروش کالا و محصولات",MarketplaceDestination.REGISTER_GOODS),
+    RegistrationCategoryChoice("jobs","کاریابی","فرصت‌های شغلی",MarketplaceDestination.REGISTER_JOBS),
+    RegistrationCategoryChoice("paper","روزنامه","آگهی روزنامه‌ای",MarketplaceDestination.REGISTER_PAPER),
+    RegistrationCategoryChoice("lost","روزنامه","گمشده و پیداشده",MarketplaceDestination.REGISTER_LOST),
+    RegistrationCategoryChoice("documents","روزنامه","مدارک مفقودی",MarketplaceDestination.REGISTER_DOCUMENTS),
+    RegistrationCategoryChoice("roommates","روزنامه","هم‌خانه",MarketplaceDestination.REGISTER_ROOMMATES),
+    RegistrationCategoryChoice("other","سایر","فرم عمومی آگهی",MarketplaceDestination.REGISTER)
+)
+internal fun searchRegistrationCategories(query:String,group:String?):List<RegistrationCategoryChoice>{
+    val key=vehicleSearchKey(query)
+    return nativeRegistrationCategories.filter{choice->
+        if(key.isNotBlank())key in vehicleSearchKey(choice.display) || key in vehicleSearchKey(choice.label)
+        else group==null||choice.group==group
+    }
+}
+internal fun exactRegistrationCategory(query:String):RegistrationCategoryChoice?{
+    val key=vehicleSearchKey(query)
+    if(key.isBlank())return null
+    return nativeRegistrationCategories.singleOrNull{vehicleSearchKey(it.label)==key||vehicleSearchKey(it.display)==key}
+}
+
+@Composable
+internal fun RegistrationCategoryField(selectedKey:String,enabled:Boolean=true,onChoice:(RegistrationCategoryChoice)->Unit){
+    var open by remember{mutableStateOf(false)}
+    var query by remember{mutableStateOf("")}
+    var group by remember{mutableStateOf<String?>(null)}
+    val latestChoice by rememberUpdatedState(onChoice)
+    val selected=nativeRegistrationCategories.firstOrNull{it.key==selectedKey}
+    fun choose(c:RegistrationCategoryChoice){if(enabled)latestChoice(c);open=false}
+    fun commitOrClose(){if(enabled)exactRegistrationCategory(query)?.let(latestChoice);open=false}
+    LaunchedEffect(open,query,enabled){
+        val candidate=if(open&&enabled)exactRegistrationCategory(query) else null
+        if(candidate!=null){
+            val key=vehicleSearchKey(query)
+            val longer=nativeRegistrationCategories.any{c->c!=candidate&&listOf(c.label,c.display).any{
+                val normalized=vehicleSearchKey(it);normalized!=key&&normalized.startsWith(key)
+            }}
+            if(!longer){delay(300);choose(candidate)}
+        }
+    }
+    OutlinedButton(onClick={query="";group=null;open=true},enabled=enabled,
+        modifier=Modifier.fillMaxWidth().heightIn(min=48.dp).testTag("register-category-picker")){
+        Text(selected?.display?:"دسته آگهی را انتخاب کنید")
+    }
+    if(open)AlertDialog(onDismissRequest=::commitOrClose,title={Text("دسته آگهی")},
+        text={Column(verticalArrangement=Arrangement.spacedBy(8.dp)){
+            OutlinedTextField(query,{query=it},label={Text("جستجوی دسته یا زیرمجموعه")},singleLine=true,
+                keyboardOptions=KeyboardOptions(imeAction=ImeAction.Done),keyboardActions=KeyboardActions(onDone={commitOrClose()}),
+                modifier=Modifier.fillMaxWidth().testTag("register-category-picker-search"))
+            if(query.isBlank()&&group!=null)TextButton(onClick={group=null}){Text("بازگشت به دسته‌ها")}
+            LazyColumn(Modifier.fillMaxWidth().heightIn(max=300.dp).testTag("register-category-options")){
+                if(query.isBlank()&&group==null){
+                    val groups=nativeRegistrationCategories.map{it.group}.distinct()
+                    items(groups.size){i->
+                        val name=groups[i]
+                        TextButton(onClick={group=name},modifier=Modifier.fillMaxWidth().testTag("register-category-group-"+name)){
+                            Text(name,modifier=Modifier.weight(1f));Text("‹")
+                        }
+                    }
+                }else{
+                    val matches=searchRegistrationCategories(query,group)
+                    if(matches.isEmpty())item{Text("موردی پیدا نشد")}
+                    items(matches.size){i->
+                        val c=matches[i]
+                        TextButton(onClick={choose(c)},modifier=Modifier.fillMaxWidth().testTag("register-category-option-"+c.key)){
+                            Text(if(query.isBlank())c.label else c.display)
+                        }
+                    }
+                }
+            }
+        }},
+        confirmButton={TextButton(onClick=::commitOrClose){Text(if(exactRegistrationCategory(query)!=null)"تأیید" else "بستن")}})
+}
+
 @Composable
 internal fun MarketplaceRegistrationChooser(onVehicle:()->Unit,onOther:()->Unit,
-    onCategory:(MarketplaceDestination)->Unit={onOther()}) {
-    var selected by rememberSaveable{mutableStateOf("")}
-    val categories=categoryRegistrationDestinations.associateBy{it.title}
+    onCategory:(MarketplaceDestination)->Unit={onOther()},selectedChoice:String="",onSelectionChanged:(String)->Unit={}){
+    var localChoice by rememberSaveable{mutableStateOf("")}
+    val selected=selectedChoice.ifBlank{localChoice}
     LazyColumn(Modifier.fillMaxSize().testTag("market-registration-chooser"),contentPadding=PaddingValues(16.dp),verticalArrangement=Arrangement.spacedBy(9.dp)){
         item("heading"){
             Text("ثبت آگهی",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,color=MarketNavy)
-            Text("ثبت آگهی رایگان است. ابتدا عکس را آماده کن.",color=Color(0xFF53657A),fontSize=13.sp)
-        }
-        item("unified"){
-            MarketplaceFeatureCard("ثبت آگهی جدید","فرم یکپارچه و انتخاب عکس · وب رسمی پلاک",Icons.Outlined.AddCircleOutline,
-                Color(0xFFE8F5E9),Modifier.fillMaxWidth().testTag("register-web-categories"),onOther)
-        }
-        item("vehicle"){
-            MarketplaceFeatureCard("ثبت آگهی خودرو در اپ","انتخاب عکس، مشخصات و پیش‌نویس محلی",Icons.Outlined.DirectionsCar,
-                Color(0xFFF5F6F7),Modifier.fillMaxWidth().testTag("register-native-vehicle"),onVehicle)
+            Text("ثبت آگهی رایگان است. دسته را انتخاب کن؛ در فرم بعدی ابتدا می‌توانی عکس‌ها را اضافه کنی.",color=Color(0xFF53657A),fontSize=13.sp)
         }
         item("category"){
-            Text("ورود مستقیم به یک دسته",fontWeight=FontWeight.Bold,color=MarketNavy)
-            RequiredLocationPicker("دسته آگهی",selected,categories.keys.toList(),true,"register-category-picker"){label->
-                selected=label;categories[label]?.let(onCategory)
+            RegistrationCategoryField(selected){choice->
+                localChoice=choice.key;onSelectionChanged(choice.key)
+                when(choice.destination){
+                    null->onVehicle()
+                    MarketplaceDestination.REGISTER->onOther()
+                    else->onCategory(choice.destination)
+                }
             }
-            Text("برای سایر دسته‌ها، فرم رسمی وب پلاک باز می‌شود. در صورت نیاز خود سایت ورود را مدیریت می‌کند.",fontSize=12.sp,color=Color(0xFF53657A))
+            Text("ثبت کسب‌وکار مجازی در بخش پلاک من قرار دارد. دسته‌های غیرخودرویی در فرم رسمی وب باز می‌شوند.",fontSize=12.sp,color=Color(0xFF53657A))
         }
     }
 }

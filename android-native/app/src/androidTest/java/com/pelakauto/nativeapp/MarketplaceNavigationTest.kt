@@ -5,6 +5,8 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.runtime.*
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performImeAction
+import androidx.compose.ui.test.assertDoesNotExist
 import androidx.compose.ui.test.onNodeWithText
 import androidx.test.core.app.ApplicationProvider
 import androidx.compose.ui.test.assertIsDisplayed
@@ -45,10 +47,14 @@ class MarketplaceNavigationTest {
     @Test fun registrationDoesNotConfuseVehicleAndOtherForms() {
         var route = 0
         compose.setContent { MaterialTheme { MarketplaceRegistrationChooser({ route = 1 }, { route = 2 }) } }
-        compose.onNodeWithTag("register-native-vehicle").performClick()
+        compose.onNodeWithTag("register-category-picker").performClick()
+        compose.onNodeWithTag("register-category-group-وسایل نقلیه").performClick()
+        compose.onNodeWithTag("register-category-option-vehicle").performClick()
         compose.runOnIdle { check(route == 1) }
-        compose.onNodeWithTag("market-registration-chooser").performScrollToNode(hasTestTag("register-web-categories"))
-        compose.onNodeWithTag("register-web-categories").performClick()
+        compose.onNodeWithTag("register-category-picker").performClick()
+        compose.onNodeWithTag("register-category-options").performScrollToNode(hasTestTag("register-category-group-سایر"))
+        compose.onNodeWithTag("register-category-group-سایر").performClick()
+        compose.onNodeWithTag("register-category-option-other").performClick()
         compose.runOnIdle { check(route == 2) }
     }
     @Test fun categoryCardReusesReferenceCardWithoutVehicleOnlyActions() {
@@ -88,14 +94,14 @@ class MarketplaceNavigationTest {
         compose.onNodeWithTag("city-test").assertIsNotEnabled()
         compose.onNodeWithTag("province-test").performClick()
         compose.onNodeWithTag("province-test-search").performTextInput("گیلان")
-        compose.onNodeWithTag("province-test-item-گیلان").performClick()
+        compose.waitUntil(6000){province=="گیلان"}
         compose.onNodeWithTag("city-test").performClick()
         compose.onNodeWithTag("city-test-search").performTextInput("رشت")
-        compose.onNodeWithTag("city-test-item-رشت").performClick()
+        compose.waitUntil(6000){city=="رشت"}
         compose.runOnIdle {check(validListingLocation("ایران",province,city,data))}
         compose.onNodeWithTag("province-test").performClick()
         compose.onNodeWithTag("province-test-search").performTextInput("تهران")
-        compose.onNodeWithTag("province-test-item-تهران").performClick()
+        compose.waitUntil(6000){province=="تهران"}
         compose.runOnIdle {check(city=="" && !validListingLocation("ایران",province,city,data))}
     }
     @Test fun verifiedPhoneNoticeDoesNotRequestAnotherCode() {
@@ -120,16 +126,22 @@ class MarketplaceNavigationTest {
         compose.setContent { MaterialTheme {
             MarketplaceRegistrationChooser({vehicle=true},{route=MarketplaceDestination.REGISTER},{route=it})
         } }
-        compose.onNodeWithTag("register-native-vehicle").performClick()
+        compose.onNodeWithTag("register-category-picker").performClick()
+        compose.onNodeWithTag("register-category-group-وسایل نقلیه").performClick()
+        compose.onNodeWithTag("register-category-option-vehicle").performClick()
         compose.runOnIdle{check(vehicle && route==null)}
-        categoryRegistrationDestinations.forEach { destination ->
+        nativeRegistrationCategories.filter{it.destination!=null}.forEach { choice ->
+            val destination=choice.destination!!
             val picker="register-category-picker"
-            compose.onNodeWithTag("market-registration-chooser").performScrollToNode(hasTestTag(picker))
             compose.onNodeWithTag(picker).performClick()
-            compose.onNodeWithTag(picker+"-search").performTextInput(destination.title)
-            compose.onNodeWithTag(picker+"-item-"+destination.title).performClick()
+            // The group-first list is one field; searching across all groups also works.
+            compose.onNodeWithTag(picker+"-search").performTextInput(choice.label.dropLast(1))
+            val tag="register-category-option-"+choice.key
+            compose.onNodeWithTag("register-category-options").performScrollToNode(hasTestTag(tag))
+            compose.onNodeWithTag(tag).performClick()
             compose.runOnIdle{check(route==destination&&destination.url.startsWith("https://pelakauto.ir/"))}
         }
+        check(nativeRegistrationCategories.none{it.destination==MarketplaceDestination.REGISTER_BUSINESS})
     }
 
     @Test fun categoryActionsAndNoticeCommunicateBrowserEntryAndAllowCancellation() {
@@ -153,5 +165,16 @@ class MarketplaceNavigationTest {
         compose.runOnIdle{check(route==MarketplaceDestination.ALL)}
         compose.onNodeWithTag("market-web-continue").performClick()
         compose.runOnIdle{check(continued)}
+    }
+
+    @Test fun exactPrefixChoiceCanBeCommittedWithKeyboardWithoutSuggestionTap(){
+        var selected by mutableStateOf("")
+        compose.setContent{MaterialTheme{RequiredLocationPicker("شهر",selected,listOf("رشت","رشتخوار"),true,"exact-prefix"){selected=it}}}
+        compose.onNodeWithTag("exact-prefix").performClick()
+        compose.onNodeWithTag("exact-prefix-search").performTextInput("رشت")
+        compose.runOnIdle{check(selected.isBlank())}
+        compose.onNodeWithTag("exact-prefix-search").performImeAction()
+        compose.runOnIdle{check(selected=="رشت")}
+        compose.onNodeWithTag("exact-prefix-search").assertDoesNotExist()
     }
 }

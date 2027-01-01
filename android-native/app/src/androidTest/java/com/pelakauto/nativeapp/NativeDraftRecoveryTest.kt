@@ -107,4 +107,42 @@ class NativeDraftRecoveryTest {
         compose.onNodeWithTag("listing-editor").performScrollToNode(hasText("عنوان آگهی",substring=true))
         compose.onNodeWithText("عنوان آگهی",substring=true).assertExists()
     }
+
+    @Test fun finalCategoryChangeKeepsVehicleDraftAndPhotoCheckpointWithoutNetworkWrites(){
+        val owner="qa-switch-owner-"+UUID.randomUUID()
+        val key=UUID.randomUUID().toString()
+        val file=fixture()
+        val photo=DraftPhoto(uri=Uri.fromFile(file))
+        val store=LocalVehicleDraftStore(context,owner)
+        val checkpoint=DraftPhotoCheckpoint(context,owner)
+        val fields=mapOf("title" to "عنوان محفوظ","make" to "پژو","model" to "۲۰۷","year" to "2024",
+            "country" to "ایران","province" to "گیلان","city" to "رشت","description" to "توضیح محفوظ","price" to "100000000")
+        store.save(LocalVehicleDraft(key,false,null,fields,2))
+        checkpoint.saveSelection(key,listOf(photo),emptyList())
+        val session=PelakSession("invalid-qa-only",owner,"","invalid-qa-only",Long.MAX_VALUE)
+        var choice:RegistrationCategoryChoice?=null
+        try{
+            compose.setContent {MaterialTheme {
+                DraftPanel(PelakApi(),session,null,false,onSaved={error("no live writes permitted")},
+                    onChooseRegistrationCategory={choice=it},loadVerifiedPhone={"+989000000001"})
+            }}
+            val editor=compose.onNodeWithTag("listing-editor")
+            editor.performScrollToNode(hasTestTag("register-category-picker"))
+            compose.onNodeWithText("وسایل نقلیه / خودرو").assertIsDisplayed()
+            compose.onNodeWithTag("register-category-picker").performClick()
+            compose.onNodeWithTag("register-category-group-املاک").performClick()
+            compose.onNodeWithTag("register-category-option-property").performClick()
+            compose.runOnIdle{
+                check(choice?.destination==MarketplaceDestination.REGISTER_PROPERTY)
+                val persisted=store.load()!!
+                check(persisted.id==key && persisted.step==2 && persisted.fields["title"]=="عنوان محفوظ" &&
+                    persisted.fields["description"]=="توضیح محفوظ")
+                check(checkpoint.restoreLocal(key)!!.single().id==photo.id)
+            }
+        }finally{
+            store.clear(key);checkpoint.clear(key)
+            runBlocking{PreparedDraftPhotos(context,owner,key).prune(emptyList())}
+            file.delete()
+        }
+    }
 }

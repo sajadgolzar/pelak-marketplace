@@ -147,7 +147,7 @@ internal fun PelakAccountMenu(
         AccountEntry("امنیت و گزارش تخلف", Icons.Outlined.Security, "safety"),
         AccountEntry("اخبار و اطلاعیه‌های پلاک", Icons.Outlined.Article, "news"),
         AccountEntry("راهنما و پشتیبانی", Icons.Outlined.HelpOutline, "help"),
-        AccountEntry("درباره پلاک", Icons.Outlined.Info, "about")
+        AccountEntry("با پلاک بیشتر آشنا شوید", Icons.Outlined.Info, "about")
     )
     LaunchedEffect(supportMessage) { if (!supportMessage.isNullOrBlank()) page = "help" }
     val menuState = key(session.userId) { rememberLazyListState() }
@@ -315,8 +315,12 @@ internal fun PelakAccountMenu(
         AlertDialog(
             onDismissRequest = { dialog = null },
             title = { Text("درباره پلاک") },
-            text = { Text("پلاک | PELAK\nنسخهٔ اندروید " + BuildConfig.VERSION_NAME) },
-            confirmButton = { TextButton(onClick = { dialog = null }) { Text("بستن") } }
+            text = { Column(verticalArrangement=Arrangement.spacedBy(8.dp)) {
+                Text("پلاک | PELAK\nنسخهٔ اندروید " + BuildConfig.VERSION_NAME)
+                Text("آگهی‌ها، کسب‌وکارها و ابزارهای رایگان پلاک در کنار پلاک‌مپ؛ پلاک فود و پلاک تاکسی در مرحلهٔ آزمایشی هستند.")
+            } },
+            confirmButton = { TextButton(onClick = { dialog=null;launchMarketplace(MarketplaceDestination.ABOUT) }) { Text("مشاهده درباره پلاک") } },
+            dismissButton={TextButton(onClick={dialog=null}){Text("بستن")}}
         )
     }
 }
