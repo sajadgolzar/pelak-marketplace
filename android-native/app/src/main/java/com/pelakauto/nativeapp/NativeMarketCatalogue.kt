@@ -175,7 +175,7 @@ internal fun NativeCategoryGallery(ad: NativeMarketAd, api: PelakApi,
                     Modifier.fillMaxSize().clickable{if(onOpenIndex!=null)onOpenIndex(index)else onOpen()},
                     contentScale=if(full)ContentScale.Fit else ContentScale.Crop,
                     thumbnail=!full,galleryPreview=full&&!expanded,highResolution=expanded,warmup=warm,
-                    showWait=true,photoNamespace="category",photoResolver=resolver,onPhotoReady={displayed[path]=true})
+                    showWait=physical==pager.currentPage,photoNamespace="category",photoResolver=resolver,onPhotoReady={displayed[path]=true})
             }
         }
         ListingPhotoCount(galleryLogicalIndex(pager.currentPage,count),count,Modifier.align(Alignment.BottomCenter).padding(8.dp))
